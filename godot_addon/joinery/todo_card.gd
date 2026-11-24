@@ -174,8 +174,12 @@ func _init(identifier := "") -> void:
 	add.pressed.connect(add_step)
 	add.hide()
 	steps.add_child(add)
+	# What "done" means is checked at the end and shown in the review, not listed here: the
+	# card is the steps.
 	var done := VBoxContainer.new()
 	done.theme_type_variation = "JoineryTight"
+	done.name = "DoneWhen"
+	done.visible = false
 	_body.add_child(done)
 	_done_title = UI.label("Done when", "JoineryCaption")
 	done.add_child(_done_title)
@@ -258,10 +262,7 @@ func apply(event: Dictionary) -> void:
 		_move_rows()
 	match state:
 		"checked":
-			var summary := str(event.get("summary", ""))
-			_settle(
-				"done" if _fails() == 0 else "", summary if not summary.is_empty() else _summary()
-			)
+			_settle("done" if _fails() == 0 else "", _summary())
 			UI_MOTION.pulse(self)
 		"cancelled", "dropped":
 			_settle("stopped", str(WORDS[state]))
@@ -300,8 +301,8 @@ func set_minimised(on: bool, animate := false) -> void:
 		minimised_changed.emit(on)
 
 
-## [done, total]: each step as it is done or skipped (all of them once the work is checked),
-## the "done when" items as each one passes.
+## [done, total]: the steps only, each as it is done or skipped (all of them once the work is
+## being checked). The "done when" checks are not to-dos and are not counted.
 func progress() -> Array[int]:
 	var steps_done := 0
 	for row: Control in step_rows():
@@ -309,12 +310,7 @@ func progress() -> Array[int]:
 			steps_done += 1
 	if state in ["checking", "fixing", "checked"]:
 		steps_done = step_rows().size()
-	var passed := 0
-	for id: String in _order:
-		var result: Variant = (_items[id] as Dictionary).get("result")
-		if result is Dictionary and str((result as Dictionary).get("status", "")) == "pass":
-			passed += 1
-	return [steps_done + passed, step_rows().size() + _order.size()]
+	return [steps_done, step_rows().size()]
 
 
 func _sync_title() -> void:
@@ -438,10 +434,10 @@ func done_rows() -> Array[Dictionary]:
 	return found
 
 
-## The rows' remove buttons (while waiting), steps first.
+## The steps' remove buttons (while waiting).
 func remove_buttons() -> Array[Button]:
 	var found: Array[Button] = []
-	for list: Node in [_steps, _done]:
+	for list: Node in [_steps]:
 		for row: Node in list.get_children():
 			var remove := row.find_child("Remove", true, false) as Button
 			if remove != null and not _gone(row):
@@ -709,10 +705,9 @@ func _fails() -> int:
 	return count
 
 
+## The line once checked: done, or how many checks did not pass (the review shows which).
 func _summary() -> String:
-	var passed := 0
-	for id: String in _order:
-		var result: Variant = (_items[id] as Dictionary).get("result")
-		if result is Dictionary and str((result as Dictionary).get("status", "")) == "pass":
-			passed += 1
-	return "%d of %d done" % [passed, _order.size()]
+	var fails := _fails()
+	if fails == 0:
+		return "Done"
+	return "Done · %d check%s to look at in the review" % [fails, "" if fails == 1 else "s"]

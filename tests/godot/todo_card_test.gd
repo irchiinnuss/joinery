@@ -106,7 +106,8 @@ func _run() -> void:
 	)
 	var tasks: Control = dock.get("_tasks")
 
-	# Journeyman proposes: the card shows the steps and what done means, ready to edit.
+	# Journeyman proposes: the card shows the steps, ready to edit; what done means is kept for the
+	# check at the end but not listed.
 	var event := {
 		"kind": "todo",
 		"todo_id": "t1",
@@ -120,7 +121,8 @@ func _run() -> void:
 	_check(card != null and card.is_visible_in_tree(), "The to-do card shows")
 	_check(not card.get("minimised"), "A new to-do opens expanded, to read and edit")
 	_check(card.call("steps") == PackedStringArray(STEPS), "Its steps: %s" % card.call("steps"))
-	_check((card.call("done_rows") as Array).size() == 4, "Its done-when items")
+	_check((card.call("done_rows") as Array).size() == 4, "Its done-when items, kept")
+	_check(not (card.find_child("DoneWhen", true, false) as Control).is_visible_in_tree(), "Unlisted")
 	_check((card.get("go") as Button).is_visible_in_tree(), "Go is there")
 	_check(card.call("step_text") == "Edit anything, then press Go.", card.call("step_text"))
 	var fields := _fields(card)
@@ -159,12 +161,11 @@ func _run() -> void:
 	var named := str((added.get("title") as TextEdit).accessibility_name)
 	_check(named.begins_with("Step 3:"), "Renumbered: %s" % named)
 
-	# The user rewords the first step, removes the second and the look item, presses Go.
+	# The user rewords the first step, removes the second, presses Go.
 	fields[0].set("text", "Put a lever by the gate")
 	var removes: Array[Button] = card.call("remove_buttons")
-	_check(removes.size() == 8, "Every line has its remove: %d" % removes.size())
+	_check(removes.size() == 4, "Every step has its remove: %d" % removes.size())
 	removes[1].pressed.emit()
-	removes[7].pressed.emit()
 	_check(
 		(
 			card.call("steps")
@@ -196,7 +197,7 @@ func _run() -> void:
 	var ids: Array = []
 	for item: Variant in go.get("done_when", []):
 		ids.append(str((item as Dictionary)["id"]))
-	_check(ids == ["d1", "d2", "d3"], "And the done-when items as left: %s" % [ids])
+	_check(ids == ["d1", "d2", "d3", "d4"], "And the done-when items, all kept: %s" % [ids])
 	_check(_sent(job, "prompt").is_empty(), "Not as a plain prompt")
 	var todo_list: Script = load("res://addons/joinery/sidebar_todo.gd")
 	_check(card.get("minimised"), "Go minimises it to its one line")
@@ -231,11 +232,11 @@ func _run() -> void:
 	backend.call("_handle", {"kind": "todo", "todo_id": "t1", "step": 2, "step_states": moves[1]})
 	_check(rows[0].get("progress") == "done" and rows[1].get("progress") == "started", "Moved on")
 	_check((card.call("step_rows") as Array)[0] == rows[0], "In place: the rows are the same")
-	_check(card.call("progress") == [1, count + 3], "1 done: %s" % [card.call("progress")])
+	_check(card.call("progress") == [1, count], "Steps only: %s" % [card.call("progress")])
 	var live: Control = card.get("live")
 	_check(card.get("minimised") and live.visible, "Minimised while working: the live light")
 	var line: String = (card.get("title_label") as Label).text
-	_check(line == "To-do · 1 of %d done" % (count + 3), "Counts as it goes: %s" % line)
+	_check(line == "To-do · 1 of %d done" % count, "Counts as it goes: %s" % line)
 	# Opened by hand: the step line says it instead, and the chat remembers it open.
 	(card.get("fold") as Button).pressed.emit()
 	_check(not card.get("minimised") and not live.visible, "Open, the step line says it instead")
@@ -260,7 +261,10 @@ func _run() -> void:
 			}
 		)
 	)
-	_check(card.call("step_text") == "1 of 3 done", "Checked: %s" % card.call("step_text"))
+	_check(
+		card.call("step_text") == "Done · 1 check to look at in the review",
+		"Checked: %s" % card.call("step_text")
+	)
 	var results: Array[Dictionary] = card.call("done_rows")
 	_check(
 		results[0]["status"] == "fail" and str(results[0]["evidence"]).contains("Vault"),
@@ -268,14 +272,17 @@ func _run() -> void:
 	)
 	_check(results[1]["status"] == "inconclusive" and results[2]["status"] == "pass", str(results))
 	_check(not live.visible, "Checked: no light")
-	_check(card.find_children("Evidence", "Label", true, false).size() == 3, "Evidence shows")
+	_check(
+		not (card.find_child("DoneWhen", true, false) as Control).visible,
+		"Done-when is not listed on the card"
+	)
 	_check((card.get("close") as Button).visible, "It can be dismissed")
 
 	# Minimised to one line, and opened again; the chat remembers which.
 	(card.get("fold") as Button).pressed.emit()
 	_check(card.get("minimised"), "The chevron minimises it")
 	var title: Label = card.get("title_label")
-	_check(title.text == "To-do · 4 of 6 done", "One line: %s" % title.text)
+	_check(title.text == "To-do · %d of %d done" % [count, count], "One line: %s" % title.text)
 	_check(not live.visible, "Finished: no live light on the line")
 	_check(not (card.get("_body") as Control).visible, "Only the header line shows")
 	_check(todo_list.call("minimised", "chat-a", "t1"), "The chat remembers it minimised")
