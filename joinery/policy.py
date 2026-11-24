@@ -36,6 +36,10 @@ class Severity(StrEnum):
 
     STOP = "stop"  # Rule Zero violation: halt the turn and tell the user.
     DENY = "deny"  # Not available here: refuse the call, the turn continues.
+    # The call is refused just as a deny is, but it is no judgment of the project:
+    # Joinery points the agent at a better way to do the same thing (a long file read
+    # in parts, the recipe file that exists, call_tool for a write).
+    REDIRECT = "redirect"
 
 
 @dataclass(frozen=True)

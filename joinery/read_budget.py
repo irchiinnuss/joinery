@@ -146,12 +146,12 @@ def missing_recipe(path: Path, project: Path) -> Verdict | None:
     shown = _shown(path, project)
     if not found:
         return Verdict(
-            Severity.DENY,
+            Severity.REDIRECT,
             f"{shown} doesn't exist, and no recipe file has that id here. "
             "find_recipe finds a recipe by what it made.",
         )
     return Verdict(
-        Severity.DENY,
+        Severity.REDIRECT,
         f"{shown} doesn't exist. Recipe {recipe} is: {', '.join(found[:4])} "
         f"(recipes/history/ holds superseded records). find_recipe(recipe='{recipe}') "
         "summarises it.",
@@ -166,7 +166,7 @@ def _judge(path: Path, project: Path) -> Verdict | None:
     size = _size(path)
     if _long(size):
         assert size is not None
-        return Verdict(Severity.DENY, refusal(_shown(path, project), size))
+        return Verdict(Severity.REDIRECT, refusal(_shown(path, project), size))
     return None
 
 

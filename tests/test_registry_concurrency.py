@@ -289,7 +289,8 @@ def test_the_hook_judges_read_tool_for_every_agent(
         monkeypatch.delenv("JOINERY_AGENT_ROLE", raising=False)
     assert hook.violation(read_tool_event(agent_id, root, "validate_script")) is None
     refused = hook.violation(read_tool_event(agent_id, root, "write_file"))
-    assert refused is not None and refused.severity == Severity.DENY
+    # Refused, pointing at call_tool: a redirect, not a judgment of the project.
+    assert refused is not None and refused.severity == Severity.REDIRECT
     assert "call_tool" in refused.reason
 
 

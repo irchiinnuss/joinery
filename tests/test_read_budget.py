@@ -6,7 +6,8 @@ from typing import Any
 import pytest
 
 from joinery import hook, read_budget
-from joinery.policy import Severity
+from joinery.agents import StopMode
+from joinery.policy import Severity, Verdict
 from joinery.shell_words import pipelines
 
 RECIPE = "0123456789abcdef0123456789abcdef"
@@ -43,7 +44,7 @@ def bash(command: str, cwd: Path) -> dict[str, Any]:
 
 def test_whole_read_of_a_long_file_is_denied_with_its_length(project: Path) -> None:
     verdict = hook.violation(claude_read(project / "game/long.gd"))
-    assert verdict is not None and verdict.severity is Severity.DENY
+    assert verdict is not None and verdict.severity is Severity.REDIRECT
     assert "game/long.gd has 900 lines" in verdict.reason
     assert "search_project" in verdict.reason and "offset and limit" in verdict.reason
 
@@ -167,3 +168,15 @@ def test_pipelines_group_piped_commands() -> None:
         [["head", "b"]],
     ]
     assert pipelines("cat $(ls)") is None
+
+
+@pytest.mark.parametrize("stop_mode", ["json", "exit"])
+def test_a_redirect_refuses_the_call_and_says_so_plainly(
+    stop_mode: StopMode, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # Refused exactly like a deny (exit 2 for every agent), worded as a redirect.
+    said = Verdict(Severity.REDIRECT, "game/long.gd has 900 lines")
+    assert hook._emit(said, stop_mode, "PreToolUse") == 2
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert captured.err.strip() == "Redirected by Joinery: game/long.gd has 900 lines"

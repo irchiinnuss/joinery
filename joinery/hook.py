@@ -15,6 +15,9 @@ call. A refusal lands one of two ways (see `joinery.policy.Severity`):
   `continue` is ignored the call is still refused; it cannot fail open.
 * **deny** — not available here (a server the project did not enable, a narrow
   escape-hatch tool). Exit 2 refuses that one call and the turn carries on.
+* **redirect** — refused exactly like a deny, but only to point the agent at a
+  better way to do the same thing ("Redirected by Joinery: ..."), so the chat
+  shows a quiet step rather than a refusal.
 
 Any internal error also exits 2 (fail-closed).
 """
@@ -316,7 +319,10 @@ def read_tool_violation(event: Event) -> Verdict | None:
     tool = str(event.arguments.get("tool", ""))
     if read_only(server, tool):
         return None
-    return Verdict(Severity.DENY, not_a_read(server, tool))
+    # A specialist that may only inspect has no call_tool to be pointed at.
+    inspecting = os.environ.get("JOINERY_INSPECTION_ONLY") == "1"
+    severity = Severity.DENY if inspecting else Severity.REDIRECT
+    return Verdict(severity, not_a_read(server, tool))
 
 
 def canonical_call(raw: dict[str, Any], event: Event) -> dict[str, Any]:
@@ -497,6 +503,8 @@ def self_check(agent_id: str, project: Path) -> Verdict | None:
     return violation(registry_probe(agent_id, project))
 
 
+#: How a redirect's refusal starts, for the agent and for the chat that shows it.
+REDIRECTED = "Redirected by Joinery"
 _RULE_ZERO = (
     "Joinery is creation, not generation: assets are made by operating real "
     "tools, never generated. Tell the user what was attempted and agree on a "
@@ -553,6 +561,9 @@ def _emit(verdict: Verdict, stop_mode: StopMode, event_name: str) -> int:
         # Exit 0 is required for the agent to read the decision from stdout.
         print(json.dumps(_stop_payload(verdict, event_name)))
         return 0
+    if verdict.severity is Severity.REDIRECT:
+        print(f"{REDIRECTED}: {verdict.reason}", file=sys.stderr)
+        return 2
     prefix = "STOP, Rule Zero" if verdict.severity is Severity.STOP else "Blocked"
     detail = f" {_RULE_ZERO}" if verdict.severity is Severity.STOP else ""
     print(f"{prefix} by Joinery policy: {verdict.reason}.{detail}", file=sys.stderr)
