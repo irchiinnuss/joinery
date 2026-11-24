@@ -48,7 +48,7 @@ engine install, since they live elsewhere and must still find `joinery`.
 
 ## Limits
 No tool is disabled or removed in any agent's config. Every tool stays callable
-and is judged per call, with two outcomes:
+and is judged per call, with three outcomes:
 
 - **stop** — a Rule Zero violation (anything on `policy/denylist.toml`: a
   generative service, a generative package, an asset site, or an MCP server
@@ -62,6 +62,12 @@ and is judged per call, with two outcomes:
 - **deny** — not available here, a configuration state rather than a violation:
   an MCP server the project did not enable, or a narrow escape-hatch tool on an
   otherwise fine server. Exit 2 refuses that one call and the turn continues.
+- **redirect** — refused exactly like a deny (exit 2, every agent), but no
+  judgment of the project: Joinery points the agent at a better way to do the
+  same thing. A file over 800 lines or 32k characters read whole is read in
+  parts, a recipe file that doesn't exist is named by the ones that do, a write
+  sent through `read_tool` goes through `call_tool`. Stderr starts "Redirected by
+  Joinery:", and the chat shows the call as a quiet step, not a refusal.
 
 Each agent's config passes `--agent <id>` so the hook knows which signalling to
 use. Without the flag it falls back to exit 2, which refuses the call.
