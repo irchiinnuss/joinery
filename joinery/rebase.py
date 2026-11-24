@@ -18,7 +18,13 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from joinery.transactions import DIRECTORY, FileTransaction, copy_file, inventory
+from joinery.transactions import (
+    DIRECTORY,
+    FileTransaction,
+    copy_file,
+    inventory,
+    system_file,
+)
 
 LOCK = "joinery.lock"
 LOCK_HEAD = (
@@ -160,7 +166,8 @@ def rebase(tx: FileTransaction, *, take_theirs: bool) -> Rebase:
     moved = [
         (path, base.get(path, ""), current.get(path, ""))
         for path in sorted(base.keys() | current.keys())
-        if base.get(path, "") != current.get(path, "")
+        # A file the system writes (.DS_Store) is never part of a change.
+        if base.get(path, "") != current.get(path, "") and not system_file(path)
     ]
     if not moved:
         return result
@@ -229,7 +236,11 @@ def refresh_review(tx: FileTransaction) -> list[str]:
     if tx.state != "review":
         return []
     current = inventory(tx.project, include_dirs=tx.include_dirs)
-    moved = [c for c in tx.changes if current.get(c["path"], "") != c["before"]]
+    moved = [
+        c
+        for c in tx.changes
+        if current.get(c["path"], "") != c["before"] and not system_file(c["path"])
+    ]
     if not moved:
         return []
     touched = {c["path"] for c in tx.changes}

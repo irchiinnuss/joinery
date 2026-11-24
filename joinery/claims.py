@@ -32,6 +32,7 @@ from typing import Any, BinaryIO
 
 from joinery import tools as tool_modules
 from joinery.platform_support import lock_file, unlock_file
+from joinery.transactions import system_file
 
 #: The task id of the chat's own request (the lead).
 MAIN = "main"
@@ -243,7 +244,12 @@ class PathClaims:
     def holder(self, path: str, task: str) -> str:
         """The title of the other task holding ``path`` ("" when free or ours)."""
         owner = self.owners.get(path, "")
-        if not owner or owner == task or self.alternatives(owner, task):
+        if (
+            not owner
+            or owner == task
+            or self.alternatives(owner, task)
+            or system_file(path)
+        ):
             return ""
         return self.titles.get(owner, "another task")
 
@@ -259,7 +265,12 @@ class PathClaims:
         """Claim ``paths`` for ``task``; returns the ones refused, with their holders."""
         refused: dict[str, str] = {}
         for path in sorted(paths):
-            if path in UNCLAIMED or PurePosixPath(path).name == MARKER:
+            if (
+                path in UNCLAIMED
+                or PurePosixPath(path).name == MARKER
+                or system_file(path)
+            ):
+                # Never anyone's: a file the system writes (.DS_Store) is not a change.
                 continue
             title = self.holder(path, task)
             owner = self.owners.get(path, "")
