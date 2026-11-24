@@ -327,6 +327,9 @@ func _godot_panels(plugin: EditorPlugin, base: Control) -> void:
 	print("layout check: audio shown")
 	var close := bottom.find_child("JoineryHidePanel", true, false) as Button
 	_check(close != null and close.is_visible_in_tree(), "The bottom panel has a ×")
+	# …and no ⋮ menu of docks: the rail switches them.
+	var menu: Variant = panels.get("_menu_button")
+	_check(menu is Button and not (menu as Button).visible, "The bottom panel shows no ⋮ menu")
 	if close != null:
 		close.pressed.emit()
 	_check(bottom.current_tab == -1, "× hides the bottom panel")

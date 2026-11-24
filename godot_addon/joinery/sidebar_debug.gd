@@ -5,14 +5,17 @@ extends Node
 ## chat host (chat_bridge.gd's start_debug). A debugger agent finds the cause (read-only,
 ## offline) and a worker stages the fix; the user sees a "Debugging: <error>" card
 ## (sidebar_tasks.gd) and then a normal review. A fix the host starts for a console error is
-## followed on its row in the Errors list instead ([method track]).
+## followed on its row in the errors list instead ([method track]).
 ##
-## Every second the editor's Output panel and the game's log are read, and what they gained goes
-## to the host, which groups the errors (same message and place: one row with a count), drops
-## Joinery's own and known noise, and sends back the list (errors_card.gd). With
-## [agents] fix_errors = "ask" (the default) each new error is offered once, in one place: its
-## row on the Errors card (Fix, and "Always fix errors like this"), or, while that card is not
-## shown, one line in the conversation ("Godot reported an error: … Fix / Always fix errors like
+## Every second the editor's Output panel and, while the editor runs the game, that run's log
+## are read ([method _game_log_since]: never a log another run of the project wrote, such as a
+## headless test run), and what they gained goes to the host, which groups the errors (same
+## message and place: one row with a count), drops Joinery's own and known noise, and sends
+## back the list. The list is the editor's Errors panel (errors_card.gd), opened from its
+## icon on the rail, never a card in the conversation. With [agents] fix_errors = "ask" (the
+## default) each new error is offered once, in one place: its row in that panel (Fix, and
+## "Always fix errors like this"), or, while the panel counts no live error (an editor without
+## it), one line in the conversation ("Godot reported an error: … Fix / Always fix errors like
 ## this / Dismiss"). With "auto" the host starts the fixes itself, and each is still a change
 ## the user reviews.
 
@@ -33,9 +36,13 @@ const REIMPORT_AGAIN := 60.0
 ## What Output puts around a line's label besides plain spaces: its icon's stand-in and the
 ## thin space before "ERROR:" (editor_log.cpp). strip_edges() and the regex's \s miss them.
 const WIDE_SPACES := ["\u2009", "\u00a0", "\u200b", "\ufffc", "\ufeff"]
-const UI_MOTION := preload("ui_motion.gd")
 ## Characters of new console text sent at once; a flood keeps its newest part.
 const SEND_CHARS := 60000
+## Seconds the game's log is still read after the editor's run ends, for its last lines.
+const RUN_GRACE := 3.0
+## Characters at the top of a log read to tell whose it is, and the lines searched in them.
+const HEAD_CHARS := 4096
+const HEADER_LINES := 40
 
 ## The sidebar (journeyman_dock.gd) this serves.
 var dock: Control
@@ -47,10 +54,16 @@ var output_source := Callable()
 var log_source := Callable()
 ## Returns the game's whole log as it stands; tests replace it. Empty: user://logs/godot.log.
 var game_log_source := Callable()
+## Returns when the log in [member game_log_source] was last written (unix seconds); tests set
+## it with that source.
+var game_log_modified := Callable()
+## Returns the run the editor started now, {playing, scene}; tests replace it. Empty: the
+## editor's own (EditorInterface.is_playing_scene, get_playing_scene).
+var run_source := Callable()
 ## Imports files again (a PackedStringArray of res:// paths); tests replace it. Empty: the
 ## editor's own reimport (file_settle.gd).
 var reimport := Callable()
-## The Errors list (errors_card.gd), once the host has sent one.
+## The Errors panel (errors_card.gd), once the host has sent a list.
 var card: Control
 ## The host's [agents] fix_errors: "ask", "auto" or "off".
 var mode := "ask"
@@ -66,6 +79,16 @@ var _last_error := ""
 var _context: PackedStringArray = []
 var _output: RichTextLabel
 var _log_read := -1
+## The renderer's line at the top of a windowed run's log ("Metal 3.2 - Forward+ - Using
+## Device #0: …", "OpenGL API 4.1 … - Compatibility - Using Device: …").
+var _device := RegEx.create_from_string("^\\S.* - Using Device")
+## A place in the project ("res://tests/test_fire.gd").
+var _place := RegEx.create_from_string("res://[^\\s:()]+")
+## The editor's latest run, whose log alone is read: {scene, started (unix s), ended (msec;
+## -1 while it runs), log: "waiting" until its own log shows, then "following"}; {} before any.
+var _run: Dictionary = {}
+## The list kept out of sight when the editor has no Errors panel.
+var _orphan: Control
 var _listening: Object
 ## Fix tasks' events that came before the Errors card did.
 var _early: Array[Dictionary] = []
@@ -109,7 +132,7 @@ func listen(bridge: Object) -> void:
 	bridge.connect("errors_event", on_errors)
 
 
-## Read what Output and the game's log gained since the last read; the first read of each
+## Read what Output and the game's log gained since the last read; the first read of Output
 ## only sets where to start.
 func poll() -> void:
 	var text := _output_text()
@@ -121,30 +144,152 @@ func poll() -> void:
 		_read = text.length()
 		if not added.is_empty():
 			take_output(added)
+	_follow_run()
 	var more := _game_log_since()
 	if not more.is_empty():
 		_report("game", more)
 
 
-## What the game's log gained since the last read: the first read only sets where to start,
-## and a log shorter than before is a new run's, read from its start.
+## The run the editor started (Play, Play Scene): {playing, scene}. Only its log is read.
+func _editor_run() -> Dictionary:
+	if run_source.is_valid():
+		return run_source.call()
+	if not Engine.is_editor_hint():
+		return {}
+	return {
+		"playing": EditorInterface.is_playing_scene(),
+		"scene": EditorInterface.get_playing_scene(),
+	}
+
+
+## Notes when the editor starts and stops a run: its log is the one written after it started.
+func _follow_run() -> void:
+	var now := _editor_run()
+	var playing := bool(now.get("playing", false))
+	var scene := str(now.get("scene", ""))
+	var running := not _run.is_empty() and int(_run["ended"]) < 0
+	if playing and not running:
+		_run = {
+			"scene": scene,
+			"started": int(Time.get_unix_time_from_system()),
+			"ended": -1,
+			"log": "waiting",
+		}
+		_log_read = 0
+	elif running and not playing:
+		_run["ended"] = Time.get_ticks_msec()
+	elif running and not scene.is_empty():
+		_run["scene"] = scene
+
+
+## What the editor's run added to the game's log since the last read. The project's log
+## (user://logs/godot.log) is also written by every other run of the project: tests, CI-like
+## scripts, agents' and playtests' headless runs. So it is read only while the editor runs the
+## game (and RUN_GRACE seconds after, for its last lines), and only once it is that run's: written
+## since the run started, by a windowed run (its renderer's "Using Device" line, which a headless
+## or --script run never prints, is near the top). A log that starts over meanwhile is checked
+## again the same way. Errors in the project's tests/ folder are left out unless the run is a
+## scene from there.
 func _game_log_since() -> String:
+	if _run.is_empty():
+		return ""
+	var ended := int(_run["ended"])
+	if ended >= 0 and Time.get_ticks_msec() - ended > RUN_GRACE * 1000.0:
+		return ""
+	var state := _log_state()
+	if state.is_empty():
+		return ""
+	var length := int(state["length"])
+	if str(_run["log"]) == "following" and length < _log_read:
+		# Another run started a log of its own: it is the editor's only if it passes again.
+		_run["log"] = "waiting"
+	if str(_run["log"]) == "waiting":
+		if int(state["modified"]) < int(_run["started"]) or not is_run_log(str(state["head"])):
+			return ""
+		_run["log"] = "following"
+		_log_read = 0
+	if length <= _log_read:
+		return ""
+	var text := _log_from(_log_read, length)
+	_log_read = length
+	return without_test_errors(text, str(_run["scene"]))
+
+
+## True when [param head], the top of a log, is a windowed run's: it names the renderer's
+## device. Headless and --script runs (tests, CI, agents) print none.
+func is_run_log(head: String) -> bool:
+	var lines := head.split("\n", false)
+	for line: String in lines.slice(0, HEADER_LINES):
+		if _device.search(line.strip_edges()) != null:
+			return true
+	return false
+
+
+## [param text] without the errors that happen in the project's tests/ folder, unless
+## [param scene] (the run's) is in it: the user ran a test from the editor. An error's own
+## indented lines ("at:", its backtrace) go with it.
+func without_test_errors(text: String, scene: String) -> String:
+	if _in_tests(scene):
+		return text
+	var lines := text.split("\n")
+	var kept := PackedStringArray()
+	var dropping := false
+	for at: int in lines.size():
+		var line := lines[at]
+		if _regex.search(plain(line)) != null:
+			dropping = _in_tests(_error_place(lines, at))
+		elif not _indented(line):
+			dropping = false
+		if not dropping:
+			kept.append(line)
+	return "\n".join(kept)
+
+
+## Where the error at [param at] in [param lines] happened: the first res:// path on its line
+## or on its own indented lines under it ("" when it names none).
+func _error_place(lines: PackedStringArray, at: int) -> String:
+	for index: int in range(at, lines.size()):
+		if index > at and not _indented(lines[index]):
+			break
+		var found := _place.search(lines[index])
+		if found != null:
+			return found.get_string()
+	return ""
+
+
+static func _indented(line: String) -> bool:
+	return line.begins_with(" ") or line.begins_with("\t")
+
+
+static func _in_tests(path: String) -> bool:
+	return path.begins_with("res://tests/") or path.begins_with("res://test/")
+
+
+## The game's log as it stands: {length, head (its first lines), modified (unix s)}; {} when
+## there is none. Tests replace the file with [member game_log_source].
+func _log_state() -> Dictionary:
 	if game_log_source.is_valid():
 		var whole := str(game_log_source.call())
-		var start := _log_read if whole.length() >= _log_read else 0
-		_log_read = whole.length()
-		return "" if start < 0 else whole.substr(start)
+		var modified := int(game_log_modified.call()) if game_log_modified.is_valid() else 0
+		return {"length": whole.length(), "head": whole.left(HEAD_CHARS), "modified": modified}
 	if not Engine.is_editor_hint() or not FileAccess.file_exists(LOG_PATH):
-		return ""
+		return {}
+	var file := FileAccess.open(LOG_PATH, FileAccess.READ)
+	if file == null:
+		return {}
+	var length := file.get_length()
+	var head := file.get_buffer(mini(length, HEAD_CHARS)).get_string_from_utf8()
+	return {"length": length, "head": head, "modified": FileAccess.get_modified_time(LOG_PATH)}
+
+
+## The game's log from [param from] to [param length]; a flood keeps its newest part, as
+## Output's does.
+func _log_from(from: int, length: int) -> String:
+	if game_log_source.is_valid():
+		return str(game_log_source.call()).substr(from, length - from)
 	var file := FileAccess.open(LOG_PATH, FileAccess.READ)
 	if file == null:
 		return ""
-	var length := file.get_length()
-	var from := _log_read if length >= _log_read else 0
-	_log_read = length
-	if from < 0 or length == from:
-		return ""
-	# A flood keeps its newest part, as Output's does.
 	from = maxi(from, length - SEND_CHARS * 4)
 	file.seek(from)
 	return file.get_buffer(length - from).get_string_from_utf8()
@@ -244,14 +389,19 @@ func _report(source: String, text: String) -> void:
 		bridge.call("report_errors", source, text.right(SEND_CHARS))
 
 
-## The host's list of console errors: the Errors card follows it, and in "ask" a new error
+## The host's list of console errors: the Errors panel follows it, and in "ask" a new error
 ## is offered once.
 func on_errors(event: Dictionary) -> void:
 	mode = str(event.get("mode", mode))
 	_show_card(event)
-	# One place to act on an error: while the Errors card lists it, the card's Fix is the offer.
-	var listed := is_instance_valid(card) and card.visible
+	# One place to act on an error: while the Errors panel counts it, its row's Fix is the
+	# offer. Without the editor's panel, the conversation's offer is the one place.
+	var listed := is_instance_valid(card) and card != _orphan and bool(card.call("shown"))
 	var offer: Variant = event.get("offer", {})
+	# An error the user dismissed or cleared from the list is never offered in the chat.
+	if offer is Dictionary and is_instance_valid(card):
+		if bool(card.call("set_aside", str((offer as Dictionary).get("id", "")))):
+			offer = {}
 	if (
 		mode == "ask"
 		and not listed
@@ -361,40 +511,55 @@ func _drop_offer() -> void:
 
 
 func _show_card(event: Dictionary) -> void:
-	if not is_instance_valid(card):
-		var groups: Variant = event.get("groups", [])
-		if not groups is Array or (groups as Array).is_empty():
-			return
-		card = ERRORS_CARD.new()
-		card.connect("fix_requested", _fix)
-		card.connect("always_fix_requested", func(id: String) -> void: _always_fix({"id": id}))
-		card.connect("ignore_requested", _ignore)
-		card.connect("review_requested", _review)
-		card.connect("stop_requested", _stop)
-		(tasks as Node).add_child(card)
-		(tasks as Node).move_child(card, 0)
-		tasks.set("errors_card", card)
+	_find_card()
+	if is_instance_valid(card):
 		card.call("apply", event)
-		for early: Dictionary in _early:
-			card.call("track", early)
-		_early.clear()
-		UI_MOTION.enter(card)
-	else:
-		card.call("apply", event)
-	var keep := bool(card.call("has_rows"))
-	if keep != card.visible:
-		if keep:
-			card.show()
-			UI_MOTION.enter(card)
-		else:
-			card.hide()
-	if tasks.has_method("sync_visible"):
-		tasks.call("sync_visible")
+		return
+	var groups: Variant = event.get("groups", [])
+	if not groups is Array or (groups as Array).is_empty():
+		return
+	# No Errors panel in the editor (a bare sidebar): the list is kept, out of sight.
+	_wire(ERRORS_CARD.new())
+	_orphan = card
+	card.call("apply", event)
+
+
+## The editor's Errors panel (errors_card.gd, added to the bottom panel by plugin.gd), never a
+## card in the conversation: found by its group, and wired once.
+func _find_card() -> void:
+	if not is_inside_tree():
+		return
+	var panel := get_tree().get_first_node_in_group(ERRORS_CARD.GROUP) as Control
+	if panel == null or panel == card:
+		return
+	if is_instance_valid(_orphan):
+		_orphan.free()
+	_orphan = null
+	_wire(panel)
+
+
+func _wire(panel: Control) -> void:
+	card = panel
+	card.connect("fix_requested", _fix)
+	card.connect("always_fix_requested", func(id: String) -> void: _always_fix({"id": id}))
+	card.connect("ignore_requested", _ignore)
+	card.connect("review_requested", _review)
+	card.connect("stop_requested", _stop)
+	tasks.set("errors_card", card)
+	for early: Dictionary in _early:
+		card.call("track", early)
+	_early.clear()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and is_instance_valid(_orphan):
+		_orphan.free()
 
 
 ## A console error fix's own events (sidebar_tasks.gd): its rows show its step and timer.
 ## Events that come before the host's first list wait for the card.
 func track(event: Dictionary) -> void:
+	_find_card()
 	if is_instance_valid(card):
 		card.call("track", event)
 	else:
@@ -444,7 +609,8 @@ func _output_text() -> String:
 func _log_tail() -> String:
 	if log_source.is_valid():
 		return str(log_source.call())
-	if not FileAccess.file_exists(LOG_PATH):
+	# Only the editor's own run's log: a test run's would send the debugger after its noise.
+	if str(_run.get("log", "")) != "following" or not FileAccess.file_exists(LOG_PATH):
 		return ""
 	var text := FileAccess.get_file_as_string(LOG_PATH)
 	return text.right(LOG_CHARS)

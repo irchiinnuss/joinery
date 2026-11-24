@@ -159,23 +159,13 @@ func _debugging() -> void:
 	)
 	_check(str(watcher.call("offer_text")).is_empty(), "The host decides what is offered")
 
-	# The game's log is read too, from where it stood when the sidebar opened.
-	var game_log: Array[String] = ["old run\n"]
-	watcher.set("game_log_source", func() -> String: return "".join(PackedStringArray(game_log)))
-	watcher.set("_log_read", -1)
-	watcher.call("poll")
-	game_log.append("USER ERROR: Out of ammo\n")
-	watcher.call("poll")
-	seen = _sent(job, "errors_seen")
-	_check(
-		(
-			str(seen.get("source", "")) == "game"
-			and str(seen.get("text", "")) == "USER ERROR: Out of ammo\n"
-		),
-		"Only what the game's log gained: %s" % seen
-	)
+	await _game_log(watcher, job)
 
-	# The host's list: one quiet offer for its new error, and the Errors card.
+	# The host's list: the editor's Errors panel (from its rail icon), never a card in the
+	# conversation. Here it stands where the plugin would put it.
+	var panel: Control = load("res://addons/joinery/errors_card.gd").new()
+	root.add_child(panel)
+	panel.size = Vector2(800, 600)
 	var group := {
 		"id": "g1",
 		"kind": "error",
@@ -190,7 +180,10 @@ func _debugging() -> void:
 	backend.call("_handle", listed)
 	backend.call("_handle", listed)
 	var list_card: Control = tasks.get("errors_card")
-	_check(list_card != null and list_card.visible, "The Errors card lists it")
+	_check(list_card == panel and bool(panel.call("shown")), "The Errors panel lists it")
+	_check(not dock.is_ancestor_of(panel), "Not a card in the sidebar")
+	var badge := [panel.get("badge_text"), panel.get("badge_state")]
+	_check(badge == ["1", "errors"], "The rail icon counts it: %s" % [badge])
 	if list_card != null:
 		_check((list_card.call("row_texts") as PackedStringArray).size() == 1, "One row per error")
 		_check(str(list_card.get("headline").text) == "1 console error", "Its headline counts")
@@ -201,7 +194,7 @@ func _debugging() -> void:
 		(transcript.call("offer_texts") as PackedStringArray).is_empty(), "No second offer in chat"
 	)
 	_check(_button(dock, "Debug") == null, "One verb for it: Fix, never Debug")
-	_check(_button(dock, "Always fix errors like this") != null, "The card can turn on auto")
+	_check(_button(panel, "Always fix errors like this") != null, "The panel can turn on auto")
 	# /debug sends the error with what is around it.
 	watcher.call("debug", "", group)
 	var started := _sent(job, "debug_start")
@@ -219,8 +212,8 @@ func _debugging() -> void:
 	backend.call(
 		"_handle", {"kind": "errors", "mode": "ask", "groups": [group, second], "offer": second}
 	)
-	var always := _button(dock, "Always fix errors like this")
-	_check(always != null and always.is_visible_in_tree(), "Ask: the card offers auto")
+	var always := _button(panel, "Always fix errors like this")
+	_check(always != null and always.is_visible_in_tree(), "Ask: the panel offers auto")
 	if always != null:
 		always.pressed.emit()
 	var mode := _sent(job, "errors_mode")
@@ -238,6 +231,8 @@ func _debugging() -> void:
 	)
 	_check(str(watcher.call("offer_text")).is_empty(), "Auto offers nothing")
 	if list_card != null:
+		badge = [panel.get("badge_text"), panel.get("badge_state")]
+		_check(badge == ["3", "fixing"], "A fix at work: %s" % [badge])
 		_check(not (list_card.get("fix_all") as Button).visible, "Fix all is for ask")
 		_check(str(list_card.get("headline").text) == "3 console errors", "Three rows")
 		var fix := _button(list_card, "Fix")
@@ -262,7 +257,8 @@ func _debugging() -> void:
 		var ignored := _sent(job, "errors_ignore")
 		_check(str(ignored.get("id", "")) == "g1" and bool(ignored.get("ignore")), "Ignore goes")
 		backend.call("_handle", {"kind": "errors", "mode": "ask", "groups": []})
-		_check(not list_card.visible, "No errors: no card")
+		_check(not bool(list_card.call("shown")), "No errors: no count on the icon")
+		_check(not list_card.call("has_rows"), "…and an empty list")
 
 	# "/debug what goes wrong" sends the last error with the user's words.
 	dock.call("run_command", "/debug the player can't jump")
@@ -348,6 +344,92 @@ func _debugging() -> void:
 	await _console_fix(backend, tasks, transcript, group)
 	backend.queue_free()
 	dock.queue_free()
+	panel.queue_free()
+	await process_frame
+
+
+func _count(job: RefCounted, kind: String) -> int:
+	var count := 0
+	for line: Dictionary in job.get("lines"):
+		if str(line.get("kind", "")) == kind:
+			count += 1
+	return count
+
+
+## The game's log (user://logs/godot.log) is written by every run of the project: headless test
+## runs, CI-like scripts, agents' runs. Only the run the editor started is read: while it plays,
+## from the log it wrote (after it started, windowed), and without errors in tests/ unless the
+## user ran a test scene from the editor.
+func _game_log(watcher: Node, job: RefCounted) -> void:
+	var started := int(Time.get_unix_time_from_system())
+	var run := {"playing": false, "scene": ""}
+	var written: Array[int] = [started - 600]
+	var device := "Metal 3.2 - Forward+ - Using Device #0: Apple - Apple M2\n"
+	var steam := "SCRIPT ERROR: Singleton already exists\n   at: _ready (res://steam_test.gd:443)\n"
+	var fire := (
+		"SCRIPT ERROR: Invalid call. Nonexistent function 'catch'.\n"
+		+ "   at: test_catch (res://tests/test_fire_catch.gd:73)\n"
+		+ "   GDScript backtrace (most recent call first):\n"
+		+ "       [0] test_catch (res://tests/test_fire_catch.gd:73)\n"
+	)
+	var game_log: Array[String] = ["Godot Engine v4.7\n", device, "USER ERROR: Old run\n"]
+	watcher.set("run_source", func() -> Dictionary: return run)
+	watcher.set("game_log_modified", func() -> int: return written[0])
+	watcher.set("game_log_source", func() -> String: return "".join(PackedStringArray(game_log)))
+	var before := _count(job, "errors_seen")
+	# No run from the editor: a headless test run writes the log, and nothing is read.
+	game_log.assign(["Godot Engine v4.7\n", steam, fire])
+	written[0] = started
+	watcher.call("poll")
+	_check(_count(job, "errors_seen") == before, "A test run's log is never read")
+	# The user presses Play; the log is still the old one, or a headless run's.
+	run.merge({"playing": true, "scene": "res://main.tscn"}, true)
+	written[0] = started - 600
+	game_log.assign(["Godot Engine v4.7\n", device, "USER ERROR: Before this run\n"])
+	watcher.call("poll")
+	_check(_count(job, "errors_seen") == before, "A log from before the run isn't read")
+	written[0] = started + 1
+	game_log.assign(["Godot Engine v4.7\n", "SCRIPT ERROR: Save failed\n", steam])
+	watcher.call("poll")
+	_check(_count(job, "errors_seen") == before, "A headless run's log isn't read while playing")
+	# The editor's run writes its own log: windowed, since it started. Its errors are read,
+	# without the ones in tests/.
+	game_log.assign(["Godot Engine v4.7\n", device, "USER ERROR: Out of ammo\n", fire])
+	watcher.call("poll")
+	var seen := _sent(job, "errors_seen")
+	var text := str(seen.get("text", ""))
+	_check(
+		str(seen.get("source", "")) == "game" and text.contains("USER ERROR: Out of ammo"),
+		"The editor's run's errors are read: %s" % seen
+	)
+	_check(not text.contains("test_fire_catch"), "…without errors in tests/: %s" % text)
+	game_log.append("USER ERROR: Out of fuel\n")
+	watcher.call("poll")
+	seen = _sent(job, "errors_seen")
+	_check(
+		str(seen.get("text", "")) == "USER ERROR: Out of fuel\n",
+		"Only what the game's log gained: %s" % seen
+	)
+	# The run ends: its last lines are read for a moment, then the log is let go.
+	run["playing"] = false
+	watcher.call("poll")
+	var run_state: Dictionary = watcher.get("_run")
+	run_state["ended"] = Time.get_ticks_msec() - 10000
+	before = _count(job, "errors_seen")
+	game_log.assign(["Godot Engine v4.7\n", steam])
+	watcher.call("poll")
+	_check(_count(job, "errors_seen") == before, "After the run, its log is let go")
+	# A test scene the user runs from the editor: its errors in tests/ are the point.
+	run.merge({"playing": true, "scene": "res://tests/test_fire.tscn"}, true)
+	written[0] = int(Time.get_unix_time_from_system()) + 1
+	game_log.assign(["Godot Engine v4.7\n", device, fire])
+	watcher.call("poll")
+	_check(
+		str(_sent(job, "errors_seen").get("text", "")).contains("test_fire_catch.gd:73"),
+		"A test the user runs from the editor counts"
+	)
+	run["playing"] = false
+	watcher.call("poll")
 	await process_frame
 
 
@@ -386,9 +468,14 @@ func _console_fix(backend: Node, tasks: Control, transcript: Object, group: Dict
 	backend.call("_handle", {"kind": "errors", "mode": "auto", "groups": [fixing, editor]})
 	_check(tasks.call("card", "c1") == null, "A console fix has no card of its own")
 	var card: Control = tasks.get("errors_card")
-	_check(card != null and card.visible, "The Errors list shows it")
+	_check(card != null and bool(card.call("shown")), "The Errors panel lists it")
 	if card == null:
 		return
+	_check(card.get("badge_state") == "fixing", "The icon says a fix works")
+	# Settled rows wait under their own heading, closed, apart from the live ones.
+	_check(card.call("settled_text") == "Settled (1)", "Settled: %s" % card.call("settled_text"))
+	var settled: Control = card.find_child("Settled", true, false)
+	_check(settled != null and not settled.visible, "The settled rows start closed")
 	var titles: PackedStringArray = card.call("row_texts")
 	_check(titles[0] == "player.gd:12 — Invalid call", "A short title: %s" % titles)
 	var captions: PackedStringArray = card.call("caption_texts")
@@ -410,6 +497,8 @@ func _console_fix(backend: Node, tasks: Control, transcript: Object, group: Dict
 	)
 	captions = card.call("caption_texts")
 	_check(captions[0] == "2 times · No fix needed", "What it came to: %s" % captions)
+	_check(not bool(card.call("shown")), "Settled only: no count on the icon")
+	_check(settled != null and settled.visible, "Nothing live: the settled rows are the list")
 	var why: Button = null
 	for found: Node in card.find_children("", "Button", true, false):
 		if (found as Button).tooltip_text == "Why" and (found as Button).is_visible_in_tree():
@@ -424,18 +513,34 @@ func _console_fix(backend: Node, tasks: Control, transcript: Object, group: Dict
 		await process_frame
 		var again := card.find_child("Cause", true, false) as Label
 		_check(again != null and again.visible, "The cause stays open across lists")
-	# Nothing left to fix: the card can be closed, and stays closed until a new error.
-	var close := card.get("_close") as Button
-	_check(close != null and close.is_visible_in_tree(), "A settled card offers to close")
-	if close != null:
-		close.pressed.emit()
-		_check(not card.visible, "Closing hides it")
-		backend.call("_handle", {"kind": "errors", "mode": "auto", "groups": [fixing, editor]})
-		_check(not card.visible, "The same errors don't bring it back")
+	# "Clear settled" takes the settled rows off the list.
+	var clear := card.get("clear_settled") as Button
+	_check(clear != null and clear.is_visible_in_tree(), "Settled rows can be cleared")
+	clear.pressed.emit()
+	_check((card.call("row_texts") as PackedStringArray).is_empty(), "Cleared: no rows")
+	_check(not bool(card.call("has_rows")), "…and an empty panel")
+	backend.call("_handle", {"kind": "errors", "mode": "auto", "groups": [fixing, editor]})
+	_check(not bool(card.call("has_rows")), "Cleared rows stay off the list")
+	# "Dismiss all" takes every error off until a new one comes.
+	var open := group.duplicate()
+	open.merge({"id": "g-open", "title": "hud.gd:7 — Node not found", "status": "open"}, true)
+	backend.call("_handle", {"kind": "errors", "mode": "auto", "groups": [open, editor]})
+	_check(bool(card.call("shown")), "A live error counts again")
+	var dismiss := card.get("dismiss_all") as Button
+	_check(dismiss != null and dismiss.is_visible_in_tree(), "The list offers Dismiss all")
+	if dismiss != null:
+		dismiss.pressed.emit()
+		_check(not bool(card.call("shown")), "Dismiss all takes the count off the icon")
+		_check(not bool(card.call("has_rows")), "…and the rows off the list")
+		backend.call("_handle", {"kind": "errors", "mode": "auto", "groups": [open, editor]})
+		_check(not bool(card.call("shown")), "The same errors don't bring it back")
 		var fresh := editor.duplicate()
 		fresh.merge({"id": "g-new", "title": "player.gd:9 — Oops", "status": "open"}, true)
-		backend.call("_handle", {"kind": "errors", "mode": "auto", "groups": [fixing, fresh]})
-		_check(card.visible, "A new error brings it back")
+		backend.call("_handle", {"kind": "errors", "mode": "auto", "groups": [open, fresh]})
+		_check(bool(card.call("shown")), "A new error brings it back")
+	# Only messages set aside (an editor message): listed, but no count on the icon.
+	backend.call("_handle", {"kind": "errors", "mode": "auto", "groups": [editor]})
+	_check(not bool(card.call("shown")), "Only set-aside messages: no count")
 	backend.call("_handle", {"kind": "errors", "mode": "auto", "groups": []})
 
 

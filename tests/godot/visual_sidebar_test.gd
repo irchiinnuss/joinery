@@ -472,9 +472,9 @@ func _parallel(light: bool, width: int, chat: Control) -> void:
 	composer.get("stop").disabled = false
 
 
-## Debugging: the offer after a new error in Output with the Errors list; then the list while
-## fixes run on their own, the one place they show: a fix's step and timer on its row, an
-## editor message set aside, a fixed row and one whose cause is open.
+## Debugging: without the editor's Errors panel, a new error's one quiet offer in the chat;
+## then fixes running on their own, which leave the conversation clear (their rows are in the
+## Errors panel, visual_errors.gd).
 func _debugging(light: bool, width: int, chat: Control, tasks: Node, backend: Node) -> void:
 	for id: String in ["t1", "t2"]:
 		tasks.call("_remove", id)
@@ -503,14 +503,9 @@ func _debugging(light: bool, width: int, chat: Control, tasks: Node, backend: No
 	fix.merge({"step": "Reading the error…", "elapsed_s": 21})
 	tasks.call("on_event", fix)
 	watcher.call("on_errors", {"kind": "errors", "mode": "auto", "groups": groups})
-	var card: Control = tasks.get("errors_card")
-	card.call("_toggle_more")
 	_check(tasks.call("card", "c1") == null, "A console fix has no card of its own")
-	for found: Node in card.find_children("", "Button", true, false):
-		if (found as Button).tooltip_text == "Why":
-			(found as Button).button_pressed = true
+	_check(not chat.is_ancestor_of(tasks.get("errors_card")), "The errors list is not in the chat")
 	await _shot("errors-auto", light, width, chat)
-	card.call("_toggle_more")
 	watcher.call("on_errors", {"kind": "errors", "mode": "ask", "groups": []})
 	tasks.call("on_event", fix.merged({"state": "failed"}, true))
 	backend.set("_connected", false)

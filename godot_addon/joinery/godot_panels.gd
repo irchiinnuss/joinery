@@ -12,7 +12,9 @@ extends Node
 ##   hides an empty column and the viewport gets its width. Which ones are open is an editor
 ##   preference (SIDE_SETTING): opened once, a dock stays open in every project.
 ## - Every other dock opens in the bottom panel, alone: the panel has no tab strip of its own,
-##   only the shown dock's title, ⋮ and ×. The icon again, ×, or Esc (in the panel) hides it.
+##   only the shown dock's title and ×. The rail switches docks, so the panel's own ⋮ menu of
+##   docks is hidden (and back in Godot's classic view). The icon again, ×, or Esc (in the
+##   panel) hides it.
 ##   Godot still opens a dock there by itself when it needs to (the debugger on Run, the
 ##   animation editor for an AnimationPlayer); Output never does, its icon shows a dot.
 ## - Both side columns, the viewport and the sidebar need more room than a small window has:
@@ -43,13 +45,13 @@ const SCENES := "Scenes"
 ## The side docks Ctrl+Alt+I shows and hides together.
 const COLUMN := ["Scene", "Inspector"]
 ## Joinery's own docks, listed with Joinery's pages instead: the Journeyman sidebar, then the
-## Review panel in the bottom panel.
-const OWN := ["Journeyman", "Review"]
+## Review and Errors panels in the bottom panel.
+const OWN := ["Journeyman", "Review", "Errors"]
 ## The sidebar's dock: its icon shows and hides the whole sidebar (sidebar_toggle.gd), and stays
 ## on the rail while the sidebar is hidden, so the sidebar can come back without the menu.
 const SIDEBAR := "Journeyman"
 ## Joinery's glyph (ui_theme icon) for each of its own docks, which have no Godot icon.
-const GLYPHS := {"Journeyman": "chats", "Review": "check"}
+const GLYPHS := {"Journeyman": "chats", "Review": "check", "Errors": "error"}
 ## Marks the bottom panel while it shows one tab at a time (review_tab.gd leaves it be).
 const ONE_TAB := "joinery_one_tab"
 ## Seconds between looks at Output's mark.
@@ -67,6 +69,8 @@ var _base: Control
 var _settings: EditorSettings
 var _bottom: TabContainer
 var _close: Button
+## The bottom panel's ⋮ (its menu of docks), hidden in Joinery's layout.
+var _menu_button: Button
 var _shortcut := Shortcut.new()
 var _menu: EditorContextMenuPlugin
 var _rail: Control
@@ -122,6 +126,7 @@ func apply(base: Control, settings: EditorSettings) -> void:
 		_bottom.tab_changed.connect(_on_bottom_changed)
 		_bottom.child_order_changed.connect(_on_docks_moved)
 		_add_close_button()
+		_hide_menu()
 		_on_bottom_changed(-1)
 	for split_name: String in SIDE_SPLITS:
 		var split := base.find_child(split_name, true, false)
@@ -210,6 +215,9 @@ func restore() -> void:
 			bar.set_tab_hidden(index, false)
 		_bottom.tabs_visible = true
 		_bottom.remove_meta(ONE_TAB)
+	if is_instance_valid(_menu_button) and is_instance_valid(_bottom):
+		_menu_button.visible = _bottom.get_popup() != null
+	_menu_button = null
 	if is_instance_valid(_close):
 		_close.queue_free()
 	_close = null
@@ -457,6 +465,7 @@ func _on_bottom_changed(_tab: int) -> void:
 	for index: int in bar.tab_count:
 		bar.set_tab_hidden(index, index != current)
 	_bottom.tabs_visible = current >= 0
+	_hide_menu()
 	if is_instance_valid(_close):
 		_close.visible = current >= 0
 		var title := _bottom.get_tab_title(current) if current >= 0 else ""
@@ -502,7 +511,25 @@ func _add_close_button() -> void:
 	_place_close.call_deferred()
 
 
-## At the right end of the tab strip, left of the panel's ⋮ menu button.
+## Hide the bottom panel's ⋮ (TabContainer's popup button, a menu of every bottom dock): the
+## rail switches docks. Godot only shows it again when the panel's menu goes and comes back,
+## so it is hidden again with each dock shown; [method restore] shows it.
+func _hide_menu() -> void:
+	if not is_instance_valid(_bottom):
+		return
+	if not is_instance_valid(_menu_button):
+		var bar := _bottom.get_tab_bar()
+		for holder: Node in _bottom.get_children(true):
+			if holder == bar or not holder.is_ancestor_of(bar):
+				continue
+			for each: Node in holder.get_children(true):
+				if each is Button and each != bar:
+					_menu_button = each as Button
+	if is_instance_valid(_menu_button) and _menu_button.visible:
+		_menu_button.hide()
+
+
+## At the right end of the tab strip.
 func _place_close() -> void:
 	if not is_instance_valid(_close) or not is_instance_valid(_bottom):
 		return

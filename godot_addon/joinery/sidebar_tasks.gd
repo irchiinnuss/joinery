@@ -12,7 +12,8 @@ extends VBoxContainer
 ## - a finished task leaves one line in the transcript ("Lamp: change accepted.") and its card
 ##   steps out; its change is decided in the Review tab like any other;
 ## - a console error fix ("console": true, ADR 0075) has no card and leaves no line: its step and
-##   timer go on its rows in the Errors list (errors_card.gd), the one place it shows.
+##   timer go on its rows in the editor's Errors panel (errors_card.gd, opened from the rail),
+##   never on a card here.
 ##
 ## It hears the host through the chat bridge's task_event ([method on_event]).
 ##
@@ -113,7 +114,8 @@ var sound_card: Control
 ## A request's to-do (sidebar_todo.gd) and its card (todo_card.gd), while there is one.
 var todo: Node
 var todo_card: Control
-## Console errors (sidebar_debug.gd) and their list (errors_card.gd), once there is one.
+## Console errors (sidebar_debug.gd) and their list (errors_card.gd), once there is one: a
+## the editor's Errors panel on the rail, not a card among these.
 var debug: Node
 var errors_card: Control
 var _cards: Dictionary = {}
@@ -564,7 +566,6 @@ func sync_visible() -> void:
 		or is_instance_valid(command_card)
 		or is_instance_valid(sound_card)
 		or is_instance_valid(todo_card)
-		or (is_instance_valid(errors_card) and errors_card.visible)
 		or _has_variants()
 	)
 

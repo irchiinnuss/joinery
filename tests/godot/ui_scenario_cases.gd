@@ -918,7 +918,7 @@ func _console_errors() -> void:
 	await s.shot("offer")
 
 
-## Errors fixed on their own: the list with a fix at work.
+## Errors fixed on their own: the editor's Errors panel has them, the conversation stays clear.
 func _auto_fix() -> void:
 	if not await s.connect_host():
 		return
@@ -938,8 +938,8 @@ func _auto_fix() -> void:
 	await s.frames(4)
 	var tasks: Node = s.dock.get("_tasks")
 	var errors: Variant = tasks.get("errors_card")
-	s.check(errors is Control and (errors as Control).is_visible_in_tree(), "The errors card shows")
-	s.check(s.visible_text().contains("Score"), "The error being fixed is named")
+	s.check(errors is Control and bool((errors as Control).call("has_rows")), "The list has it")
+	s.check(not s.visible_text().contains("Score"), "The conversation never lists it")
 	await s.shot("fixing")
 	s.chat.call("_handle", fix.merged({"state": "done"}, true))
 	group["status"] = "fixed"

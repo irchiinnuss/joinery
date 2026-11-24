@@ -7,7 +7,9 @@ extends VBoxContainer
 ##
 ## A panel item opens or hides that Godot dock (godot_panels.gd) and shows a raised pill while
 ## the dock shows; it never takes the selection from the app or page on screen. Output's item
-## carries a dot while Godot marks new errors or warnings.
+## carries a dot while Godot marks new errors or warnings; Joinery's Errors item carries the
+## count of live console errors (errors_card.gd, [method set_panel_badge]) and pulses when one
+## comes or a fix lands.
 ##
 ## Each app shows its official logo in its own colours (icons/apps, see licenses/tool-logos.md);
 ## an app without one (and Assets, the pages and custom tools) shows a
@@ -93,6 +95,8 @@ var _panel_box: VBoxContainer
 var _own_box: VBoxContainer
 var _panel_items: Dictionary = {}
 var _panel_signature: Array = []
+## Counts on panel icons by panel id: [text, state] (set_panel_badge).
+var _badges: Dictionary = {}
 
 
 ## The readiness card beside an app: name, the plain sentence, the one action, Check again
@@ -106,12 +110,76 @@ class Card:
 	var checked: Label
 
 
+## A small count on a rail icon's corner: red while errors wait, accent (breathing) while a fix
+## works, green once a fix waits for review. Caption-sized, tabular figures, fully round.
+class Badge:
+	extends Control
+	const ROLES := {"errors": "danger", "fixing": "accent", "ready": "success"}
+	var text := ""
+	var state := ""
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func show_count(count: String, kind: String) -> void:
+		var changed := kind != state
+		text = count
+		state = kind
+		visible = not count.is_empty() and ROLES.has(kind)
+		update_minimum_size()
+		queue_redraw()
+		if changed:
+			UI_MOTION.stop(self)
+			modulate.a = 1.0
+			if kind == "fixing" and visible:
+				UI_MOTION.breathe(self)
+
+	func _font() -> Font:
+		return get_theme_font("font", "Label")
+
+	func _font_size() -> int:
+		return roundi(UI_THEME.font_size(self, "caption") * 0.85)
+
+	func _get_minimum_size() -> Vector2:
+		if text.is_empty():
+			return Vector2.ZERO
+		var font := _font()
+		var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, _font_size()).x
+		var height := font.get_height(_font_size()) + UI_THEME.space(self, 1) / 2.0
+		return Vector2(maxf(height, ceilf(width) + UI_THEME.space(self, 1) * 1.5), height)
+
+	func _notification(what: int) -> void:
+		if what == NOTIFICATION_THEME_CHANGED:
+			update_minimum_size()
+			queue_redraw()
+
+	func _draw() -> void:
+		if text.is_empty():
+			return
+		var box := StyleBoxFlat.new()
+		box.bg_color = UI_THEME.color(self, str(ROLES.get(state, "danger")))
+		box.set_corner_radius_all(int(size.y))
+		box.anti_aliasing = true
+		draw_style_box(box, Rect2(Vector2.ZERO, size))
+		var font := _font()
+		var font_size := _font_size()
+		var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+		var baseline := (size.y - font.get_height(font_size)) / 2.0 + font.get_ascent(font_size)
+		var ink := UI_THEME.color(self, "on_accent")
+		draw_string(
+			font, Vector2((size.x - width) / 2.0, baseline), text, HORIZONTAL_ALIGNMENT_LEFT,
+			-1, font_size, ink
+		)
+
+
 ## One rail entry: a flat square icon button with the selection pill and accent bar drawn
-## behind it, and an optional readiness dot on the pill's corner.
+## behind it, an optional readiness dot on the pill's corner, and an optional count badge
+## there instead (the Errors panel's live errors).
 class RailItem:
 	extends Container
 	var button: Button
 	var dot: Control
+	var badge: Badge
 	## Draw the accent bar when selected (apps), or only the pill (the toolbar toggle).
 	var marker := true
 	## Where the icon comes from: {"logo": app id}, {"svg": path}, {"editor": icon name} or
@@ -134,6 +202,9 @@ class RailItem:
 		dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		dot.hide()
 		add_child(dot)
+		badge = Badge.new()
+		badge.hide()
+		add_child(badge)
 		button.mouse_entered.connect(_hover.bind(true))
 		button.mouse_exited.connect(_hover.bind(false))
 		button.focus_entered.connect(_hover.bind(true))
@@ -149,6 +220,13 @@ class RailItem:
 			var dot_size := dot.get_combined_minimum_size()
 			var inset := UI_THEME.space(self, 1) / 2.0
 			fit_child_in_rect(dot, Rect2(pill.end - dot_size - Vector2(inset, inset), dot_size))
+			# The count sits on the pill's top-right corner, half over its edge.
+			var count_size := badge.get_combined_minimum_size()
+			var corner := Vector2(
+				minf(pill.end.x - count_size.x * 0.6, size.x - count_size.x),
+				maxf(0.0, pill.position.y - inset)
+			)
+			fit_child_in_rect(badge, Rect2(corner, count_size))
 
 	## The pill behind the icon: a square of the button's height less SPACE.1 on each side,
 	## centred in the rail.
@@ -408,8 +486,33 @@ func set_panels(panels: Array[Dictionary]) -> void:
 		var item := _item(button, source, false)
 		(_own_box if bool(panel["own"]) else _panel_box).add_child(item)
 		_panel_items[id] = item
+		if _badges.has(id):
+			item.badge.show_count(str(_badges[id][0]), str(_badges[id][1]))
 	if not _own_box.get_children().is_empty():
 		_pages.show()
+
+
+## A count on panel [param id]'s icon ([param text], "" for none) in [param state]: "errors",
+## "fixing" or "ready" (Badge). Kept across rebuilds of the panel list.
+func set_panel_badge(id: String, text: String, state: String) -> void:
+	_badges[id] = [text, state]
+	var item: RailItem = _panel_items.get(id)
+	if item != null:
+		item.badge.show_count(text, state)
+		item.queue_sort()
+
+
+## One pulse on panel [param id]'s icon: something new on it (rule 8).
+func pulse_panel(id: String) -> void:
+	var item: RailItem = _panel_items.get(id)
+	if item != null and item.is_visible_in_tree():
+		UI_MOTION.pulse(item.button)
+
+
+## The count on panel [param id]'s icon ("" when none), for tests.
+func panel_badge(id: String) -> String:
+	var item: RailItem = _panel_items.get(id)
+	return item.badge.text if item != null and item.badge.visible else ""
 
 
 ## Show which panels are on screen ([param shown]: id → bool) and Output's mark ("error",

@@ -156,6 +156,9 @@ SIDEBAR_NARROW = (
     "accent-violet",
     "reduce-motion",
 )
+# Console errors behind the rail's Errors icon (visual_errors_test.gd): its count, the panel
+# with live and settled rows (the bottom panel with its title and ×, no ⋮), and empty.
+ERRORS_SCREENS = ("errors-rail", "errors-panel", "errors-empty")
 EDITOR_SCREENS = (
     "disconnected",
     "layout",
@@ -489,6 +492,21 @@ def sidebar(capture: Path, logs: Path) -> Harness:
     return harness
 
 
+def errors(theme: str, capture: Path, logs: Path) -> Harness:
+    harness = Harness(f"errors-{theme}")
+    harness.expected = [f"editor-{name}-{theme}.png" for name in ERRORS_SCREENS]
+    testbed_editor(
+        harness,
+        theme,
+        "visual_errors_test.gd",
+        ["ui_checks.gd"],
+        "visual errors: ok",
+        capture,
+        logs,
+    )
+    return harness
+
+
 def editor(theme: str, capture: Path, logs: Path) -> Harness:
     harness = Harness(f"editor-{theme}")
     harness.expected = [f"editor-{name}-{theme}.png" for name in EDITOR_SCREENS]
@@ -700,6 +718,8 @@ def plan(args: argparse.Namespace) -> list[tuple[str, Callable[[Path, Path], Har
     jobs.append(("sidebar", sidebar))
     for theme in args.themes:
         jobs.append((f"editor-{theme}", partial(editor, theme)))
+    for theme in args.themes:
+        jobs.append((f"errors-{theme}", partial(errors, theme)))
     jobs.append(("layouts", layouts))
     jobs.append(("scenarios", partial(scenarios, list(args.themes))))
     for theme in args.themes:
