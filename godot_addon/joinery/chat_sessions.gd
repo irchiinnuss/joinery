@@ -379,9 +379,11 @@ func _replay_group(group: Array, view: Control, added: Array[String]) -> void:
 					card.call("add_step", text)
 			"refusal":
 				# A call the gate refused: the card says why and never reads "Completed".
-				# Claude Code's own "needs approval" refusal is a skipped step instead.
-				if card != null and REFUSALS.needs_approval(entry):
-					card.call("add_trail", REFUSALS.skipped_step(entry))
+				# Claude Code's own "needs approval" refusal, or Joinery's redirect, is a quiet
+				# step instead.
+				var quiet := REFUSALS.quiet_step(entry)
+				if card != null and not quiet.is_empty():
+					card.call("add_trail", quiet)
 				elif card != null:
 					var refused := {"kind": "tool_activity", "allowed": false}
 					card.call("add_trail", refused.merged(entry))

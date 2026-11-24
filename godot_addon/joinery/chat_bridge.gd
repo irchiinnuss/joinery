@@ -626,8 +626,9 @@ func _handle(event: Dictionary) -> void:
 		"trail":
 			trail_event.emit(event)
 		"tool_activity":  # A call the gate refused joins the trail with its reason.
-			if REFUSALS.needs_approval(event):  # Claude Code's own: a skipped step.
-				trail_event.emit(REFUSALS.skipped_step(event))
+			var quiet := REFUSALS.quiet_step(event)  # "Needs approval", a redirect: a step.
+			if not quiet.is_empty():
+				trail_event.emit(quiet)
 			elif not bool(event.get("allowed", true)):
 				trail_event.emit(event)
 		"tests":

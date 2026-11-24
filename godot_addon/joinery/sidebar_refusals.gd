@@ -13,6 +13,16 @@ const STYLE := preload("sidebar_style.gd")
 const NEEDS_APPROVAL := [
 	"no approval surface", "needs a permission prompt, which this session can't show"
 ]
+## Joinery pointing the agent at a better way (joinery/hook.py REDIRECTED): a quiet step.
+const REDIRECTED := "redirected by joinery"
+## Joinery's own judgment, which always stays a refusal.
+const JOINERY_REFUSAL := "blocked by joinery"
+## The agent's wrapper around a hook's words ("PreToolUse:Read hook error: [uv run ...]: ").
+const HOOK_WRAPPER := (
+	"^\\s*(?:PreToolUse|BeforeTool)(?::\\S+)? hook error:\\s*" + "(?:\\[[^\\]]*\\]:\\s*)?"
+)
+## A long file's redirect ("game/x.gd has 900 lines (31k characters), too long ...").
+const LONG_FILE := "(\\S+) has \\d+ lines \\(\\d+k characters\\), too long"
 
 ## The refused calls, by call id and reason.
 var _calls: Dictionary = {}
@@ -28,7 +38,7 @@ func _init() -> void:
 
 ## A refused call ({call_id, reason}) adds its line, unless its reason was said already.
 func add(event: Dictionary) -> void:
-	var reason := str(event.get("reason", "")).strip_edges()
+	var reason := plain(str(event.get("reason", "")))
 	_calls[str(event.get("call_id", "")) + "|" + reason] = true
 	var line := "Not run: " + reason if not reason.is_empty() else "A step was not run"
 	if line in _lines:
@@ -59,9 +69,43 @@ func count() -> int:
 ## Joinery's own refusals ("Blocked by Joinery policy", Rule Zero stops) never match.
 static func needs_approval(event: Dictionary) -> bool:
 	var reason := str(event.get("reason", "")).to_lower()
-	if str(event.get("server", "")) != "claude" or reason.contains("blocked by joinery"):
+	if str(event.get("server", "")) != "claude" or reason.contains(JOINERY_REFUSAL):
+		return false
+	if reason.contains(REDIRECTED):
 		return false
 	return NEEDS_APPROVAL.any(func(words: String) -> bool: return reason.contains(words))
+
+
+## True for Joinery pointing the agent another way ("Redirected by Joinery: game/x.gd has 900
+## lines ..., too long to read whole"): the call was refused, but no judgment of the project.
+static func redirected(event: Dictionary) -> bool:
+	var reason := str(event.get("reason", "")).to_lower()
+	return reason.contains(REDIRECTED) and not reason.contains(JOINERY_REFUSAL)
+
+
+## [param reason] without the agent's hook wrapper, so a row says Joinery's own words.
+static func plain(reason: String) -> String:
+	return RegEx.create_from_string(HOOK_WRAPPER).sub(reason.strip_edges(), "")
+
+
+## The quiet trail step for a refusal that isn't one (Claude Code's "needs approval", Joinery's
+## redirect), or {} for a refusal that stays a row.
+static func quiet_step(event: Dictionary) -> Dictionary:
+	if needs_approval(event):
+		return skipped_step(event)
+	if not redirected(event):
+		return {}
+	var reason := str(event.get("reason", ""))
+	var lowered := reason.to_lower()
+	var text := "Taking another way"
+	var long := RegEx.create_from_string(LONG_FILE).search(reason)
+	if long != null:
+		text = "%s is long: reading it in parts" % long.get_string(1).get_file()
+	elif lowered.contains("recipe") and lowered.contains("doesn't exist"):
+		text = "Looking up the recipe another way"
+	elif lowered.contains("not a read-only tool"):
+		text = "Making the change through call_tool"
+	return {"kind": "trail", "id": str(event.get("call_id", "")), "text": text, "state": "skipped"}
 
 
 ## The trail event for that skipped call ({tool, call_id}): its line ends quietly, saying so.

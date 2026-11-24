@@ -13,6 +13,15 @@ const POLICY := (
 	"PreToolUse hook error: Blocked by Joinery policy: godot. is not a read-only tool; "
 	+ "no approval surface either"
 )
+const REDIRECT := (
+	"PreToolUse:Read hook error: [uv run --frozen --quiet --project /j joinery hook --agent "
+	+ "claude]: Redirected by Joinery: game/hangout/hand_item.gd has 956 lines (35k characters), "
+	+ "too long to read whole. Find the lines with search_project"
+)
+const WRAPPED := (
+	"PreToolUse:Bash hook error: [uv run joinery hook --agent claude]: "
+	+ "Blocked by Joinery policy: Krita isn't enabled for this project"
+)
 
 var _failed := false
 
@@ -129,6 +138,54 @@ func _run() -> void:
 	await process_frame
 	_check(int(refusals.call("count")) == 1, "Joinery's refusal still counts")
 	_check((refusals as Control).visible, "And its row shows")
+
+	# Joinery's redirect (a long file read in parts) is a quiet step, not a refusal.
+	_check(REFUSALS.redirected({"reason": REDIRECT}), "A redirect is no refusal")
+	_check(not REFUSALS.redirected({"reason": POLICY}), "A policy refusal is never a redirect")
+	_check(not REFUSALS.needs_approval({"server": "claude", "reason": REDIRECT}), "Nor a skip")
+	backend.call(
+		"_handle", {"kind": "trail", "id": "d", "text": "Reading hand_item.gd", "state": "running"}
+	)
+	backend.call(
+		"_handle",
+		{
+			"kind": "tool_activity",
+			"server": "claude",
+			"tool": "Read",
+			"allowed": false,
+			"reason": REDIRECT,
+			"call_id": "d"
+		}
+	)
+	# A real refusal row says Joinery's words, never the agent's hook wrapper.
+	backend.call(
+		"_handle",
+		{
+			"kind": "tool_activity",
+			"server": "claude",
+			"tool": "Bash",
+			"allowed": false,
+			"reason": WRAPPED,
+			"call_id": "e"
+		}
+	)
+	await process_frame
+	trail.call("show_all", true)
+	_check(
+		(trail.call("texts") as PackedStringArray).has("hand_item.gd is long: reading it in parts"),
+		"The redirect's line says what happens instead: %s" % [trail.call("texts")]
+	)
+	_check(int(refusals.call("count")) == 2, "Only the wrapped policy refusal joins the count")
+	var rows := PackedStringArray()
+	for label: Node in (refusals as Node).find_children("*", "Label", true, false):
+		rows.append((label as Label).text)
+	_check(
+		rows.has("Not run: Blocked by Joinery policy: Krita isn't enabled for this project"),
+		"The row drops the hook wrapper: %s" % [rows]
+	)
+	for row: String in rows:
+		_check(not row.contains("hook error"), "No row shows the wrapper: %s" % row)
+		_check(not row.contains("Redirected"), "No row for the redirect: %s" % row)
 	chat.set_chat_busy(false)
 
 	# Reopened: a saved skipped step, and a refusal row an older Joinery saved for one.
@@ -142,6 +199,7 @@ func _run() -> void:
 				{"type": "step", "text": "Running grep on recipes"},
 				{"type": "step", "text": "Skipped a command that needed approval", "skipped": true},
 				{"type": "refusal", "server": "claude", "tool": "Grep", "reason": DENIED},
+				{"type": "refusal", "server": "claude", "tool": "Read", "reason": REDIRECT},
 				{"type": "turn", "outcome": "done", "total_ms": 4000},
 			]
 		)
@@ -158,6 +216,10 @@ func _run() -> void:
 	_check(
 		again.has("Skipped a search that needed approval"),
 		"The older refusal row reads as a skip too: %s" % [again]
+	)
+	_check(
+		again.has("hand_item.gd is long: reading it in parts"),
+		"A saved redirect reads as a step too: %s" % [again]
 	)
 	_check(int(reopened.get("_refusals").call("count")) == 0, "Reopened, no refusal either")
 
