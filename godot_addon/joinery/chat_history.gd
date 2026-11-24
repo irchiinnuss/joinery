@@ -842,6 +842,8 @@ func add_offer(text: String, actions: Array = []) -> Control:
 			var button := UI.link(str(action[0])) if first else UI.quiet_link(str(action[0]))
 			button.accessibility_name = str(action[0])
 			UI.bind_height(button, "xs")
+			# A short word ("Fix") is still a full target.
+			UI.bind_width(button, "xs")
 			STYLE.hug_left(button)
 			var callback: Callable = action[1]
 			button.pressed.connect(func() -> void: callback.call())
