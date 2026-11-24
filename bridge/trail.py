@@ -154,15 +154,48 @@ NEEDS_APPROVAL = (
 )
 #: Joinery's own judgment, which always stays a refusal.
 _JOINERY_REFUSAL = "blocked by joinery"
+#: Joinery pointing the agent at a better way to do the same thing (joinery.hook
+#: REDIRECTED): the call was refused, but it is a quiet step, never a refusal row.
+_JOINERY_REDIRECT = "redirected by joinery"
+#: What an agent wraps a hook's refusal in ("PreToolUse:Read hook error: [uv run ...
+#: joinery hook --agent claude]: "): never worth showing.
+_HOOK_WRAPPER = re.compile(
+    r"^\s*(?:PreToolUse|BeforeTool)(?::\S+)? hook error:\s*(?:\[[^\]]*\]:\s*)?"
+)
+_LONG_FILE = re.compile(r"(\S+) has \d+ lines \(\d+k characters\), too long")
+
+
+def plain_reason(reason: str) -> str:
+    """``reason`` without the agent's hook wrapper around Joinery's own words."""
+    return _HOOK_WRAPPER.sub("", reason.strip(), count=1)
 
 
 def needs_approval(reason: str) -> bool:
     """Whether ``reason`` is the agent's own "needs approval" refusal rather than
     Joinery's policy (a Joinery hook refusal never counts, whatever else it says)."""
     lowered = reason.lower()
-    if _JOINERY_REFUSAL in lowered:
+    if _JOINERY_REFUSAL in lowered or _JOINERY_REDIRECT in lowered:
         return False
     return any(words in lowered for words in NEEDS_APPROVAL)
+
+
+def redirected(reason: str) -> bool:
+    """Whether ``reason`` is Joinery pointing the agent another way (a redirect),
+    not a refusal: Joinery's policy refusals and Rule Zero stops never count."""
+    lowered = reason.lower()
+    return _JOINERY_REDIRECT in lowered and _JOINERY_REFUSAL not in lowered
+
+
+def redirect_line(reason: str) -> str:
+    """The trail's line for a redirected call: what the agent does instead."""
+    lowered = reason.lower()
+    if long := _LONG_FILE.search(reason):
+        return f"{PurePosixPath(long.group(1)).name} is long: reading it in parts"
+    if "recipe" in lowered and "doesn't exist" in lowered:
+        return "Looking up the recipe another way"
+    if "not a read-only tool" in lowered:
+        return "Making the change through call_tool"
+    return "Taking another way"
 
 
 def skipped_line(tool: str) -> str:
@@ -243,17 +276,18 @@ class Calls:
             update={"state": "done" if ok else "failed", "picture": picture(result)}
         )
 
-    def skip(self, call_id: str, tool: str = "") -> Trail | None:
+    def skip(self, call_id: str, tool: str = "", text: str = "") -> Trail | None:
         """The call ``call_id`` was refused by the agent's own permission layer for
-        want of someone to approve it: its line ends quietly, saying it was skipped.
-        None for a call never reported started."""
+        want of someone to approve it, or redirected by Joinery: its line ends
+        quietly, saying so (``text``, or that it was skipped). None for a call
+        never reported started."""
         started = self._open.pop(call_id, None)
         self._searches.discard(call_id)
         if started is None:
             return None
         return started.model_copy(
             update={
-                "text": skipped_line(tool),
+                "text": text or skipped_line(tool),
                 "state": "skipped",
                 "file": "",
                 "added": 0,

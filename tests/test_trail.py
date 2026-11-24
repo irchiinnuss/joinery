@@ -415,6 +415,13 @@ use("b", "Grep", {"pattern": "max_off_palette", "path": "/opt/joinery"})
 result("b", DENIED)
 use("c", "mcp__joinery-registry__read_tool", {"server": "godot"})
 result("c", "PreToolUse hook error: Blocked by Joinery policy: godot. is not read-only")
+use("d", "Read", {"file_path": "/p/game/hand_item.gd"})
+result("d", "PreToolUse:Read hook error: [uv run --frozen --quiet --project /j joinery hook "
+    "--agent claude]: Redirected by Joinery: game/hand_item.gd has 956 lines (35k "
+    "characters), too long to read whole. Find the lines with search_project")
+use("e", "Bash", {"command": "cat /p/secret"})
+result("e", "PreToolUse:Bash hook error: [uv run joinery hook --agent claude]: "
+    "Blocked by Joinery policy: no")
 say({"type": "result", "subtype": "success", "is_error": False})
 """
 
@@ -462,8 +469,13 @@ def test_calls_claude_code_could_not_ask_about_are_quiet_skipped_steps(
     # Only Joinery's own policy judgment stays a refusal.
     refused = [e for e in events if isinstance(e, ToolActivity) and not e.allowed]
     assert [(e.call_id, "Blocked by Joinery" in e.reason) for e in refused] == [
-        ("c", True)
+        ("c", True),
+        ("e", True),
     ]
+    # Joinery's redirect is a quiet step saying what the agent does instead.
+    assert ("d", "skipped", "hand_item.gd is long: reading it in parts") in ended
+    # Claude Code's wrapper around the hook's words is never kept.
+    assert refused[1].reason == "Blocked by Joinery policy: no"
 
 
 def test_only_the_agents_own_approval_refusals_are_skips() -> None:
@@ -485,3 +497,28 @@ def test_only_the_agents_own_approval_refusals_are_skips() -> None:
     assert calls.skip("e") is None
     line = headless_line(skipped.model_dump())
     assert line == "  – Skipped a step that needed approval"
+
+
+def test_joinerys_redirects_are_quiet_steps_and_its_refusals_stay() -> None:
+    long = "Redirected by Joinery: game/tools/fun_rifle.gd has 919 lines (31k characters), too long to read whole."
+    assert trail.redirected(long) and not trail.needs_approval(long)
+    assert trail.redirect_line(long) == "fun_rifle.gd is long: reading it in parts"
+    recipe = "Redirected by Joinery: recipes/ab.toml doesn't exist. Recipe ab is: ..."
+    assert trail.redirect_line(recipe) == "Looking up the recipe another way"
+    write = (
+        "Redirected by Joinery: blender.inspect_document is not a read-only tool; ..."
+    )
+    assert trail.redirect_line(write) == "Making the change through call_tool"
+    assert not trail.redirected("Blocked by Joinery policy: Krita isn't enabled.")
+    assert not trail.redirected("STOP, Rule Zero by Joinery policy: generative.")
+    assert (
+        trail.plain_reason(
+            "PreToolUse:Read hook error: [uv run --project /j joinery hook]: "
+            "Blocked by Joinery policy: x"
+        )
+        == "Blocked by Joinery policy: x"
+    )
+    assert trail.plain_reason(
+        "PreToolUse hook error: Blocked by Joinery policy: y"
+    ) == ("Blocked by Joinery policy: y")
+    assert trail.plain_reason("Krita isn't enabled.") == "Krita isn't enabled."

@@ -163,7 +163,10 @@ def refusal(part: dict[str, Any]) -> str:
     text = str(content).strip()
     lowered = text.lower()
     markers = ("permission", "blocked by joinery", "hook", "denied", "not allowed")
-    return text[:300] if any(m in lowered for m in markers) else ""
+    if not any(m in lowered for m in markers):
+        return ""
+    # Joinery's words, not Claude Code's "PreToolUse:Read hook error: [command]: ".
+    return trail.plain_reason(text)[:300]
 
 
 def user_input(prompt: Prompt, known: str = "") -> bytes:
@@ -657,6 +660,13 @@ class ClaudeSession:
                         reason = refusal(part)
                         if guess and part.get("is_error") and not reason:
                             reason = guess
+                        if reason and trail.redirected(reason):
+                            # Joinery pointed the agent another way (a long file
+                            # read in parts): a quiet step, never a refusal.
+                            quiet = trail.redirect_line(reason)
+                            if skipped := trail_calls.skip(call_id, name, quiet):
+                                yield skipped
+                            continue
                         if reason and trail.needs_approval(reason):
                             # Claude Code's own "needs approval" refusal, with no
                             # one to ask: a quiet skipped step, never Joinery's

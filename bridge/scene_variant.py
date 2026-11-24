@@ -22,13 +22,17 @@ from bridge.protocol import Prompt
 from joinery import scene_variants
 
 
-def plan(project: Path, data: dict[str, Any]) -> tuple[str, str, ScriptedCall, list[str]]:
+def plan(
+    project: Path, data: dict[str, Any]
+) -> tuple[str, str, ScriptedCall, list[str]]:
     """(title, request, the write, facts) for a ``variant_make`` message."""
     base = str(data.get("base", "") or "")
     if not base:
         raise ValueError("Open the scene to make a variant of first.")
     made = scene_variants.make(project, base, str(data.get("path", "") or ""))
-    name = PurePosixPath(made.variant.base.removeprefix("res://")).stem.replace("_", " ")
+    name = PurePosixPath(made.variant.base.removeprefix("res://")).stem.replace(
+        "_", " "
+    )
     call = ScriptedCall(
         "godot",
         "write_file",
@@ -42,7 +46,9 @@ def plan(project: Path, data: dict[str, Any]) -> tuple[str, str, ScriptedCall, l
     return f"Variant of {name}", request, call, [made.variant.fact()]
 
 
-async def start(crew: Crew, project: Path, data: dict[str, Any], prompt: Prompt) -> Task:
+async def start(
+    crew: Crew, project: Path, data: dict[str, Any], prompt: Prompt
+) -> Task:
     """Start the variant as a scripted task of the crew; its change waits in Review."""
     title, request, call, facts = plan(project, data)
     return await crew.start_scripted(
