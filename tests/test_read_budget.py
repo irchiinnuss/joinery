@@ -19,7 +19,11 @@ def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         "".join(f"var line_{n} := {n}\n" for n in range(900))
     )
     (tmp_path / "game/short.gd").write_text("extends Node\n" * 40)
-    (tmp_path / "game/wide.gd").write_text(("x" * 200 + "\n") * 80)
+    # An ordinary game script: read whole (hand_item.gd, 456 lines and 15k characters).
+    (tmp_path / "game/script.gd").write_text(
+        ("var item := 1  # " + "x" * 16 + "\n") * 456
+    )
+    (tmp_path / "game/wide.gd").write_text(("x" * 200 + "\n") * 200)
     (tmp_path / "recipes/history").mkdir(parents=True)
     (tmp_path / f"recipes/{RECIPE}.py").write_text("print('op')\n" * 1000)
     (tmp_path / f"recipes/history/{RECIPE}.toml").write_text('tool = "blender"\n')
@@ -46,11 +50,12 @@ def test_whole_read_of_a_long_file_is_denied_with_its_length(project: Path) -> N
 
 def test_wide_file_counts_by_characters(project: Path) -> None:
     verdict = hook.violation(claude_read(project / "game/wide.gd"))
-    assert verdict is not None and "80 lines (16k characters)" in verdict.reason
+    assert verdict is not None and "200 lines (40k characters)" in verdict.reason
 
 
 def test_small_files_and_ranges_pass(project: Path) -> None:
     assert hook.violation(claude_read(project / "game/short.gd")) is None
+    assert hook.violation(claude_read(project / "game/script.gd")) is None
     ranged = claude_read(project / "game/long.gd", offset=300, limit=200)
     assert hook.violation(ranged) is None
 

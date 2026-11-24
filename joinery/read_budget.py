@@ -1,7 +1,9 @@
 """Whole-file reads of long files, refused for one call with the way to read less.
 
 A file read once stays in the agent's conversation for every later call of its
-session, so a 40k-character script read whole is paid for again on each of them.
+session, so a 40k-character file read whole is paid for again on each of them.
+An ordinary script (up to 800 lines or 32k characters) reads whole: finding its lines
+and reading them in parts costs more calls than it saves.
 In a session Joinery started (``JOINERY_STAGE`` set), the shared policy hook refuses
 a provider's own read of a long file that names no line range: Claude Code's
 ``Read``, Gemini CLI's ``read_file``, opencode's ``read``, and a shell ``cat`` or a
@@ -28,8 +30,8 @@ from joinery.shell_words import pipelines, program_name
 from joinery.stage_access import STAGE_ENV, stage_id
 
 #: A file longer than either is read in parts.
-MAX_LINES = 300
-MAX_CHARS = 12_000
+MAX_LINES = 800
+MAX_CHARS = 32_000
 #: Bytes read to count a file's lines; anything longer is long.
 _SCAN_BYTES = 4_000_000
 #: Files the read tools show as pictures or pages, not text.
