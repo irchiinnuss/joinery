@@ -552,8 +552,16 @@ def audit(project: Path, scene: str = "") -> Audit:
 
     # Floors and footsteps.
     level_floors = floors(level, dimension)
+    # A game may tag floors with its own surfaces ("patio"): they sort after the
+    # built-in ones and count as covered when the footsteps have them.
     surfaces = sorted(
-        {"default", *(f["surface"] for f in level_floors)}, key=sound_kit.SURFACES.index
+        {"default", *(f["surface"] for f in level_floors)},
+        key=lambda s: (
+            sound_kit.SURFACES.index(s)
+            if s in sound_kit.SURFACES
+            else len(sound_kit.SURFACES),
+            s,
+        ),
     )
     untagged = {
         f["path"]: f["surface"]
@@ -601,9 +609,12 @@ def audit(project: Path, scene: str = "") -> Audit:
                         if not have
                         else "No footsteps on " + ", ".join(missing)
                     ),
+                    # Only the built-in surfaces have a footstep patch to make;
+                    # a game's own surface is named, and its sound left to the game.
                     sounds=[
                         _sound(_spec(kind="footstep", name=f"step_{s}", surface=s))
                         for s in missing
+                        if s in sound_kit.SURFACES
                     ],
                     placement=Placement(
                         file=rel(player_path),

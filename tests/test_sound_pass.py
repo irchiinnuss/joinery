@@ -214,6 +214,29 @@ def test_a_new_surface_extends_the_footsteps(tmp_path: Path) -> None:
     )
 
 
+def test_a_surface_of_the_games_own_is_named_not_made(tmp_path: Path) -> None:
+    project = _game(tmp_path)
+    _apply(project, sound_plan.plan(project, sound_pass.audit(project)))
+    level = project / "game/level.tscn"
+    scene = Scene(level.read_text())
+    scene.set_props("Geometry/Ledge", {"metadata/surface": '"patio"'})
+    level.write_text(scene.text())
+    audit = sound_pass.audit(project)
+    assert [f.missing for f in audit.findings] == ["No footsteps on patio"]
+    assert audit.findings[0].sounds == []
+    player = project / "game/player/player.tscn"
+    steps = Scene(player.read_text())
+    node = steps.node("Footsteps")
+    assert node is not None
+    surfaces = node.props()["surfaces"]
+    steps.set_props(
+        "Footsteps",
+        {"surfaces": surfaces.replace('"default":', '"patio": null,\n"default":', 1)},
+    )
+    player.write_text(steps.text())
+    assert sound_pass.audit(project).findings == []
+
+
 def test_the_playtest_ranks_what_the_player_ran_into(tmp_path: Path) -> None:
     project = _game(tmp_path)
     run = project / ".joinery/playtests/abc"
