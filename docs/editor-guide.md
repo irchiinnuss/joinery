@@ -528,9 +528,23 @@ Two more kinds of agent help, and both only read (ADR 0037).
   seconds, or fails, is skipped and the review's status says so ("Reviewer
   ran out of time").
   It never accepts, discards or changes anything; you decide.
-- **The debugger** works on an error. When Godot's Output shows a new error
-  (in the editor or while the game runs), the sidebar offers it once:
-  "Godot reported an error: … **Debug** / **Dismiss**". `/debug` does the
+- **The debugger** works on an error. Console errors are not in the
+  conversation: they have their own **Errors** panel, opened from its icon on
+  the rail beside Godot's panels. The icon carries the number of live errors
+  (red; accent while a fix works; green once a fix waits for review) and pulses
+  when one comes or a fix lands. The panel lists each error once, with how
+  often it happened, **Fix** (or **Fix all**), **Always fix errors like this**,
+  Ignore, **Review** and Stop; what is settled (fixed, no fix needed, editor
+  messages, ignored, with **Restore**) waits under **Settled**, with **Clear
+  settled**. **Dismiss all** clears the list and the icon until a new error
+  comes; the panel's × or Esc closes it. The errors
+  come from Godot's Output and from the game you run from the editor (Play,
+  Play Scene): test runs, CI scripts and agents' headless runs share the
+  game's log file, but the sidebar never reads theirs, and errors in your
+  `tests/` folder count only when you run a test scene from the editor
+  (ADR 0075). In an editor without the Errors panel, a new error is offered
+  once in the conversation instead: "Godot reported an error: … **Fix** / **Always fix
+  errors like this** / **Dismiss**". `/debug` does the
   same for the last error, and `/debug the player can't jump` adds your own
   words. A card "Debugging: <error>" follows it: the debugger reads the
   error, the Output text and the game's log, looks at the scripts and

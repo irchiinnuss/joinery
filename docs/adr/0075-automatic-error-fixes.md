@@ -23,7 +23,8 @@ shared, agent-agnostic core (bridge + `joinery/`), not in one provider.
    editor's Output panel (scripts that fail to parse on save, editor errors,
    the running game as the editor shows it) and the game's log
    (`user://logs/godot.log`, reread from the start when a new run starts a new
-   log) gained, and sends it to the chat host as `errors_seen`. The playtester
+   log; since 2026-11-24 only the editor's own run's, see the amendment) gained,
+   and sends it to the chat host as `errors_seen`. The playtester
    hands over its report's console items (`bridge/playtester.py`'s
    `on_report`). GUT's output is read wherever it is printed (Output or the
    log): `[Failed]:` lines under a test script and test name become `test`
@@ -66,8 +67,8 @@ shared, agent-agnostic core (bridge + `joinery/`), not in one provider.
      says so once in the transcript ("Couldn't fix … after 2 tries"). Fix on
      its row tries once more.
    - a fix the user discards or stops is not restarted automatically.
-5. **The Errors list** (`errors_card.gd`), with the agents' cards in the
-   sidebar: "3 console errors", one row per group with its message, place,
+5. **The Errors list** (`errors_card.gd`; since 2026-11-24 the Errors panel on the
+   editor's rail, see the amendment): "3 console errors", one row per group with its message, place,
    count and state (fixing, waiting for a free agent, fix ready for review,
    stopped after 2 tries, came with a change in review, ignored), and Fix /
    Review / Try again / Restore and an Ignore button per row. "Fix all" shows
@@ -142,6 +143,55 @@ line was read as an error and none was held.
    from is listed as it was printed. Output's "(3) " repeat count is no longer part
    of a message.
 
+## Amendment (2026-11-24): an Errors panel on the rail, and only the editor's own runs
+
+A user's sidebar showed a big "3 console errors" card in the conversation, listing
+`steam_test.gd:443 — Singleton already exists`, `test_fire_catch.gd:73 — Invalid
+call` and `save_game.gd:598 — !dict.has("type")`, one of them already "Reading the
+error…", with settled rows ("32 times · No fix needed", "Ignored · Restore") mixed in,
+and no way to close it. Two things were wrong: the list took the conversation's room,
+and none of those errors came from the user's game. They came from headless test runs
+of it: every run of the project (tests, CI-like scripts, agents' and playtests' headless
+runs) writes the same `user://logs/godot.log` unless it uses a separate user folder,
+and the sidebar read whatever that file gained, so fix workers spent turns on test
+noise.
+
+1. **Where the errors show** (`errors_card.gd`). Not in the Journeyman sidebar at all:
+   an **Errors** panel of Joinery's own in the bottom panel, listed on the editor's rail
+   with Joinery's docks (Journeyman, Review, Errors; `godot_panels.gd` OWN) and opened
+   from its icon like Godot's panels. On an editor without the rail it is a bottom
+   panel tab. The icon carries a small count of the live errors (`tool_rail.gd`
+   Badge): red while they wait, accent and breathing while a fix works, green once a
+   fix waits for review, none when nothing is live; it pulses once when a new error
+   comes or a fix lands. The panel's title says the count too ("Errors 4").
+2. **The panel.** Live rows first (Fix, Fix all, Always fix errors like this, Review,
+   Stop, Ignore on hover, the cause behind a row's disclosure); settled ones (fixed, no
+   fix needed, not a game error, Joinery bug, ignored with Restore) under a closed
+   "Settled (N)" with **Clear settled**, open only when nothing live is left. **Dismiss
+   all** takes every listed error off the list and the icon, and closes the panel, until
+   a new error comes; a fix waiting for review stays in the Review list. The bottom
+   panel's own × and Esc close it. Empty, it says "No console errors". While the panel
+   counts an error the conversation never offers it, nor one the user dismissed or
+   cleared; a console fix still has no card and no transcript line. Only an editor
+   without the panel falls back to the conversation's one-line offer.
+3. **No ⋮ in the bottom panel.** In Joinery's layout the bottom panel's own menu of
+   docks is hidden (`godot_panels.gd`, addon-side): the rail switches docks. Godot's
+   classic view gets it back.
+4. **Only the editor's own runs are read.** The game's log is read only while the editor
+   runs the game (Play, Play Scene: `EditorInterface.is_playing_scene()`), and for three
+   seconds after, for its last lines. A log counts as that run's only once it is
+   written after the run started (its modified time) by a windowed run: the renderer's
+   "… - Using Device …" line near its top, which a `--headless` or `--script` run never
+   prints. A log that starts over during the run is checked again the same way, so a
+   test run that takes the file over is never read. Godot writes no command line into
+   the log, so these two marks are what tells the runs apart. `/debug` sends the log's
+   tail only from such a run.
+5. **Tests are the user's when the user runs them.** Errors whose place is in the
+   project's `tests/` (or `test/`) folder, with their indented lines, are left out of
+   the game's log unless the editor's run is a scene from that folder.
+6. **Joinery's own playtests** still count, through their reports
+   (`bridge/playtester.py`'s `on_report`), not through the log they share.
+
 ## Consequences
 
 - With the default nothing changes for a user who never touches the setting,
@@ -149,7 +199,10 @@ line was read as an error and none was held.
 - "auto" spends agent turns without a request from the user; the limits keep
   that bounded, and nothing reaches the project until the user accepts it.
 - The game's log path is the project's `user://logs/godot.log`; a project that
-  turns file logging off or renames the log is read through Output only.
+  turns file logging off or renames the log is read through Output only. Only the
+  editor's own windowed runs are read from it (amendment 2026-11-24); a game the user
+  starts outside the editor is not watched, and one run with `--headless` from the
+  editor is followed through Output only.
 - GUT failures are found only where GUT prints its results as text; GUT's own
   editor panel is not read.
 - The grouping key is the message and the place, so an error whose message
