@@ -315,6 +315,36 @@ UNFINISHED_NOTE = (
 )
 
 
+#: The note on a change a session left staged when it ended without closing.
+LEFT_NOTE = (
+    "The chat stopped before this change was finished; Joinery's import, lint and "
+    "test checks did not run on it. Look it over before accepting."
+)
+
+
+def _keep_left(project: Path, tx: FileTransaction) -> bool:
+    """Keep a change an ended session left behind for the user: one in review as it
+    is, one still staging unchecked with LEFT_NOTE. Never past the policy checks a
+    kept change must pass (``submission.keep_refusal``). True when it was kept."""
+    try:
+        if tx.state == "review":
+            tx.hold("chat restart")
+            return True
+        changes = tx.diff()
+        if not changes or keep_refusal(project, tx, changes):
+            return False
+        tx.review_notes = [
+            *tx.review_notes,
+            {"severity": "warn", "text": LEFT_NOTE, "file": ""},
+        ]
+        tx.unchecked = True
+        tx.review()
+        tx.hold("chat restart")
+    except (OSError, ValueError):
+        return False
+    return True
+
+
 @dataclass
 class _CallNotes:
     """What one tool call says beyond its own result, kept per call."""
@@ -364,13 +394,19 @@ class ProjectGateway:
                 previous = FileTransaction.load(self.project, journal.parent.name)
                 if previous.state == "committing":
                     previous.recover()
-                elif previous.state == "staging" or (
-                    previous.state == "review"
-                    and not team.is_conflict(previous.directory)
-                    and not previous.held
-                ):
+                elif (
+                    previous.state == "staging"
+                    or (
+                        previous.state == "review"
+                        and not team.is_conflict(previous.directory)
+                        and not previous.held
+                    )
+                ) and not _keep_left(self.project, previous):
                     # A teammate's version, and a change kept for review (a headless
-                    # run's), wait for the user's choice across sessions.
+                    # run's), wait for the user's choice across sessions. A change a
+                    # session that ended without closing left staged or in review
+                    # waits too, never thrown away unasked; only one a kept change
+                    # may not be (project policy, an asset without provenance) goes.
                     previous.reject()
         except BaseException:
             self._lease.close()
@@ -1969,18 +2005,31 @@ class ProjectGateway:
         self.transaction = None
         self.claims.release(self.task_id)
 
-    def keep_unfinished(self, note: str) -> str:
+    def keep_refusal(self) -> str:
+        """Why the change staged now may not wait for the user ("" when it may):
+        the policy checks no fix or click gets around (``submission.keep_refusal``)."""
+        tx = self.transaction
+        if tx is None or tx.state != "staging":
+            return "nothing is staged."
+        try:
+            return keep_refusal(self.project, tx, tx.diff())
+        except (OSError, ValueError) as exc:
+            return str(exc) or "the change could not be read."
+
+    def keep_unfinished(self, note: str, *, always: bool = False) -> str:
         """Keep the change this run left staged, unfinished and unchecked, waiting for
         the user's review with ``note`` (why it stopped), instead of discarding it.
 
-        Only in a headless run (``keeps_unfinished``). The checks no agent can fix
+        In a headless run (``keeps_unfinished``), or ``always`` (the editor closing
+        its chat, which keeps what waits). The checks no agent can fix
         still hold: a change touching project policy, asset work without an
         approved art bible, an asset without provenance or a denied dependency is
         never kept (``submission.keep_refusal``). Returns the kept change's id, ""
         when nothing was kept.
         """
         tx = self.transaction
-        if not self._root.keeps_unfinished or tx is None or tx.state != "staging":
+        keeps = self._root.keeps_unfinished or always
+        if not keeps or tx is None or tx.state != "staging":
             return ""
         try:
             changes = tx.diff()
@@ -2017,7 +2066,8 @@ class ProjectGateway:
         await self.stop_media()
         await self._close_check()
         if self.transaction is not None and self.transaction.state == "staging":
-            self.keep_unfinished(UNFINISHED_NOTE)
+            # The editor closing or restarting its chat keeps unfinished work too.
+            self.keep_unfinished(UNFINISHED_NOTE, always=self._root.keep_reviews)
         if self.transaction is not None and self.transaction.state in {
             "staging",
             "review",

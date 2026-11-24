@@ -136,6 +136,65 @@ def test_the_last_failure_is_final_and_holds_the_change_with_it(
     assert session.events[-1]["held_checks"] is True
 
 
+@pytest.mark.parametrize("check", ["conflict", "scripts"])
+def test_a_final_conflict_or_script_failure_keeps_the_work(
+    session: Session, monkeypatch: pytest.MonkeyPatch, check: str
+) -> None:
+    """A change that failed for good only because another accepted change touched a
+    file, or a script that doesn't compile, waits for the user with the failure shown:
+    the agent's work is never thrown away for it."""
+    from joinery.submission import Validation
+    from joinery.turn import Problem
+
+    async def failing(_live: set[str]) -> Validation:
+        tx = session.gateway.transaction
+        assert tx is not None
+        return Validation(
+            changes=tx.diff(), problems=[Problem(check, "Another change touched it.")]
+        )
+
+    monkeypatch.setattr(session.gateway, "submit_checks", failing)
+    session.turn.begin("Make pigeons")
+    tx = session.stage({"pigeon.gd": "extends Node\n"})
+
+    async def three() -> list[Any]:
+        return [await session.turn.submit("Pigeons") for _ in range(MAX_SUBMITS)]
+
+    results = session.run(three)
+    last = results[-1]
+    assert last.final and last.status == "in_review" and last.next == NEXT_HELD
+    assert session.state == "review" and session.turn.state is TurnState.IN_REVIEW
+    assert tx.review_notes[0]["text"].startswith(f"Failed check ({check}):")
+    # A script that doesn't compile must compile before the kept change is accepted.
+    assert tx.unchecked is (check == "scripts")
+
+
+def test_a_final_conflict_with_a_policy_file_still_drops_the_change(
+    session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from joinery.submission import Validation
+    from joinery.turn import Problem
+
+    async def failing(_live: set[str]) -> Validation:
+        tx = session.gateway.transaction
+        assert tx is not None
+        return Validation(
+            changes=tx.diff(),
+            problems=[Problem("conflict", "Another change touched it.")],
+        )
+
+    monkeypatch.setattr(session.gateway, "submit_checks", failing)
+    session.turn.begin("Change the tools")
+    tx = session.stage({"joinery.toml": "[tools]\n"})
+
+    async def three() -> list[Any]:
+        return [await session.turn.submit("Tools") for _ in range(MAX_SUBMITS)]
+
+    results = session.run(three)
+    assert results[-1].final and results[-1].status == "failed"
+    assert tx.state == "rejected"
+
+
 def test_a_policy_failure_still_drops_the_change(session: Session) -> None:
     session.turn.begin("Change the tools")
     tx = session.stage({"joinery.toml": "[tools]\n"})

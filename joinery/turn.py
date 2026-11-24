@@ -51,8 +51,9 @@ class TurnState(StrEnum):
     COMPACTING = "compacting"
 
 
-#: Submit attempts per turn, the agent's and Joinery's together. The last
-#: failure is final and drops the change.
+#: Submit attempts per turn, the agent's and Joinery's together. After the last
+#: failure the change waits for the user, the failures shown, unless a policy check
+#: failed (``KEPT_ON_FAILURE``).
 MAX_SUBMITS = 3
 #: Times Joinery asks the agent to fix a change it submitted on its behalf.
 MAX_CONTINUATIONS = 1
@@ -285,6 +286,12 @@ HELD_CHECKS = frozenset(
         "reviewer",
     }
 )
+#: Checks whose final failure still keeps the work for the user, besides
+#: HELD_CHECKS: a conflict with a change accepted meanwhile (the stage already holds
+#: the project's version of that file) and a script that doesn't compile (the kept
+#: change must compile before it can be accepted). The work is never thrown away for
+#: them; the policy checks behind ``submission.keep_refusal`` still apply.
+KEPT_ON_FAILURE = HELD_CHECKS | {"conflict", "scripts"}
 NEXT_REVIEWER = (
     "Joinery's reviewer read your change and found the problems listed. Fix each one "
     "in the same change, then call submit_for_review again. If one is wrong, leave it "
@@ -1225,6 +1232,10 @@ class TurnController:
                 return await self._hold(
                     summary, found, origin, changes, problems, notes
                 )
+            if final and found and self._keeps_failed(problems):
+                return await self._hold(
+                    summary, found, origin, changes, problems, notes
+                )
             if final:
                 await self._drop("failed")
                 return self._result(
@@ -1732,6 +1743,23 @@ class TurnController:
             self.request[:160], found, "joinery", changes, problems, [line]
         )
 
+    def _keeps_failed(self, problems: list[Problem]) -> bool:
+        """Whether finished work that failed only ``problems`` waits for the user
+        rather than being thrown away: checks in KEPT_ON_FAILURE alone, and none of
+        the policy checks a kept change must pass (``submission.keep_refusal``)."""
+        if not all(problem.check in KEPT_ON_FAILURE for problem in problems):
+            return False
+        refusal = getattr(self.gateway, "keep_refusal", None)
+        reason = refusal() if callable(refusal) else "unknown"
+        if not isinstance(reason, str) or reason:
+            return False
+        if any(problem.check == "scripts" for problem in problems):
+            tx = self.gateway.transaction
+            if tx is not None:
+                # Its scripts must compile before it can be accepted (accept_checks).
+                tx.unchecked = True
+        return True
+
     async def _hold(
         self,
         summary: str,
@@ -1974,7 +2002,40 @@ class TurnController:
             self.live_edits = 0
             self._to(TurnState.IDLE, reason)
             return
+        if reason == "failed" and await self._hold_unfinished():
+            return
         await self._drop(reason)
+
+    async def _hold_unfinished(self) -> bool:
+        """The agent failed (an error, a usage limit) with work staged: it waits for
+        the user unchecked, saying so, instead of being thrown away. Never past the
+        policy checks a kept change must pass (``submission.keep_refusal``). True
+        when it was kept."""
+        tx = self.gateway.transaction
+        if tx is None or tx.state != "staging" or self.live_edits:
+            return False
+        refusal = getattr(self.gateway, "keep_refusal", None)
+        reason = refusal() if callable(refusal) else "unknown"
+        if not isinstance(reason, str) or reason:
+            return False
+        try:
+            found = tx.diff()
+        except (OSError, ValueError):
+            return False
+        if not found:
+            return False
+        # Its scripts must compile before it can be accepted (accept_checks).
+        tx.unchecked = True
+        changes = [{"path": c["path"], "change": c["change"]} for c in found]
+        problem = Problem("unfinished", CRASH_NOTE, fixable=False)
+        result = await self._hold(
+            self.request[:160], found, "joinery", changes, [problem], []
+        )
+        if result.status == "in_review":
+            # The chat says it waits, and why it is unchecked (held_notice).
+            self.last_result = result
+            return True
+        return False
 
     async def _drop(self, reason: str) -> None:
         """Throw this turn's change away: the stage and the live preview."""

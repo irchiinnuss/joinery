@@ -179,11 +179,12 @@ def test_a_kept_change_outlives_the_host(
         await gateway.close()
         assert FileTransaction.load(tmp_path, kept.id).state == "review"
         assert FileTransaction.load(tmp_path, in_lane.id).held
-        # The editor's next chat host keeps them too, and drops an ordinary one.
+        # The editor's next chat host keeps them too, and one a host that ended
+        # without closing left in review: nothing waiting is thrown away unasked.
         plain = staged()
         again = ProjectGateway(tmp_path)
         assert FileTransaction.load(tmp_path, kept.id).state == "review"
-        assert FileTransaction.load(tmp_path, plain.id).state == "rejected"
+        assert FileTransaction.load(tmp_path, plain.id).held
         again.transaction = FileTransaction.load(tmp_path, kept.id)
         await again.close()  # Not a headless host: what it holds is discarded.
         assert FileTransaction.load(tmp_path, kept.id).state == "rejected"

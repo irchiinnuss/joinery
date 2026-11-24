@@ -67,6 +67,8 @@ PLAIN = {
     "godot_import": "Godot couldn't import it",
     "tests": "the project's tests failed",
     "conflict": "another accepted change touched the same file",
+    "scripts": "a script doesn't compile",
+    "unfinished": "the agent stopped with an error before it finished",
     "reviewer": "the reviewer found problems",
 }
 

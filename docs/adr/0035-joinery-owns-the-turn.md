@@ -41,7 +41,9 @@ the model runtime and keep the user's subscription.
    providers. It runs the checks (`joinery/submission.py`) and returns a structured result:
    `status` (`in_review`, `failed`, `needs_user` or `nothing_to_review`), `attempts_left`,
    `final` and `problems`. A turn gets 3 attempts. Protected paths and live conflicts are
-   final at once; the art gate needs the user. A final failure drops the stage.
+   final at once; the art gate needs the user. After a final failure the finished work
+   waits for the user with the failures shown (`_hold`); only a policy failure (protected
+   paths, a dependency, asset provenance, a live conflict) drops the stage.
 4. **The review appears on a successful submit.** `file_preview` is emitted then, carrying the
    agent's one-line summary and `media_pending`. Renders run in the background and arrive as
    `review_media`; a failed render marks its item with `error`, and the review stands. Accept
@@ -87,3 +89,12 @@ never compacts.
 - gdlint is not in the offline worker image, so "lint" at submit means the Godot import and
   parse check. GUT tests run only where a project already has GUT, after the import, and are
   bounded to 180 s.
+- The agent's work is never thrown away unasked. A final failure the agent couldn't fix (a
+  check, a conflict with a change accepted meanwhile, a script that won't compile) keeps the
+  change for review with the failures shown; the agent failing (an error, a usage limit), the
+  editor closing its chat, or a chat host that ended without closing all keep what was staged,
+  unchecked, so it must compile before it is accepted. The user still Accepts or Discards
+  it. A Stop, a Discard and a Rule Zero stop still drop it, as do
+  the policy checks behind `submission.keep_refusal`.
+- Files the system writes into folders (`.DS_Store`, `._*`, `Thumbs.db`, `desktop.ini`) are
+  never part of a change, never claimed by a task and never a conflict between two.

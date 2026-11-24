@@ -494,16 +494,25 @@ def test_a_big_request_is_built_in_one_prompt_when_steps_run_together(
     assert "2. Ore yard 36 x 30 m" in sent
 
 
-def test_a_failed_turn_rejects_its_change(host: Host) -> None:
+def test_a_failed_turn_keeps_its_change_for_the_user(host: Host) -> None:
+    # The agent failing (an error, a usage limit) never throws its work away: it waits
+    # for the user unchecked, saying the agent stopped before finishing.
     async def agent(bridge: Any) -> AsyncIterator[Any]:
         host.tx = host.stage({"a.gd": "extends Node\n"})  # type: ignore[attr-defined]
         yield Done(ok=False)
 
     host.run(agent)
-    assert host.tx.state == "rejected"  # type: ignore[attr-defined]
-    idle = [e for e in host.events if e.get("state") == "idle"]
-    assert idle[-1]["reason"] == "failed"
-    assert "file_preview" not in host.kinds()
+    [preview] = [e for e in host.events if e.get("kind") == "file_preview"]
+    assert preview["transaction_id"] == host.tx.id  # type: ignore[attr-defined]
+    assert any("stopped with an error" in n["text"] for n in preview["review_notes"])
+    assert host.tx.unchecked  # type: ignore[attr-defined]
+    assert not [e for e in host.events if e.get("reason") == "failed"]
+    notices = [str(e["text"]) for e in host.events if e.get("kind") == "notice"]
+    assert any(
+        text.startswith("Waiting for your review")
+        and "stopped with an error before it finished" in text
+        for text in notices
+    ), notices
 
 
 def test_the_user_can_accept_while_the_agent_is_still_writing(host: Host) -> None:
