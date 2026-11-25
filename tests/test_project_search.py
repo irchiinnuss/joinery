@@ -282,6 +282,7 @@ def test_claude_activity_says_which_calls_run() -> None:
     assert permitted("Read", {"file_path": "a"}) == ""
     assert permitted("ToolSearch", {"query": "select:x"}) == ""
     assert permitted("Bash", {"command": "rg health"}) == ""
+    assert permitted("WebFetch", {"url": "https://example.com"}) == ""
     assert "permission prompt" in permitted("Bash", {"command": "rm -rf x"})
     assert "permission prompt" in permitted("Write", {})
     assert "permission prompt" in permitted("Agent", {}, inspection_only=True)

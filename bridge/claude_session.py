@@ -115,8 +115,9 @@ def cache_flags(role: str, stable_system_prompt: bool, tools_flag: bool) -> list
 
 
 #: Claude Code's own tools a Joinery session may use without a permission prompt:
-#: the file readers, delegation and tool loading (Bash only for a read-only search,
-#: which the hook lets through).
+#: the file readers, delegation, tool loading and reading a web page (Bash only for a
+#: read-only search, which the hook lets through; every WebFetch URL is judged by the
+#: hook against the host denylist).
 PERMITTED_NATIVE = frozenset(
     {
         "Read",
@@ -128,6 +129,7 @@ PERMITTED_NATIVE = frozenset(
         "Task",
         "ToolSearch",
         "TodoWrite",
+        "WebFetch",
     }
 )
 NOT_PERMITTED = (
@@ -525,6 +527,9 @@ class ClaudeSession:
             "--allowedTools",
             "mcp__joinery-registry__*",
             "mcp__joinery_registry__*",
+            # Reading the web is not asset generation: allowed without a prompt (none
+            # can be shown here), each URL still judged by the hook's host denylist.
+            "WebFetch",
             "--append-system-prompt",
             for_agent(INSTRUCTIONS, "claude"),
             "--settings",
