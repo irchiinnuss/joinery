@@ -475,6 +475,12 @@ async def run_turn(
         )
     except asyncio.CancelledError:
         outcome = "stopped"
+        # The checks and the offline scene-test workers they drive run in their
+        # own task: cancelling this turn alone does not reach them. Stopping the
+        # turn cancels that task (TurnController._stop_checks), so a sidebar Stop
+        # never leaves a worker reading a stage nobody owns.
+        with contextlib.suppress(Exception, asyncio.CancelledError):
+            await controller.cancel("stopped")
         raise
     finally:
         controller.close_send_back()
@@ -863,7 +869,10 @@ async def _carry_on(
     the user takes it (or the project names one), let it carry the turn on with the
     change staged so far. Returns its ``Done.ok`` and the bridge the turn now uses;
     without a fallback the turn ends as it would have, saying why (``limit_notice``).
-    A fallback that carries nothing on has said why itself."""
+    A fallback that carries nothing on has said why itself. The new agent starts
+    a fresh session: its first prompt leads with Joinery's short project digest,
+    so a stall does not re-send the long chat. A genuine follow-up (no quota) is
+    untouched: it keeps its own session's context."""
     reason = ""
     while controller.quota and fallback is not None:
         reason, controller.quota = controller.quota, ""
@@ -873,8 +882,17 @@ async def _carry_on(
         bridge, text = offered
         # Token totals are per provider session; the new one starts from zero.
         controller.usage_totals = (0, 0, 0)
+        project = getattr(controller.gateway, "project", None)
+        digest = ""
+        if callable(getattr(bridge, "new_session", None)) and isinstance(project, Path):
+            with contextlib.suppress(OSError, ValueError):
+                digest = request_digest.build(project, stalled=reason)
         carried = prompt.model_copy(
-            update={"text": text, "primer": "", "selection": Selection()}
+            update={
+                "text": f"{digest}\n\n{text}" if digest else text,
+                "primer": "",
+                "selection": Selection(),
+            }
         )
         ok = await stream(controller, bridge, carried, emit, timing)
         if ok or not controller.quota:

@@ -18,7 +18,7 @@ import pytest
 from mcp import Client
 from mcp.types import TextContent
 
-from bridge.crew import Crew
+from bridge.crew import QUEUED, Crew
 from bridge.models import Selection
 from bridge.protocol import Done, Message, MessageDelta, Prompt
 from bridge.steps import StepRun, title
@@ -529,6 +529,95 @@ def test_stopping_the_request_stops_every_step(together: Path) -> None:
         try:
             assert {t.state for t in test.crew.tasks.values()} == {"stopped"}
         finally:
+            await test.close()
+
+    run(go)
+
+
+def test_a_step_stops_at_its_next_boundary_when_another_change_took_a_staged_file(
+    together: Path,
+) -> None:
+    """No precheck needed: a cheap look at the shared claims ends a step whose
+    staged file another change now holds, instead of burning more of its turn on
+    work its submit would drop. Writes and submit still refuse a held file."""
+    async def go() -> None:
+        test = Steps(together)
+        gate = asyncio.Event()
+
+        async def slow(lane: ProjectGateway) -> AsyncIterator[Any]:
+            await write(lane, "notes/chair.txt", "chair\n")
+            await gate.wait()
+            yield Done(ok=True)
+
+        test.behaviours = {1: slow, 2: makes("notes/lamp.txt")}
+        # The lead is never asked: an empty script would fail the test.
+        Lead(test.gateway, [])
+        todo = done_when.proposal(TWO)
+        job = asyncio.create_task(test.runner.run(todo, [0, 1]))
+        try:
+            task = None
+            while task is None:
+                for found in test.crew.tasks.values():
+                    if "notes/chair.txt" in getattr(found.gateway, "_changed", ()):
+                        task = found
+                        break
+                await asyncio.sleep(0.01)
+            assert task is not None
+            claims = test.gateway.claims
+            # Another task decides a change that holds this file while the step
+            # is between its calls; the step still has it in its own stage.
+            claims.release(task.id)
+            claims.register("another", "Another change")
+            claims.claim("another", ["notes/chair.txt"])
+            while task.state != "stopped":
+                await asyncio.sleep(0.01)
+            assert "notes/chair.txt" in task.message
+            assert "Another change" in task.message
+            assert "stopped before it did any more work" in task.message
+        finally:
+            gate.set()
+            await asyncio.gather(job, return_exceptions=True)
+            await test.close()
+
+    run(go)
+
+
+def test_a_queued_step_is_not_started_when_another_change_took_a_staged_file(
+    together: Path,
+) -> None:
+    """The start-time look at claims stops a waiting step before it gets a turn."""
+    async def go() -> None:
+        # One free turn: the first step starts, the second waits in the queue.
+        test = Steps(together, limit=2)
+        gate = asyncio.Event()
+
+        def waits(_lane: ProjectGateway) -> AsyncIterator[Any]:
+            async def step() -> AsyncIterator[Any]:
+                await gate.wait()
+                yield Done(ok=True)
+
+            return step()
+
+        test.behaviours = {1: waits, 2: waits}
+        todo = done_when.proposal(TWO)
+        job = asyncio.create_task(test.runner.run(todo, [0, 1]))
+        try:
+            while len(test.crew.queued()) < 1:
+                await asyncio.sleep(0.01)
+            waiting = test.crew.queued()[0]
+            assert waiting.state == QUEUED and waiting.work is not None
+            claims = test.gateway.claims
+            waiting.gateway._changed.add("notes/chair.txt")
+            claims.claim(waiting.id, ["notes/chair.txt"])
+            claims.release(waiting.id)
+            claims.register("another", "Another change")
+            claims.claim("another", ["notes/chair.txt"])
+            test.crew.pump()
+            assert waiting.state == "stopped" and waiting.work is None
+            assert "Another change" in waiting.message
+        finally:
+            gate.set()
+            await asyncio.gather(job, return_exceptions=True)
             await test.close()
 
     run(go)

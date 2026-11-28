@@ -65,6 +65,14 @@ def live_refusal(title: str) -> str:
     )
 
 
+def boundary_refusal(path: str, title: str) -> str:
+    """Why a task that staged ``path`` stopped at a task boundary, before more work."""
+    return (
+        f"{path} is being changed by another task: {title}. "
+        "This task stopped before it did any more work."
+    )
+
+
 #: A task asked to change the scene on screen while the main request works.
 LEAD_BUSY = (
     "The main request is working, so it keeps the scene on screen. Change a scene "
@@ -260,6 +268,19 @@ class PathClaims:
             if title:
                 return path, title
         return "", ""
+
+    def boundary_conflict(self, task: str, staged: set[str]) -> tuple[str, str]:
+        """The first file in ``staged`` another change now holds, or ("", "").
+
+        The cheap look a task takes at a step/task boundary, before it starts or
+        goes on: no precheck, no file reads, no checks. ``staged`` is what this
+        task has already put in its stage, which can include a file another
+        change claimed first. Writes and submits still refuse a held file in full
+        (:meth:`claim`, :meth:`claim_stage`); this only stops wasted work early.
+        """
+        if not self.contended():
+            return "", ""
+        return self.first_conflict(staged, task)
 
     def claim(self, task: str, paths: list[str] | set[str]) -> dict[str, str]:
         """Claim ``paths`` for ``task``; returns the ones refused, with their holders."""

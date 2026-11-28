@@ -199,19 +199,25 @@ def build(
     chat: tuple[dict[str, Any], list[dict[str, Any]]] | None = None,
     since: float = 0.0,
     limit: int = DIGEST_CHARS,
+    stalled: str = "",
 ) -> str:
     """The digest for a request that starts a fresh session.
 
     ``chat`` is the open chat (its saved line and entries), ``since`` when its last
-    turn ended (0: unknown). Sections are dropped from the least needed (the
-    Timeline) when the digest would run over ``limit`` characters."""
+    turn ended (0: unknown). ``stalled`` is why a turn stopped before it finished
+    (a usage, quota or idle stop), when the caller knows it and no chat was read:
+    the digest then says to carry on from the project as it is. Sections are
+    dropped from the least needed (the Timeline) when the digest would run over
+    ``limit`` characters."""
     from joinery import chats
 
     turns: list[str] = []
-    stalled = ""
+    stopped = stalled
     if chat is not None:
         with contextlib.suppress(OSError, ValueError, KeyError, TypeError):
-            turns, stalled = chat_lines(project, *chat)
+            turns, last = chat_lines(project, *chat)
+            if not stopped:
+                stopped = last
     changed = ""
     if since > 0:
         with contextlib.suppress(OSError, ValueError):
@@ -220,7 +226,7 @@ def build(
     sections: list[list[str]] = [
         [line] if (line := brief_line(project)) else [],
         turns,
-        [STALLED.format(why=stalled)] if stalled else [],
+        [STALLED.format(why=_short(stopped, 200))] if stopped else [],
         review_lines(project),
         ["Since the chat's last turn:", changed] if changed else [],
         timeline_lines(project, skip=changed),

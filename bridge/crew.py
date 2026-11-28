@@ -40,7 +40,7 @@ from bridge.instructions import CHAT_TASK_RULES, DEBUG_FIX_PROMPT, TASK_PROMPT
 from bridge.protocol import Prompt
 from bridge.turn_runner import run_turn
 from joinery import agents
-from joinery.claims import refusal
+from joinery.claims import boundary_refusal, refusal
 from joinery.debugging import DebugRequest, Diagnosis
 from joinery.gateway import ProjectGateway, result_text
 from joinery.mcp_runtime import PolicyStop
@@ -384,16 +384,21 @@ class Crew:
         targets: list[str] | tuple[str, ...] = (),
         facts: list[str] | tuple[str, ...] = (),
         edit: Callable[[Path], object] | None = None,
+        verify: Callable[[ProjectGateway], Awaitable[None]] | None = None,
+        require_review: bool = False,
     ) -> Task:
         """Start a task that makes its change with known typed calls, no agent of its
         own. Its claims on ``targets`` come first; a held file refuses it in plain
         words. The caller decides how many run at once. ``edit`` is Joinery's own work
-        on the staged copy before the calls (/tidy's removal), as a write like any."""
+        on the staged copy before the calls (/tidy's removal), as a write like any.
+        An optional verification runs before the stage is edited."""
         task = self._open(title, request, "match", prompt, targets)
+        if require_review:
+            task.controller.auto_accepts = False
         task.step = "Waiting for its apps…"
         task.job = asyncio.create_task(
             self._scripted(
-                task, calls, list(facts), prompt.selection.model_dump(), edit
+                task, calls, list(facts), prompt.selection.model_dump(), edit, verify
             )
         )
         return task
@@ -405,6 +410,7 @@ class Crew:
         facts: list[str],
         selection: dict[str, Any],
         edit: Callable[[Path], object] | None = None,
+        verify: Callable[[ProjectGateway], Awaitable[None]] | None = None,
     ) -> None:
         lane = task.gateway
         controller = task.controller
@@ -414,6 +420,8 @@ class Crew:
         try:
             controller.selection = selection
             controller.begin(task.request)
+            if verify is not None:
+                await verify(lane)
             if edit is not None:
                 lane.progress(task.title + "…")
                 async with lane.call_lock:
@@ -499,12 +507,28 @@ class Crew:
         return task
 
     def pump(self) -> None:
-        """Start queued tasks, oldest first, while the project has turns free."""
+        """Start queued tasks, oldest first, while the project has turns free.
+
+        A queued task that staged a file another change has taken meanwhile is
+        stopped instead of started: beginning its turn would only produce work
+        its submit will drop. This is a claim lookup, not a precheck.
+        """
         for task in self.queued():
-            if self.capacity() <= 0:
-                return
             if task.work is None:
                 continue
+            lane = task.gateway
+            path, holder = lane.claims.boundary_conflict(
+                task.id, set(getattr(lane, "_changed", ()))
+            )
+            if path:
+                task.state, task.step, task.work = "stopped", "", None
+                task.message = boundary_refusal(path, holder)
+                task.ended = time.time()
+                asyncio.get_running_loop().create_task(self._finish(task))
+                self.emit(task.event())
+                continue
+            if self.capacity() <= 0:
+                return
             work, task.work = task.work, None
             task.state, task.step = WORKING, f"Starting {self.provider}…"
             task.started = time.time()

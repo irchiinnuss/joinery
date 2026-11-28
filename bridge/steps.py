@@ -24,6 +24,7 @@ from bridge.crew import FINAL, IN_REVIEW, QUEUED, WORKING, Crew, Task
 from bridge.instructions import STEP_PROMPT
 from bridge.protocol import Prompt
 from joinery import done_when
+from joinery.claims import boundary_refusal
 from joinery.routing import routing_settings, step_model
 
 Emit = Callable[[dict[str, Any]], None]
@@ -171,6 +172,19 @@ class StepRun:
 
         return mark
 
+    @staticmethod
+    def _conflicted(task: Task) -> tuple[str, str]:
+        """A staged file of ``task`` that another change now holds, if any.
+
+        Only the in-memory claims and the paths this task already wrote: no
+        precheck and no full stage diff on the common path. A queued task has
+        nothing staged yet, so it is left to the crew's start-time check.
+        """
+        lane = task.gateway
+        return lane.claims.boundary_conflict(
+            task.id, set(getattr(lane, "_changed", ()))
+        )
+
     async def _wait(
         self, started: list[tuple[int, Task]], decided: bool, numbers: list[int]
     ) -> None:
@@ -178,6 +192,7 @@ class StepRun:
         mine = {task.id for task in tasks}
         changed = asyncio.Event()
         asked = False
+        halted: set[str] = set()
 
         def ask() -> None:
             # Said the moment the last step reaches review, not at the next look: the
@@ -204,6 +219,21 @@ class StepRun:
         try:
             while True:
                 changed.clear()
+                # At each task boundary, before a step goes on, look at the shared
+                # claims: a change decided while this step worked may now own a
+                # file it staged. Stopping here saves the rest of the step (and a
+                # submit that would drop it) without running a precheck. Writes
+                # and submit still refuse a held file as before.
+                for task in tasks:
+                    if task.id in halted or task.state not in {WORKING, QUEUED}:
+                        continue
+                    path, holder = self._conflicted(task)
+                    if not path:
+                        continue
+                    halted.add(task.id)
+                    task.message = boundary_refusal(path, holder)
+                    with contextlib.suppress(ValueError):
+                        await self.crew.stop(task.id)
                 if any(t.state in FAILED for t in tasks) or (
                     decided and any(t.state == "discarded" for t in tasks)
                 ):

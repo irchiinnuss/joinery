@@ -15,7 +15,7 @@ from typing import Any
 import pytest
 
 from bridge.idle_queue import IdleQueue
-from joinery import cli, idle_runs, metrics
+from joinery import cli, idle_runs, metrics, request_digest
 from joinery.project import TOUR_PENDING, mark_tour_pending
 
 
@@ -112,6 +112,27 @@ def test_a_started_run_is_measured_with_its_wait_and_model(tmp_path: Path) -> No
     assert spans[0]["attributes"][metrics.IDLE_WAITED_S] == 3900
     assert spans[0]["attributes"][metrics.MODEL_TIER] == "light"
     assert "ran when idle: perf" in metrics.render([summary])
+
+
+def test_a_stalled_run_resumes_from_the_short_digest_not_the_old_chat(
+    tmp_path: Path,
+) -> None:
+    """A usage, quota or idle stop must not replay a big session on the next
+    request, even when that request is marked a follow-up. Only a turn that
+    finished keeps its own context."""
+    (tmp_path / "design").mkdir()
+    (tmp_path / "design/brief.md").write_text("# Harbour\nA game about a harbour.\n")
+    assert request_digest.is_stalled("stopped")
+    assert request_digest.is_stalled("failed")
+    assert not request_digest.is_stalled("done")
+    limit = 10_000
+    assert request_digest.starts_fresh(50_000, limit, follow_up=False, stalled=False)
+    assert not request_digest.starts_fresh(50_000, limit, follow_up=True, stalled=False)
+    assert request_digest.starts_fresh(50_000, limit, follow_up=True, stalled=True)
+    digest = request_digest.build(tmp_path, stalled="Usage limit reached")
+    assert "Joinery's record of this project" in digest
+    assert "The last turn stopped before it finished (Usage limit reached)" in digest
+    assert len(digest) <= request_digest.DIGEST_CHARS
 
 
 # --- The host's queue ----------------------------------------------------------------

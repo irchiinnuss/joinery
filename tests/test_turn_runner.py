@@ -901,3 +901,59 @@ def test_without_another_signed_in_agent_the_user_is_told(
     said = [e for e in host.events if "limit" in str(e.get("text", "")).lower()]
     assert said == [limit]
     assert "provider_switch" not in host.kinds()
+
+
+def test_a_quota_switch_starts_from_the_project_digest(
+    host: Host, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (host.root / "design").mkdir()
+    (host.root / "design/brief.md").write_text("# Harbour\nA game about a harbour.\n")
+    (host.root / "joinery.toml").write_text(
+        '[tools]\nenabled=["godot"]\n[agents]\nfallback_provider="claude"\n'
+    )
+    signed_in(monkeypatch, "claude", "gemini")
+    host.run(out_of_quota(host), carries_on(host))
+    carried = host.prompts[1].text
+    assert "ran out of quota" in carried and "Make an ashtray" in carried
+    # The new session starts from Joinery's short record, not the old chat; the
+    # digest says why the previous turn stopped so the agent carries on from it.
+    assert carried.index("Joinery's record of this project") < carried.index(
+        "ran out of quota"
+    )
+    assert "The last turn stopped before it finished" in carried
+    assert QUOTA_WORDS in carried
+
+
+def test_a_stop_stops_the_running_check_worker(
+    host: Host, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The sidebar's Stop cancels the turn task; the offline scene-test worker
+    runs in the checks' own task, so that cancellation must reach it too."""
+    state = {"started": False, "cancelled": False}
+
+    async def slow_checks(_gateway: ProjectGateway, _live: set[str]) -> Validation:
+        state["started"] = True
+        stdio.emit({"kind": "progress", "text": "check worker started"})
+        try:
+            await asyncio.Event().wait()
+        except asyncio.CancelledError:
+            state["cancelled"] = True
+            raise
+        return Validation(changes=[])
+
+    monkeypatch.setattr(ProjectGateway, "submit_checks", slow_checks)
+
+    async def agent(bridge: Any) -> AsyncIterator[Any]:
+        host.stage({"a.gd": "extends Node\n"})
+        yield Done(ok=True)
+
+    host.replies.append(
+        (
+            lambda events: any(
+                e.get("text") == "check worker started" for e in events
+            ),
+            {"kind": "cancel"},
+        )
+    )
+    host.run(agent)
+    assert state["started"] and state["cancelled"]
