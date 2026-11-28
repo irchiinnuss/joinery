@@ -180,6 +180,7 @@ class FakeTask:
     message: str = ""
     review_title: str = ""
     cause: str = ""
+    role: str = "worker"
 
 
 @dataclass
@@ -352,32 +353,47 @@ def test_after_two_failed_fixes_it_stops_and_tells_the_user(tmp_path: Path) -> N
         await desk.fixer.take_text("output", error_at("player.gd:42"))
         ((_, first),) = desk.crew.started
         first.message = "The debugger couldn't find the cause."
+        first.role = ""  # it ended before a worker took the diagnosis
         desk.crew.tell(first, "failed")
         await asyncio.sleep(0)
         await asyncio.sleep(0)
-        # Tried again on its own, once.
-        assert len(desk.crew.started) == 2
-        _, second = desk.crew.started[1]
-        # This time the fix is accepted, but the error comes back: that fix failed too.
+        # A turn that never reached a diagnosis is not retried blindly.
+        assert len(desk.crew.started) == 1
+        assert "Not diagnosed" in desk.group("player.gd:42").note
+        # Only the user starts it again. That fix is accepted, then the error returns.
+        await desk.fixer.fix([desk.group("player.gd:42").id])
+        await asyncio.sleep(0)
+        await asyncio.sleep(0)
+        (_, second) = desk.crew.started[1]
         desk.crew.tell(second, "in_review", "tx2")
         desk.crew.tell(second, "accepted")
         await desk.fixer.take_text("game", error_at("player.gd:42"))
         await asyncio.sleep(0)
         await asyncio.sleep(0)
-        assert len(desk.crew.started) == 2
+        # The recurrence is the first counted failure; one more try is allowed.
+        assert desk.group("player.gd:42").failures == 1
+        assert len(desk.crew.started) == 3
+        _, third = desk.crew.started[2]
+        third.message = "The fix did not open a review."
+        desk.crew.tell(third, "failed")
+        await asyncio.sleep(0)
+        await asyncio.sleep(0)
 
     run(go)
     group = desk.group("player.gd:42")
     assert group.status == "stopped" and group.failures == 2 and group.note == GAVE_UP
     notices = [e for e in desk.events if e["kind"] == "notice"]
-    assert len(notices) == 1 and "after 2 tries" in notices[0]["text"]
+    assert len(notices) == 3
+    assert "Couldn't diagnose" in notices[0]["text"]
+    assert "try once more" in notices[1]["text"]
+    assert "after 2 tries" in notices[2]["text"]
 
     # The user can still ask: Fix tries once more.
     async def ask() -> None:
         await desk.fixer.fix([group.id])
 
     run(ask)
-    assert len(desk.crew.started) == 3 and group.status == "fixing"
+    assert len(desk.crew.started) == 4 and group.status == "fixing"
 
 
 def test_a_discarded_fix_is_not_started_again_on_its_own(tmp_path: Path) -> None:

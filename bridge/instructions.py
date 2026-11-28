@@ -331,7 +331,9 @@ TODO_GUIDE = (
     'reach core singletons with root.get_node(^"/root/Replays") or PlayHarness '
     '(play.game, play.replays, PlayHarness.autoload(self, "Name")) and put checks '
     "naming game classes in a script it load()s once it runs); Joinery runs both "
-    "kinds with the project's tests), check, or look when only the user can judge "
+    "kinds with the project's tests), replay (the name of a complete fixed-rate "
+    "recording in tests/replays/ whose inputs and checkpoints exercise the requested "
+    "behavior), check, or look when only the user can judge "
     "(a look item keeps the change waiting for the user, so prefer a checkable one). "
     "Pass after when some steps need nothing before them (two separate models): "
     "for each step the earlier step numbers it needs, [] for none. If it returns "
@@ -628,5 +630,6 @@ DEBUG_FIX_PROMPT = RolePrompt(
     "You are fixing an error Godot reported in this project, as one change. Make the "
     "fix below, then call submit_for_review with one short line naming it. Don't call "
     "start_task. Change only what the fix needs.",
-    "Error: {error}\nCause (found by Joinery's debugger): {cause}\nFix:\n{fix}",
+    "Error: {error}\nCause (found by Joinery's debugger): {cause}\nFix:\n{fix}\n\n"
+    "Godot's Output around the error (the lines that showed with it):\n{output}",
 )

@@ -493,7 +493,9 @@ def test_a_debugger_finds_the_cause_and_a_worker_stages_the_fix(project: Path) -
         crew = test.crew()
         crew._debugger = diagnose
         test.steps = [makes("notes/player.txt", "move()")]
-        request = debug_request({"error": ERROR, "output": ERROR})
+        request = debug_request(
+            {"error": ERROR, "output": ERROR + "\nnearby: player.gd:41 entered _ready"}
+        )
         task = await crew.debug(request, test.prompt())
         with pytest.raises(ValueError, match="already debugging"):
             await crew.debug(request, test.prompt())
@@ -507,6 +509,7 @@ def test_a_debugger_finds_the_cause_and_a_worker_stages_the_fix(project: Path) -
         )
         (prompt,) = test.prompts
         assert "call move() instead of jump()" in prompt.text and ERROR in prompt.text
+        assert "player.gd:41 entered _ready" in prompt.text, "the worker sees the context"
         assert "submit_for_review" in prompt.rules
         await crew.decide(task.transaction_id, True)
         assert (project / "notes/player.txt").read_text() == "move()"

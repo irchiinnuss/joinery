@@ -661,7 +661,10 @@ class Crew:
         work = prompt.model_copy(
             update={
                 **DEBUG_FIX_PROMPT.fill(
-                    error=request.error, cause=found.cause, fix=found.fix
+                    error=request.error,
+                    cause=found.cause,
+                    fix=found.fix,
+                    output=request.output[:4000],
                 ),
                 "primer": "",
             }

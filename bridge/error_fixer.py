@@ -408,7 +408,22 @@ class ErrorFixer:
             group.settle(ce.EXPLAINED, self._wall(), EXPLAINED)
         else:
             reason = str(getattr(task, "message", "") or "The fix didn't finish.")
-            self._failed(group, reason[:200])
+            if state == "failed" and getattr(task, "role", "") != "worker":
+                # The debugger never reached a diagnosis (or the file was already
+                # claimed). Trying the same 240-second turn again wastes a fix and
+                # teaches the agent nothing: leave it for the user with the reason.
+                group.status = ce.OPEN
+                group.note = f"Not diagnosed: {reason}"[:400]
+                group.declined = True  # only the user starts this one again
+                self._emit(
+                    {
+                        "kind": "notice",
+                        "level": "warn",
+                        "text": f"Couldn't diagnose {group.label()}: {reason[:200]}",
+                    }
+                )
+            else:
+                self._failed(group, reason[:400])
 
     def _repump(self) -> None:
         with contextlib.suppress(RuntimeError):
@@ -438,6 +453,16 @@ class ErrorFixer:
             )
         else:
             group.status, group.note = ce.OPEN, reason
+            self._emit(
+                {
+                    "kind": "notice",
+                    "level": "warn",
+                    "text": (
+                        f"Couldn't fix {group.label()} this time: {reason[:200]} "
+                        "Joinery will try once more; it stays in the Errors list."
+                    ),
+                }
+            )
 
     def decided(self, decision: Mapping[str, Any]) -> None:
         """A change was accepted or discarded: errors that came with it are settled.
