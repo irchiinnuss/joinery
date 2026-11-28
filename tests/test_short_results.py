@@ -261,3 +261,19 @@ def test_detail_refs_are_stable_for_the_same_full_text(tmp_path: Path) -> None:
     # Different text gets a different reference.
     other = compact.compact(tmp_path, "search", _long_result(2, 500), budget=1000)
     assert other["details"]["ref"] != first["details"]["ref"]
+
+
+def test_a_new_request_resets_the_turn_result_budget(tmp_path: Path) -> None:
+    """The bridge calls start_turn on every request, not just on submit, so a
+    read-only turn cannot inherit the previous turn's spent budget."""
+    from joinery.gateway import ProjectGateway
+    from joinery.gateway_rpc import GatewayRPC
+
+    (tmp_path / "project.godot").write_text("config_version=5\n")
+    (tmp_path / "joinery.toml").write_text('[agents]\nturn_result_chars = 100\n')
+    server = GatewayRPC(ProjectGateway(tmp_path))
+    server.start_turn()
+    server.result_budget.spend(90)
+    assert server.result_budget.used == 90
+    assert server.start_turn() == {"started": True, "turn_result_chars": 100}
+    assert server.result_budget.used == 0

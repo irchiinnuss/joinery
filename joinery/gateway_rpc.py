@@ -340,6 +340,16 @@ class GatewayRPC:
             Callable[[str, dict[str, Any]], Awaitable[dict[str, Any]]] | None
         ) = None
 
+    def start_turn(self) -> dict[str, Any]:
+        """Begin a new turn's tool-result accounting (the RPC method calls this too).
+        The bridge calls it when a new request arrives, so read-only turns reset as
+        well as turns that end in a submit."""
+        project = getattr(self.gateway, "project", None)
+        self.result_budget.reset(
+            short_results.turn_budget(project) if isinstance(project, Path) else 0
+        )
+        return {"started": True, "turn_result_chars": self.result_budget.limit}
+
     def may_drive(self) -> bool:
         """May this endpoint's agent send input to the running game? A specialist with
         no role only reads; a role as joinery.roles.may_drive says."""
@@ -424,15 +434,7 @@ class GatewayRPC:
             if method == "turn_start":
                 # Begin a new turn's tool-result accounting. The bridge calls this
                 # when a fresh request arrives; a new session's context starts over.
-                self.result_budget.reset(
-                    short_results.turn_budget(project)
-                    if isinstance(project, Path)
-                    else 0
-                )
-                data = {
-                    "started": True,
-                    "turn_result_chars": self.result_budget.limit,
-                }
+                data = self.start_turn()
             elif method == "inventory":
                 data = await self.gateway.discover()
                 if self.inspection_only:

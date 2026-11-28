@@ -21,6 +21,7 @@ from bridge import (
     connect_errors,
     cut,
     mixer_save,
+    play_evidence,
     remember,
     scene_variant,
     tidy,
@@ -1574,6 +1575,10 @@ async def _serve(
                     # /remember and Remember this: one line added to JOURNEYMAN.md
                     # as a reviewed change (bridge/remember.py, ADR 0077).
                     await remember.start(crew, project, data, task_prompt())
+                elif data.get("kind") == "keep_capture":
+                    await play_evidence.keep_capture(crew, gateway, task_prompt(), data)
+                elif data.get("kind") == "keep_tuning":
+                    await play_evidence.keep_tuning(crew, task_prompt(), data)
                 elif data.get("kind") == "when_quiet":
                     # A headless run asks to hear when nothing is at work any more.
                     listener = asyncio.ensure_future(say_quiet())
@@ -1655,6 +1660,7 @@ async def _serve(
                         )
                     elif str(data.get("text", "")).strip():
                         rpc_server.stop_reason = ""
+                        rpc_server.start_turn()  # a fresh request's result budget
                         if playtester is not None:
                             playtester.user_request(str(data.get("text", "")))
                         active = asyncio.create_task(turn(data))
