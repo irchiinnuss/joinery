@@ -83,6 +83,7 @@ Validation after all follow-ups: 343 targeted Python tests passed; `ruff check .
 | Routing proof | `b82f6650` | `joinery metrics --advice` on Yard Day: "All 396 agent turns ran on the main model, none on light; 0 routine steps and 4 fix turns. A light model is set but never used" — a concrete finding, not a claim. |
 | Cost-aware error fixes | `4cea7574` | off-peak scheduling via `idle_hours`, light-model diagnosis for routine errors, one main-model escalation; 108 targeted tests pass. |
 | Claim polling, cancellation, digest resume | `1a2929f4` | queued steps recheck claims before work; cancel reaches running workers; stalls resume from a compact digest. 104 targeted tests pass. |
+| Turn budget reset | `8a434b1c` | bridge calls `start_turn()` on every new request, so read-only turns reset too; 58 tests pass |
 | Results refreshed | `e5f42c4a`, `a30bd569` | `evals/results/harness-ab.md`, `evals/results/bench-ab.md` |
 
 Validation after the second wave: 293 targeted Python tests pass; `ruff check .` clean; `mypy` clean on 339 modules.
