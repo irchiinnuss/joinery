@@ -4,7 +4,7 @@ Status: proposal (2026-11-28). Not accepted. No code or assets were changed for 
 
 ## Summary
 
-Joinery already has the unusual part right: a change is a transaction — staged, checked, shown, then accepted or rejected by the user. The interface does not yet make that the *story* of a turn. This proposal borrows patterns from contemporary creative and agent tools so that the user can see what is pending, decide change by change, and understand what the agent spent.
+Joinery already has the unusual part right: a change is a transaction — staged, checked, shown, then accepted or rejected by the user. The interface does not yet make that the *story* of a turn. This proposal borrows patterns from contemporary creative and agent tools — including Linear's calm chrome and keyboard grammar — so that the user can see what is pending, decide change by change, and understand what the agent spent.
 
 The theme is **review, not chat**. The transcript stays, but the change card and the Review tab become the primary surface after work lands.
 
@@ -27,6 +27,10 @@ The theme is **review, not chat**. The transcript stays, but the change card and
 | [Mobbin: Deel pending-items review](https://mobbin.com/explore/screens/c3ce92d8-4112-4fda-b4d7-595882028c86), [Remote: approving a request](https://mobbin.com/explore/flows/75fd654c-f131-4bc7-ad7b-ca17261177f2), [Front: marking as reviewed](https://mobbin.com/explore/flows/e5eac210-0bd4-40bf-bbb6-a7d0bb186c3f) | Filters over pending items; an explicit approve flow; a confirmation when marking something reviewed |
 | [Dribbble: AI coding workspace](https://designgallery.fourangled.com/design/ai-powered-coding-platform-ide-interface-thmai), [AI sidebar designs](https://dribbble.com/search/ai-sidebar-design), [ChatGPT redesign with folders](https://dribbble.com/shots/24044559-AI-Chatbot-Interface-Chatgpt-Redesign) | File tree + editor + chat in one dark shell; sidebar organisation; folders and a prompts library |
 | [Awwwards: dark mode collection](https://www.awwwards.com/awwwards/collections/dark-mode), [UI design collection](https://www.awwwards.com/websites/ui-design), [Muzli on dark mode](https://muz.li/inspiration/dark-mode) | Dark-first tokens, restrained colour, tuned icons in both themes, WCAG contrast |
+| [Linear: a calmer interface for a product in motion](https://linear.app/now/behind-the-latest-design-refresh) | "Don't compete for attention you haven't earned": dimmer navigation, compact tabs, fewer icons and softer borders; "structure should be felt, not seen" |
+| [Linear: how we redesigned the UI (part II)](https://linear.app/now/how-we-redesigned-the-linear-ui) | Align labels/icons/buttons on a tiny sidebar surface; LCH-based tokens with base, accent and contrast; stress-test every view before rollout |
+| [Interface Lineage: Linear, keyboard-first](https://interfacelineage.com/linear-keyboard-first-multiplayer), [Command-palette teardown](https://www.setproduct.com/blog/command-palette-ui-design-guide) | `Cmd-K` as the front door, two-key navigation grammar, `?` cheat sheet; nested sub-pages with breadcrumbs, Backspace goes back, Escape closes, shortcuts printed on rows |
+| [Linear: Triage](https://linear.app/docs/triage), [Inbox](https://linear.app/docs/inbox) | Single-key verbs pinned over the item under review (Accept, Decline, Snooze); priority tab separates "needs you" from updates; `J`/`K` to move through a queue |
 
 ## Proposals
 
@@ -107,6 +111,24 @@ The theme is **review, not chat**. The transcript stays, but the change card and
 
 **Accept when:** every new state has a text label as well as a colour, and passes the existing contrast expectations.
 
+### P7 — Linear-inspired chrome, density and keyboard grammar
+
+**Today:** the sidebar is present at the same visual weight as the change being reviewed; actions are mostly clicks, with some shortcuts; the Review tab and chat duplicate controls.
+
+**Borrow:** Linear's 2026 refresh ("don't compete for attention you haven't earned", "structure should be felt, not seen"), its command palette as the front door, its two-key grammar with a searchable `?` cheat sheet, and Triage's single-key verbs pinned over the item under review.
+
+**Propose:**
+- **Quiet the chrome:** dim the session list and header relative to the active change card; compact the tab strip; remove unnecessary icon treatments and hairline separators. When a change is waiting, the review is the brightest thing in the dock.
+- **A command palette (`Cmd/Ctrl-K`) scoped to the sidebar:** accept/reject the pending change, open Review, run checks, Stop the current check, change agent, reproduce an error. Results grouped by what is relevant now, with the shortcut printed on each row. A nested action (e.g. "Send back with a note") keeps a breadcrumb; `Backspace` walks back one level and `Esc` closes — back is never the same key as close.
+- **Single-key review verbs while a change has focus:** `A` accept, `R` reject, `J`/`K` next/previous pending item, with `?` opening a searchable cheat sheet. Scope every binding to the sidebar so it cannot fire while the user types in the Godot editor or the composer. Print the key on the button rather than hiding it in a hover tooltip.
+- **Priority split for notices:** errors and review requests that need the user are separated from ordinary progress lines, the way Linear's Inbox separates Priority from other updates. Snooze-like deferral is explicitly out of scope for a transaction — the decision stays pending.
+- **Theme generation discipline:** semantic tokens built from base/accent/contrast rather than dozens of hand-picked colours; elevation by small lightness steps, not shadows. Do **not** copy Linear's faintest grey verbatim: its ~3.6:1 contrast is below WCAG AA for body text. Keep the high-contrast option honest.
+- **Stress-test before rollout:** mirror Linear's method — run each Joinery view (chat, change card, Review tab, errors panel, sessions) through the visual suite in both themes before calling a state done.
+
+**Where:** `godot_addon/joinery/journeyman_dock.gd`, `godot_addon/joinery/sidebar_composer.gd`, `godot_addon/joinery/slash_commands.gd`, `godot_addon/joinery/ui_theme.gd`, `tests/godot/visual_sidebar_test.gd`.
+
+**Accept when:** a user can finish a review without moving the mouse; every shortcut is discoverable from `?` and from the button label; no binding fires outside the sidebar; both themes still pass contrast checks.
+
 ## Accessibility rules (non-negotiable)
 
 - Accept and Reject are real buttons, at least 44 px, named after the change they act on.
@@ -114,6 +136,8 @@ The theme is **review, not chat**. The transcript stays, but the change card and
 - Status is text plus colour, never colour or strike-through alone.
 - Announce "Draft ready, N changes to review" and the count as it falls.
 - `Tab` reaches every decision; `Enter`/`Space` decide the focused change; reduced motion removes slides and count rolls.
+- The command palette keeps focus in its input, tracks the active row for screen readers, never reorders groups between keystrokes, and uses a back gesture different from close.
+- Shortcut hints must stay readable on the dark surface; a hint that disappears at low opacity is worse than no hint.
 - Test at 1280×720, 1366×768 and 1920×1080 with both themes.
 
 ## What this proposal deliberately does not do
@@ -128,10 +152,14 @@ The theme is **review, not chat**. The transcript stays, but the change card and
 1. **P1 + P6** — status line, tally, per-item decisions, semantic tokens; run `tests/godot/run_widget_tests.py` and the visual suite in both themes.
 2. **P2 + P4** — diff modes and context ring; add a capture with a one-character change and one with unreported usage.
 3. **P3 + P5** — grouped sessions, mode pill, queued prompts; a keyboard-only walkthrough test.
-4. **Measure** — compare the same review task before and after: time to accept/reject all pending items, number of mis-clicks or wrong-item acceptances in a scripted test, and the visual suite's finding count. Do not claim a UX win from screenshots alone.
+4. **P7** — quiet the chrome, add the scoped command palette and review verbs, regenerate theme tokens; run the full view-by-view visual stress test in both themes.
+5. **Measure** — compare the same review task before and after: time to accept/reject all pending items (mouse and keyboard separately), number of mis-clicks or wrong-item acceptances in a scripted test, share of decisions made without the mouse, and the visual suite's finding count. Do not claim a UX win from screenshots alone.
 
 ## Open questions
 
 - Should a rejected item stay dimmed in the Review tab until the turn ends, or disappear immediately?
 - Does the context ring need provider-specific segments, or is "used / left" enough for every agent?
 - Should grouped sessions be configurable, or is the state grouping always on?
+- Should the command palette be global in the editor or strictly scoped to the focused sidebar? Scoping avoids Godot shortcut collisions but makes it less discoverable.
+- Which two-key chords are safe to claim without colliding with Godot's editor shortcuts?
+- Do the review verbs need a short opt-out for users who work entirely with the mouse?
