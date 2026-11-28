@@ -86,6 +86,10 @@ var _open: Dictionary = {}
 var _thumbs: Dictionary = {}
 ## Selecting rows from code doesn't count as the user's pick.
 var _quiet := false
+## A click emits part_selected/file_selected while Godot is still inside its mouse
+## selection event. A listener that rebuilds this tree in that event is refused by
+## Godot, so the rebuild waits for the event to finish.
+var _selecting := false
 
 
 func _init() -> void:
@@ -147,7 +151,7 @@ func _notification(what: int) -> void:
 		_map_picture.custom_minimum_size = Vector2.ONE * roundf(em * MAP_EM)
 		_thumbs.clear()
 		_style_tree()
-		_rebuild()
+		_schedule_rebuild()
 	elif what == NOTIFICATION_EXIT_TREE and _job != null:
 		_job.cancel()
 		_job = null
@@ -189,7 +193,7 @@ func show_for(asset: Dictionary, viewing := "", model := false) -> void:
 		changed = true
 	visible = _model or not _files().is_empty()
 	if changed:
-		_rebuild()
+		_schedule_rebuild()
 	else:
 		_mark_viewing()
 	_update_state()
@@ -227,7 +231,7 @@ func load_asset(asset: String, refresh := false) -> void:
 	if error != OK:
 		_job = null
 		_error = "The parts command could not start (%s)." % error_string(error)
-	_rebuild()
+	_schedule_rebuild()
 	_update_state()
 
 
@@ -251,7 +255,7 @@ func _process(_delta: float) -> void:
 func set_report(report: Dictionary) -> void:
 	_report = report
 	_error = ""
-	_rebuild()
+	_schedule_rebuild()
 	_update_state()
 	animations.set_report(report)
 	parts_loaded.emit(report)
@@ -328,6 +332,15 @@ func _files() -> Array[String]:
 		if not WORDING.is_copy(path, parts):
 			files.append(path)
 	return files
+
+
+## Rebuild now, or after the mouse selection event that asked for it (Yard Day's
+## null rows and "The tree cannot be cleared during mouse selection events").
+func _schedule_rebuild() -> void:
+	if _selecting:
+		_rebuild.call_deferred()
+	else:
+		_rebuild()
 
 
 func _rebuild() -> void:
@@ -645,12 +658,16 @@ func _on_item_selected() -> void:
 		_quiet = false
 		return
 	if meta.has("file"):
+		_selecting = true
 		file_selected.emit(str(meta["file"]))
+		_selecting = false
 		return
 	tree.scroll_to_item(item)
 	var target := CHIP_SCRIPT.for_part(meta)
 	show_part(target)
+	_selecting = true
 	part_selected.emit(target)
+	_selecting = false
 
 
 func _picked_key() -> String:

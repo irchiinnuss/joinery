@@ -187,6 +187,18 @@ func publish_dialog() -> PUBLISH:
 	return _dialog
 
 
+## A build result's flag can arrive as JSON text ("true") as well as a bool.
+## Godot's bool() constructor throws on a String, which took the share tab down.
+static func _flag(value: Variant) -> bool:
+	if value is bool:
+		return value
+	if value is String:
+		return str(value).strip_edges().to_lower() in ["true", "1", "yes", "ok"]
+	if value is int or value is float:
+		return value != 0
+	return false
+
+
 ## Human size: "10.3 MB".
 static func size_text(bytes: float) -> String:
 	if bytes >= 1024.0 * 1024.0 * 1024.0:
@@ -198,12 +210,14 @@ static func size_text(bytes: float) -> String:
 
 ## The result row's one line: "10.3 MB · started · played 0:30, nothing to report".
 static func result_line(result: Dictionary) -> String:
-	if not bool(result.get("ok", false)):
+	if not _flag(result.get("ok", false)):
 		return str(result.get("error", "The build failed."))
 	var parts: Array[String] = [size_text(float(result.get("size", 0)))]
 	var boot: Dictionary = result.get("boot", {})
-	if bool(boot.get("ran", false)):
-		parts.append("starts" if bool(boot.get("ok", false)) else "didn't start")
+	if _flag(boot.get("ran", false)):
+		parts.append("starts" if _flag(boot.get("ok", false)) else "didn't start")
+	elif str(result.get("channel", "")) == "web" and not boot.is_empty():
+		parts.append("browser check skipped")
 	var played: Dictionary = result.get("playtest", {})
 	if not played.is_empty():
 		var summary := str(played.get("summary", ""))
@@ -471,7 +485,7 @@ func _render_foot() -> void:
 
 func _needs_templates() -> bool:
 	var templates: Dictionary = _status.get("templates", {})
-	return not _status.is_empty() and not bool(templates.get("ready", true))
+	return not _status.is_empty() and not _flag(templates.get("ready", true))
 
 
 func _render_builds() -> void:
@@ -504,13 +518,17 @@ func _show_result(row: HBoxContainer, result: Dictionary) -> void:
 	if result.is_empty():
 		line.text = ""
 		return
-	var ok := bool(result.get("ok", false))
+	var ok := _flag(result.get("ok", false))
 	var warnings: Array = result.get("warnings", [])
 	var played: Dictionary = result.get("playtest", {})
 	var kind := "done"
-	if not ok or bool(result.get("boot", {}).get("ok", true)) == false:
+	var boot: Dictionary = result.get("boot", {})
+	if not ok or boot.get("ok") == false:
 		kind = "failed"
-	elif not warnings.is_empty() or str(played.get("status", "played")) != "played":
+	elif (
+		not warnings.is_empty() or str(played.get("status", "played")) != "played"
+		or (str(result.get("channel", "")) == "web" and not _flag(boot.get("ran", false)))
+	):
 		kind = "warning"
 	UI.set_status_icon(icon, kind)
 	line.text = result_line(result)
@@ -571,7 +589,7 @@ func _render_steam() -> void:
 		if (item as Dictionary).get("path") != null:
 			made.append(item)
 	var busy := _jobs.has("steam")
-	var ready := bool(steam.get("ready", false))
+	var ready := _flag(steam.get("ready", false))
 	_steam_button.text = "Making…" if busy else ("Remake" if not made.is_empty() else "Make")
 	_steam_button.disabled = busy or not ready
 	_steam_button.tooltip_text = (
@@ -732,7 +750,7 @@ func _built() -> Array[String]:
 	var report: Dictionary = _status.get("build", {}) if _status.get("build") is Dictionary else {}
 	var targets: Dictionary = report.get("targets", {})
 	for id: String in targets:
-		if bool((targets[id] as Dictionary).get("ok", false)):
+		if _flag((targets[id] as Dictionary).get("ok", false)):
 			built.append(id)
 	return built
 

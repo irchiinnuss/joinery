@@ -485,3 +485,59 @@ def test_part_targets_reach_the_stage_before_a_typed_part_edit(
 
     asyncio.run(run())
     assert seen == [[target], ["blender-ops"]], "Only part targets, and only this prompt's"
+
+
+def test_an_identical_failed_call_tells_the_agent_to_stop_repeating_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A tool that fails the same way twice is a signal, not an answer to retry."""
+
+    class Connection:
+        def __init__(self) -> None:
+            self.spec = ServerSpec(name="joinery-blender-ops", command="fake")
+            self.tools: dict[str, object] = {}
+
+        async def connect(self) -> None:
+            return None
+
+        async def call(
+            self, tool: str, arguments: dict, timeout: float = 60
+        ) -> CallToolResult:
+            return CallToolResult(
+                content=[TextContent(type="text", text="patch pair 1: find not in file")],
+                is_error=True,
+            )
+
+    monkeypatch.setattr("joinery.gateway.approved", lambda _: True)
+    gateway = ProjectGateway(project(tmp_path, monkeypatch))
+    connection = Connection()
+    monkeypatch.setattr(gateway, "connection", AsyncMock(return_value=connection))
+    monkeypatch.setattr("joinery.gateway.MCPConnection", lambda *_a, **_k: connection)
+
+    def said(result: CallToolResult) -> str:
+        return " ".join(
+            part.text for part in result.content if isinstance(part, TextContent)
+        )
+
+    async def run() -> None:
+        first = await gateway.call("joinery-blender-ops", "adjust_map", {"source": "a"})
+        assert "Stop repeating" not in said(first)
+        second = await gateway.call("joinery-blender-ops", "adjust_map", {"source": "a"})
+        assert "Stop repeating" in said(second)
+        # One success clears the streak, so a later failure is reported once again.
+        connection.call = AsyncMock(  # type: ignore[method-assign]
+            return_value=CallToolResult(
+                content=[TextContent(type="text", text="done")], is_error=False
+            )
+        )
+        await gateway.call("joinery-blender-ops", "adjust_map", {"source": "a"})
+        connection.call = AsyncMock(  # type: ignore[method-assign]
+            return_value=CallToolResult(
+                content=[TextContent(type="text", text="patch pair 1: find not in file")],
+                is_error=True,
+            )
+        )
+        third = await gateway.call("joinery-blender-ops", "adjust_map", {"source": "a"})
+        assert "Stop repeating" not in said(third)
+
+    asyncio.run(run())

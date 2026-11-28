@@ -459,6 +459,9 @@ class ProjectGateway:
         self.request_summary = ""
         #: The prompt's selection targets; part targets scope typed part edits.
         self.target_context: tuple[dict[str, str], ...] = ()
+        #: The last few identical failed tool calls: an agent that repeats one is
+        #: told to stop instead of spending more turns on the same ValueError.
+        self.error_streak: dict[tuple[str, str, str], int] = {}
         #: The prompt's attached images (a sketch to build a blockout from).
         self.attachments: tuple[str, ...] = ()
         #: The project's rules for some files only, each given once per turn when a
@@ -752,9 +755,46 @@ class ProjectGateway:
                         *result.content,
                     ]
                 attrs.update(metrics.worker_split(result.meta))
+                self._note_repeats(server, tool, result)
                 if result.is_error:
                     attrs[metrics.ERROR_TYPE] = "tool_error"
                 return result
+
+    def _note_repeats(
+        self, server: str, tool: str, result: CallToolResult
+    ) -> None:
+        """Tell an agent when it repeats a tool call that failed the same way."""
+        if not result.is_error:
+            self.error_streak = {
+                key: value
+                for key, value in self.error_streak.items()
+                if key[:2] != (server, tool)
+            }
+            return
+        text = " ".join(
+            part.text for part in result.content if isinstance(part, TextContent)
+        )
+        key = (server, tool, text[:200])
+        # Only the same failure twice in a row counts; another failure clears it.
+        self.error_streak = {
+            old: value
+            for old, value in self.error_streak.items()
+            if old[:2] != (server, tool) or old == key
+        }
+        streak = self.error_streak.get(key, 0) + 1
+        self.error_streak[key] = streak
+        if streak >= 2:
+            result.content = [
+                *result.content,
+                TextContent(
+                    type="text",
+                    text=(
+                        "You have already made this exact call and it failed the same "
+                        "way. Stop repeating it: change the arguments or use another "
+                        "approach."
+                    ),
+                ),
+            ]
 
     async def _filled(
         self, server: str, tool: str, arguments: dict[str, Any]

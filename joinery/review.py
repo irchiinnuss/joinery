@@ -209,6 +209,24 @@ def clip_script(action: str) -> str:
     )
 
 
+#: A PNG starts with this and ends with an empty IEND chunk. A preview that was
+#: cut short is still a file, but Godot logs it as a corrupt image (Yard Day).
+_PNG_HEAD = b"\x89PNG\r\n\x1a\n"
+_PNG_END = b"\x00\x00\x00\x00IEND\xaeB`\x82"
+
+
+def _png_ok(path: Path) -> bool:
+    """Whether [param path] holds a whole PNG, not a partial render."""
+    try:
+        with path.open("rb") as image:
+            if image.read(8) != _PNG_HEAD:
+                return False
+            image.seek(-len(_PNG_END), 2)
+            return image.read(len(_PNG_END)) == _PNG_END
+    except (OSError, ValueError):
+        return False
+
+
 def _order(relative: str) -> int:
     """Map before/after first, then the selected part on the model, then the rest."""
     if Path(relative).parts[:2] == ("art", "textures"):
@@ -226,7 +244,8 @@ async def _render(root: Path, relative: str, name: str, script: str) -> Path:
     got = await run_offline(
         ["blender", "--background", relative, "--python-expr", code], root, 120
     )
-    if not got.ok or not output.is_file():
+    if not got.ok or not output.is_file() or not _png_ok(output):
+        output.unlink(missing_ok=True)  # never show a half-written picture
         raise ValueError(
             "Could not render the native document for review: "
             + relative
@@ -429,11 +448,11 @@ def _from_cache(job: Render) -> Path | None:
     try:
         key = job.key()
         files = _cached_files(job, key)
-        if not files[0][0].is_file():
+        if not files[0][0].is_file() or not _png_ok(files[0][0]):
             return None
         job.output.parent.mkdir(parents=True, exist_ok=True)
         for kept, shown in files:
-            if kept.is_file():
+            if kept.is_file() and (not kept.name.endswith(".png") or _png_ok(kept)):
                 shutil.copyfile(kept, shown)
                 kept.touch()
     except OSError:
@@ -449,7 +468,7 @@ def _to_cache(job: Render) -> None:
         job.cache.mkdir(parents=True, exist_ok=True)
         for kept, shown in reversed(_cached_files(job, key)):
             # The picture last: a key with a picture is complete.
-            if shown.is_file():
+            if shown.is_file() and (not shown.name.endswith(".png") or _png_ok(shown)):
                 shutil.copyfile(shown, kept.with_name(kept.name + ".part"))
                 kept.with_name(kept.name + ".part").replace(kept)
         pictures = sorted(

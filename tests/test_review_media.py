@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import asyncio
+import struct
+import zlib
 from pathlib import Path
 from typing import Any
 
@@ -11,6 +13,26 @@ import pytest
 from joinery import review
 from joinery.gateway import ProjectGateway
 from joinery.transactions import FileTransaction
+
+
+def _png(tag: str) -> bytes:
+    """A whole 1×1 PNG, so a cache hit is not mistaken for a partial render."""
+
+    def chunk(kind: bytes, data: bytes) -> bytes:
+        return (
+            struct.pack(">I", len(data))
+            + kind
+            + data
+            + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+        )
+
+    header = struct.pack(">IIBBBBB", 1, 1, 8, 2, 0, 0, 0)
+    return (
+        b"\x89PNG\r\n\x1a\n"
+        + chunk(b"IHDR", header)
+        + chunk(b"tEXt", b"tag\x00" + tag.encode())
+        + chunk(b"IEND", b"")
+    )
 
 
 def staged(
@@ -173,8 +195,8 @@ def test_an_unchanged_side_is_never_rendered_again(
         drawn.append("after" if root == tx.stage else "before")
         output = root / ".joinery/previews" / name
         output.parent.mkdir(parents=True, exist_ok=True)
-        output.write_bytes(b"png of " + (root / "art/crate.blend").read_bytes())
-        output.with_name(output.stem + review.BACK_SUFFIX).write_bytes(b"back")
+        output.write_bytes(_png((root / "art/crate.blend").read_text()))
+        output.with_name(output.stem + review.BACK_SUFFIX).write_bytes(_png("back"))
         return output
 
     monkeypatch.setattr(review, "_render", render)
@@ -192,11 +214,28 @@ def test_an_unchanged_side_is_never_rendered_again(
     second = once()
     # Only the side that changed was drawn; the before came from the cache.
     assert drawn == ["after"]
-    assert Path(second["before"]).read_bytes() == b"png of before"
-    assert Path(second["before_back"]).read_bytes() == b"back"
-    assert Path(second["after"]).read_bytes() == b"png of after, fixed"
+    assert Path(second["before"]).read_bytes() == _png("before")
+    assert Path(second["before_back"]).read_bytes() == _png("back")
+    assert Path(second["after"]).read_bytes() == _png("after, fixed")
     assert first["before"] == second["before"]
     assert list((tmp_path / review.CACHE_DIR).glob("*.png"))
+
+
+def test_a_partial_preview_is_not_shown(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from joinery.runner import Result
+
+    async def offline(*_a: Any, **_k: Any) -> Result:
+        output = tmp_path / ".joinery/previews/partial.png"
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_bytes(b"\x89PNG\r\n\x1a\nnot a finished picture")
+        return Result(True, "", "", 0.0)
+
+    monkeypatch.setattr("joinery.review.run_offline", offline)
+    with pytest.raises(ValueError, match="Could not render"):
+        asyncio.run(review._render(tmp_path, "art/crate.blend", "partial.png", "code"))
+    assert not (tmp_path / ".joinery/previews/partial.png").exists()
 
 
 def test_a_dialogue_change_opens_with_its_text_and_a_play_through(
