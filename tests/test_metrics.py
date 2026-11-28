@@ -414,3 +414,22 @@ def test_an_empty_project_says_nothing_was_measured(
 ) -> None:
     assert main(["metrics", "--project", str(tmp_path)]) == 0
     assert "No change has been measured" in capsys.readouterr().out
+
+
+def test_model_labels_group_aliases_and_fall_back_to_the_request() -> None:
+    """Yard Day recorded both "Opus" and "claude-opus-5-5", and reviewer turns
+    with no response model: one usable label per turn, whatever the provider said."""
+    assert metrics.canonical_model("claude-opus-5-5") == "opus"
+    assert metrics.canonical_model("Opus") == "opus"
+    assert metrics.canonical_model("Model One") == "Model One"
+    trace = metrics.Trace()
+    trace.add(
+        metrics.AGENT_TURN,
+        "invoke_agent lead",
+        0,
+        1_000_000,
+        {metrics.REQUEST_MODEL: "Opus"},
+    )
+    attrs = trace.spans[0]["attributes"]
+    assert attrs[metrics.REQUEST_MODEL] == "opus"
+    assert attrs[metrics.RESPONSE_MODEL] == "opus"

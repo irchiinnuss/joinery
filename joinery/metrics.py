@@ -237,13 +237,35 @@ class Trace:
         return target
 
 
+def canonical_model(name: str) -> str:
+    """One label per model family, so spans from different provider aliases group.
+    Claude reports both "Opus" and "claude-opus-5-5" for the same model; other
+    names (a test's "Model One", a provider's own id) are kept as they are."""
+    value = str(name or "").strip()
+    lower = value.lower()
+    for family in ("opus", "sonnet", "haiku"):
+        if family in lower:
+            return family
+    return value
+
+
 def _plain(attributes: Mapping[str, Any]) -> dict[str, Any]:
     """Attribute values OTel allows: strings, numbers and booleans."""
-    return {
+    plain = {
         str(k): v
         for k, v in attributes.items()
         if isinstance(v, (str, int, float, bool)) and v != ""
     }
+    if REQUEST_MODEL in plain or RESPONSE_MODEL in plain:
+        # A provider that reported no response model still gets a usable label:
+        # the one it was asked to run. Both attributes say the same thing.
+        label = canonical_model(str(plain.get(RESPONSE_MODEL, ""))) or canonical_model(
+            str(plain.get(REQUEST_MODEL, ""))
+        )
+        if label:
+            plain[REQUEST_MODEL] = label
+            plain[RESPONSE_MODEL] = label
+    return plain
 
 
 def metrics_dir(project: Path) -> Path:
