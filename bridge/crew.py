@@ -736,6 +736,18 @@ class Crew:
                     await agent.close()
             with contextlib.suppress(Exception):
                 await endpoint.close()
+            # A step that found another change owning a staged file must not leave
+            # its sibling steps queued: they would keep the same claimed files and
+            # do work the lead's final check will drop.
+            if getattr(task.controller, "conflict", ""):
+                for other in list(self.queued()):
+                    if other.origin == "lead" and other is not task:
+                        other.state = "stopped"
+                        other.message = (
+                            "Another change owns a staged file; this step was not started."
+                        )
+                        await self._finish(other)
+                        self.emit(other.event())
         await self._conclude(task, outcome)
 
     async def _open_chat(self, task: Task, agent: TaskBridge, prompt: Prompt) -> Prompt:
