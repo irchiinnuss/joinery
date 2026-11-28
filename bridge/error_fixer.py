@@ -24,7 +24,10 @@ The automatic mode keeps to its limits: ``fix_errors_at_once`` fixes at a time a
 never more than the project's free turns, ``fix_errors_cooldown`` seconds between
 two starts, nothing for an error whose file a change waiting for review holds, no
 fix for an error that showed while such a change was open in that same file (that
-change brought it), and after two failed tries a group waits for the user.
+change brought it), and after two failed tries a group waits for the user. A shared
+debug turn that ends before a diagnosis leaves that one error for the user and
+splits the rest of the batch into their own turns; new turns begin with the errors
+seen most often.
 
 Nothing here knows which provider runs: the same host serves every agent.
 """
@@ -58,6 +61,16 @@ FINAL = frozenset({"accepted", "discarded", "done", "failed", "stopped"})
 BATCH = 6
 #: What the list says when the debugger found nothing in the project to change.
 EXPLAINED = "No project change fixes it."
+#: What the list says for the errors left over from a failed shared debug turn.
+SPLIT = "Its shared debug turn failed; it will be diagnosed on its own."
+#: How much a kind matters when choosing which error to debug first.
+_KIND_RANK = {"error": 0, "test": 1, "warning": 2}
+
+
+def _impact(group: ce.Group) -> tuple[int, int, float]:
+    """Order candidates by impact: seen most often, then the more serious kind,
+    then the one that has waited longest. Ascending order starts with the best."""
+    return (-group.count, _KIND_RANK.get(group.kind, 1), group.first_seen)
 
 
 class FixCrew(Protocol):
@@ -106,6 +119,8 @@ class ErrorFixer:
         self._tasks: dict[str, list[str]] = {}
         self._states: dict[str, str] = {}
         self._task_of: dict[str, Any] = {}
+        #: Groups spared from a failed shared turn: each gets its own debug turn.
+        self._separate: set[str] = set()
         self._last_start: float | None = None
         self._offered: set[str] = set()
         self._settings: ce.Settings | None = None
@@ -277,7 +292,7 @@ class ErrorFixer:
 
     async def pump(self, manual: bool = False) -> None:
         """Start what may start now: queued groups first, then, in "auto", open ones
-        no one declined, oldest first, within the limits."""
+        no one declined, most significant first, within the limits."""
         if self._pumping:
             return
         self._pumping = True
@@ -296,7 +311,7 @@ class ErrorFixer:
                 if g.status == ce.QUEUED
                 or (settings.mode == "auto" and g.status == ce.OPEN and not g.declined)
             ),
-            key=lambda g: (g.status != ce.QUEUED, g.first_seen),
+            key=lambda g: (g.status != ce.QUEUED, _impact(g)),
         )
         waiting: list[ce.Group] = []
         for group in candidates:
@@ -307,11 +322,19 @@ class ErrorFixer:
         if not manual and self._cooling(settings):
             # Between two automatic starts only what the user asked for goes.
             waiting = [g for g in waiting if g.status == ce.QUEUED]
-        # The errors waiting together share one debugger turn.
+        # Errors waiting together share one debugger turn. One spared from a failed
+        # turn is diagnosed alone, so a new failure can't hold the others again.
         while waiting:
             if self.running() >= settings.at_once or self.crew.capacity() <= 0:
                 return
-            batch, waiting = waiting[:BATCH], waiting[BATCH:]
+            batch = [waiting.pop(0)]
+            if batch[0].id not in self._separate:
+                while (
+                    len(batch) < BATCH
+                    and waiting
+                    and waiting[0].id not in self._separate
+                ):
+                    batch.append(waiting.pop(0))
             await self._start(batch, settings)
 
     def _cooling(self, settings: ce.Settings) -> bool:
@@ -344,6 +367,7 @@ class ErrorFixer:
 
     def _link(self, groups: list[ce.Group], task: Any) -> None:
         for group in groups:
+            self._separate.discard(group.id)
             group.status, group.task_id, group.note = ce.FIXING, str(task.id), ""
             group.transaction_id, group.cause = "", ""
         with contextlib.suppress(AttributeError):
@@ -377,8 +401,17 @@ class ErrorFixer:
             self.book.totals["accepted"] += 1
         elif state == "discarded":
             self.book.totals["discarded"] += 1
-        for group in groups:
-            self._moved(group, task, state)
+        if (
+            state == "failed"
+            and getattr(task, "role", "") != "worker"
+            and len(groups) > 1
+        ):
+            # One shared turn failed before diagnosing any of them: don't let it
+            # hold the whole batch. One error waits for the user, the rest retry.
+            self._split_failed_batch(groups, task)
+        else:
+            for group in groups:
+                self._moved(group, task, state)
         if state in FINAL:
             self._tasks.pop(str(task.id), None)
             self._states.pop(str(task.id), None)
@@ -389,6 +422,35 @@ class ErrorFixer:
         self.publish()
         with contextlib.suppress(RuntimeError):
             asyncio.get_running_loop().call_soon(self._repump)
+
+    def _split_failed_batch(self, groups: list[ce.Group], task: Any) -> None:
+        """A shared debug turn failed before a diagnosis. Only the least significant
+        error is left for the user: retrying that same turn was already shown to be
+        blind. The others go back to waiting, each for its own fresh debug turn, so
+        one bad error no longer holds the rest of the batch."""
+        reason = str(getattr(task, "message", "") or "The fix didn't finish.")
+        ordered = sorted(groups, key=_impact)
+        failed, rest = ordered[-1], ordered[:-1]
+        failed.status = ce.OPEN
+        failed.note = f"Not diagnosed: {reason}"[:400]
+        failed.declined = True  # only the user starts this one again
+        mode = self.settings().mode
+        for group in rest:
+            # In "ask" they were the user's Fix all; in "auto" they wait normally.
+            group.status = ce.QUEUED if mode != "auto" else ce.OPEN
+            group.note = SPLIT
+            group.declined = False
+            self._separate.add(group.id)
+        self._emit(
+            {
+                "kind": "notice",
+                "level": "warn",
+                "text": (
+                    f"Couldn't diagnose {failed.label()}: {reason[:200]} "
+                    f"The other {len(rest)} errors will be diagnosed on their own."
+                ),
+            }
+        )
 
     def _moved(self, group: ce.Group, task: Any, state: str) -> None:
         """One group follows its fix task to ``state``."""
@@ -409,9 +471,9 @@ class ErrorFixer:
         else:
             reason = str(getattr(task, "message", "") or "The fix didn't finish.")
             if state == "failed" and getattr(task, "role", "") != "worker":
-                # The debugger never reached a diagnosis (or the file was already
-                # claimed). Trying the same 240-second turn again wastes a fix and
-                # teaches the agent nothing: leave it for the user with the reason.
+                # Its own debug turn never reached a diagnosis (or the file was
+                # already claimed). Trying the same 240-second turn again wastes a
+                # fix and teaches the agent nothing: leave it for the user.
                 group.status = ce.OPEN
                 group.note = f"Not diagnosed: {reason}"[:400]
                 group.declined = True  # only the user starts this one again

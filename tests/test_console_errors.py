@@ -12,7 +12,7 @@ from typing import Any
 
 import pytest
 
-from bridge.error_fixer import GAVE_UP, HELD, ErrorFixer
+from bridge.error_fixer import GAVE_UP, HELD, SPLIT, ErrorFixer
 from bridge.protocol import Prompt
 from joinery import cli
 from joinery import console_errors as ce
@@ -638,6 +638,123 @@ def test_errors_that_show_together_share_one_debugger_turn(tmp_path: Path) -> No
     assert {g["status"] for g in desk.last()["groups"]} == {"in_review"}
     assert {g["transaction_id"] for g in desk.last()["groups"]} == {"tx1"}
     assert ce.Book.load(tmp_path).totals["fixes"] == 1
+
+
+def test_a_failed_debug_batch_splits_so_the_other_errors_get_their_own_turns(
+    tmp_path: Path,
+) -> None:
+    desk = Desk(tmp_path, 'fix_errors = "auto"\nfix_errors_cooldown = 0\n')
+
+    async def go() -> None:
+        # One error seen three times leads the batch; the other two are seen once.
+        await desk.fixer.take_text(
+            "output",
+            error_at("player.gd:42") * 3
+            + error_at("enemy.gd:7")
+            + error_at("hud.gd:3"),
+        )
+        ((_, first),) = desk.crew.started
+        assert first.title.startswith("Fixing 3 errors:")
+        first.role = ""  # the shared debug turn ended before a diagnosis
+        first.message = "The debugger ran out of time."
+        desk.crew.tell(first, "failed")
+        await asyncio.sleep(0)
+        await asyncio.sleep(0)
+
+        # One failed turn no longer holds all three: the least significant one waits,
+        # and the most seen of the rest gets the first fresh turn, on its own.
+        assert len(desk.crew.started) == 2
+        (request, second_turn) = desk.crew.started[1]
+        assert second_turn.title.endswith("(player.gd:42)")
+        assert request.error.startswith("SCRIPT ERROR")  # one error, not a batch
+        assert "res://player.gd:42" in request.output
+        hud = desk.group("hud.gd:3")
+        assert hud.status == "open" and hud.declined
+        assert hud.note.startswith("Not diagnosed: The debugger ran out of time.")
+        assert desk.group("player.gd:42").status == "fixing"
+        enemy = desk.group("enemy.gd:7")
+        assert enemy.status == "open" and not enemy.declined and enemy.note == SPLIT
+        notices = [e for e in desk.events if e["kind"] == "notice"]
+        assert "on their own" in notices[0]["text"]
+
+        # That error's own turn fails before a diagnosis: only it is declined now.
+        _, second = desk.crew.started[1]
+        second.role = ""
+        second.message = "The provider timed out."
+        desk.crew.tell(second, "failed")
+        await asyncio.sleep(0)
+        await asyncio.sleep(0)
+        player = desk.group("player.gd:42")
+        assert player.status == "open" and player.declined
+        assert player.note.startswith("Not diagnosed: The provider timed out.")
+        assert len(desk.crew.started) == 3
+        assert desk.crew.started[2][1].title.endswith("(enemy.gd:7)")
+        desk.crew.tell(desk.crew.started[2][1], "in_review", "tx3")
+        await asyncio.sleep(0)
+        await asyncio.sleep(0)
+        assert len(desk.crew.started) == 3
+        assert desk.group("enemy.gd:7").status == "in_review"
+
+    run(go)
+    # No blind retry: both undiagnosed groups need the user to start them again.
+    assert desk.group("player.gd:42").declined and desk.group("hud.gd:3").declined
+    await_fix = [g for g in desk.fixer.book.groups.values() if g.declined]
+    assert {g.where.rsplit("/", 1)[-1] for g in await_fix} == {
+        "player.gd:42",
+        "hud.gd:3",
+    }
+
+
+def test_the_most_seen_errors_are_diagnosed_first(tmp_path: Path) -> None:
+    desk = Desk(tmp_path, 'fix_errors = "auto"\nfix_errors_cooldown = 30\n')
+
+    async def go() -> None:
+        await desk.fixer.take_text("output", error_at("a.gd:1"))
+        ((_, first),) = desk.crew.started
+        # More of these show while the first fix runs and the cooldown holds them.
+        await desk.fixer.take_text(
+            "output", error_at("b.gd:2") * 4 + error_at("c.gd:3") * 2
+        )
+        assert len(desk.crew.started) == 1
+        desk.crew.tell(first, "in_review", "tx1")
+        await asyncio.sleep(0)
+        await asyncio.sleep(0)
+        assert len(desk.crew.started) == 1  # still cooling
+
+        desk.clock.now += 31
+        await desk.fixer.pump()
+        assert len(desk.crew.started) == 2
+        # The batch leads with the error seen four times, ahead of the one seen twice.
+        assert desk.crew.started[1][1].title.startswith("Fixing 2 errors: b.gd:2 —")
+
+    run(go)
+
+
+def test_a_failed_batch_in_ask_mode_keeps_the_other_fixes_queued(
+    tmp_path: Path,
+) -> None:
+    desk = Desk(tmp_path, "fix_errors_at_once = 1\n")
+
+    async def go() -> None:
+        for place in ("player.gd:42", "enemy.gd:7", "hud.gd:3"):
+            await desk.fixer.take_text("output", error_at(place))
+        await desk.fixer.fix()
+        ((_, first),) = desk.crew.started
+        first.role = ""
+        first.message = "The provider is busy."
+        desk.crew.tell(first, "failed")
+        await asyncio.sleep(0)
+        await asyncio.sleep(0)
+
+        # Fix all goes on for the healthy errors, each on its own turn; the user
+        # still has to start the one that was left undiagnosed.
+        assert len(desk.crew.started) == 2
+        assert desk.group("player.gd:42").status == "fixing"
+        assert desk.group("enemy.gd:7").status == "queued"
+        hud = desk.group("hud.gd:3")
+        assert hud.status == "open" and hud.declined
+
+    run(go)
 
 
 def test_a_cause_with_nothing_to_change_is_explained_not_retried(
