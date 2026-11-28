@@ -18,6 +18,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from typing import cast
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
@@ -73,7 +74,7 @@ def probe(
     )
     for line in got.stdout.splitlines():
         if line.startswith("RESULT "):
-            data = json.loads(line.removeprefix("RESULT "))
+            data: dict[str, object] = json.loads(line.removeprefix("RESULT "))
             return data
     raise RuntimeError(f"The probe did not report in {code}: {got.stdout}\n{got.stderr}")
 
@@ -100,7 +101,7 @@ def render(before: dict[str, object], after: dict[str, object]) -> str:
     for label, key in rows:
         lines.append(f"| {label} | {before[key]} | {after[key]} |")
     for name, data in (("before", before), ("after", after)):
-        labels = data["model_labels"]
+        labels = cast(dict[str, int], data["model_labels"])
         lines.append(
             f"Model labels ({name}): "
             + ", ".join(f"`{k}` ×{v}" for k, v in sorted(labels.items()))
