@@ -41,6 +41,7 @@ from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
+from joinery import idle_runs
 from joinery.roles import set_agents_values
 from joinery.transactions import atomic_json
 
@@ -173,13 +174,19 @@ _VOLATILE = (
 @dataclass(frozen=True)
 class Settings:
     """``[agents] fix_errors``, ``fix_warnings``, ``ignore_errors``,
-    ``fix_errors_at_once`` and ``fix_errors_cooldown`` in joinery.toml."""
+    ``fix_errors_at_once``, ``fix_errors_cooldown`` and ``idle_hours`` in joinery.toml.
+
+    ``idle_hours`` is the same off-peak window the unhurried runs use (ADR 0072).
+    Unset it is "", which holds no automatic fix: a project has to name its hours
+    before its fixes wait for them.
+    """
 
     mode: str = "ask"
     warnings: bool = False
     ignore: tuple[str, ...] = ()
     at_once: int = AT_ONCE
     cooldown: float = COOLDOWN
+    idle_hours: str = ""
 
 
 def settings(project: Path) -> Settings:
@@ -195,6 +202,7 @@ def settings(project: Path) -> Settings:
     ignore = table.get("ignore_errors", [])
     at_once = table.get("fix_errors_at_once", AT_ONCE)
     cooldown = table.get("fix_errors_cooldown", COOLDOWN)
+    idle_hours = table.get("idle_hours", "")
     return Settings(
         mode=mode if mode in MODES else "ask",
         warnings=warnings if isinstance(warnings, bool) else False,
@@ -209,6 +217,9 @@ def settings(project: Path) -> Settings:
         cooldown=max(0.0, min(float(cooldown), 3600.0))
         if isinstance(cooldown, (int, float)) and not isinstance(cooldown, bool)
         else COOLDOWN,
+        idle_hours=idle_hours
+        if isinstance(idle_hours, str) and idle_runs.valid_hours(idle_hours)
+        else "",
     )
 
 

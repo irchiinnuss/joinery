@@ -31,7 +31,12 @@ from joinery.peer_review import (
     skip_message,
 )
 from joinery.roles import ReviewerSettings, reviewer_settings, spec
-from joinery.routing import RoutingSettings, review_route, routing_settings
+from joinery.routing import (
+    ROUTINE_EFFORT,
+    RoutingSettings,
+    review_route,
+    routing_settings,
+)
 from joinery.turn import TurnController
 
 #: Characters of reply a read-only agent may write before Joinery stops reading.
@@ -348,6 +353,24 @@ class ReviewAgent:
             )
 
 
+def debug_selection(
+    project: Path, agent: str, selection: Selection | None
+) -> Selection:
+    """The model choice for one debugger turn.
+
+    The error fixer marks a routine console diagnosis with the routine effort cap
+    (:data:`joinery.routing.ROUTINE_EFFORT`). When the project names a light model,
+    that one turn runs on it; the worker's prompt, made by the crew from the original
+    unmarked prompt, still runs on the main model. A model the user chose wins.
+    """
+    chosen = selection or Selection()
+    if not chosen.model and chosen.effort_cap == ROUTINE_EFFORT:
+        light = routing_settings(project).light_model(agent)
+        if light:
+            return chosen.model_copy(update={"model": light})
+    return chosen
+
+
 class Debugger:
     """Runs the debugger agent on one error; returns its diagnosis."""
 
@@ -409,7 +432,9 @@ class Debugger:
                     "debugger",
                     agent=self.agent,
                     profile=self.profile,
-                    prompt=self.prompt(gateway, request, selection or Selection()),
+                    prompt=self.prompt(
+                        gateway, request, debug_selection(project, self.agent, selection)
+                    ),
                     bridge=self._bridge,
                     endpoint=self._endpoint,
                     prepare=prepare,

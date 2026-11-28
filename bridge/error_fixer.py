@@ -29,6 +29,12 @@ debug turn that ends before a diagnosis leaves that one error for the user and
 splits the rest of the batch into their own turns; new turns begin with the errors
 seen most often.
 
+Automatic fixes are unattended work: when the project names off-peak hours
+(``[agents] idle_hours``), a new fix waits in the queue until those hours, while a fix
+the user asked for starts at once. A routine error in one project script is diagnosed
+on the project's light model (``[agents] light_model``); a failed light diagnosis gets
+one try on the main model before the error waits for the user.
+
 Nothing here knows which provider runs: the same host serves every agent.
 """
 
@@ -36,13 +42,15 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import re
 import time
 from collections.abc import Callable, Iterable, Mapping
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Protocol
 
 from bridge.protocol import Prompt
-from joinery import background
+from joinery import background, idle_runs, routing
 from joinery import console_errors as ce
 from joinery.debugging import DebugRequest
 
@@ -65,6 +73,8 @@ EXPLAINED = "No project change fixes it."
 SPLIT = "Its shared debug turn failed; it will be diagnosed on its own."
 #: How much a kind matters when choosing which error to debug first.
 _KIND_RANK = {"error": 0, "test": 1, "warning": 2}
+#: A label prefix is wording, not part of the error's diagnosis difficulty.
+_ERROR_LABEL = re.compile(r"^(?:USER\s+|SCRIPT\s+)?(?:PARSE\s+)?ERROR:\s*", re.IGNORECASE)
 
 
 def _impact(group: ce.Group) -> tuple[int, int, float]:
@@ -123,6 +133,10 @@ class ErrorFixer:
         self._separate: set[str] = set()
         self._last_start: float | None = None
         self._offered: set[str] = set()
+        #: Groups that already had their one main-model retry after a light diagnosis
+        #: failed, and the model each debug task was started on.
+        self._retried_main: set[str] = set()
+        self._models: dict[str, str] = {}
         self._settings: ce.Settings | None = None
         self._settings_stamp: float = -1.0
         self._pumping = False
@@ -314,9 +328,16 @@ class ErrorFixer:
             key=lambda g: (g.status != ce.QUEUED, _impact(g)),
         )
         waiting: list[ce.Group] = []
+        allow = self._off_peak(settings)
         for group in candidates:
             if ce.where_file(group.where) in held:
                 group.note = HELD
+                continue
+            if not allow and group.status == ce.OPEN and settings.mode == "auto":
+                # A new automatic fix stays queued until the off-peak window; the
+                # user's Fix (a queued group) still starts whenever they ask.
+                group.status = ce.QUEUED
+                group.note = _idle_note(settings.idle_hours)
                 continue
             waiting.append(group)
         if not manual and self._cooling(settings):
@@ -348,11 +369,44 @@ class ErrorFixer:
             return 0.0
         return max(0.0, self.settings().cooldown - (self._clock() - self._last_start))
 
+    def _off_peak(self, settings: ce.Settings) -> bool:
+        """Whether an automatic fix may start now: outside the project's configured
+        off-peak hours it waits. No hours configured (or "") means any hour."""
+        if not settings.idle_hours:
+            return True
+        return idle_runs.in_hours(
+            datetime.fromtimestamp(self._wall()), settings.idle_hours
+        )
+
+    def _debug_model(self, groups: list[ce.Group]) -> str:
+        """The light model for one routine diagnosis, or "" for the main one. A
+        shared batch, an error seen more than once and a main-model retry stay main."""
+        if len(groups) != 1:
+            return ""
+        group = groups[0]
+        if group.id in self._retried_main or not _routine_cap(group):
+            return ""
+        return routing.routing_settings(self.project).light_model(
+            getattr(self.crew, "agent", "")
+        )
+
     async def _start(self, groups: list[ce.Group], settings: ce.Settings) -> None:
+        prompt = self._prompt()
+        # A routine diagnosis on one project file is marked as routine work; the
+        # debugger bridge gives it the light model when the project names one. An
+        # explicit model choice by the user is never replaced.
+        model = "" if prompt.selection.model else self._debug_model(groups)
+        if model:
+            cap = _routine_cap(groups[0])
+            prompt = prompt.model_copy(
+                update={
+                    "selection": prompt.selection.model_copy(update={"effort_cap": cap})
+                }
+            )
         try:
             task = await self.crew.debug(
                 _request(groups),
-                self._prompt(),
+                prompt,
                 title=_fixing_title(groups),
                 at_once=settings.at_once,
                 console=True,
@@ -362,6 +416,7 @@ class ErrorFixer:
                 group.note = str(exc)[:200]
             return
         self._last_start = self._clock()
+        self._models[str(task.id)] = model
         self.book.totals["fixes"] += 1
         self._link(groups, task)
 
@@ -416,6 +471,7 @@ class ErrorFixer:
             self._tasks.pop(str(task.id), None)
             self._states.pop(str(task.id), None)
             self._task_of.pop(str(task.id), None)
+            self._models.pop(str(task.id), None)
             for group in groups:
                 group.task_id = "" if state != "accepted" else group.task_id
         self._save()
@@ -471,6 +527,22 @@ class ErrorFixer:
         else:
             reason = str(getattr(task, "message", "") or "The fix didn't finish.")
             if state == "failed" and getattr(task, "role", "") != "worker":
+                light = self._models.get(str(getattr(task, "id", "")), "")
+                if light and group.id not in self._retried_main:
+                    # A light model never decides alone: give the main model one
+                    # turn at the diagnosis it couldn't reach, then stop trying.
+                    self._retried_main.add(group.id)
+                    self._failed(
+                        group, f"Not diagnosed on the light model: {reason[:170]}"
+                    )
+                    if group.status != ce.STOPPED:
+                        group.status = ce.QUEUED
+                        group.note += "; retrying once with the main model."
+                    return
+                if group.id in self._retried_main:
+                    # The main model failed too: count it, so MAX_FAILURES holds.
+                    self._failed(group, f"Not diagnosed: {reason[:200]}")
+                    return
                 # Its own debug turn never reached a diagnosis (or the file was
                 # already claimed). Trying the same 240-second turn again wastes a
                 # fix and teaches the agent nothing: leave it for the user.
@@ -593,6 +665,31 @@ def _fixed_title(groups: list[ce.Group]) -> str:
     if len(groups) == 1:
         return groups[0].fixed_title()
     return f"Fixed {len(groups)} errors: " + "; ".join(g.title() for g in groups)[:120]
+
+
+def _idle_note(hours: str) -> str:
+    """The waiting group's honest note: the window it waits for."""
+    span = hours.replace(" ", "").split("-")
+    window = f"between {span[0]} and {span[1]}" if len(span) == 2 else "off-peak"
+    return f"Waits: automatic fixes run {window}."[:200]
+
+
+def _routine_cap(group: ce.Group) -> str:
+    """The effort cap of a routine diagnosis, or "" when it needs the main model.
+
+    One script/runtime error in one project script, seen once and not failed before,
+    is routine (ADR 0090's ``step_effort_cap`` says what is deep: a crash, asset work,
+    debugging). A message the parser labelled "Parse Error" is still routine once
+    that label is taken off."""
+    file = ce.where_file(group.where)
+    if group.kind not in ("error", "test") or not file:
+        return ""
+    if Path(file).suffix.lower() not in {".gd", ".cs"}:
+        return ""
+    if group.count > 1 or group.failures:
+        return ""
+    text = _ERROR_LABEL.sub("", group.message)
+    return routing.step_effort_cap(f"{text} {file}")
 
 
 def _request(groups: list[ce.Group]) -> DebugRequest:

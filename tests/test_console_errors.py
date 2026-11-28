@@ -5,19 +5,24 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
+import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 import pytest
 
 from bridge.error_fixer import GAVE_UP, HELD, SPLIT, ErrorFixer
+from bridge.models import Selection
 from bridge.protocol import Prompt
+from bridge.reviewer import debug_selection
 from joinery import cli
 from joinery import console_errors as ce
 from joinery.debugging import DebugRequest, Diagnosis
 from joinery.gateway import ProjectGateway
+from joinery.routing import ROUTINE_EFFORT
 from tests.test_crew import CrewTest, makes, project  # noqa: F401  (fixture)
 
 NULL = "SCRIPT ERROR: Invalid get index 'health' (on base: 'null instance')."
@@ -181,6 +186,8 @@ class FakeTask:
     review_title: str = ""
     cause: str = ""
     role: str = "worker"
+    model: str = ""
+    effort_cap: str = ""
 
 
 @dataclass
@@ -188,6 +195,7 @@ class FakeCrew:
     """Records each debug start; the test moves its tasks along."""
 
     free: int = 3
+    agent: str = "claude"
     observers: list[Callable[[Any], None]] = field(default_factory=list)
     started: list[tuple[DebugRequest, FakeTask]] = field(default_factory=list)
 
@@ -209,7 +217,12 @@ class FakeCrew:
         assert console, "A console error fix is followed in the Errors list"
         if len(self.working()) >= at_once:
             raise ValueError("Journeyman is already debugging an error; wait for it.")
-        task = FakeTask(f"t{len(self.started) + 1}", title)
+        task = FakeTask(
+            f"t{len(self.started) + 1}",
+            title,
+            model=prompt.selection.model,
+            effort_cap=prompt.selection.effort_cap,
+        )
         self.started.append((request, task))
         self.tell(task)
         return task
@@ -234,7 +247,9 @@ class Clock:
 class Desk:
     """A fixer with a fake crew, a fake clock and the changes waiting for review."""
 
-    def __init__(self, root: Path, toml: str) -> None:
+    def __init__(
+        self, root: Path, toml: str, wall: Callable[[], float] | None = None
+    ) -> None:
         (root / "joinery.toml").write_text("[agents]\n" + toml)
         self.events: list[dict[str, Any]] = []
         self.crew = FakeCrew()
@@ -247,6 +262,7 @@ class Desk:
             lambda: Prompt(text="", project_dir=str(root)),
             pending=lambda: self.pending,
             clock=self.clock,
+            wall=wall if wall is not None else time.time,
         )
 
     def lists(self) -> list[dict[str, Any]]:
@@ -324,6 +340,121 @@ def test_auto_starts_a_fix_per_new_error_within_the_limits(tmp_path: Path) -> No
         "enemy.gd:7": "fixing",
         "hud.gd:3": "open",
     }
+
+
+def test_configured_off_peak_hours_hold_automatic_fixes_but_not_the_users(
+    tmp_path: Path,
+) -> None:
+    now = [datetime(2026, 11, 12, 12, 0).timestamp()]
+    desk = Desk(
+        tmp_path,
+        'fix_errors = "auto"\nfix_errors_cooldown = 0\n'
+        'idle_hours = "22:00-07:00"\n',
+        wall=lambda: now[0],
+    )
+
+    async def go() -> None:
+        await desk.fixer.take_text("output", error_at("player.gd:42"))
+        assert not desk.crew.started
+        group = desk.group("player.gd:42")
+        assert group.status == ce.QUEUED and "22:00" in group.note
+        # The user's Fix starts at any hour, even while the window holds new ones.
+        await desk.fixer.fix([group.id])
+        assert len(desk.crew.started) == 1
+        (_, first) = desk.crew.started[0]
+        desk.crew.tell(first, "in_review", "tx1")
+        await asyncio.sleep(0)
+        await asyncio.sleep(0)
+        await desk.fixer.take_text("output", error_at("enemy.gd:7"))
+        assert len(desk.crew.started) == 1
+        assert desk.group("enemy.gd:7").status == ce.QUEUED
+        # Once the off-peak window opens, the waiting fix starts on its own.
+        now[0] = datetime(2026, 11, 12, 23, 0).timestamp()
+        await desk.fixer.pump()
+        assert len(desk.crew.started) == 2
+        assert desk.crew.started[1][1].title.endswith("(enemy.gd:7)")
+
+    run(go)
+    # No window configured: an automatic fix still starts in the middle of the day.
+    (tmp_path / "any-hour").mkdir()
+    other = Desk(tmp_path / "any-hour", 'fix_errors = "auto"\n')
+    run(lambda: other.fixer.take_text("output", error_at("hud.gd:3")))
+    assert len(other.crew.started) == 1
+
+
+def test_only_one_routine_script_error_is_marked_for_the_light_model(
+    tmp_path: Path,
+) -> None:
+    (tmp_path / "joinery.toml").write_text(
+        '[agents]\nlight_model = { claude = "haiku" }\n'
+    )
+    fixer = ErrorFixer(
+        tmp_path,
+        FakeCrew(),
+        lambda _event: None,
+        lambda: Prompt(text="", project_dir=str(tmp_path)),
+    )
+
+    def group(**fields: Any) -> ce.Group:
+        defaults: dict[str, Any] = {
+            "id": "x",
+            "kind": "error",
+            "message": "Invalid get index 'health' on null",
+            "where": "res://player.gd:42",
+        }
+        return ce.Group(**{**defaults, **fields})
+
+    assert fixer._debug_model([group()]) == "haiku"
+    assert fixer._debug_model([group(counts={"output": 2})]) == ""
+    assert fixer._debug_model([group(failures=1)]) == ""
+    assert fixer._debug_model([group(where="res://art/p.png")]) == ""
+    assert fixer._debug_model([group(where="")]) == ""
+    assert fixer._debug_model([group(), group(id="y")]) == ""
+    crash = group(message="The GPU driver crashed", where="res://boss.gd:9")
+    assert fixer._debug_model([crash]) == ""
+    # The debugger bridge turns the routine marker into the project's light model.
+    chosen = debug_selection(
+        tmp_path, "claude", Selection(effort_cap=ROUTINE_EFFORT)
+    )
+    assert chosen.model == "haiku"
+    assert debug_selection(tmp_path, "claude", Selection(model="opus")).model == "opus"
+    assert debug_selection(tmp_path, "claude", Selection()).model == ""
+
+
+def test_a_failed_light_diagnosis_retries_once_on_main_then_stops(
+    tmp_path: Path,
+) -> None:
+    desk = Desk(
+        tmp_path,
+        'fix_errors = "auto"\nfix_errors_cooldown = 0\nlight_model = "haiku"\n',
+    )
+
+    async def go() -> None:
+        await desk.fixer.take_text("output", error_at("player.gd:42"))
+        ((_, first),) = desk.crew.started
+        assert first.effort_cap == ROUTINE_EFFORT
+        first.role = ""  # it ended before a diagnosis
+        first.message = "The debugger ran out of time."
+        desk.crew.tell(first, "failed")
+        await asyncio.sleep(0)
+        await asyncio.sleep(0)
+        assert len(desk.crew.started) == 2
+        (_, second) = desk.crew.started[1]
+        assert second.effort_cap == "" and second.model == ""
+        assert desk.group("player.gd:42").failures == 1
+        notices = [e["text"] for e in desk.events if e["kind"] == "notice"]
+        assert any("light model" in text and "try once more" in text for text in notices)
+
+        second.role = ""
+        second.message = "The provider timed out."
+        desk.crew.tell(second, "failed")
+        await asyncio.sleep(0)
+        await asyncio.sleep(0)
+        assert len(desk.crew.started) == 2  # no third, blind try
+        assert desk.group("player.gd:42").status == ce.STOPPED
+        assert desk.group("player.gd:42").failures == 2
+
+    run(go)
 
 
 def test_a_fix_reaches_review_and_only_the_user_accepts_it(tmp_path: Path) -> None:
