@@ -8,6 +8,7 @@ from __future__ import annotations
 import asyncio
 import time
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -216,3 +217,50 @@ def test_the_check_budget_is_learned_from_the_projects_own_checks(
     assert submission.adaptive_check_seconds(tmp_path) == submission.CHECK_SECONDS_MAX
     (tmp_path / "joinery.toml").write_text('[checks]\ncheck_seconds = 300\n')
     assert submission.check_seconds(tmp_path) == 300
+
+
+def test_unmeasured_tests_get_a_modest_allowance_from_the_check_budget(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A project that never ran its whole suite still tries some of it: half
+    the check budget, five seconds a test until there is no room left."""
+    _project(tmp_path)
+    for number in range(30):
+        (tmp_path / "tests" / f"test_more{number:02}.gd").write_text(TEST)
+    monkeypatch.setattr("joinery.submission.check_seconds", lambda *_a, **_k: 60)
+    picked = submission.select_scene_tests(tmp_path, tmp_path)
+    assert len(picked.chosen) == 6
+    assert len(picked.skipped) == 27
+    assert all(why == "time" for why in picked.skipped.values())
+
+
+def test_the_check_runs_the_selection_and_says_what_it_left_out(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _project(tmp_path)
+    (tmp_path / "game/special.gd").write_text("extends Node\n")
+    target = tmp_path / "tests/z/test_target.gd"
+    target.parent.mkdir()
+    target.write_text(TEST + 'const SPECIAL := "res://game/special.gd"\n')
+    for number in range(8):
+        (tmp_path / "tests" / f"test_more{number:02}.gd").write_text(TEST)
+    seen: dict[str, Any] = {}
+
+    async def fake_checks(_tx: Any, _changes: Any, **kwargs: Any) -> list[Any]:
+        seen["scene_tests"] = kwargs["scene_tests"]
+        return []
+
+    monkeypatch.setattr("joinery.submission.checks", fake_checks)
+    monkeypatch.setattr("joinery.submission.check_seconds", lambda *_a, **_k: 15)
+    gateway = SimpleNamespace(
+        project=tmp_path, import_current=lambda _tx: True, span=None
+    )
+    tx = FileTransaction(tmp_path)
+    tx.begin("Lever")
+    (tx.stage / "game/special.gd").write_text("extends Node\nvar x := 1\n")
+    found = asyncio.run(
+        submission.validate(gateway, tx, set())  # type: ignore[arg-type]
+    )
+    assert seen["scene_tests"][0] == "tests/z/test_target.gd"
+    assert len(seen["scene_tests"]) < 12
+    assert any("SceneTree tests not run" in note for note in found.info)

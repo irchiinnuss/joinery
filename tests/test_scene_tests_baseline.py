@@ -255,3 +255,119 @@ def test_the_20_tests_are_chosen_by_what_the_change_touched(
     assert "tests/test_other21.gd" in submission.scene_tests_left_out(
         tmp_path, ["game/lever.gd"]
     )
+
+
+def test_changed_tests_first_then_what_fits_the_measured_budget(
+    tmp_path: Path,
+) -> None:
+    """Tier one is what the change touched; tier two fills the time left using
+    recorded run times; the rest are said with why."""
+    _project(tmp_path)
+    (tmp_path / "game/special.gd").write_text("extends Node\n")
+    deep = tmp_path / "tests/z/test_target.gd"
+    deep.parent.mkdir()
+    deep.write_text(TEST + 'const SPECIAL := "res://game/special.gd"\n')
+    (tmp_path / "tests/z/pair_test.gd").write_text(
+        "extends SceneTree\n## Host: --host\n## Client: --join=...\n"
+    )
+    for number in range(4):
+        (tmp_path / "tests" / f"test_fill{number}.gd").write_text(TEST)
+    tree = scene_tests.Tree(tmp_path)
+    cache = scene_tests.Cache(tmp_path)
+    for script in submission._all_scene_tree_tests(tmp_path):
+        seconds = 40.0 if script.startswith("tests/test_fill") else 1.0
+        cache.put(
+            tree.key(script, submission.scene_test_args(tmp_path, script) or []),
+            scene_tests.Outcome(True, duration=seconds),
+        )
+    cache.save()
+    picked = submission.select_scene_tests(
+        tmp_path, tmp_path, ["game/special.gd"], budget=50, limit=120
+    )
+    assert picked.chosen[0] == "tests/z/test_target.gd"
+    assert "tests/test_fill0.gd" in picked.chosen
+    assert picked.skipped["tests/z/pair_test.gd"] == "paired"
+    assert picked.skipped["tests/test_fill1.gd"] == "time"
+    assert not set(picked.chosen) & set(picked.skipped)
+    assert "second game process" in picked.note
+    assert "time budget" in picked.note
+    assert "res://tests/test_fill1.gd" in picked.note
+    assert "res://tests/z/pair_test.gd" in picked.note
+
+
+def test_the_cap_is_named_when_a_change_touches_too_many_tests(
+    tmp_path: Path,
+) -> None:
+    _project(tmp_path)
+    (tmp_path / "game/special.gd").write_text("extends Node\n")
+    for number in range(submission.SCENE_TESTS_MAX + 2):
+        (tmp_path / "tests" / f"test_touch{number:02}.gd").write_text(
+            TEST + 'const SPECIAL := "res://game/special.gd"\n'
+        )
+    picked = submission.select_scene_tests(
+        tmp_path, tmp_path, ["game/special.gd"], budget=0
+    )
+    assert len(picked.chosen) == submission.SCENE_TESTS_MAX
+    capped = [s for s, why in picked.skipped.items() if why == "cap"]
+    assert len(capped) == 2
+    assert "cap" in picked.note and "res://" + capped[0] in picked.note
+
+
+def test_the_note_names_each_reason_for_skipping() -> None:
+    note = submission.skipped_note(
+        {
+            "tests/pair.gd": "paired",
+            "tests/big.gd": "cap",
+            "tests/slow.gd": "time",
+        }
+    )
+    assert "res://tests/pair.gd" in note and "second game process" in note
+    assert "res://tests/big.gd" in note and "cap" in note
+    assert "res://tests/slow.gd" in note and "time budget" in note
+
+
+def test_a_measured_duration_is_kept_with_the_result(tmp_path: Path) -> None:
+    cache = scene_tests.Cache(tmp_path)
+    cache.put("k", scene_tests.Outcome(True, duration=12.5))
+    cache.save()
+    again = scene_tests.Cache(tmp_path)
+    assert again.duration("k") == 12.5
+    hit = again.get("k")
+    assert hit is not None and hit.duration == 12.5
+
+
+def test_the_note_names_a_test_that_used_most_of_its_limit() -> None:
+    note = scene_tests.slow_note({"tests/x.gd": 90.0, "tests/fast.gd": 1.0}, 120)
+    assert "res://tests/x.gd took 90 s of the 120 s limit" in note
+    assert "tests/fast.gd" not in note
+    assert scene_tests.slow_note({}, 120) == ""
+
+
+def test_the_slowest_test_is_named_in_the_checks_info(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    tx = _transaction(tmp_path)
+
+    class Varied:
+        async def __call__(
+            self, argv: list[str], _root: Path, *_a: Any, **_k: Any
+        ) -> Result:
+            if "--import" in argv:
+                return Result(True, "", "", 0.0)
+            script = argv[argv.index("-s") + 1].removeprefix("res://")
+            await asyncio.sleep(0.08 if script == "tests/test_door.gd" else 0.001)
+            return Result(True, "", "", 0.0)
+
+    monkeypatch.setattr("joinery.submission.run_offline", Varied())
+    monkeypatch.setattr("joinery.scene_tests.SLOW_FRACTION", 0.0)
+    monkeypatch.setattr("joinery.scene_tests.SLOW_SHOWN", 1)
+    info: list[str] = []
+    assert asyncio.run(
+        submission.run_scene_tests(
+            tx.stage, submission.scene_tree_tests(tx.stage), tx=tx, info=info
+        )
+    ) == []
+    assert len(info) == 1
+    assert "res://tests/test_door.gd took" in info[0]
+    assert f"of the {submission.scene_test_seconds(tx.project)} s limit" in info[0]
+    assert "tests/test_lever.gd" not in info[0]

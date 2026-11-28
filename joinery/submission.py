@@ -15,7 +15,7 @@ import secrets
 import shutil
 import time
 import tomllib
-from collections.abc import Awaitable, Callable, Iterator, Sequence
+from collections.abc import Awaitable, Callable, Iterator, Mapping, Sequence
 from contextlib import AbstractContextManager, contextmanager, nullcontext
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
@@ -133,10 +133,18 @@ IMPORT_ARGV = (
     "godot", "--headless", "--path", "/work", "--editor", "--import",
     "--", "--joinery-import-only",
 )  # fmt: skip
-#: SceneTree tests (``extends SceneTree`` under tests/): how many run, and how long each
-#: may take on a worker that runs natively. ``[checks] scene_test_seconds`` sets it.
+#: SceneTree tests (``extends SceneTree`` under tests/): how many tests that the
+#: change touches run, and how long each may take on a worker that runs natively.
+#: ``[checks] scene_test_seconds`` sets the per-test limit. Tests that fit the
+#: check's remaining time are added beyond this cap (``select_scene_tests``).
 SCENE_TESTS_MAX = 20
 SCENE_TEST_SECONDS = 120
+#: How much of the check's budget the opportunistic scene tests may use: the
+#: rest is left for the import, the other checks and the answer itself.
+SCENE_TEST_BUDGET_FRACTION = 0.5
+#: A test with no recorded run yet is given a modest allowance, so a project
+#: that never ran its whole suite still tries some of it in a check.
+UNMEASURED_SECONDS = 5.0
 #: A linux/amd64 worker on an arm64 host runs emulated, several times slower.
 EMULATED_FACTOR = 2
 #: Folders Godot never imports from (beside any folder holding a .gdignore).
@@ -257,10 +265,9 @@ def is_scene_tree_test(path: Path) -> bool:
     return _SCENE_TREE.search(head) is not None
 
 
-def _all_scene_tree_tests(stage: Path) -> list[str]:
-    """Every runnable SceneTree test, shallow paths first (the game's own tests
-    before a feature's deeper ones). A test that is one half of two game
-    processes cannot run on its own and is left out."""
+def _scene_tree_test_scripts(stage: Path) -> list[str]:
+    """Every SceneTree test script under tests/, including those that need a
+    second process or an argument the check cannot know: shallow paths first."""
     found: list[str] = []
     for name in TEST_DIRS:
         folder = stage / name
@@ -268,11 +275,20 @@ def _all_scene_tree_tests(stage: Path) -> list[str]:
             continue
         for path in folder.rglob("*.gd"):
             if path.is_file() and is_scene_tree_test(path):
-                if scene_test_args(stage, path.relative_to(stage).as_posix()) is None:
-                    continue
                 found.append(path.relative_to(stage).as_posix())
     found.sort(key=lambda rel: (rel.count("/"), rel))
     return found
+
+
+def _all_scene_tree_tests(stage: Path) -> list[str]:
+    """Every runnable SceneTree test, shallow paths first (the game's own tests
+    before a feature's deeper ones). A test that is one half of two game
+    processes cannot run on its own and is left out."""
+    return [
+        script
+        for script in _scene_tree_test_scripts(stage)
+        if scene_test_args(stage, script) is not None
+    ]
 
 
 def scene_tree_tests(stage: Path, changed: Sequence[str] = ()) -> list[str]:
@@ -313,6 +329,116 @@ def left_out_note(scripts: list[str]) -> str:
         "(those touching the change first); these did not: "
         f"{names}{more}."
     )
+
+
+@dataclass
+class SceneTestSelection:
+    """Which SceneTree tests a check runs, and why the others did not run."""
+
+    #: Project paths, in run order: the changed tests first.
+    chosen: list[str] = field(default_factory=list)
+    #: Project path -> "paired", "cap" or "time".
+    skipped: dict[str, str] = field(default_factory=dict)
+
+    @property
+    def note(self) -> str:
+        return skipped_note(self.skipped)
+
+
+def skipped_note(skipped: Mapping[str, str]) -> str:
+    """An honest note naming the tests left out and why: a test that needs a
+    second process, one past the changed-test cap, or one that would not fit
+    the check's measured time budget."""
+    groups: dict[str, list[str]] = {}
+    for script, why in skipped.items():
+        groups.setdefault(why, []).append(script)
+    reasons = (
+        (
+            "paired",
+            (
+                "cannot run alone in a check (they need a second game process "
+                "or a value the check cannot know)"
+            ),
+        ),
+        ("cap", f"past the {SCENE_TESTS_MAX}-test cap for tests touching the change"),
+        ("time", "would not fit the check's remaining time budget"),
+    )
+    pieces: list[str] = []
+    for why, said in reasons:
+        names = groups.get(why, [])
+        if not names:
+            continue
+        shown = ", ".join("res://" + s for s in names[:5])
+        more = f" and {len(names) - 5} more" if len(names) > 5 else ""
+        pieces.append(f"{len(names)} {said}: {shown}{more}")
+    return "SceneTree tests not run: " + "; ".join(pieces) + "."
+
+
+def select_scene_tests(
+    project: Path | None,
+    stage: Path,
+    changed: Sequence[str] = (),
+    *,
+    budget: float | None = None,
+    limit: int | None = None,
+) -> SceneTestSelection:
+    """Pick the SceneTree tests for one check, in two tiers.
+
+    First the tests whose dependency graph includes a changed file, up to
+    ``SCENE_TESTS_MAX``: those are the ones that can break this change. Then
+    opportunistic tests, in the usual shallow-first order, for as much of the
+    check's remaining time as their *recorded* run times allow. A test with no
+    timing yet gets a modest allowance so a fresh project still tries some.
+    Tests that cannot run alone, are past the cap, or will not fit are all
+    reported with the reason, never silently skipped.
+    """
+    reasons: dict[str, str] = {
+        script: "paired"
+        for script in _scene_tree_test_scripts(stage)
+        if scene_test_args(stage, script) is None
+    }
+    found = _all_scene_tree_tests(stage)
+    tree = scene_cache.Tree(stage)
+    touched = set(changed)
+    scores = {
+        script: sum(1 for dep in tree.dependencies(script) if dep in touched)
+        for script in found
+    }
+    ranked = sorted(
+        found, key=lambda rel: (-scores[rel], rel.count("/"), rel)
+    )
+    touching = [script for script in ranked if scores[script] > 0]
+    first = touching[:SCENE_TESTS_MAX]
+    reasons.update(
+        {script: "cap" for script in touching[SCENE_TESTS_MAX:]}
+    )
+    chosen = list(first)
+    if limit is None:
+        limit = (
+            scene_test_seconds(project)
+            if project is not None
+            else SCENE_TEST_SECONDS
+        )
+    if budget is None:
+        total = check_seconds(project) if project is not None else CHECK_SECONDS
+        budget = total * SCENE_TEST_BUDGET_FRACTION
+    measured = scene_cache.recorded_seconds(
+        project,
+        stage,
+        ranked,
+        lambda root, script: scene_test_args(root, script) or [],
+    )
+    spent = sum(measured.get(script, UNMEASURED_SECONDS) for script in chosen)
+    for script in ranked:
+        if script in chosen or script in reasons:
+            continue
+        cost = measured.get(script, UNMEASURED_SECONDS)
+        if spent + cost > budget:
+            reasons[script] = "time"
+            continue
+        chosen.append(script)
+        spent += cost
+    return SceneTestSelection(chosen=chosen, skipped=reasons)
 
 
 def _header(path: Path) -> list[str]:
@@ -597,13 +723,18 @@ async def validate(
         for change in changes
     )
     tests = gut_dirs(tx.stage) if godot else []
-    # SceneTree tests run too, with or without GUT: one convention for done-when tests.
+    # SceneTree tests run too, with or without GUT: one convention for done-when
+    # tests. The changed ones go first, then as many others as the check's time
+    # budget allows; everything left out is said, with why.
     changed_paths = [str(change["path"]) for change in changes]
-    scene_tests = scene_tree_tests(tx.stage, changed_paths) if godot else []
-    if scene_tests and len(scene_tests) >= SCENE_TESTS_MAX:
-        left_out = scene_tests_left_out(tx.stage, changed_paths)
-        if left_out:
-            found.info.append(left_out_note(left_out))
+    selection = (
+        select_scene_tests(gateway.project, tx.stage, changed_paths)
+        if godot
+        else SceneTestSelection()
+    )
+    scene_tests = selection.chosen
+    if selection.skipped:
+        found.info.append(selection.note)
     if godot and not tests and not scene_tests:
         found.skipped.append("tests")
     importing = godot and not gateway.import_current(tx)
@@ -1185,6 +1316,10 @@ async def run_scene_tests(
         )
     if verdict.already and info is not None:
         info.append(scene_cache.already_note(verdict.already))
+    if info is not None:
+        slow = scene_cache.slow_note(verdict.durations, seconds)
+        if slow:
+            info.append(slow)
     if failing is not None:
         failing.extend(verdict.already)
     cut = [unfinished_problem(verdict.unfinished, budget)] if verdict.unfinished else []

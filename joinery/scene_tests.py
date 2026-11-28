@@ -99,6 +99,11 @@ _WORD = re.compile(r"\b[A-Z]\w*\b")
 _FAIL_TAIL = 2000
 #: A test is not started with less than this many seconds left of the check.
 MIN_LEFT = 5
+#: A run that took at least this fraction of its limit is worth naming: it is
+#: using the check's time and the project can make it quit sooner.
+SLOW_FRACTION = 0.5
+#: How many of the slowest runs the check's note names.
+SLOW_SHOWN = 3
 
 #: path -> ((size, mtime_ns), sha256), so an unchanged file is hashed once.
 _hashes: dict[str, tuple[tuple[int, int], str]] = {}
@@ -272,6 +277,9 @@ class Outcome:
     #: The check ran out of time before it finished (or started): no result,
     #: so it is never cached and never judged.
     unfinished: bool = False
+    #: Wall-clock seconds the run took (summed over its tries). Kept with the
+    #: result so a project can see which of its tests use the check's time.
+    duration: float = 0.0
 
 
 @dataclass
@@ -291,6 +299,9 @@ class Verdict:
     #: Tests the check ran out of time for: script -> what happened (stopped
     #: while running, or never started). Neither a pass nor a failure.
     unfinished: dict[str, str] = field(default_factory=dict)
+    #: Measured seconds for each test of the change (cached or just run), so a
+    #: slow one can be named in the check's info.
+    durations: dict[str, float] = field(default_factory=dict)
 
 
 class Cache:
@@ -325,10 +336,24 @@ class Cache:
             timed_out=bool(entry.get("timed_out")),
             stalled=bool(entry.get("stalled")),
             seconds=int(str(entry.get("seconds", 0) or 0)),
+            duration=self._duration(entry),
         )
         if found.timed_out and not found.stalled and found.seconds < seconds:
             return None
         return found
+
+    @staticmethod
+    def _duration(entry: dict[str, object]) -> float:
+        try:
+            return max(0.0, float(str(entry.get("duration", 0) or 0)))
+        except (TypeError, ValueError):
+            return 0.0
+
+    def duration(self, key: str) -> float:
+        """The last measured seconds for ``key``, without using it: an old
+        timing only tells the check how much of its budget a test may need."""
+        entry = self.entries.get(key)
+        return self._duration(entry) if entry is not None else 0.0
 
     def put(self, key: str, outcome: Outcome) -> None:
         """Keep a result by key: passes, fails and time-outs alike, so a test that
@@ -339,6 +364,8 @@ class Cache:
             entry.update(
                 timed_out=True, stalled=outcome.stalled, seconds=outcome.seconds
             )
+        if outcome.duration > 0:
+            entry["duration"] = outcome.duration
         self.entries[key] = entry
         while len(self.entries) > CACHE_MAX:
             self.entries.pop(next(iter(self.entries)))
@@ -466,16 +493,19 @@ async def _run_all(
         printed = ""
         tries = 0
         stalled = 0.0
+        duration = 0.0
         while tries < 2:
             if tries and left() < MIN_LEFT:
                 break  # no time for a second try: the first time-out stands
             tries += 1
+            began = time.monotonic()
             try:
                 async with gate:
                     if left() < MIN_LEFT:
                         return script, cut(0)
                     if started is not None:
                         started(script)
+                    # Only the run itself counts, not the wait for a worker.
                     began = time.monotonic()
                     running = asyncio.ensure_future(run(root, script))
                     try:
@@ -493,14 +523,18 @@ async def _run_all(
                         await asyncio.gather(running, return_exceptions=True)
                         return script, cut(time.monotonic() - began)
                     got = running.result()
+                    duration += time.monotonic() - began
             except TimeoutError as stopped:
+                duration += time.monotonic() - began
                 printed = str(getattr(stopped, "output", "") or "")
                 if isinstance(stopped, WorkerStalled):
                     stalled = stopped.idle
                 if stopped_by_error(printed):
                     break
                 continue
-            return script, Outcome(passed(got), got.output[-_FAIL_TAIL:].strip())
+            return script, Outcome(
+                passed(got), got.output[-_FAIL_TAIL:].strip(), duration=duration
+            )
         text = timeout_text(seconds, printed, tries, stalled)
         return script, Outcome(
             False,
@@ -508,6 +542,7 @@ async def _run_all(
             timed_out=True,
             stalled=stopped_by_error(printed),
             seconds=seconds,
+            duration=duration,
         )
 
     tasks = [asyncio.ensure_future(one(s)) for s in names]
@@ -588,6 +623,11 @@ async def judge(
                 continue
             cache.put(keys[script], outcome)
             verdict.ran.append(script)
+    verdict.durations = {
+        script: outcome.duration
+        for script, outcome in results.items()
+        if outcome.duration > 0
+    }
     failing = [
         s for s in scripts if not results[s].passed and not results[s].unfinished
     ]
@@ -637,6 +677,57 @@ async def judge(
         else:
             verdict.broken[script] = results[script].output
     return verdict
+
+
+def recorded_seconds(
+    project: Path | None,
+    stage: Path,
+    scripts: Sequence[str],
+    args: Callable[[Path, str], Sequence[str]],
+) -> dict[str, float]:
+    """Last measured run time of each test, by project path, from the cache.
+
+    A test whose files changed has a new key and so no timing yet: it is left
+    out of the result and the caller gives it a modest allowance instead.
+    """
+    if project is None:
+        return {}
+    cache = Cache(project)
+    tree = Tree(stage)
+    return {
+        script: seconds
+        for script in scripts
+        if (seconds := cache.duration(tree.key(script, args(stage, script)))) > 0
+    }
+
+
+def slow_note(
+    durations: dict[str, float], limit: int, fraction: float | None = None
+) -> str:
+    """The note naming the slowest runs ("" when none is slow), as seconds of
+    the test's own time limit: enough for a project to fix the test."""
+    if not durations:
+        return ""
+    if fraction is None:
+        fraction = SLOW_FRACTION
+    slow = [
+        (script, seconds)
+        for script, seconds in durations.items()
+        if seconds >= limit * fraction
+    ]
+    slow.sort(key=lambda pair: -pair[1])
+    if not slow:
+        return ""
+    names = "; ".join(
+        f"res://{script} took {seconds:g} s of the {limit} s limit"
+        for script, seconds in slow[:SLOW_SHOWN]
+    )
+    more = f" and {len(slow) - SLOW_SHOWN} more" if len(slow) > SLOW_SHOWN else ""
+    return (
+        f"Slow SceneTree tests: {names}{more}. These use the check's time; make "
+        "them quit sooner (or raise [checks] scene_test_seconds if they really "
+        "need it)."
+    )
 
 
 def already_note(scripts: Sequence[str]) -> str:
