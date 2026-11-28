@@ -117,6 +117,7 @@ def main() -> int:
     parser.add_argument("--before", required=True, help="commit to compare with")
     parser.add_argument("--project", type=Path, required=True)
     parser.add_argument("--out", type=Path)
+    parser.add_argument("--json", action="store_true", help="print the two measurements as JSON")
     args = parser.parse_args()
     project = args.project.resolve()
     if not project.is_dir():
@@ -144,6 +145,9 @@ def main() -> int:
                 capture_output=True,
             )
     old["project"] = str(project)
+    if args.json:
+        print(json.dumps({"before": old, "after": new}, sort_keys=True))
+        return 0
     report = render(old, new)
     if args.out:
         args.out.parent.mkdir(parents=True, exist_ok=True)
