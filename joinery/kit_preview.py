@@ -14,6 +14,7 @@ from typing import Any
 
 from joinery.authoring import run_offline
 from joinery.kits import _reason, common_source, plan
+from joinery.png_ok import png_ok
 from joinery.tools.blender import FAIL_ON_ERROR
 
 PREVIEW_DIR = ".joinery/kits/previews"
@@ -75,7 +76,7 @@ async def preview(
     folder.mkdir(parents=True, exist_ok=True)
     image = folder / f"{made.kit.id}-{key}.png"
     facts = folder / f"{made.kit.id}-{key}.json"
-    if image.is_file() and facts.is_file():
+    if image.is_file() and png_ok(image) and facts.is_file():
         return {**json.loads(facts.read_text()), "image": str(image), "cached": True}
     code = "\n".join(
         [
@@ -113,6 +114,10 @@ async def preview(
         raise RuntimeError(
             "Blender could not draw the preview: " + _reason(result.output)
         )
+    if not png_ok(image):
+        image.unlink(missing_ok=True)
+        facts.unlink(missing_ok=True)
+        raise ValueError("Blender wrote a partial picture; no kit preview was saved.")
     data = {
         "kit": made.kit.id,
         "triangles": row["triangles"],

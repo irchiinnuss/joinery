@@ -23,6 +23,7 @@ from pathlib import Path
 from typing import Any
 
 from joinery.authoring import run_offline
+from joinery.png_ok import png_ok
 from joinery.tools.blender import FAIL_ON_ERROR
 
 PREVIEW_DIR = ".joinery/previews"
@@ -161,11 +162,14 @@ async def preview(project: Path, rel: str, size: int = DEFAULT_SIZE) -> dict[str
     (folder / ".gdignore").touch()
     image = folder / f"{key}.png"
     facts = folder / f"{key}.json"
-    if image.is_file() and facts.is_file():
+    if image.is_file() and png_ok(image) and facts.is_file():
         return {**json.loads(facts.read_text()), "image": str(image), "cached": True}
     if source.suffix.lower() in KRITA_SUFFIXES:
         copy = folder / f"{key}-source.png"
         copy.write_bytes(_krita_picture(source, rel))
+        if not png_ok(copy):
+            copy.unlink(missing_ok=True)
+            raise ValueError(f"{rel} holds a partial picture; it can't be previewed.")
     else:
         copy = folder / f"{key}-source{source.suffix.lower()}"
         shutil.copyfile(source, copy)
@@ -206,6 +210,10 @@ async def preview(project: Path, rel: str, size: int = DEFAULT_SIZE) -> dict[str
         lines = [line for line in result.output.splitlines() if "Error" in line]
         why = (lines[-1] if lines else result.output[-400:]).strip()
         raise RuntimeError(f"Blender could not draw {rel}: {why}")
+    if not png_ok(image):
+        image.unlink(missing_ok=True)
+        facts.unlink(missing_ok=True)
+        raise ValueError(f"Blender wrote a partial picture for {rel}; no preview was saved.")
     data = {"path": rel.removeprefix("res://"), "kind": kind, **row}
     facts.write_text(json.dumps(data))
     _prune(folder)

@@ -12,6 +12,7 @@ from typing import Any
 
 from joinery import parts as part_lists
 from joinery.authoring import run_offline
+from joinery.png_ok import png_ok as _png_ok
 from joinery.transactions import FileTransaction
 
 BLENDER_THUMBNAIL = r"""
@@ -207,24 +208,6 @@ def clip_script(action: str) -> str:
         + f"\nACTION={action!r}\nFRAMES={CLIP_FRAMES}\nSIZE={CLIP_SIZE}\n"
         + BLENDER_CLIP
     )
-
-
-#: A PNG starts with this and ends with an empty IEND chunk. A preview that was
-#: cut short is still a file, but Godot logs it as a corrupt image (Yard Day).
-_PNG_HEAD = b"\x89PNG\r\n\x1a\n"
-_PNG_END = b"\x00\x00\x00\x00IEND\xaeB`\x82"
-
-
-def _png_ok(path: Path) -> bool:
-    """Whether [param path] holds a whole PNG, not a partial render."""
-    try:
-        with path.open("rb") as image:
-            if image.read(8) != _PNG_HEAD:
-                return False
-            image.seek(-len(_PNG_END), 2)
-            return image.read(len(_PNG_END)) == _PNG_END
-    except (OSError, ValueError):
-        return False
 
 
 def _order(relative: str) -> int:

@@ -27,6 +27,7 @@ from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, Any
 
 from joinery.blueprints import new_uid
+from joinery.png_ok import png_ok
 from joinery.scene_text import Scene, quote
 
 if TYPE_CHECKING:
@@ -465,14 +466,22 @@ def review_items(
             str(original / rel) if change["before"] and (original / rel).is_file()
             else variant.base
         )
+        before = previews / f"variant-{stem}-before.png"
+        after = previews / f"variant-{stem}-after.png"
+        # A picture cut short by an earlier review is still a file, so the editor
+        # would keep it instead of drawing the scene again (Godot logs it as a
+        # corrupt image). Drop it; a missing file asks for a fresh picture.
+        for picture in (before, after):
+            if picture.is_file() and not png_ok(picture):
+                picture.unlink(missing_ok=True)
         items.append(
             {
                 "path": rel,
                 "media": "image",
                 "label": "Variant",
                 "variant": variant.as_dict(),
-                "before": str(previews / f"variant-{stem}-before.png"),
-                "after": str(previews / f"variant-{stem}-after.png"),
+                "before": str(before),
+                "after": str(after),
                 "scenes": {"before": before_scene, "after": str(stage / rel)},
             }
         )

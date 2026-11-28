@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -45,6 +46,11 @@ HAT = """[gd_scene format=3 uid="uid://hatscene"]
 [node name="Brim" type="Sprite2D" parent="."]
 scale = Vector2(1, 1)
 """
+PNG = (
+    b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06"
+    b"\x00\x00\x00\x1f\x15\xc4\x89\x00\x00\x00\rIDATx\x9cc\xf8\x0f\x00\x00\x01\x01"
+    b"\x00\x05\x18\xd8N\x00\x00\x00\x00IEND\xaeB`\x82"
+)
 
 
 def _project(root: Path) -> Path:
@@ -285,6 +291,33 @@ def test_review_items_show_overrides_and_render_base_against_variant(tmp_path: P
     changes[0]["before"] = "old"
     (changed,), _facts = scene_variants.review_items(stage, original, changes)
     assert changed["scenes"]["before"] == str(original / made.path)
+
+
+def test_a_partial_variant_picture_is_dropped_for_a_fresh_draw(tmp_path: Path) -> None:
+    stage = _project(tmp_path / "stage")
+    original = _project(tmp_path / "original")
+    made = scene_variants.make(
+        stage,
+        "enemies/goblin.tscn",
+        overrides=[{"node": "Sprite", "property": "modulate", "value": "Color(1, 0, 0, 1)"}],
+    )
+    (stage / made.path).write_text(made.text)
+    previews = stage / scene_variants.PREVIEWS
+    previews.mkdir(parents=True)
+    stem = re.sub(r"[^A-Za-z0-9_-]+", "-", made.path.removesuffix(".tscn")).strip("-")
+    before = previews / f"variant-{stem}-before.png"
+    after = previews / f"variant-{stem}-after.png"
+    before.write_bytes(b"\x89PNG\r\n\x1a\ncut short")
+    after.write_bytes(PNG)
+    items, _facts = scene_variants.review_items(
+        stage,
+        original,
+        [{"path": made.path, "before": "", "after": "abc", "change": "created"}],
+    )
+    (item,) = items
+    assert item["before"] == str(before) and item["after"] == str(after)
+    assert not before.exists(), "A missing picture is drawn again by the editor"
+    assert after.read_bytes() == PNG, "A whole picture is kept"
 
 
 @pytest.fixture

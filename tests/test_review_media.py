@@ -12,6 +12,7 @@ import pytest
 
 from joinery import review
 from joinery.gateway import ProjectGateway
+from joinery.png_ok import PNG_HEAD, png_ok
 from joinery.transactions import FileTransaction
 
 
@@ -33,6 +34,19 @@ def _png(tag: str) -> bytes:
         + chunk(b"tEXt", b"tag\x00" + tag.encode())
         + chunk(b"IEND", b"")
     )
+
+
+def test_png_ok_rejects_partial_and_non_pictures(tmp_path: Path) -> None:
+    whole = tmp_path / "whole.png"
+    whole.write_bytes(_png("whole"))
+    assert png_ok(whole)
+    partial = tmp_path / "partial.png"
+    partial.write_bytes(PNG_HEAD + b"cut short")
+    assert not png_ok(partial)
+    (tmp_path / "text.png").write_text("not a picture")
+    assert not png_ok(tmp_path / "text.png")
+    assert not png_ok(tmp_path / "missing.png")
+    assert not png_ok(tmp_path), "A folder is not a picture"
 
 
 def staged(
