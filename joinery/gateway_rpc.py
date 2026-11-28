@@ -26,6 +26,7 @@ from joinery import (
     recipe_summary,
     replays,
     scene_variants,
+    short_results,
     skills,
     tidy_tool,
 )
@@ -793,10 +794,18 @@ class GatewayRPC:
                 )
             project = getattr(self.gateway, "project", None)
             if method in COMPACTED and isinstance(project, Path):
-                try:
-                    data = compact.compact(project, str(method), data)
-                except OSError:
-                    pass  # Nowhere to keep the full result: the agent gets it whole.
+                limit = short_results.budget(project)
+                if limit:
+                    try:
+                        data = compact.compact(
+                            project, str(method), data, budget=limit
+                        )
+                        if isinstance(data, dict) and isinstance(
+                            data.get("details"), dict
+                        ):
+                            data["details"]["budget"] = limit
+                    except OSError:
+                        pass  # Nowhere to keep the full result: the agent gets it whole.
             response = {"ok": True, "result": data}
         except PolicyStop as exc:
             first = not self.stop_reason

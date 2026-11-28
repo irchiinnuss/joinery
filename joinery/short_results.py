@@ -16,8 +16,40 @@ Nothing here changes what a tool did.
 from __future__ import annotations
 
 import json
+import tomllib
 from collections import Counter
+from pathlib import Path
 from typing import Any
+
+#: Characters of a tool result an agent sees before the rest is kept for ``details``.
+#: The gateway's default matches its compaction budget, so an unset project keeps the
+#: behaviour it had. A project sets ``[agents] tool_result_chars`` to bound it itself;
+#: 0 leaves every result whole (no summary, no reference).
+TOOL_RESULT_CHARS = 6000
+
+
+def budget(project: Path) -> int:
+    """``[agents] tool_result_chars`` from joinery.toml, or ``TOOL_RESULT_CHARS``.
+
+    A positive integer bounds how many characters of one tool result reach the
+    agent; the rest stays on disk for ``details``. 0 means no bound. Read on each
+    call, like the other ``[agents]`` settings, so a project can change it without
+    restarting the editor. Bad values fall back to the default.
+    """
+    try:
+        raw = tomllib.loads((project / "joinery.toml").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return TOOL_RESULT_CHARS
+    agents = raw.get("agents", {})
+    value = (
+        agents.get("tool_result_chars", TOOL_RESULT_CHARS)
+        if isinstance(agents, dict)
+        else TOOL_RESULT_CHARS
+    )
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        return TOOL_RESULT_CHARS
+    return value
+
 
 #: Staged paths named in a check report; the rest are counted by kind.
 CHANGES_NAMED = 8

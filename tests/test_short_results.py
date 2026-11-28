@@ -154,3 +154,41 @@ def test_compact_keeps_the_full_report_for_details(tmp_path: Path) -> None:
     # Even a result under the budget gets its short form, and a reference.
     small = compact.compact(tmp_path, "call", painted_map())
     assert "painting" not in small and small["details"]["ref"]
+
+
+# --- The per-turn tool-result budget ----------------------------------------------------
+
+
+def test_budget_defaults_and_reads_the_project_setting(tmp_path: Path) -> None:
+    assert short_results.budget(tmp_path) == short_results.TOOL_RESULT_CHARS
+    (tmp_path / "joinery.toml").write_text('[agents]\ntool_result_chars = 1234\n')
+    assert short_results.budget(tmp_path) == 1234
+    # 0 is the opt-out: no summary and no reference, the result goes through whole.
+    (tmp_path / "joinery.toml").write_text("[agents]\ntool_result_chars = 0\n")
+    assert short_results.budget(tmp_path) == 0
+    for bad in ('"3000"', "true", "-1", "1.5"):
+        (tmp_path / "joinery.toml").write_text(
+            f"[agents]\ntool_result_chars = {bad}\n"
+        )
+        assert short_results.budget(tmp_path) == short_results.TOOL_RESULT_CHARS
+    (tmp_path / "joinery.toml").write_text('[game]\nname = "x"\n')
+    assert short_results.budget(tmp_path) == short_results.TOOL_RESULT_CHARS
+    (tmp_path / "joinery.toml").write_text("[agents\nbroken")
+    assert short_results.budget(tmp_path) == short_results.TOOL_RESULT_CHARS
+
+
+def test_a_configured_budget_bounds_the_result_and_says_how_to_fetch_the_rest(
+    tmp_path: Path,
+) -> None:
+    (tmp_path / "joinery.toml").write_text('[agents]\ntool_result_chars = 2000\n')
+    big = {"content": [{"type": "text", "text": "\n".join(["line of output"] * 2000)}]}
+    sent = compact.compact(
+        tmp_path, "call", big, budget=short_results.budget(tmp_path)
+    )
+    assert compact.size(sent) <= 2000 + 600
+    assert sent["details"]["full_characters"] > 2000
+    assert "details(ref=" in sent["details"]["how"]
+    ref = sent["details"]["ref"]
+    page = compact.details(tmp_path, ref, "content/0/text", limit=1000)
+    assert page["total_lines"] == 2000
+    assert page["lines"].startswith("line of output")

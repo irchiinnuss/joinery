@@ -233,6 +233,87 @@ def test_calls_side_by_side_keep_their_own_notes(
     asyncio.run(run())
 
 
+# --- the per-turn tool-result budget ----------------------------------------------------
+
+
+def test_a_large_call_result_is_bounded_and_fetchable_by_details(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def run() -> None:
+        gateway = ProjectGateway(project(tmp_path, monkeypatch))
+        with (tmp_path / "joinery.toml").open("a") as stream:
+            stream.write("\n[agents]\ntool_result_chars = 1000\n")
+        big = "\n".join(["line of output"] * 1000)
+
+        async def noisy(
+            server: str,
+            tool: str,
+            arguments: dict[str, Any],
+            *,
+            view: bool = False,
+        ) -> CallToolResult:
+            return text(big)
+
+        gateway._call = noisy  # type: ignore[method-assign]
+        server = GatewayRPC(gateway)
+        await server.start()
+        try:
+            result = await rpc(
+                server.path,
+                "call",
+                {"server": SLOW[0], "tool": SLOW[1], "arguments": {}},
+            )
+            assert "details" in result
+            assert result["details"]["budget"] == 1000
+            assert result["details"]["full_characters"] > 1000
+            assert "details(ref=" in result["details"]["how"]
+            ref = result["details"]["ref"]
+            page = await rpc(server.path, "details", {"ref": ref})
+            assert page["total_lines"] == 1000
+            assert page["lines"].startswith("line of output")
+        finally:
+            await server.close()
+            await gateway.close()
+
+    asyncio.run(run())
+
+
+def test_a_zero_budget_leaves_the_call_result_whole(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def run() -> None:
+        gateway = ProjectGateway(project(tmp_path, monkeypatch))
+        with (tmp_path / "joinery.toml").open("a") as stream:
+            stream.write("\n[agents]\ntool_result_chars = 0\n")
+        big = "\n".join(["line of output"] * 1000)
+
+        async def noisy(
+            server: str,
+            tool: str,
+            arguments: dict[str, Any],
+            *,
+            view: bool = False,
+        ) -> CallToolResult:
+            return text(big)
+
+        gateway._call = noisy  # type: ignore[method-assign]
+        server = GatewayRPC(gateway)
+        await server.start()
+        try:
+            result = await rpc(
+                server.path,
+                "call",
+                {"server": SLOW[0], "tool": SLOW[1], "arguments": {}},
+            )
+            assert "details" not in result
+            assert big in result["content"][0]["text"]
+        finally:
+            await server.close()
+            await gateway.close()
+
+    asyncio.run(run())
+
+
 # --- read_tool: reads only ------------------------------------------------------------
 
 
