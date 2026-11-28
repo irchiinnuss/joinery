@@ -359,6 +359,104 @@ def token_attributes(tokens: Totals | None) -> dict[str, Any]:
     }
 
 
+def _zero_tokens() -> dict[str, int]:
+    return {"input": 0, "output": 0, "cached": 0}
+
+
+def _add_tokens(into: dict[str, int], more: Mapping[str, int]) -> None:
+    for key in into:
+        into[key] += int(more.get(key, 0) or 0)
+
+
+def _token_counts(attrs: Mapping[str, Any]) -> dict[str, int] | None:
+    """A turn's tokens, or None when this agent reported no usage."""
+    if not attrs.get(USAGE_REPORTED):
+        return None
+    return {
+        "input": int(attrs.get(INPUT_TOKENS, 0) or 0),
+        "output": int(attrs.get(OUTPUT_TOKENS, 0) or 0),
+        "cached": int(attrs.get(CACHED_TOKENS, 0) or 0),
+    }
+
+
+def _as_int(value: Any) -> int:
+    """An attribute's whole-number value, or 0 when it isn't one."""
+    if isinstance(value, bool):
+        return 0
+    if isinstance(value, int):
+        return value
+    if isinstance(value, float) and value.is_integer():
+        return int(value)
+    return 0
+
+
+#: Why a step's tokens are left blank when no turn can be tied to it.
+_UNATTRIBUTED = (
+    "No agent turn in these changes carries the step's number or task id, so "
+    "tokens cannot be attributed to a step reliably."
+)
+
+
+def _step_tokens(spans: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """Per-step token totals, tied to a step only by an id the spans share.
+
+    A step span names its step (``joinery.step.number``) and, when it ran as a
+    task, that task (``joinery.task.id``). An agent turn names the task it ran in
+    and may name a step too. Where a turn and a step share one of those ids, the
+    turn's tokens belong to that step. Without a shared id a turn cannot be
+    placed, so that step's tokens stay null instead of guessing a split.
+    """
+    step_spans = [s for s in spans if s["attributes"].get(KIND) == STEP]
+    if not step_spans:
+        return None
+    by_task: dict[str, dict[str, int]] = {}
+    by_number: dict[int, dict[str, int]] = {}
+    for span in spans:
+        attrs = span["attributes"]
+        if attrs.get(KIND) != AGENT_TURN:
+            continue
+        counts = _token_counts(attrs)
+        if counts is None:
+            continue
+        task = str(attrs.get(TASK, ""))
+        if task:
+            _add_tokens(by_task.setdefault(task, _zero_tokens()), counts)
+        number = attrs.get(STEP_NUMBER)
+        if isinstance(number, int) and not isinstance(number, bool):
+            _add_tokens(by_number.setdefault(number, _zero_tokens()), counts)
+    rows: list[dict[str, Any]] = []
+    attributed = False
+    for span in sorted(
+        step_spans, key=lambda s: _as_int(s["attributes"].get(STEP_NUMBER))
+    ):
+        attrs = span["attributes"]
+        number = _as_int(attrs.get(STEP_NUMBER))
+        task = str(attrs.get(TASK, ""))
+        tokens: dict[str, int] | None = None
+        source = ""
+        if number in by_number:
+            tokens, source = dict(by_number[number]), "step_number"
+        elif task and task in by_task:
+            tokens, source = dict(by_task[task]), "task"
+        if tokens is not None:
+            attributed = True
+        row: dict[str, Any] = {
+            "number": number,
+            "state": str(attrs.get(STEP_STATE, "")),
+            "tokens": tokens,
+        }
+        if source:
+            row["attributed_by"] = source
+        else:
+            row["note"] = _UNATTRIBUTED
+        rows.append(row)
+    return {
+        "attribution": "by_id" if attributed else "unavailable",
+        "steps": rows,
+        "note": "" if attributed else _UNATTRIBUTED,
+    }
+
+
 def agent_attributes(
     agent: str, role: str, model: str = "", tier: str = ""
 ) -> dict[str, Any]:
@@ -459,11 +557,10 @@ def summarise(identifier: str, spans: list[dict[str, Any]]) -> dict[str, Any]:
             )
             models[key] = models.get(key, 0) + 1
             turns += 1
-            if attrs.get(USAGE_REPORTED):
+            usage = _token_counts(attrs)
+            if usage is not None:
                 reported = True
-                tokens["input"] += int(attrs.get(INPUT_TOKENS, 0) or 0)
-                tokens["output"] += int(attrs.get(OUTPUT_TOKENS, 0) or 0)
-                tokens["cached"] += int(attrs.get(CACHED_TOKENS, 0) or 0)
+                _add_tokens(tokens, usage)
     first = min((int(s["start_time_unix_nano"]) for s in roots), default=0)
     total = sum(_ms(s) for s in roots)
     root_attrs: dict[str, Any] = {}
@@ -499,6 +596,7 @@ def summarise(identifier: str, spans: list[dict[str, Any]]) -> dict[str, Any]:
         "review_routes": dict(sorted(routes.items())),
         "escalations": escalations,
         "steps": steps,
+        "step_tokens": _step_tokens(spans),
         "idle": str(root_attrs.get(IDLE_KIND, "")),
         "rounds": {
             "agent_turns": turns,
@@ -598,6 +696,98 @@ def changes(project: Path, last: int = 0) -> list[dict[str, Any]]:
     return found[-last:] if last > 0 else found
 
 
+def advice(project: Path) -> list[dict[str, Any]]:
+    """Settings worth changing, each backed by numbers from recorded changes.
+
+    Only evidence in the metrics files is used: no setting is suggested without
+    an observed count or duration, and none of those numbers is invented.
+    """
+    made = changes(project)
+    if not made:
+        return []
+    out: list[dict[str, Any]] = []
+
+    step_count = sum(len((c["step_tokens"] or {}).get("steps", [])) for c in made)
+    main_turns = sum(
+        m["turns"] for c in made for m in c["models"] if m["tier"] == "main"
+    )
+    light_turns = sum(
+        m["turns"] for c in made for m in c["models"] if m["tier"] == "light"
+    )
+    if step_count and main_turns and not light_turns:
+        noun = "step" if step_count == 1 else "steps"
+        out.append(
+            {
+                "kind": "light_model",
+                "text": (
+                    f"{step_count} to-do {noun} ran in changes whose {main_turns} "
+                    "agent turns all used the main model (no light-model turn "
+                    "recorded); set [agents] light_model = <name> to route routine "
+                    "steps to a lighter model."
+                ),
+                "steps": step_count,
+                "main_turns": main_turns,
+            }
+        )
+
+    pre_ms = sum(c["by_kind_ms"].get(PRECHECK, 0) for c in made)
+    pre_n = sum(c["counts"].get(PRECHECK, 0) for c in made)
+    check_ms = sum(c["by_kind_ms"].get(CHECKS, 0) for c in made)
+    check_n = sum(c["counts"].get(CHECKS, 0) for c in made)
+    if pre_n and check_n:
+        pre_s = pre_ms / pre_n / 1000
+        check_s = check_ms / check_n / 1000
+        out.append(
+            {
+                "kind": "check_seconds",
+                "text": (
+                    f"prechecks averaged {pre_s:.1f}s and scene tests {check_s:.1f}s "
+                    f"across {pre_n} prechecks and {check_n} checks; consider "
+                    "[checks] check_seconds."
+                ),
+                "prechecks": pre_n,
+                "precheck_seconds": round(pre_s, 2),
+                "checks": check_n,
+                "check_seconds": round(check_s, 2),
+            }
+        )
+
+    for row in rules(project):
+        if not (row["sent_back"] or row["final"]):
+            continue
+        seen: list[str] = []
+        if row["sent_back"]:
+            word = "time" if row["sent_back"] == 1 else "times"
+            seen.append(f"sent changes back {row['sent_back']} {word}")
+        if row["final"]:
+            word = "item" if row["final"] == 1 else "items"
+            seen.append(f"dropped {row['final']} {word}")
+        text = f"rule {row['rule']} " + " and ".join(seen)
+        text += (
+            f" ({row['changes']} changes); state this rule in the project's "
+            "instructions or fix what keeps triggering it."
+        )
+        out.append(
+            {
+                "kind": "rule",
+                "text": text,
+                "rule": row["rule"],
+                "sent_back": row["sent_back"],
+                "final": row["final"],
+                "changes": row["changes"],
+            }
+        )
+    return out
+
+
+def render_advice(items: list[dict[str, Any]]) -> str:
+    if not items:
+        return "Nothing in this project's metrics points to a setting to change yet."
+    lines = ["Suggestions from the recorded changes:"]
+    lines += [f"- {item['text']}" for item in items]
+    return "\n".join(lines)
+
+
 def cost(project: Path, transaction_id: str) -> dict[str, Any] | None:
     """One transaction's total time and tokens, for its row in a history listing."""
     try:
@@ -691,6 +881,23 @@ def render(summaries: list[dict[str, Any]]) -> str:
                     else ", no agent turn after"
                 )
             lines.append(line)
+        step_tokens = change.get("step_tokens")
+        if step_tokens:
+            for step in step_tokens["steps"]:
+                label = f"    step {step['number']}"
+                if step["state"]:
+                    label += f" ({step['state']})"
+                tokens = step["tokens"]
+                label += ": " + (
+                    "tokens not attributable to this step"
+                    if tokens is None
+                    else f"in {_tokens(tokens['input'])}, out {_tokens(tokens['output'])}"
+                )
+                lines.append(label)
+                if step.get("note") and not step_tokens["note"]:
+                    lines.append(f"      {step['note']}")
+            if step_tokens["note"]:
+                lines.append(f"    {step_tokens['note']}")
         if change.get("idle"):
             lines.append(f"  ran when idle: {change['idle']}")
         rounds = change["rounds"]
@@ -703,7 +910,7 @@ def render(summaries: list[dict[str, Any]]) -> str:
 
 
 def register(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Add ``metrics --project P [--last N] [--json]``."""
+    """Add ``metrics --project P [--last N] [--json] [--advice|--rules|--errors]``."""
     parser = subparsers.add_parser(
         "metrics", help="show what each change cost: time by span, tokens, rounds"
     )
@@ -715,6 +922,11 @@ def register(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) ->
         help="newest N changes (0: all; default 10, all with --rules)",
     )
     parser.add_argument("--json", action="store_true", help="print JSON")
+    parser.add_argument(
+        "--advice",
+        action="store_true",
+        help="configuration suggestions backed by recorded changes",
+    )
     parser.add_argument(
         "--rules",
         action="store_true",
@@ -742,6 +954,10 @@ def run(args: argparse.Namespace) -> int:
             if args.json
             else console_errors.render_totals(counts)
         )
+        return 0
+    if getattr(args, "advice", False):
+        items = advice(project)
+        print(json.dumps({"advice": items}) if args.json else render_advice(items))
         return 0
     if getattr(args, "rules", False):
         rows = rules(project, max(int(args.last or 0), 0))

@@ -439,3 +439,211 @@ def test_model_labels_group_aliases_and_fall_back_to_the_request(
     path = trace.save(tmp_path)
     summary = metrics.summarise(path.stem, metrics.read(path))
     assert summary["models"][0]["model"] == "opus"
+
+
+# --- Per-step tokens and advice ------------------------------------------------------
+
+
+def _stepped(
+    project: Path, turns: list[tuple[str, tuple[int, int, int] | None]]
+) -> dict[str, Any]:
+    """One change whose to-do steps ran as tasks of their own."""
+    trace = metrics.Trace()
+    trace.attributes[metrics.STEPS_MODE] = "together"
+    trace.attributes[metrics.STEPS_TOGETHER] = len(turns)
+    for number, (task, _tokens) in enumerate(turns, 1):
+        trace.add(
+            metrics.STEP,
+            f"step {number}",
+            number * 10,
+            number * 10 + 5,
+            {
+                metrics.STEP_NUMBER: number,
+                metrics.STEP_STATE: "done",
+                metrics.TASK: task,
+            },
+        )
+    for task, tokens in turns:
+        trace.add(
+            metrics.AGENT_TURN,
+            f"invoke_agent {task}",
+            0,
+            1,
+            {
+                metrics.TASK: task,
+                metrics.MODEL_TIER: "main",
+                **metrics.token_attributes(tokens),
+            },
+        )
+    path = trace.save(project)
+    return metrics.summarise(path.stem, metrics.read(path))
+
+
+def test_step_tokens_are_tied_to_a_step_by_the_id_both_spans_share(
+    tmp_path: Path,
+) -> None:
+    summary = _stepped(
+        tmp_path,
+        [("task-1", (100, 20, 50)), ("task-2", (200, 30, 90))],
+    )
+    assert summary["step_tokens"] == {
+        "attribution": "by_id",
+        "steps": [
+            {
+                "number": 1,
+                "state": "done",
+                "tokens": {"input": 100, "output": 20, "cached": 50},
+                "attributed_by": "task",
+            },
+            {
+                "number": 2,
+                "state": "done",
+                "tokens": {"input": 200, "output": 30, "cached": 90},
+                "attributed_by": "task",
+            },
+        ],
+        "note": "",
+    }
+    text = metrics.render([summary])
+    assert "step 1 (done): in 100, out 20" in text
+    assert "step 2 (done): in 200, out 30" in text
+
+
+def test_a_step_with_no_matching_turn_says_tokens_cannot_be_attributed(
+    tmp_path: Path,
+) -> None:
+    trace = metrics.Trace()
+    trace.attributes[metrics.STEPS_MODE] = "together"
+    trace.add(
+        metrics.STEP,
+        "step 1",
+        0,
+        1,
+        {
+            metrics.STEP_NUMBER: 1,
+            metrics.STEP_STATE: "done",
+            metrics.TASK: "step-task",
+        },
+    )
+    # This turn ran in the lead's task, not the step's: no id ties the two.
+    trace.add(
+        metrics.AGENT_TURN,
+        "invoke_agent lead",
+        0,
+        1,
+        {
+            metrics.TASK: "lead-task",
+            **metrics.token_attributes((100, 20, 50)),
+        },
+    )
+    path = trace.save(tmp_path)
+    summary = metrics.summarise(path.stem, metrics.read(path))
+    assert summary["step_tokens"]["attribution"] == "unavailable"
+    assert summary["step_tokens"]["steps"] == [
+        {
+            "number": 1,
+            "state": "done",
+            "tokens": None,
+            "note": metrics._UNATTRIBUTED,
+        }
+    ]
+    assert "cannot be attributed" in summary["step_tokens"]["note"]
+    assert "tokens not attributable to this step" in metrics.render([summary])
+
+
+def test_a_change_with_no_steps_has_no_step_token_breakdown(tmp_path: Path) -> None:
+    _recorded(tmp_path, 3.0, (1200, 300, 800))
+    (summary,) = metrics.changes(tmp_path)
+    assert summary["step_tokens"] is None
+    assert "step 1" not in metrics.render([summary])
+
+
+def test_advice_is_backed_by_recorded_steps_and_check_timings(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    trace = metrics.Trace()
+    trace.attributes[metrics.STEPS_MODE] = "one_by_one"
+    trace.add(metrics.PRECHECK, "precheck", 0, 2_000_000_000)
+    trace.add(metrics.CHECKS, "checks", 0, 5_000_000_000)
+    trace.add(
+        metrics.STEP,
+        "step 1",
+        0,
+        1,
+        {
+            metrics.STEP_NUMBER: 1,
+            metrics.STEP_STATE: "done",
+            metrics.TASK: "task-1",
+        },
+    )
+    trace.add(
+        metrics.AGENT_TURN,
+        "invoke_agent task-1",
+        0,
+        1,
+        {
+            metrics.TASK: "task-1",
+            metrics.MODEL_TIER: "main",
+            **metrics.token_attributes((100, 20, 50)),
+        },
+    )
+    trace.save(tmp_path)
+    assert main(["metrics", "--advice", "--project", str(tmp_path), "--json"]) == 0
+    items = {
+        item["kind"]: item for item in json.loads(capsys.readouterr().out)["advice"]
+    }
+    assert set(items) == {"light_model", "check_seconds"}
+    assert items["light_model"]["steps"] == 1
+    assert items["light_model"]["main_turns"] == 1
+    assert "1 to-do step ran" in items["light_model"]["text"]
+    assert items["check_seconds"]["precheck_seconds"] == 2.0
+    assert items["check_seconds"]["check_seconds"] == 5.0
+    assert (
+        "prechecks averaged 2.0s and scene tests 5.0s" in items["check_seconds"]["text"]
+    )
+    assert main(["metrics", "--advice", "--project", str(tmp_path)]) == 0
+    text = capsys.readouterr().out
+    assert "set [agents] light_model = <name>" in text
+    assert "consider [checks] check_seconds" in text
+
+
+def test_advice_names_rules_that_send_changes_back(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    trace = metrics.Trace()
+    trace.add(
+        metrics.FINDINGS,
+        "findings",
+        0,
+        1,
+        {
+            metrics.FOUND_BY: "reviewer",
+            metrics.FINAL: False,
+            metrics.RULES: "palette",
+        },
+    )
+    trace.add(
+        metrics.FINDINGS,
+        "findings",
+        0,
+        1,
+        {metrics.FOUND_BY: "checks", metrics.FINAL: True, metrics.RULES: "height"},
+    )
+    trace.save(tmp_path)
+    assert main(["metrics", "--advice", "--project", str(tmp_path), "--json"]) == 0
+    items = json.loads(capsys.readouterr().out)["advice"]
+    assert [item["kind"] for item in items] == ["rule", "rule"]
+    assert items[0]["rule"] == "height"
+    assert items[0]["sent_back"] == 0 and items[0]["final"] == 1
+    assert "dropped 1 item" in items[0]["text"]
+    assert items[1]["rule"] == "palette"
+    assert "sent changes back 1 time" in items[1]["text"]
+
+
+def test_advice_on_an_empty_project_says_nothing_points_to_a_setting(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert main(["metrics", "--advice", "--project", str(tmp_path)]) == 0
+    assert "points to a setting to change" in capsys.readouterr().out
+    assert main(["metrics", "--advice", "--project", str(tmp_path), "--json"]) == 0
+    assert json.loads(capsys.readouterr().out) == {"advice": []}
