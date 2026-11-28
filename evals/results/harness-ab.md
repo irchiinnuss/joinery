@@ -8,7 +8,7 @@ Before: `13dca80f`. After: `working tree`. Project: `/Users/ninjacornix/yard-day
 | Dependencies per test | 1567.0 | 1058.0 |
 | `tests/` files shared by every test | 206 | 0 |
 | Keys invalidated by one test edit | 20 | 1 |
-| Seconds to key the selected tests | 0.6646 | 0.4891 |
+| Seconds to key the selected tests | 1.137 | 0.5717 |
 Model labels (before): `` ×1, `Opus` ×15, `claude-opus-5-5` ×185, `opus` ×2.
 Model labels (after): `` ×1, `opus` ×201.
 
