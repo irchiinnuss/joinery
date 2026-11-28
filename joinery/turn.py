@@ -305,6 +305,11 @@ NEXT_PRECHECK_FIX = (
     "Fix each item, then call submit_for_review (or precheck again first). This "
     "precheck used no submit attempt."
 )
+NEXT_PRECHECK_CONFLICT = (
+    "Stop this change now: another change owns a file you staged. Make no more "
+    "steps or edits, don't call precheck or submit again, and end your turn. "
+    "Joinery ends the remaining steps and keeps what you made for review."
+)
 NEXT_PRECHECK_ART = (
     "This change needs the user's approval of the art direction first. Stop here "
     "and tell the user (/art)."
@@ -460,6 +465,9 @@ class TurnController:
         self._sent_back: tuple[metrics.Clock, str] | None = None
         #: Prechecks this turn (they are not submit attempts).
         self.prechecks = 0
+        #: Paths another change owns, from a precheck that found a conflict. Once set,
+        #: the step runner stops issuing prompts for this turn.
+        self.conflict = ""
         #: The last complete precheck's result and the stage it checked, so an
         #: unchanged stage gets that answer again rather than the same checks.
         self._precheck_last: tuple[Any, dict[str, Any]] | None = None
@@ -551,6 +559,7 @@ class TurnController:
         self._peer = self._peer_print = None
         self._sent_back = None
         self.prechecks = 0
+        self.conflict = ""
         self._precheck_last = None
         self._unplaced_said = set()
         self.request = request
@@ -1543,11 +1552,18 @@ class TurnController:
                 placed, said = self._placement(checked.changes, consume=False)
                 problems += placed
                 notes = [*notes, *said]
+            conflicts = [p for p in problems if p.check == "conflict"]
+            self.conflict = ""
             if checked.gate is not None:
                 status, after = "needs_user", NEXT_PRECHECK_ART
                 problems = [
                     Problem("art_gate", str(checked.gate["message"]), fixable=False)
                 ]
+            elif conflicts:
+                self.conflict = ", ".join(
+                    dict.fromkeys(path for p in conflicts for path in p.paths)
+                )
+                status, after = "problems", NEXT_PRECHECK_CONFLICT
             elif problems:
                 unfinished = any(
                     p.check == "checks" and not p.fixable for p in problems

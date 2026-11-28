@@ -677,6 +677,11 @@ def _submitted(controller: TurnController) -> bool:
     return controller.last_result is not None or controller.attempts > 0
 
 
+def _conflicted(controller: TurnController) -> bool:
+    """A precheck found another change owning a staged file: no more steps."""
+    return bool(getattr(controller, "conflict", ""))
+
+
 async def _step_by_step(
     controller: TurnController,
     bridge: AgentBridge,
@@ -702,10 +707,15 @@ async def _step_by_step(
     _begin_step(controller, todo, 0)
     ok = await stream(controller, bridge, _capped(first, todo, 0), emit, timing)
     prompts += 1
-    if ok and not controller.quota and not _submitted(controller):
+    if (
+        ok
+        and not controller.quota
+        and not _submitted(controller)
+        and not _conflicted(controller)
+    ):
         prompts += await _end_step(controller, bridge, first, emit, timing, todo, 0)
     for index in range(1, len(todo.steps)):
-        if not ok or controller.quota or _submitted(controller):
+        if not ok or controller.quota or _submitted(controller) or _conflicted(controller):
             break
         if todo.state(index) in {"done", "skipped"} and index < len(todo.steps) - 1:
             continue  # the agent did it already
@@ -720,7 +730,12 @@ async def _step_by_step(
         _begin_step(controller, todo, index)
         ok = await stream(controller, bridge, _capped(step, todo, index), emit, timing)
         prompts += 1
-        if ok and not controller.quota and not _submitted(controller):
+        if (
+            ok
+            and not controller.quota
+            and not _submitted(controller)
+            and not _conflicted(controller)
+        ):
             prompts += await _end_step(
                 controller, bridge, step, emit, timing, todo, index
             )

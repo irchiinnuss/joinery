@@ -18,9 +18,10 @@ from bridge.turn_runner import failure_notice, run_turn, settle_compaction
 from joinery import chats
 from joinery.gateway import ProjectGateway
 from joinery.runner import Result
+from joinery.submission import Validation
 from joinery.timing import TurnTiming
 from joinery.transactions import FileTransaction
-from joinery.turn import Problem, SubmitResult
+from joinery.turn import NEXT_PRECHECK_CONFLICT, Problem, SubmitResult
 
 SCENE = """[gd_scene load_steps=2 format=3]
 
@@ -468,6 +469,55 @@ def test_a_big_request_is_planned_then_built_in_a_fresh_session(
     assert "- a.gd (new)" in third  # fresh: the staged change, the digest
     assert "submit the whole change" in third
     assert host.kinds().count("file_preview") == 1
+
+
+def test_a_conflict_in_a_step_sends_no_further_step_prompts(
+    host: Host, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A precheck that finds another change owning a staged file ends the step loop
+    instead of burning prompts and tokens on work that the submit will drop."""
+    (host.root / "joinery.toml").write_text(
+        '[tools]\nenabled=["godot"]\n[agents]\ntodo_go = "never"\n'
+    )
+    steps = ["Ring the yard", "Mow the lawn", "Rake the leaves"]
+
+    async def plan(bridge: Any) -> AsyncIterator[Any]:
+        assert host.gateway is not None and host.gateway.turn is not None
+        answer = host.gateway.turn.propose_todo({"steps": steps, "done_when": []})
+        assert answer["status"] == "build_next"
+        yield Done(ok=True)
+
+    async def first(bridge: Any) -> AsyncIterator[Any]:
+        assert host.gateway is not None and host.gateway.turn is not None
+        host.stage({"yard.gd": "extends Node\n"})
+        tx = host.gateway.transaction
+        assert tx is not None
+
+        async def contended(_live: set[str]) -> tuple[Validation, list[str]]:
+            return (
+                Validation(
+                    changes=tx.diff(),
+                    problems=[
+                        Problem("conflict", "Another change owns yard.gd.", ["yard.gd"])
+                    ],
+                ),
+                [],
+            )
+
+        monkeypatch.setattr(host.gateway, "precheck_checks", contended)
+        checked = await host.gateway.turn.precheck()
+        assert checked["next"] == NEXT_PRECHECK_CONFLICT
+        yield Done(ok=True)
+
+    async def later(bridge: Any) -> AsyncIterator[Any]:
+        raise AssertionError("no prompt after a conflict")
+        yield Done(ok=True)  # pragma: no cover
+
+    host.run(plan, first, later)
+    # The request and step 1 only; steps 2 and 3 were never sent.
+    assert len(host.prompts) == 2
+    assert host.gateway is not None and host.gateway.turn is not None
+    assert host.gateway.turn.conflict == "yard.gd"
 
 
 def test_a_big_request_is_built_in_one_prompt_when_steps_run_together(

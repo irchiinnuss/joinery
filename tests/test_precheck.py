@@ -16,10 +16,11 @@ import pytest
 from bridge.instructions import REVIEW_GUIDE
 from joinery import metrics, reasons
 from joinery.cli import main
+from joinery.submission import Validation
 from joinery.peer_review import PeerReview, ReviewNote, ReviewRequest, notes_from
 from joinery.timing import TurnTiming
 from joinery.transactions import inventory
-from joinery.turn import TurnController, TurnState
+from joinery.turn import NEXT_PRECHECK_CONFLICT, Problem, TurnController, TurnState
 from tests.test_submit_for_review import SCENE, Session
 
 KEYS = ["rule", "file", "node", "measured", "expected", "fix"]
@@ -100,6 +101,36 @@ def test_precheck_finds_what_submit_would_and_changes_nothing(
     # Only the submit announced itself: precheck moves the turn nowhere.
     assert session.kinds() == ["working", "submitting", "check_problems", "working"]
     assert session.turn.prechecks == 1
+
+
+def test_a_conflict_in_precheck_names_the_file_and_ends_the_steps(
+    session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Another change owning a staged file is not a fix list: the agent is told to
+    stop, and the step runner reads that from the turn (the Yard Day case)."""
+
+    async def contended(_live: set[str]) -> tuple[Validation, list[str]]:
+        tx = session.gateway.transaction
+        assert tx is not None
+        return (
+            Validation(
+                changes=tx.diff(),
+                problems=[
+                    Problem("conflict", "Another change owns pigeon.gd.", ["pigeon.gd"])
+                ],
+            ),
+            [],
+        )
+
+    monkeypatch.setattr(session.gateway, "precheck_checks", contended)
+    session.turn.begin("Make pigeons")
+    session.stage({"pigeon.gd": "extends Node\n"})
+    checked = session.run(session.turn.precheck)
+    assert checked["status"] == "problems"
+    assert checked["next"] == NEXT_PRECHECK_CONFLICT
+    assert checked["problems"][0]["items"][0]["rule"] == "conflict.other_change"
+    assert session.turn.conflict == "pigeon.gd"
+    assert session.state == "staging"
 
 
 def test_a_clean_precheck_never_starts_the_reviewer(session: Session) -> None:
