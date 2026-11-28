@@ -198,9 +198,24 @@ def test_comments_and_path_checks_are_not_dependencies(tmp_path: Path) -> None:
         "extends Node\n"
         "## `res://game/lever.gd` is where the lever lives.\n"
         'func local(p: String) -> bool:\n\treturn p.begins_with("res://")\n'
+        'func under_tests(p: String) -> bool:\n'
+        '\treturn p.begins_with("res://tests/")\n'
     )
     door = scene_tests.Tree(tmp_path).dependencies("tests/test_door.gd")
     assert "game/lever.gd" not in door and "notes.md" not in door
+    assert "tests/test_lever.gd" not in door, "a path check does not load the folder"
+
+
+def test_a_loaded_folder_is_a_dependency_but_a_path_check_is_not(
+    tmp_path: Path,
+) -> None:
+    _project(tmp_path)
+    (tmp_path / "core/game.gd").write_text(
+        "extends Node\n"
+        'func probe() -> void:\n\tvar d := DirAccess.open("res://tests/")\n'
+    )
+    door = scene_tests.Tree(tmp_path).dependencies("tests/test_door.gd")
+    assert "tests/test_lever.gd" in door, "a folder that is opened is a dependency"
 
 
 def test_a_full_cache_drops_the_result_used_least_recently(

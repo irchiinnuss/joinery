@@ -35,7 +35,7 @@ from joinery.runner import Result
 
 #: Results by key, per project; Joinery's own cache (gitignored with .joinery/).
 CACHE = ".joinery/cache/scene-tests.json"
-CACHE_MAX = 600
+CACHE_MAX = 4000
 #: Bump when what a key covers changes, so older results are not reused.
 KEY_VERSION = "1"
 #: How many tests run at once, each in a worker of its own.
@@ -84,6 +84,12 @@ TEXT = frozenset(
 #: Read by every run whether named or not.
 IMPLICIT = ("project.godot", "default_bus_layout.tres", "override.cfg")
 _RES = re.compile(r"res://([^\"'\s)\]}<>|]*)")
+#: Only a line that loads a path makes a folder reference a dependency. A path
+#: check like begins_with("res://tests/") names files without reading them: taking
+#: it as a load would put every test in every test's cache key.
+_LOAD = re.compile(
+    r"\b(?:preload|load|ResourceLoader\.\w+|DirAccess\.\w+|FileAccess\.\w+)\s*\("
+)
 _UID = re.compile(r"uid://[0-9a-z]+")
 _UID_HEAD = re.compile(
     r'^\[gd_(?:scene|resource)[^\]]*\buid="(uid://[0-9a-z]+)"', re.MULTILINE
@@ -189,18 +195,24 @@ class Tree:
                 for line in text.splitlines()
                 if not line.lstrip().startswith(("#", "//"))
             )
-        for target in _RES.findall(text):
-            target = target.rstrip(".,;:`'")
+        load_lines = {
+            index for index, line in enumerate(text.splitlines()) if _LOAD.search(line)
+        }
+        for match in _RES.finditer(text):
+            target = match.group(1).rstrip(".,;:`'")
             # A bare "res://" is a path check (begins_with) or prose, not a load.
             if not target:
                 continue
             if target in self._set:
                 found.add(target)
-            # A folder (or a path built from one): everything under it.
+            # A folder only names files when the line loads it. Expanding a path
+            # check would make every test depend on every file under tests/.
+            if text.count("\n", 0, match.start()) not in load_lines:
+                continue
             prefix = target if target.endswith("/") else target + "/"
             if target.endswith("/") or (self.root / target).is_dir():
                 found.update(f for f in self.files if f.startswith(prefix))
-            elif target and target not in self._set and "/" in target:
+            elif target not in self._set and "/" in target:
                 folder = target.rsplit("/", 1)[0] + "/"
                 if any(ch in target for ch in "%{"):
                     found.update(f for f in self.files if f.startswith(folder))

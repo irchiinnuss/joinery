@@ -159,6 +159,32 @@ def test_no_baseline_runs_once_the_time_is_gone(
     assert verdict.broken and not made
 
 
+def test_a_baseline_import_stops_at_the_check_deadline(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The copy used to judge an old failure gets the time that is left, not the
+    full emulated import: it must not be the reason a precheck runs for 19 minutes."""
+    tx = _transaction(tmp_path)
+    (tx.stage / "game/lever.gd").write_text("extends Node\nvar x := 1\n")
+    fake = Slow(set(), fail={"tests/test_lever.gd"})
+    import_seconds: list[int] = []
+
+    async def offline(
+        argv: list[str], root: Path, seconds: int, **kwargs: Any
+    ) -> Result:
+        if "--import" in argv:
+            import_seconds.append(seconds)
+            return Result(True, "", "", 0.0)
+        return await fake(argv, root, seconds, **kwargs)
+
+    monkeypatch.setattr("joinery.submission.run_offline", offline)
+    monkeypatch.setattr("joinery.submission.import_seconds", lambda *_a, **_k: 600)
+    monkeypatch.setattr("joinery.scene_tests.MIN_LEFT", 0.05)
+    _run(tx, 20)
+    assert import_seconds, "the old project was copied and imported"
+    assert max(import_seconds) == 30, "the import stops at the check's deadline"
+
+
 def test_more_tests_than_the_checks_run_are_said(tmp_path: Path) -> None:
     (tmp_path / "project.godot").write_text("config_version=5\n")
     (tmp_path / "tests").mkdir()

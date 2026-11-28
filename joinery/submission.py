@@ -1099,11 +1099,20 @@ async def run_scene_tests(
         return copy
 
     async def prepare(root: Path) -> None:
+        # A baseline import is not the work of the check being judged: it must not
+        # run past the check's own deadline (the 600 s emulated import was the long
+        # prechecks). Leave a margin for the tests that still have to run.
+        full = import_seconds(tx.project if tx is not None else stage, image)
+        allowed = (
+            full
+            if deadline is None
+            else min(full, max(30, int(deadline - time.monotonic() - 30)))
+        )
         try:
             got = await worker_run(
                 list(IMPORT_ARGV),
                 root,
-                import_seconds(tx.project if tx is not None else stage, image),
+                allowed,
                 warm=False,
                 image=image,
             )
