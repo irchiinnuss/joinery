@@ -452,7 +452,9 @@ def summarise(identifier: str, spans: list[dict[str, Any]]) -> dict[str, Any]:
         if kind == AGENT_TURN:
             key = (
                 str(attrs.get(AGENT_NAME, "")),
-                str(attrs.get(RESPONSE_MODEL, "") or attrs.get(REQUEST_MODEL, "")),
+                canonical_model(
+                    str(attrs.get(RESPONSE_MODEL, "") or attrs.get(REQUEST_MODEL, ""))
+                ),
                 str(attrs.get(MODEL_TIER, "") or "main"),
             )
             models[key] = models.get(key, 0) + 1
@@ -485,7 +487,7 @@ def summarise(identifier: str, spans: list[dict[str, Any]]) -> dict[str, Any]:
         "decision": decision,
         "auto_accepted": auto,
         "agent": str(root_attrs.get(AGENT, "")),
-        "model": str(root_attrs.get(RESPONSE_MODEL, "")),
+        "model": canonical_model(str(root_attrs.get(RESPONSE_MODEL, ""))),
         "total_ms": round(total),
         "by_kind_ms": {k: round(v) for k, v in sorted(by_kind.items())},
         "counts": dict(sorted(counts.items())),

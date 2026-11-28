@@ -416,7 +416,9 @@ def test_an_empty_project_says_nothing_was_measured(
     assert "No change has been measured" in capsys.readouterr().out
 
 
-def test_model_labels_group_aliases_and_fall_back_to_the_request() -> None:
+def test_model_labels_group_aliases_and_fall_back_to_the_request(
+    tmp_path: Path,
+) -> None:
     """Yard Day recorded both "Opus" and "claude-opus-5-5", and reviewer turns
     with no response model: one usable label per turn, whatever the provider said."""
     assert metrics.canonical_model("claude-opus-5-5") == "opus"
@@ -433,3 +435,7 @@ def test_model_labels_group_aliases_and_fall_back_to_the_request() -> None:
     attrs = trace.spans[0]["attributes"]
     assert attrs[metrics.REQUEST_MODEL] == "opus"
     assert attrs[metrics.RESPONSE_MODEL] == "opus"
+    # Old traces written before this rule are grouped the same way when read.
+    path = trace.save(tmp_path)
+    summary = metrics.summarise(path.stem, metrics.read(path))
+    assert summary["models"][0]["model"] == "opus"
