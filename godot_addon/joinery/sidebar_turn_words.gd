@@ -6,6 +6,21 @@ extends RefCounted
 ## (journeyman_dock.gd).
 
 const UI_MOTION := preload("ui_motion.gd")
+## Joinery's own long check phases (joinery/gateway.py's ticking phases). Their progress lines
+## say the phase and how long it has run; the request card gives them a line with Stop.
+const CHECK_PHASES := [
+	"Checking the change", "Running scene tests", "Running the tests", "Checking the look",
+	"Replaying recorded play", "Loading kept saves", "Rendering the review",
+]
+
+
+## True for a host progress line from one of the long checks, not a step of the agent's work.
+static func is_check_progress(line: String) -> bool:
+	var text := line.strip_edges()
+	for phase: String in CHECK_PHASES:
+		if text.begins_with(phase):
+			return true
+	return false
 
 
 ## The turn's timing line for [param outcome] ("done", "cancelled", anything else failed) after

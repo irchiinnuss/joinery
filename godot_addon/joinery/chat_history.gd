@@ -49,6 +49,7 @@ const FOLLOW := preload("chat_follow.gd")
 const NOTICES := preload("chat_notices.gd")
 const MARKDOWN := preload("chat_markdown.gd")
 const WORDS := preload("sidebar_turn_words.gd")
+const USAGE := preload("usage_meter.gd")
 const NO_AGENT := "No agent connected"
 ## Time a frame may spend building older turns while the user scrolls up to them.
 const OLDER_BUDGET_MS := 12
@@ -75,6 +76,10 @@ var _dirty := false
 var _follower := FOLLOW.new()
 var _text_scale := 1.0
 var _show_timings := true
+## The provider's session token totals at this chat's turn start and at its last usage report.
+## A turn's tokens are their difference, so the line can only say "about" (reports are sparse).
+var _usage_at_start: Dictionary = {}
+var _usage_last: Dictionary = {}
 var _scaled: Array = []
 var _retry_allowed := true
 var _caption: PanelContainer
@@ -406,6 +411,34 @@ func card_for(transaction_id: String) -> Control:
 	return null
 
 
+## A usage event from the host (chat_bridge.gd's usage_received): keep the latest session
+## totals. An empty event starts a new session, with no baseline to count a turn against.
+func note_usage(event: Dictionary) -> void:
+	if event.is_empty():
+		_usage_at_start = {}
+		_usage_last = {}
+		return
+	_usage_last = event.duplicate()
+
+
+## This chat's turn starts now: remember the totals before it ran.
+func start_usage() -> void:
+	_usage_at_start = _usage_last.duplicate()
+
+
+## Input plus output tokens between the two reports, or 0 when the provider told us neither.
+func turn_tokens() -> int:
+	if _usage_at_start.is_empty() or _usage_last.is_empty():
+		return 0
+	var before := _count_tokens(_usage_at_start) + _count_tokens(_usage_at_start, "output_tokens")
+	var after := _count_tokens(_usage_last) + _count_tokens(_usage_last, "output_tokens")
+	return maxi(0, after - before)
+
+
+static func _count_tokens(event: Dictionary, key := "input_tokens") -> int:
+	return maxi(0, int(event.get(key, 0)))
+
+
 ## Show the turn's timing line ("Completed in 0:12"). It goes into the request's card, where the
 ## finished steps fold behind it; a turn without a card keeps it under the reply. Returns false
 ## when the turn has no reply yet.
@@ -438,6 +471,10 @@ func show_timing(event: Dictionary) -> bool:
 	for phase: String in event.get("phases_ms", {}):
 		var phase_seconds := float(event["phases_ms"][phase]) / 1000.0
 		lines.append("%s %s" % [phase.capitalize(), WORDS.duration(phase_seconds)])
+	# Session totals are reported now and then, not for this turn: say about, not exactly.
+	var used := turn_tokens()
+	if used > 0:
+		lines.append("About %s tokens this turn" % USAGE.compact(used))
 	record["details"].text = "\n".join(lines)
 	var card := current_card()
 	if card != null and card.get_parent() == _turn:

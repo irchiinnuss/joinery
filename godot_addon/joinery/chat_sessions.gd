@@ -263,6 +263,9 @@ func new_chat() -> void:
 	var usage: Variant = dock.get("_header").get("usage")
 	if usage is Object:
 		usage.call("show_usage", {})
+	var log: Object = dock.get("_transcript")
+	if log != null and log.has_method("note_usage"):
+		log.call("note_usage", {})
 	_follow_work()
 	_composer.get("prompt").grab_focus.call_deferred()
 

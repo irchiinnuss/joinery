@@ -62,6 +62,8 @@ signal gate_review_requested
 signal gate_describe_requested
 ## A file named on the work trail was pressed ([param path] is res://).
 signal file_opened(path: String)
+## Stop was pressed on the running check's line: the dock sends the same cancel as its Stop.
+signal check_stop_requested
 
 const UI_MOTION := preload("ui_motion.gd")
 const UI := preload("ui_components.gd")
@@ -127,6 +129,10 @@ var _reason := ""
 var _retry_allowed := true
 ## The work trail: steps, tool calls and thoughts, newest first.
 var _steps: TRAIL
+## The running check's own plain line, with Stop beside it: one line, no spinner.
+var _check: HBoxContainer
+var _check_text: Label
+var _check_stop: Button
 ## Each part of the request and what was done about it, ticked (set_done).
 var _done_list: VBoxContainer
 var _departures: DEPARTURES
@@ -260,6 +266,26 @@ func _init(text := "", context: Array = []) -> void:
 	)
 	_fold.hide()
 	_status.add_child(_fold)
+	# The host's long checks (Checking the change, Running scene tests) get one plain line
+	# with Stop: the words are the host's own, so they never claim more than it reported.
+	_check = HBoxContainer.new()
+	_check.name = "Check"
+	_check.theme_type_variation = "JoineryRowTight"
+	UI.bind_height(_check, "xs", false)
+	_check_text = UI.label("", "JoineryCaption")
+	_check_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_check_text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_check_text.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_check_text.mouse_filter = Control.MOUSE_FILTER_PASS
+	_check.add_child(_check_text)
+	_check_stop = UI.quiet_link("Stop")
+	_check_stop.accessibility_name = "Stop the running check"
+	_check_stop.tooltip_text = "Stop the check and this request"
+	UI.bind_height(_check_stop, "xs")
+	_check_stop.pressed.connect(_on_check_stop)
+	_check.add_child(_check_stop)
+	_check.hide()
+	_progress.add_child(_check)
 	_failure = _row(_progress)
 	_failure.add_child(_icon("error", "danger"))
 	_failure_text = UI.label("Not sent", "JoineryCaption", true)
@@ -427,6 +453,45 @@ func add_tests(event: Dictionary) -> void:
 	_sync_activity()
 
 
+## Progress from a long check (joinery/gateway.py's ticking phases): one honest line with Stop.
+## The words come from the host, so nothing here guesses a percentage or counts a fake step.
+func show_check(text: String) -> void:
+	var line := text.strip_edges()
+	if line.is_empty():
+		return
+	if state in ["sending", "failed"]:
+		set_sent()
+	var first := not _check.visible
+	_check_text.text = line
+	_check_text.tooltip_text = line
+	_check_stop.disabled = false
+	if first:
+		UI_MOTION.fade_in(_check)
+	_sync_activity()
+
+
+## The check's line goes with the turn; Stop is offered only while one runs.
+func hide_check() -> void:
+	if not _check.visible:
+		return
+	_check.hide()
+	_check_stop.disabled = false
+	_sync_activity()
+
+
+## The words on the check's line ("" once it is hidden).
+func check_text() -> String:
+	return _check_text.text if _check.visible else ""
+
+
+func _on_check_stop() -> void:
+	if _check_stop.disabled:
+		return
+	_check_stop.disabled = true
+	_check_text.text = "Stopping…"
+	check_stop_requested.emit()
+
+
 ## A line of the work trail from the host: {id, text, state, note, file, added, removed,
 ## picture} (bridge/trail.py). Apps it names join the status line. A call the project's gate
 ## refused ({kind: "tool_activity", allowed: false, reason, call_id}) goes to [method _refuse].
@@ -564,6 +629,7 @@ func finish(outcome: String) -> void:
 		_sync_activity()
 		return
 	_timer.hide()
+	hide_check()
 	var kind := "success" if outcome == "done" else "stopped" if outcome == "cancelled" else "error"
 	_tick_current(kind)
 	if state == "working":
@@ -580,6 +646,7 @@ func finish(outcome: String) -> void:
 func set_ready(media: Array = [], review: Object = null) -> void:
 	set_sent()
 	_timer.hide()
+	hide_check()
 	_tick_current("success")
 	state = "ready"
 	_fold_steps()

@@ -279,7 +279,7 @@ func attach_bridge(bridge: Node) -> void:
 		"art_gate": _on_art_gate,
 		"art_approved": _on_art_approved,
 		"suggestions": _suggestions.take,
-		"usage_received": _header.usage.show_usage,
+		"usage_received": _on_usage,
 		"connection_problem": _header.show_problem,
 	}
 	for signal_name: String in links:
@@ -300,6 +300,12 @@ func _on_sent() -> void:
 	if card != null:
 		card.set_sent()
 	_sync_send_slot()
+
+
+## Token reports feed the header's ring and the current turn's quiet cost line.
+func _on_usage(event: Dictionary) -> void:
+	_header.usage.show_usage(event)
+	_turn().note_usage(event)
 
 
 func _on_notice(text: String, kind: String) -> void:
@@ -421,6 +427,7 @@ func _start_request(entry: String, targets: Array) -> void:
 		"gate_describe_requested", func() -> void: fill_composer("Here's how my game should look: ")
 	)
 	card.connect("file_opened", func(path: String) -> void: FILE_OPEN.open(path, self))
+	card.connect("check_stop_requested", _request_cancel)
 	_send_request(card)
 
 
@@ -740,7 +747,11 @@ func set_chat_state(state: String, detail: String) -> void:
 		_progress = detail
 		var card := _card()
 		if card != null and _busy:
-			card.add_step(detail)
+			# A long check gets its own line with Stop; it is not another agent step.
+			if WORDS.is_check_progress(detail):
+				card.show_check(detail)
+			else:
+				card.add_step(detail)
 		_sync()
 		return
 	connection_state = "none" if state == "error" and _agent_name.is_empty() else state
@@ -779,6 +790,7 @@ func set_chat_busy(busy: bool) -> void:
 		_last_elapsed = -1
 		_progress = ""
 		_outcome = "done"
+		_turn().start_usage()
 		_turn_end.started()
 		_command_popup.close()
 	else:

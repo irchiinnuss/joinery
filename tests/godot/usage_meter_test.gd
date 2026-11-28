@@ -84,6 +84,33 @@ func _run() -> void:
 	backend.call("start", "", "", "", "")
 	_check(not meter.visible, "A new session starts over")
 
+	# Under a reply, the timing details say about how many tokens this turn used, as a
+	# separate quiet line from the model/effort route. Sparse session totals stay approximate.
+	backend.call("_handle", {"kind": "usage", "input_tokens": 1000, "output_tokens": 100})
+	chat.call("_on_submit", "Make the door wider")
+	chat.call("set_chat_busy", true)
+	backend.call("_handle", {"kind": "usage", "input_tokens": 4500, "output_tokens": 600})
+	chat.call("append_agent_text", "Done.", true)
+	chat.call(
+		"show_timing",
+		{
+			"outcome": "done",
+			"total_ms": 10000,
+			"model": "sol",
+			"mode": "auto",
+			"effort": "high",
+			"phases_ms": {"precheck": 1000},
+		}
+	)
+	var transcript: Object = chat.get("_transcript")
+	var details: Label = transcript.get("_messages")[-1]["details"]
+	var lines: PackedStringArray = details.text.split("\n")
+	_check(lines.has("About 4k tokens this turn"), "Turn tokens from the totals: " + details.text)
+	_check(
+		details.text.count("High") == 1,
+		"Effort is said once, not repeated by the token line: " + details.text
+	)
+
 	backend.queue_free()
 	chat.queue_free()
 	await process_frame

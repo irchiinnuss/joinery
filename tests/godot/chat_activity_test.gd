@@ -53,6 +53,7 @@ func _run() -> void:
 	backend.set("_job", job)
 	dock.call("set_chat_state", "connected", "")
 	await _activity(dock)
+	await _check_progress(dock)
 	await _trail(dock, backend)
 	await _review_opens(dock)
 	await _task_reviews(dock, backend)
@@ -109,6 +110,33 @@ func _activity(dock: Control) -> void:
 	card.call("set_details_open", false)
 
 
+## A long check is one plain line with Stop, not another step; Stop sends the dock's cancel.
+func _check_progress(dock: Control) -> void:
+	var cancelled: Array[int] = [0]
+	dock.connect("cancel_requested", func() -> void: cancelled[0] += 1)
+	dock.call("_on_submit", "Check the change")
+	var card: Control = (dock.get("_transcript") as Object).call("current_card")
+	dock.call("set_chat_busy", true)
+	dock.call("set_chat_state", "working", "Checking the change…")
+	_check(card.call("check_text") == "Checking the change…", card.call("check_text"))
+	var stop: Button = card.get("_check_stop")
+	_check(stop.is_visible_in_tree(), "The running check offers Stop")
+	_check(
+		(card.call("visible_steps") as PackedStringArray).is_empty(),
+		"The check's line is not a step: %s" % card.call("visible_steps")
+	)
+	dock.call("set_chat_state", "working", "Running scene tests: 3 of 8, 2 min…")
+	_check(
+		card.call("check_text") == "Running scene tests: 3 of 8, 2 min…", card.call("check_text")
+	)
+	stop.pressed.emit()
+	_check(cancelled[0] == 1, "Stop sends the dock's cancel once: %d" % cancelled[0])
+	_check(card.call("check_text") == "Stopping…", card.call("check_text"))
+	dock.call("show_timing", {"outcome": "cancelled", "total_ms": 1000})
+	dock.call("set_chat_busy", false)
+	_check(card.call("check_text").is_empty(), "The line goes when the check ends")
+
+
 ## Every agent's tool calls arrive as the host's trail events and read as short lines.
 func _trail(dock: Control, backend: Node) -> void:
 	var transcript: Object = dock.get("_transcript")
@@ -147,11 +175,13 @@ func _trail(dock: Control, backend: Node) -> void:
 	for label: Node in size.get_children():
 		counts.append((label as Label).text)
 	_check(counts == ["+12", "−3"], "Added and removed: %s" % [counts])
-	# Joinery's progress while the call runs sits under it; the footer doesn't repeat it.
+	# A running check gets its own line with Stop, instead of another step under the call.
 	dock.call("set_chat_state", "working", "Running scene tests: 3 of 8")
-	var note: Label = trail.find_child("Note", true, false)
-	_check(note.is_visible_in_tree() and note.text == "Running scene tests: 3 of 8", note.text)
-	_check(card.call("shows_step", "Running scene tests: 3 of 8"), "The card shows the progress")
+	_check(card.call("check_text") == "Running scene tests: 3 of 8", card.call("check_text"))
+	_check(
+		not card.call("shows_step", "Running scene tests: 3 of 8"),
+		"The check is its own line, not a step"
+	)
 	# A picture that landed shows small under its call.
 	DirAccess.make_dir_recursive_absolute(OS.get_cache_dir())
 	var picture := OS.get_cache_dir().path_join("joinery-trail-test.png")
