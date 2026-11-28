@@ -2,10 +2,12 @@
 
     uv run python evals/run.py --suite benchmark --list
     uv run python evals/run.py --suite benchmark --live --agent claude --model <id>
+    uv run python evals/run.py --suite benchmark --before <commit> [--case ui-text]
 
 The benchmark (evals/benchmark.toml) runs typical requests on fresh copies of
 the testbed with a pinned agent and reports median time, tokens and rounds
-(joinery.benchmark). Nothing runs an agent without --live: a live run spends
+(joinery.benchmark). Cases with assertions also report pass rate and median time
+to a passing change. Nothing runs an agent without --live: a live run spends
 that agent's real tokens.
 """
 
@@ -65,6 +67,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--case", action="append", default=[], help="only this case")
     parser.add_argument("--out", type=Path, help="write the Markdown report here")
     parser.add_argument(
+        "--before",
+        help="compare this commit with the working tree; no agent unless --live",
+    )
+    parser.add_argument(
         "--off-peak",
         action="store_true",
         help="wait for the testbed's idle_hours, then run on its light model "
@@ -72,6 +78,32 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
     suite = benchmark.load(SUITES[args.suite])
+    if args.before:
+        pin = benchmark.Pin(
+            agent=args.agent or suite.pin.agent,
+            model=args.model or suite.pin.model,
+            effort=args.effort or suite.pin.effort,
+        )
+        try:
+            report = benchmark.bench_ab(
+                args.before,
+                cases=tuple(args.case),
+                pin=pin,
+                live=args.live,
+                repeats=args.repeats or 1,
+            )
+        except (OSError, RuntimeError, ValueError) as exc:
+            print(f"bench: {exc}", file=sys.stderr)
+            return 2
+        text = benchmark.render_ab(report)
+        if args.out is not None:
+            args.out.parent.mkdir(parents=True, exist_ok=True)
+            args.out.write_text(text, encoding="utf-8")
+            args.out.with_suffix(".json").write_text(
+                json.dumps(report, indent=2) + "\n", encoding="utf-8"
+            )
+        print(text)
+        return 0
     if args.list or not args.live:
         for case in suite.cases:
             print(f"{case.id:18} {case.kind:18} {case.request}")

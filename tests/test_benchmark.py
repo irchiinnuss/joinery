@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import subprocess
 import sys
 from collections.abc import AsyncIterator
 from pathlib import Path
@@ -17,6 +18,7 @@ from joinery.gateway import ProjectGateway
 from joinery.runner import Result
 from joinery.timing import TurnTiming
 from joinery.turn import TurnController
+from tests.blueprints.godot_run import needs_godot
 from tests.test_crew import FakeConnection, wire, write
 from tests.test_review_agents import Author
 
@@ -235,3 +237,214 @@ def test_the_eval_runner_runs_nothing_without_live(
     out = capsys.readouterr().out
     assert "script-fix" in out and "Nothing was run" in out
     assert evals_run.main(["--suite", "benchmark", "--live"]) == 2
+
+
+@needs_godot
+def test_benchmark_grades_the_requested_behavior(tmp_path: Path) -> None:
+    variants = iter(["true", "false", "not is_open"])
+
+    async def toggles(project: Path, case: benchmark.Case, _pin: benchmark.Pin) -> None:
+        script = project / "game/door_toggle.gd"
+        script.write_text(
+            script.read_text().replace("is_open = true", f"is_open = {next(variants)}")
+        )
+
+    report = asyncio.run(
+        benchmark.run(
+            benchmark.load(), toggles, tmp_path, repeats=3, only=("script-fix",)
+        )
+    )
+    original, stuck_closed, fixed = [run["grade"] for run in report["cases"][0]["runs"]]
+    assert [grade["status"] for grade in (original, stuck_closed, fixed)] == [
+        "fail",
+        "fail",
+        "pass",
+    ]
+    assert "second interaction" in original["detail"]
+    assert original["checks"]["preserved"]["passed"]
+    assert stuck_closed["checks"]["requested"]["passed"]
+    assert not stuck_closed["checks"]["preserved"]["passed"]
+    assert "first interaction" in stuck_closed["detail"]
+    assert report["quality"]["passed"] == 1 and report["quality"]["graded"] == 3
+    assert report["quality"]["preserved"] == 2
+    assert report["quality"]["median_pass_ms"] is not None
+    assert "1 / 3 | 2 / 3" in benchmark.render(report)
+
+
+# --- Whole-session A/B ----------------------------------------------------------------
+
+
+def test_the_offline_worker_runs_a_recorded_path_without_a_provider(
+    tmp_path: Path,
+) -> None:
+    """The scripted worker runs the real harness (tool call, precheck, check, submit)
+    with faked tools, so it reports real spans and no token is spent."""
+    suite = benchmark.load()
+    case = next(c for c in suite.cases if c.id == "ui-text")
+    script = tmp_path / "worker.py"
+    script.write_text(benchmark.SCRIPTED_WORKER, encoding="utf-8")
+    project = benchmark.prepare(suite, case, tmp_path)
+    result = benchmark._probe(
+        benchmark.ROOT,
+        "working tree",
+        project,
+        case,
+        benchmark.Pin("codex", ""),
+        script,
+        live=False,
+        folder=tmp_path / "live",
+    )
+    assert "error" not in result, result
+    assert result["case_id"] == "ui-text" and result["changes"] == 1
+    assert result["tool_calls"] >= 1
+    assert result["checks"] >= 1 and result["prechecks"] >= 1
+    assert result["agent_turns"] >= 1
+    assert result["tokens"] == {"input": 1200, "output": 150, "cached": 400}
+    # The one tool call wrote into the scratch copy, never the project it came from.
+    assert (project / "notes/bench.txt").read_text().strip() == case.request
+    assert not (suite.project / "notes/bench.txt").exists()
+
+
+def test_the_ab_runner_mounts_and_removes_the_worktree(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    git_calls: list[tuple[str, ...]] = []
+    probes: list[str] = []
+
+    def fake_git(*args: str, **_k: Any) -> subprocess.CompletedProcess[str]:
+        git_calls.append(args)
+        code = 1 if args[0] == "rev-parse" and "bad" in args[-1] else 0
+        return subprocess.CompletedProcess(args, code, "abc123\n" if code == 0 else "", "")
+
+    def fake_probe(
+        code: Path,
+        version: str,
+        project: Path,
+        case: benchmark.Case,
+        pin: benchmark.Pin,
+        script: Path,
+        *,
+        live: bool,
+        folder: Path,
+    ) -> dict[str, Any]:
+        assert not live and script.is_file()
+        probes.append(version)
+        amount = 100 if version == "before" else 80
+        return {
+            "version": version,
+            "case_id": case.id,
+            "total_ms": amount,
+            "wall_ms": amount * 2,
+            "tokens": {"input": 1000, "output": 100, "cached": 400},
+            "tool_calls": 2,
+            "prechecks": 1,
+            "checks": 1,
+            "precheck_ms": 20,
+            "check_ms": 10,
+            "agent_turns": 1,
+        }
+
+    monkeypatch.setattr(benchmark, "_git", fake_git)
+    monkeypatch.setattr(benchmark, "_probe", fake_probe)
+    report = benchmark.bench_ab(
+        "abc123", cases=("sound",), pin=benchmark.Pin("codex", "m1"), repeats=2
+    )
+    assert report["before"] == "abc123" and report["mode"] == "scripted"
+    assert probes == ["before", "working tree"] * 2
+    added = [c for c in git_calls if c[0] == "worktree" and c[1] == "add"]
+    removed = [c for c in git_calls if c[0] == "worktree" and c[1] == "remove"]
+    assert len(added) == len(removed) == 1
+    assert "abc123" in added[0] and "--force" in removed[0]
+    case_row = report["cases"][0]
+    assert case_row["id"] == "sound"
+    assert case_row["before"]["total_ms"] == 100
+    assert case_row["after"]["total_ms"] == 80
+    assert case_row["delta"]["total_ms"] == -20
+    assert case_row["delta"]["input_tokens"] == 0
+
+
+def test_the_ab_runner_removes_the_worktree_even_when_a_side_fails(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    git_calls: list[tuple[str, ...]] = []
+
+    def fake_git(*args: str, **_k: Any) -> subprocess.CompletedProcess[str]:
+        git_calls.append(args)
+        return subprocess.CompletedProcess(args, 0, "abc123\n", "")
+
+    def broken_probe(*_a: Any, **_k: Any) -> dict[str, Any]:
+        raise RuntimeError("the worker crashed")
+
+    monkeypatch.setattr(benchmark, "_git", fake_git)
+    monkeypatch.setattr(benchmark, "_probe", broken_probe)
+    with pytest.raises(RuntimeError, match="worker crashed"):
+        benchmark.bench_ab("abc123", cases=("sound",))
+    assert git_calls[-1][:2] == ("worktree", "remove")
+
+
+def test_the_ab_runner_refuses_a_bad_commit_or_an_unavailable_live_agent(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def bad_commit(*args: str, **_k: Any) -> subprocess.CompletedProcess[str]:
+        return subprocess.CompletedProcess(args, 128, "", "fatal: bad revision")
+
+    monkeypatch.setattr(benchmark, "_git", bad_commit)
+    with pytest.raises(ValueError, match="Not a commit"):
+        benchmark.bench_ab("not-a-commit", cases=("sound",))
+    with pytest.raises(ValueError, match="not available"):
+        benchmark.bench_ab(
+            "abc123", cases=("sound",), pin=benchmark.Pin("nobody"), live=True
+        )
+    with pytest.raises(ValueError, match="--agent"):
+        benchmark.bench_ab("abc123", cases=("sound",), live=True)
+
+
+def test_the_ab_report_shows_both_sides_the_delta_and_missing_tokens() -> None:
+    def side(total: float, tokens: dict[str, int] | None) -> dict[str, Any]:
+        return {
+            "runs": 1,
+            "wall_ms": total * 2,
+            "total_ms": total,
+            "input_tokens": None if tokens is None else tokens["input"],
+            "cached_tokens": None if tokens is None else tokens["cached"],
+            "output_tokens": None if tokens is None else tokens["output"],
+            "tool_calls": 2,
+            "prechecks": 1,
+            "checks": 1,
+            "precheck_ms": 20,
+            "check_ms": 10,
+            "agent_turns": 1,
+        }
+
+    report: dict[str, Any] = {
+        "before": "abc123",
+        "after": "working tree",
+        "mode": "scripted",
+        "agent": "codex",
+        "model": "m1",
+        "repeats": 1,
+        "cases": [
+            {
+                "id": "sound",
+                "kind": "sound",
+                "before": side(100.0, {"input": 1000, "cached": 400, "output": 100}),
+                "after": side(80.0, None),
+                "delta": benchmark.delta(
+                    side(100.0, {"input": 1000, "cached": 400, "output": 100}),
+                    side(80.0, None),
+                ),
+            }
+        ],
+    }
+    text = benchmark.render_ab(report)
+    assert "# Whole-session benchmark: sound" in text
+    assert "Scripted (no tokens)" in text and "codex / m1" in text
+    assert "| sound | before | 1 | 200 | 100 |" in text
+    assert "| sound | after | 1 | 160 | 80 |" in text
+    assert "n/a" in text, "unreported tokens read n/a, not zero"
+    assert "| case | wall time (ms) Δ |" in text
+    assert "| sound | -40 | -20 |" in text
+    assert "negative means the working tree is cheaper" in text
+
+    report["cases"][0]["after"]["error"] = "the worker crashed"
+    assert "sound (after): the worker crashed" in benchmark.render_ab(report)

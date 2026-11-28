@@ -1387,6 +1387,17 @@ def _parser() -> argparse.ArgumentParser:
         "playtest", help="play the game headless with a bot and report what goes wrong"
     )
     playtest.add_arguments(playtest_cmd)
+    from joinery import tuning
+
+    tuning.register(commands.add_parser("tune", help="compare 2D platformer settings"))
+    review_play_cmd = commands.add_parser(
+        "review-play", help="play a review in a temporary copy"
+    )
+    review_play_cmd.add_argument("--project", type=Path, required=True)
+    review_play_cmd.add_argument("--godot", type=Path, required=True)
+    review_play_cmd.add_argument("--scene", required=True)
+    review_play_cmd.add_argument("--change", default="")
+    review_play_cmd.add_argument("--snapshot", default="")
     replays.add_arguments(
         commands.add_parser(
             "replay", help="keep recorded plays as tests and replay them headless"
@@ -1696,6 +1707,26 @@ def _parser() -> argparse.ArgumentParser:
     timeline.register(commands)
     played.register(commands)
     team.register(commands)
+    bench = commands.add_parser(
+        "bench",
+        help="compare a pinned benchmark case with an earlier commit, before vs now",
+    )
+    bench.add_argument(
+        "--before", required=True, help="the commit to compare with the working tree"
+    )
+    bench.add_argument(
+        "--live",
+        action="store_true",
+        help="use a real provider (spends tokens); otherwise a scripted, no-token agent",
+    )
+    bench.add_argument("--agent", default="", help="pin this agent")
+    bench.add_argument("--model", default="", help="pin this model")
+    bench.add_argument(
+        "--case", action="append", default=[], help="only this case (repeatable)"
+    )
+    bench.add_argument("--repeats", type=int, default=1)
+    bench.add_argument("--out", type=Path, help="write the Markdown report here")
+    bench.add_argument("--json", action="store_true", help="print the report as JSON")
     metrics.register(commands)
     idle_runs.register(commands)
     project_map.register(commands)
@@ -1748,6 +1779,30 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "metrics":
         return metrics.run(args)
+
+    if args.command == "bench":
+        from joinery import benchmark
+
+        try:
+            report = benchmark.bench_ab(
+                args.before,
+                cases=tuple(args.case),
+                pin=benchmark.Pin(args.agent, args.model),
+                live=args.live,
+                repeats=args.repeats,
+            )
+        except (OSError, RuntimeError, ValueError) as exc:
+            print(f"bench: {exc}", file=sys.stderr)
+            return 2
+        text = benchmark.render_ab(report)
+        if args.out is not None:
+            args.out.parent.mkdir(parents=True, exist_ok=True)
+            args.out.write_text(text, encoding="utf-8")
+            args.out.with_suffix(".json").write_text(
+                json.dumps(report, indent=2) + "\n", encoding="utf-8"
+            )
+        print(json.dumps(report, indent=2) if args.json else text)
+        return 0
 
     if args.command == "idle":
         return idle_runs.run(args)
@@ -2034,6 +2089,14 @@ def main(argv: list[str] | None = None) -> int:
         return _features(args.json)
     if args.command == "playtest":
         return playtest.main(args)
+    if args.command == "tune":
+        from joinery import tuning
+
+        return tuning.main(args)
+    if args.command == "review-play":
+        from joinery import review_play
+
+        return review_play.main(args)
     if args.command == "replay":
         return replays.main(args)
     if args.command == "saves":
