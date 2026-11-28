@@ -1,10 +1,30 @@
 """Reviews show the game's own art and audio, not Joinery's bookkeeping files."""
 
 import asyncio
+import struct
+import zlib
 from pathlib import Path
 
 from joinery.review import evidence
 from joinery.transactions import FileTransaction
+
+
+def _png() -> bytes:
+    """A whole 1×1 PNG: a render's output must not look like a partial file."""
+
+    def chunk(kind: bytes, data: bytes) -> bytes:
+        return (
+            struct.pack(">I", len(data))
+            + kind
+            + data
+            + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+        )
+
+    return (
+        b"\x89PNG\r\n\x1a\n"
+        + chunk(b"IHDR", struct.pack(">IIBBBBB", 1, 1, 8, 2, 0, 0, 0))
+        + chunk(b"IEND", b"")
+    )
 
 
 def test_recipe_snapshots_are_not_reviewed_as_assets(tmp_path: Path) -> None:
@@ -72,7 +92,7 @@ def test_a_texture_target_adds_a_texture_view_before_the_full_model(
         output = argv[-1].split("\n", 1)[0].split("=", 1)[1].strip("'")
         target = root / output.removeprefix("/work/")
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(b"png")
+        target.write_bytes(_png())
         return Result(True, "", "", 0.0)
 
     monkeypatch.setattr(review, "run_offline", render)
@@ -151,9 +171,9 @@ def test_a_full_model_is_shown_from_two_angles(tmp_path: Path, monkeypatch) -> N
         output = argv[-1].split("\n", 1)[0].split("=", 1)[1].strip("\x27")
         target = root / output.removeprefix("/work/")
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(b"png")
+        target.write_bytes(_png())
         assert "BACK_SUFFIX" in argv[-1]
-        target.with_name(target.stem + review.BACK_SUFFIX).write_bytes(b"png")
+        target.with_name(target.stem + review.BACK_SUFFIX).write_bytes(_png())
         return Result(True, "", "", 0.0)
 
     monkeypatch.setattr(review, "run_offline", render)

@@ -195,5 +195,5 @@ def test_more_tests_than_the_checks_run_are_said(tmp_path: Path) -> None:
     assert len(run) == submission.SCENE_TESTS_MAX and len(left) == 2
     assert not set(run) & set(left)
     note = submission.left_out_note(left)
-    assert f"first {submission.SCENE_TESTS_MAX}" in note
+    assert str(submission.SCENE_TESTS_MAX) in note and "these did not" in note
     assert "res://tests/test_21.gd" in note

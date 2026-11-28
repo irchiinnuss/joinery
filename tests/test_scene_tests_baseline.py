@@ -231,3 +231,27 @@ def test_a_full_cache_drops_the_result_used_least_recently(
     assert cache.get("a") is not None
     assert cache.get("b") is None
     assert list(cache.entries) == ["c", "d", "a"]
+
+
+def test_the_20_tests_are_chosen_by_what_the_change_touched(
+    tmp_path: Path,
+) -> None:
+    """A deep test that uses the changed file runs instead of an unrelated shallow
+    one; with no change named, the old shallow-first order is kept."""
+    _project(tmp_path)
+    for number in range(submission.SCENE_TESTS_MAX + 2):
+        (tmp_path / "tests" / f"test_other{number:02}.gd").write_text(TEST)
+    target = tmp_path / "tests" / "z" / "test_target.gd"
+    target.parent.mkdir()
+    target.write_text(
+        TEST + 'const LEVER := "res://game/lever.gd"\n'
+    )
+    shallow = submission.scene_tree_tests(tmp_path)
+    assert len(shallow) == submission.SCENE_TESTS_MAX
+    assert "tests/z/test_target.gd" not in shallow
+    chosen = submission.scene_tree_tests(tmp_path, ["game/lever.gd"])
+    assert len(chosen) == submission.SCENE_TESTS_MAX
+    assert "tests/z/test_target.gd" in chosen
+    assert "tests/test_other21.gd" in submission.scene_tests_left_out(
+        tmp_path, ["game/lever.gd"]
+    )

@@ -15,7 +15,7 @@ import secrets
 import shutil
 import time
 import tomllib
-from collections.abc import Awaitable, Callable, Iterator
+from collections.abc import Awaitable, Callable, Iterator, Sequence
 from contextlib import AbstractContextManager, contextmanager, nullcontext
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
@@ -256,15 +256,10 @@ def is_scene_tree_test(path: Path) -> bool:
     return _SCENE_TREE.search(head) is not None
 
 
-def scene_tree_tests(stage: Path) -> list[str]:
-    """The project's SceneTree tests: scripts under ``tests/`` (or ``test/``) that
-    extend SceneTree, by project path. Each runs headless on its own and passes
-    when it quits with 0 and prints no ``FAIL`` line and no script error.
-
-    The game's own tests (``tests/test_door.gd``) come before those in deeper
-    folders (a feature's ``tests/features/...``), so the limit never drops them.
-    A test that is one half of two game processes (``## Client: --join=...``)
-    cannot run on its own and is left out."""
+def _all_scene_tree_tests(stage: Path) -> list[str]:
+    """Every runnable SceneTree test, shallow paths first (the game's own tests
+    before a feature's deeper ones). A test that is one half of two game
+    processes cannot run on its own and is left out."""
     found: list[str] = []
     for name in TEST_DIRS:
         folder = stage / name
@@ -276,25 +271,36 @@ def scene_tree_tests(stage: Path) -> list[str]:
                     continue
                 found.append(path.relative_to(stage).as_posix())
     found.sort(key=lambda rel: (rel.count("/"), rel))
-    return found[:SCENE_TESTS_MAX]
+    return found
 
 
-def scene_tests_left_out(stage: Path) -> list[str]:
-    """SceneTree tests past ``SCENE_TESTS_MAX`` that no check runs."""
-    found: list[str] = []
-    for name in TEST_DIRS:
-        folder = stage / name
-        if folder.is_dir():
-            found += [
-                path.relative_to(stage).as_posix()
-                for path in folder.rglob("*.gd")
-                if path.is_file()
-                and is_scene_tree_test(path)
-                and scene_test_args(stage, path.relative_to(stage).as_posix())
-                is not None
-            ]
-    found.sort(key=lambda rel: (rel.count("/"), rel))
-    return found[SCENE_TESTS_MAX:]
+def scene_tree_tests(stage: Path, changed: Sequence[str] = ()) -> list[str]:
+    """Up to ``SCENE_TESTS_MAX`` SceneTree tests to run in a check.
+
+    With ``changed`` (project paths the change touched), the tests whose
+    dependency graph includes those files run first, then the rest in the usual
+    order. Without it the first tests by path are used, as before. The limit
+    stays: a large project cannot run hundreds of tests in one check."""
+    found = _all_scene_tree_tests(stage)
+    if not changed or len(found) <= SCENE_TESTS_MAX:
+        return found[:SCENE_TESTS_MAX]
+    tree = scene_cache.Tree(stage)
+    touched = set(changed)
+
+    def score(relative: str) -> int:
+        return sum(1 for dependency in tree.dependencies(relative) if dependency in touched)
+
+    ranked = sorted(
+        found, key=lambda rel: (-score(rel), rel.count("/"), rel)
+    )
+    return ranked[:SCENE_TESTS_MAX]
+
+
+def scene_tests_left_out(stage: Path, changed: Sequence[str] = ()) -> list[str]:
+    """Runnable SceneTree tests this check will not run."""
+    found = _all_scene_tree_tests(stage)
+    chosen = set(scene_tree_tests(stage, changed))
+    return [relative for relative in found if relative not in chosen]
 
 
 def left_out_note(scripts: list[str]) -> str:
@@ -302,8 +308,9 @@ def left_out_note(scripts: list[str]) -> str:
     names = ", ".join("res://" + s for s in scripts[:5])
     more = f" and {len(scripts) - 5} more" if len(scripts) > 5 else ""
     return (
-        f"Only the first {SCENE_TESTS_MAX} SceneTree tests run in the checks; "
-        f"these did not: {names}{more}."
+        f"Only {SCENE_TESTS_MAX} SceneTree tests run in the checks "
+        "(those touching the change first); these did not: "
+        f"{names}{more}."
     )
 
 
@@ -590,9 +597,10 @@ async def validate(
     )
     tests = gut_dirs(tx.stage) if godot else []
     # SceneTree tests run too, with or without GUT: one convention for done-when tests.
-    scene_tests = scene_tree_tests(tx.stage) if godot else []
+    changed_paths = [str(change["path"]) for change in changes]
+    scene_tests = scene_tree_tests(tx.stage, changed_paths) if godot else []
     if scene_tests and len(scene_tests) >= SCENE_TESTS_MAX:
-        left_out = scene_tests_left_out(tx.stage)
+        left_out = scene_tests_left_out(tx.stage, changed_paths)
         if left_out:
             found.info.append(left_out_note(left_out))
     if godot and not tests and not scene_tests:
