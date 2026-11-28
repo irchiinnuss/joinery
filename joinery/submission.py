@@ -25,6 +25,7 @@ from joinery import (
     check_mirror,
     complex_models,
     machine_health,
+    metrics,
     reasons,
     references,
     replays,
@@ -979,12 +980,35 @@ async def run_tests(
     ]
 
 
+def adaptive_check_seconds(project: Path) -> int:
+    """A check budget learned from this project's own measured checks.
+
+    The median precheck time, with headroom, keeps a small project from waiting
+    the default full budget when something hangs, while a large one keeps room
+    for its real work. Needs a few recorded changes; before that, the default.
+    An explicit ``[checks] check_seconds`` always wins."""
+    setting = _checks_setting(project, "check_seconds")
+    if setting:
+        return min(setting, CHECK_SECONDS_MAX)
+    try:
+        measured = [
+            change["by_kind_ms"].get("precheck", 0) / 1000
+            for change in metrics.changes(project, last=40)
+        ]
+    except (OSError, TypeError, ValueError):
+        return CHECK_SECONDS
+    measured = [seconds for seconds in measured if seconds > 0]
+    if len(measured) < 5:
+        return CHECK_SECONDS
+    median = sorted(measured)[len(measured) // 2]
+    return min(CHECK_SECONDS_MAX, max(120, int(median * 1.5)))
+
+
 def check_seconds(project: Path) -> int:
     """How long one check may take in all: ``[checks] check_seconds`` when the
     project sets it, otherwise ``CHECK_SECONDS``; never past ``CHECK_SECONDS_MAX``,
     so the answer reaches the agent before its tool call gives up."""
-    setting = _checks_setting(project, "check_seconds")
-    return min(setting or CHECK_SECONDS, CHECK_SECONDS_MAX)
+    return adaptive_check_seconds(project)
 
 
 def unfinished_problem(unfinished: dict[str, str], budget: float) -> Problem:

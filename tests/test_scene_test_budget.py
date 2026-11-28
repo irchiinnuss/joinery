@@ -197,3 +197,22 @@ def test_more_tests_than_the_checks_run_are_said(tmp_path: Path) -> None:
     note = submission.left_out_note(left)
     assert str(submission.SCENE_TESTS_MAX) in note and "these did not" in note
     assert "res://tests/test_21.gd" in note
+
+
+def test_the_check_budget_is_learned_from_the_projects_own_checks(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """With no explicit setting, a project whose checks take 30 s does not wait
+    the default 720 s when something hangs; an explicit setting still wins."""
+    monkeypatch.setattr(
+        "joinery.submission.metrics.changes",
+        lambda *_a, **_k: [{"by_kind_ms": {"precheck": 30_000}}] * 10,
+    )
+    assert submission.adaptive_check_seconds(tmp_path) == 120
+    monkeypatch.setattr(
+        "joinery.submission.metrics.changes",
+        lambda *_a, **_k: [{"by_kind_ms": {"precheck": 900_000}}] * 10,
+    )
+    assert submission.adaptive_check_seconds(tmp_path) == submission.CHECK_SECONDS_MAX
+    (tmp_path / "joinery.toml").write_text('[checks]\ncheck_seconds = 300\n')
+    assert submission.check_seconds(tmp_path) == 300
