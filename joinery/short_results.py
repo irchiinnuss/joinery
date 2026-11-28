@@ -27,28 +27,49 @@ from typing import Any
 #: 0 leaves every result whole (no summary, no reference).
 TOOL_RESULT_CHARS = 6000
 
+#: Characters of tool results an agent may be sent in one turn before later results
+#: are compacted more aggressively. 0 (the default) leaves the turn unbounded; a
+#: generous value keeps the behaviour opt-in for projects that want it.
+TURN_RESULT_CHARS = 0
+
+
+def _setting(project: Path, name: str, default: int) -> int:
+    """A non-negative ``[agents]`` integer, read on each call, or ``default``.
+
+    Read every time like the other ``[agents]`` settings, so a project can change
+    it without restarting the editor. Booleans, floats, strings and negative
+    numbers fall back to the default.
+    """
+    try:
+        raw = tomllib.loads((project / "joinery.toml").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return default
+    agents = raw.get("agents", {})
+    value = (
+        agents.get(name, default) if isinstance(agents, dict) else default
+    )
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        return default
+    return value
+
 
 def budget(project: Path) -> int:
     """``[agents] tool_result_chars`` from joinery.toml, or ``TOOL_RESULT_CHARS``.
 
     A positive integer bounds how many characters of one tool result reach the
-    agent; the rest stays on disk for ``details``. 0 means no bound. Read on each
-    call, like the other ``[agents]`` settings, so a project can change it without
-    restarting the editor. Bad values fall back to the default.
+    agent; the rest stays on disk for ``details``. 0 means no bound.
     """
-    try:
-        raw = tomllib.loads((project / "joinery.toml").read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return TOOL_RESULT_CHARS
-    agents = raw.get("agents", {})
-    value = (
-        agents.get("tool_result_chars", TOOL_RESULT_CHARS)
-        if isinstance(agents, dict)
-        else TOOL_RESULT_CHARS
-    )
-    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
-        return TOOL_RESULT_CHARS
-    return value
+    return _setting(project, "tool_result_chars", TOOL_RESULT_CHARS)
+
+
+def turn_budget(project: Path) -> int:
+    """``[agents] turn_result_chars`` from joinery.toml, or ``TURN_RESULT_CHARS``.
+
+    A positive integer caps the total characters of tool-result text an agent is
+    sent in one turn; once it is spent, later results are cut to a fraction of the
+    per-result budget. 0 (the default) leaves the turn unbounded.
+    """
+    return _setting(project, "turn_result_chars", TURN_RESULT_CHARS)
 
 
 #: Staged paths named in a check report; the rest are counted by kind.

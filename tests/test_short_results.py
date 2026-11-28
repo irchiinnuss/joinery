@@ -192,3 +192,72 @@ def test_a_configured_budget_bounds_the_result_and_says_how_to_fetch_the_rest(
     page = compact.details(tmp_path, ref, "content/0/text", limit=1000)
     assert page["total_lines"] == 2000
     assert page["lines"].startswith("line of output")
+
+
+# --- The cumulative per-turn budget -----------------------------------------------------
+
+
+def test_turn_budget_defaults_and_reads_the_project_setting(tmp_path: Path) -> None:
+    assert short_results.turn_budget(tmp_path) == short_results.TURN_RESULT_CHARS == 0
+    (tmp_path / "joinery.toml").write_text('[agents]\nturn_result_chars = 1234\n')
+    assert short_results.turn_budget(tmp_path) == 1234
+    (tmp_path / "joinery.toml").write_text("[agents]\nturn_result_chars = 0\n")
+    assert short_results.turn_budget(tmp_path) == 0
+    for bad in ('"3000"', "true", "-1", "1.5"):
+        (tmp_path / "joinery.toml").write_text(
+            f"[agents]\nturn_result_chars = {bad}\n"
+        )
+        assert short_results.turn_budget(tmp_path) == short_results.TURN_RESULT_CHARS
+    # The two settings are independent: one does not stand in for the other.
+    (tmp_path / "joinery.toml").write_text('[agents]\ntool_result_chars = 1234\n')
+    assert short_results.turn_budget(tmp_path) == 0
+    assert short_results.budget(tmp_path) == 1234
+
+
+def _long_result(n: int, lines: int) -> dict[str, Any]:
+    text = "\n".join(f"line {n}-{i} " + "x" * 90 for i in range(lines))
+    return {"content": [{"type": "text", "text": text}]}
+
+
+def test_a_spent_turn_tightens_later_results_and_reset_starts_over(
+    tmp_path: Path,
+) -> None:
+    turn = compact.TurnBudget(limit=5000)
+    small = compact.compact_turn(tmp_path, "search", _long_result(1, 40), 6000, turn)
+    assert "details" not in small  # well under both budgets: sent whole
+    assert not turn.exhausted and turn.used > 0
+
+    first = compact.compact_turn(tmp_path, "search", _long_result(2, 400), 6000, turn)
+    assert "details" in first and turn.exhausted
+
+    second = compact.compact_turn(tmp_path, "search", _long_result(3, 400), 6000, turn)
+    assert "details" in second
+    assert compact.size(second) < compact.size(first)
+    assert turn.used > 5000
+
+    turn.reset()
+    assert not turn.exhausted and turn.used == 0
+    fresh = compact.compact_turn(tmp_path, "search", _long_result(4, 400), 6000, turn)
+    assert compact.size(fresh) > compact.size(second)
+
+
+def test_an_unbounded_turn_never_tightens(tmp_path: Path) -> None:
+    turn = compact.TurnBudget(limit=0)
+    result = _long_result(1, 400)
+    sent = compact.compact_turn(tmp_path, "call", result, 6000, turn)
+    assert compact.size(sent) == compact.size(compact.compact(tmp_path, "call", result, 6000))
+    assert turn.used == 0 and not turn.exhausted
+
+
+def test_detail_refs_are_stable_for_the_same_full_text(tmp_path: Path) -> None:
+    value = _long_result(1, 500)
+    first = compact.compact(tmp_path, "search", value, budget=1000)
+    again = compact.compact(tmp_path, "search", value, budget=1000)
+    assert first["details"]["ref"] == again["details"]["ref"]
+    # One file is kept, and the old reference still pages the full result.
+    assert len(list((tmp_path / compact.RESULTS).glob("*.json"))) == 1
+    page = compact.details(tmp_path, first["details"]["ref"], "content/0/text")
+    assert page["total_lines"] == 500
+    # Different text gets a different reference.
+    other = compact.compact(tmp_path, "search", _long_result(2, 500), budget=1000)
+    assert other["details"]["ref"] != first["details"]["ref"]

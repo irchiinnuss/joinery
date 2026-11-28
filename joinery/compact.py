@@ -15,6 +15,7 @@ tool did, only how much of its answer reaches the agent at once.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import uuid
@@ -154,16 +155,37 @@ def _directory(project: Path) -> Path:
 
 
 def store(project: Path, tool: str, value: Any) -> str:
-    """Keep a full result; returns its reference."""
-    ref = "r" + uuid.uuid4().hex[:12]
+    """Keep a full result; returns its reference.
+
+    The reference is the first twelve hex digits of the SHA-256 of the result's
+    JSON, so the same full text kept twice gets the same reference rather than a
+    new one on every call. A reference that is already kept is left in place; this
+    keeps earlier ``details`` calls working and makes repeated results cheap. The
+    random form is still used on the vanishing chance of a hash-prefix collision.
+    """
+    digest = hashlib.sha256(
+        json.dumps(value, ensure_ascii=False, sort_keys=True).encode("utf-8")
+    ).hexdigest()
+    ref = "r" + digest[:12]
+    payload = json.dumps({"tool": tool, "result": value}, ensure_ascii=False)
     folder = _directory(project)
     folder.mkdir(parents=True, exist_ok=True)
-    (folder / f"{ref}.json").write_text(
-        json.dumps({"tool": tool, "result": value}, ensure_ascii=False),
-        encoding="utf-8",
-    )
-    kept = sorted(folder.glob("r*.json"), key=lambda p: p.stat().st_mtime_ns)
-    for old in kept[:-KEEP]:
+    path = folder / f"{ref}.json"
+    if path.exists():
+        try:
+            kept = json.loads(path.read_text(encoding="utf-8")).get("result")
+        except (OSError, ValueError):
+            kept = None
+        if kept != value:
+            # A hash-prefix collision: a fresh ref so the earlier result survives.
+            ref = "r" + uuid.uuid4().hex[:12]
+            path = folder / f"{ref}.json"
+        else:
+            path.touch()  # Reused: keep it away from the pruning edge.
+    if not path.exists():
+        path.write_text(payload, encoding="utf-8")
+    kept_files = sorted(folder.glob("r*.json"), key=lambda p: p.stat().st_mtime_ns)
+    for old in kept_files[:-KEEP]:
         old.unlink(missing_ok=True)
     return ref
 
@@ -190,6 +212,64 @@ def compact(project: Path, tool: str, value: Any, budget: int = BUDGET) -> Any:
     if isinstance(short, dict):
         return {**short, "details": note}
     return {"result": short, "details": note}
+
+
+#: Once a turn's cumulative budget is spent, later results are cut to a fraction
+#: of the per-result budget, never below this floor (a useful summary still fits).
+TURN_TIGHT_FRACTION = 4
+TURN_TIGHT_MIN = 800
+
+
+class TurnBudget:
+    """Characters of tool-result text sent to one agent so far in a turn.
+
+    ``limit`` of 0 means unbounded, matching ``[agents] turn_result_chars``. Only
+    text actually sent (the compacted result, not the full one) is counted. The
+    gateway owns one of these per endpoint and starts a new turn with ``reset``.
+    """
+
+    def __init__(self, limit: int = 0) -> None:
+        self.limit = max(limit, 0)
+        self.used = 0
+
+    def reset(self, limit: int | None = None) -> None:
+        """Start a new turn, optionally adopting a freshly read setting."""
+        self.used = 0
+        if limit is not None:
+            self.limit = max(limit, 0)
+
+    @property
+    def exhausted(self) -> bool:
+        return bool(self.limit) and self.used >= self.limit
+
+    def spend(self, characters: int) -> None:
+        if self.limit and characters > 0:
+            self.used += characters
+
+    def effective_budget(self, budget: int) -> int:
+        """The per-result budget to use now: tighter once the turn is spent."""
+        if self.exhausted:
+            return max(TURN_TIGHT_MIN, budget // TURN_TIGHT_FRACTION)
+        return budget
+
+
+def compact_turn(
+    project: Path,
+    tool: str,
+    value: Any,
+    budget: int,
+    turn: TurnBudget,
+) -> Any:
+    """Compact ``value`` for the agent and charge its sent text to ``turn``.
+
+    Before the turn budget is spent this is ordinary per-result compaction; after
+    it, later results use a fraction of the per-result budget so a run of reads
+    cannot pile whole results into one conversation. Whatever is cut keeps the
+    usual ``details(ref=…)`` path.
+    """
+    short = compact(project, tool, value, budget=turn.effective_budget(budget))
+    turn.spend(size(short))
+    return short
 
 
 #: Nodes listed in the editor outline: in the prompt's project map, and by

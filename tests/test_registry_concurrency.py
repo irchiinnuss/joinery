@@ -403,6 +403,77 @@ def test_read_tool_is_listed_read_only_to_every_role() -> None:
     assert call is None or not call.read_only_hint
 
 
+def test_paired_eval_hides_gameplay_tool_schemas(monkeypatch: pytest.MonkeyPatch) -> None:
+    from bridge.provider_process import proxy_args
+    from joinery.roles import FOCUSED_GAMEPLAY_TOOLS, registry_allowed
+
+    monkeypatch.setenv("JOINERY_EVAL_HIDE_RUN_REPLAY", "1")
+    args = proxy_args(Path("gateway.sock"), "lead")
+    assert "--hide-focused-gameplay" in args
+    assert not any(registry_allowed("lead", name) for name in FOCUSED_GAMEPLAY_TOOLS)
+
+    # Codex starts its MCP subprocess with a filtered environment.
+    monkeypatch.delenv("JOINERY_EVAL_HIDE_RUN_REPLAY")
+
+    async def listed(hidden: bool) -> set[str]:
+        server = make_server(Path("gateway.sock"), "lead", hide_focused_gameplay=hidden)
+        return {tool.name for tool in await server.list_tools()}
+
+    assert FOCUSED_GAMEPLAY_TOOLS <= asyncio.run(listed(False))
+    assert FOCUSED_GAMEPLAY_TOOLS.isdisjoint(asyncio.run(listed(True)))
+
+
+def test_a_spent_turn_bounds_later_results_and_turn_start_resets(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from joinery import compact
+
+    async def run() -> None:
+        root = project(tmp_path, monkeypatch)
+        (root / "joinery.toml").write_text(
+            '[tools]\nenabled=["godot"]\n\n[agents]\n'
+            "tool_result_chars = 6000\nturn_result_chars = 100\n"
+        )
+
+        class BigTools:
+            async def __call__(
+                self, _server: str, _tool: str, _arguments: dict[str, Any], *, view: bool = False
+            ) -> CallToolResult:
+                return text(("long line of output " + "x" * 90 + "\n") * 400)
+
+        gateway = ProjectGateway(root)
+        gateway._call = BigTools()  # type: ignore[method-assign]
+        server = GatewayRPC(gateway)
+        await server.start()
+        try:
+            started = await rpc(server.path, "turn_start", {})
+            assert started == {"started": True, "turn_result_chars": 100}
+
+            def ask() -> dict[str, Any]:
+                return {
+                    "server": "godot",
+                    "tool": "read_file",
+                    "arguments": {"path": "player.gd"},
+                }
+
+            first = await rpc(server.path, "call", ask())
+            second = await rpc(server.path, "call", ask())
+            assert "details" in first and "details" in second
+            assert first["details"]["turn_used"] > 0
+            assert second["details"]["turn_used"] >= first["details"]["turn_used"]
+            assert compact.size(second) < compact.size(first)
+
+            # Starting a new turn restores the ordinary per-result budget.
+            await rpc(server.path, "turn_start", {})
+            fresh = await rpc(server.path, "call", ask())
+            assert compact.size(fresh) > compact.size(second)
+        finally:
+            await server.close()
+            await gateway.close()
+
+    asyncio.run(run())
+
+
 # --- One connection to a downstream server ---------------------------------------------
 
 

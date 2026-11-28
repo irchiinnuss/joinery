@@ -259,6 +259,29 @@ def test_codex_starts_a_second_thread(tmp_path: Path) -> None:
     assert "submit_for_review" in calls[0][1]["developerInstructions"]
 
 
+def test_kept_details_survive_a_new_session_with_a_stable_reference(tmp_path: Path) -> None:
+    from joinery import compact
+
+    result = {
+        "content": [
+            {"type": "text", "text": "\n".join(f"line {i}" for i in range(300))}
+        ]
+    }
+    sent = compact.compact(tmp_path, "search", result, budget=1000)
+    ref = sent["details"]["ref"]
+
+    controller, bridge, events, store = setup(tmp_path, [Done(ok=True)])
+    asyncio.run(compaction.compact(controller, bridge, store, tmp_path, events.append))
+    assert bridge.fresh == 1
+
+    # A new session drops the old context, but the kept result and its reference
+    # stay; the same result keeps the same reference instead of making a new one.
+    page = compact.details(tmp_path, ref, "content/0/text")
+    assert page["total_lines"] == 300
+    repeated = compact.compact(tmp_path, "search", result, budget=1000)
+    assert repeated["details"]["ref"] == ref
+
+
 def test_the_open_chat_keeps_its_summary(tmp_path: Path) -> None:
     from bridge.chat_record import ChatRecorder
     from joinery import chats

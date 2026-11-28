@@ -20,6 +20,7 @@ from joinery import (
     compact,
     design,
     design_doc_tool,
+    focused_replay,
     live_game,
     machine_health,
     project_search,
@@ -50,12 +51,16 @@ from joinery.roles import (
 
 #: Methods whose answer reaches the agent as a summary with a details reference when
 #: it is long (joinery.compact). The editor context has its own outline; schemas,
-#: reports and details pages are short or must stay whole.
+#: reports and details pages are short or must stay whole. The read/search methods
+#: below return large plain text or structured results (no embedded media), so
+#: trimming lists and long strings and keeping a details reference is safe.
 COMPACTED = frozenset(
     {
         "inventory",
         "call",
         "read",
+        "search",
+        "inspect_game",
         "submit",
         "precheck",
         "delegate",
@@ -67,6 +72,8 @@ COMPACTED = frozenset(
         "perf_check",
         "sound_audit",
         "tidy_check",
+        "compare_tuning",
+        "run_replay",
         "task_status",
     }
 )
@@ -315,6 +322,9 @@ class GatewayRPC:
         #: What a read-only role reported (report_review, report_diagnosis,
         #: report_design).
         self.reports: list[dict[str, Any]] = []
+        #: Characters of tool-result text sent to this endpoint's agent this turn
+        #: (joinery.compact.TurnBudget); ``turn_start`` begins a fresh turn.
+        self.result_budget = compact.TurnBudget()
         #: Run the project headless offline to reproduce an error (the debugger only).
         self.reproduce: Callable[[str], Awaitable[dict[str, Any]]] | None = None
         #: Play the game headless with the playtest bot (read-only, so every agent may).
@@ -385,6 +395,7 @@ class GatewayRPC:
         if task is not None:
             self.tasks.add(task)
         method: Any = "call"
+        data: Any = {}
         try:
             line = await asyncio.wait_for(reader.readline(), timeout=30)
             request = json.loads(line)
@@ -400,6 +411,7 @@ class GatewayRPC:
             params = request.get("params", {})
             if not isinstance(params, dict):
                 raise TypeError("Invalid gateway parameters.")
+            project = getattr(self.gateway, "project", None)
             if self.stop_reason:
                 raise PolicyStop(self.stop_reason)
             if method == "policy_stop":
@@ -409,7 +421,19 @@ class GatewayRPC:
                 if not isinstance(reason, str) or not reason:
                     raise ValueError("Missing policy-stop reason.")
                 raise PolicyStop(reason[:1000])
-            if method == "inventory":
+            if method == "turn_start":
+                # Begin a new turn's tool-result accounting. The bridge calls this
+                # when a fresh request arrives; a new session's context starts over.
+                self.result_budget.reset(
+                    short_results.turn_budget(project)
+                    if isinstance(project, Path)
+                    else 0
+                )
+                data = {
+                    "started": True,
+                    "turn_result_chars": self.result_budget.limit,
+                }
+            elif method == "inventory":
                 data = await self.gateway.discover()
                 if self.inspection_only:
                     data = {
@@ -605,6 +629,10 @@ class GatewayRPC:
                     not_as_asked=not_as_asked,
                 )
                 data = submitted.as_tool_result()
+                if data.get("final"):
+                    # A finished change closes the turn; the next request starts
+                    # fresh (``turn_start`` does the same for read-only turns).
+                    self.result_budget.reset()
             elif method == "precheck":
                 if self.inspection_only:
                     raise ValueError(
@@ -764,6 +792,20 @@ class GatewayRPC:
                         else "Specialists cannot remove content; the main thread does."
                     )
                 data = await tidy_tool.remove(self.gateway, params)
+            elif method == "compare_tuning":
+                if self.inspection_only or not registry_allowed(self.role or "lead", method):
+                    raise ValueError("Only Journeyman and its workers can compare tuning.")
+                from joinery import tuning
+
+                data = await tuning.tool(self.gateway, params)
+            elif method == "run_replay":
+                if self.inspection_only or not registry_allowed(
+                    self.role or "lead", method
+                ):
+                    raise ValueError(
+                        "Only Journeyman and its workers can run a focused replay."
+                    )
+                data = await focused_replay.tool(self.gateway, params)
             elif method == "rerecord_replay":
                 if self.inspection_only or (
                     self.role and not registry_allowed(self.role, method)
@@ -790,25 +832,34 @@ class GatewayRPC:
                 data = self.task_status(str(params.get("id", "")))
             else:
                 raise ValueError(
-                    "The model interface supports inventory, schema, call, read, submit, propose_todo, todo_step, blockout, grow_level, make_variant, playtest, the checks, sound_audit, tidy_check, tidy_remove, rerecord_replay, save_design_doc and the running game's inspect_game and drive_game; no approval methods."
+                    "The model interface supports inventory, schema, call, read, turn_start, submit, propose_todo, todo_step, blockout, grow_level, make_variant, playtest, the checks, sound_audit, tidy_check, tidy_remove, compare_tuning, run_replay, rerecord_replay, save_design_doc and the running game's inspect_game and drive_game; no approval methods."
                 )
-            project = getattr(self.gateway, "project", None)
             if method in COMPACTED and isinstance(project, Path):
                 limit = short_results.budget(project)
                 if limit:
+                    turn_limit = short_results.turn_budget(project)
+                    self.result_budget.limit = turn_limit
                     try:
-                        data = compact.compact(
-                            project, str(method), data, budget=limit
-                        )
+                        if turn_limit:
+                            data = compact.compact_turn(
+                                project, str(method), data, limit, self.result_budget
+                            )
+                        else:
+                            data = compact.compact(
+                                project, str(method), data, budget=limit
+                            )
                         if isinstance(data, dict) and isinstance(
                             data.get("details"), dict
                         ):
                             data["details"]["budget"] = limit
+                            if turn_limit:
+                                data["details"]["turn_used"] = self.result_budget.used
                     except OSError:
                         pass  # Nowhere to keep the full result: the agent gets it whole.
             response = {"ok": True, "result": data}
         except PolicyStop as exc:
             first = not self.stop_reason
+            self.result_budget.reset()
             self.stop_reason = str(exc)
             response = {"ok": False, "stop": True, "error": self.stop_reason}
             if first and self.on_stop is not None:
