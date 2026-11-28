@@ -1,0 +1,55 @@
+{
+  "before": "13dca80fb83ca0dbf9c968233c682e67002bebbd",
+  "after": "working tree",
+  "mode": "scripted",
+  "agent": "codex",
+  "model": "",
+  "repeats": 7,
+  "cases": [
+    {
+      "id": "ui-text",
+      "kind": "UI text",
+      "before": {
+        "runs": 7,
+        "wall_ms": 741.4,
+        "total_ms": 601,
+        "input_tokens": 1200,
+        "cached_tokens": 400,
+        "output_tokens": 150,
+        "tool_calls": 1,
+        "prechecks": 2,
+        "checks": 1,
+        "precheck_ms": 188,
+        "check_ms": 71,
+        "agent_turns": 1
+      },
+      "after": {
+        "runs": 7,
+        "wall_ms": 746.0,
+        "total_ms": 591,
+        "input_tokens": 1200,
+        "cached_tokens": 400,
+        "output_tokens": 150,
+        "tool_calls": 1,
+        "prechecks": 2,
+        "checks": 1,
+        "precheck_ms": 177,
+        "check_ms": 78,
+        "agent_turns": 1
+      },
+      "delta": {
+        "wall_ms": 4.6,
+        "total_ms": -10,
+        "input_tokens": 0,
+        "cached_tokens": 0,
+        "output_tokens": 0,
+        "tool_calls": 0,
+        "prechecks": 0,
+        "checks": 0,
+        "precheck_ms": -11,
+        "check_ms": 7,
+        "agent_turns": 0
+      }
+    }
+  ]
+}
