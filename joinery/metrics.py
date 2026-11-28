@@ -70,6 +70,9 @@ MODEL_TIER = "joinery.model.tier"
 REVIEW_RISK = "joinery.review.risk"
 REVIEW_ROUTE = "joinery.review.route"
 REVIEW_ESCALATED = "joinery.review.escalated"
+#: A check's own note kept on its span, when the check records one. It is a plain
+#: string: e.g. the note naming slow test scripts and their own durations.
+CHECK_INFO = "joinery.check.info"
 #: A findings span: who found them, whether the change was dropped, and the rule
 #: ids (``joinery.reasons``), comma-separated, one per item.
 #: A request with a to-do (ADR 0072): how its steps ran ("one_by_one" or "together"),
@@ -136,6 +139,13 @@ META_WORKER_WORK = "joinery/work_ms"
 #: Changes kept on disk; the oldest go first.
 KEEP = 500
 _ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+#: How many of the slowest test scripts an advice item names.
+SLOW_TESTS_SHOWN = 3
+#: A test script and its own duration inside a check's note ("res://x.gd took 4.2 s").
+_TEST_SECONDS = re.compile(
+    r"(?P<script>(?:res://)?[A-Za-z0-9_./-]+\.(?:gd|tscn))\b"
+    r"[^\d\n]{0,32}?(?P<value>\d+(?:\.\d+)?)\s*(?P<unit>ms|s)\b"
+)
 
 
 def _span_id() -> str:
@@ -683,6 +693,45 @@ def render_rules(rows: list[dict[str, Any]]) -> str:
     return "\n".join(lines)
 
 
+def test_durations(project: Path) -> dict[str, float]:
+    """Each test script's slowest run recorded in this project's check spans.
+
+    Only durations the traces actually carry are read: a check's note naming a
+    script and its seconds, or a JSON object of script -> seconds. Traces written
+    before checks recorded durations have none, and return an empty dict; the
+    caller then says so rather than guessing a number.
+    """
+    found: dict[str, float] = {}
+    for path in metrics_dir(project).glob("*.jsonl"):
+        if path.is_symlink():
+            continue
+        for span in read(path):
+            for value in span["attributes"].values():
+                if not isinstance(value, str):
+                    continue
+                for match in _TEST_SECONDS.finditer(value):
+                    seconds = float(match.group("value"))
+                    if match.group("unit") == "ms":
+                        seconds /= 1000
+                    if seconds <= 0:
+                        continue
+                    script = "res://" + match.group("script").removeprefix("res://")
+                    found[script] = max(found.get(script, 0.0), seconds)
+                if value.strip().startswith("{"):
+                    try:
+                        recorded = json.loads(value)
+                    except ValueError:
+                        continue
+                    if isinstance(recorded, dict):
+                        for script, seconds in recorded.items():
+                            if isinstance(script, str) and isinstance(
+                                seconds, (int, float)
+                            ) and not isinstance(seconds, bool) and seconds > 0:
+                                name = "res://" + script.removeprefix("res://")
+                                found[name] = max(found.get(name, 0.0), float(seconds))
+    return dict(sorted(found.items()))
+
+
 def changes(project: Path, last: int = 0) -> list[dict[str, Any]]:
     """Every recorded change's breakdown, oldest first (only the newest ``last``)."""
     found = []
@@ -707,26 +756,58 @@ def advice(project: Path) -> list[dict[str, Any]]:
         return []
     out: list[dict[str, Any]] = []
 
+    from joinery.routing import routing_settings
+
     step_count = sum(len((c["step_tokens"] or {}).get("steps", [])) for c in made)
+    fix_count = sum(c["rounds"]["continuations"] for c in made)
     main_turns = sum(
         m["turns"] for c in made for m in c["models"] if m["tier"] == "main"
     )
     light_turns = sum(
         m["turns"] for c in made for m in c["models"] if m["tier"] == "light"
     )
-    if step_count and main_turns and not light_turns:
-        noun = "step" if step_count == 1 else "steps"
+    turns = main_turns + light_turns
+    configured = bool(routing_settings(project).light_models)
+    if turns and (light_turns or configured or step_count or fix_count):
+        share = light_turns / turns
+        routine = (
+            f"{step_count} routine {'step' if step_count == 1 else 'steps'} and "
+            f"{fix_count} fix {'turn' if fix_count == 1 else 'turns'}"
+        )
+        if light_turns:
+            # The light model is being used: report the share, advise nothing.
+            text = (
+                f"{light_turns} of {turns} agent turns ran on the light model "
+                f"({share:.0%}); {main_turns} ran on main. {routine} recorded."
+            )
+        elif configured:
+            text = (
+                f"All {main_turns} agent turns ran on the main model, none on light; "
+                f"{routine}. A light model is set but never used: check step_tier "
+                "and the wording of routine steps/fixes."
+            )
+        else:
+            noun = "step" if step_count == 1 else "steps"
+            text = (
+                f"{step_count} to-do {noun} ran in changes whose {main_turns} "
+                "agent turns all used the main model (no light-model turn "
+                "recorded); set [agents] light_model = <name> to route routine "
+                "steps to a lighter model."
+            )
+            if fix_count:
+                word = "turn" if fix_count == 1 else "turns"
+                text += f" {fix_count} fix {word} also ran on main."
         out.append(
             {
                 "kind": "light_model",
-                "text": (
-                    f"{step_count} to-do {noun} ran in changes whose {main_turns} "
-                    "agent turns all used the main model (no light-model turn "
-                    "recorded); set [agents] light_model = <name> to route routine "
-                    "steps to a lighter model."
-                ),
+                "text": text,
                 "steps": step_count,
+                "fixes": fix_count,
                 "main_turns": main_turns,
+                "light_turns": light_turns,
+                "light_share": round(share, 3),
+                "configured": configured,
+                "suggest": not light_turns,
             }
         )
 
@@ -751,6 +832,33 @@ def advice(project: Path) -> list[dict[str, Any]]:
                 "check_seconds": round(check_s, 2),
             }
         )
+
+    durations = test_durations(project)
+    slowest = sorted(durations.items(), key=lambda pair: (-pair[1], pair[0]))[
+        :SLOW_TESTS_SHOWN
+    ]
+    if slowest:
+        names = ", ".join(f"{script} ({seconds:g} s)" for script, seconds in slowest)
+        text = (
+            f"Slowest recorded test scripts: {names}. These use the check's time; "
+            "make them quit sooner."
+        )
+    else:
+        text = (
+            "These changes' traces carry no per-test durations, so the slowest "
+            "test scripts cannot be named."
+        )
+    out.append(
+        {
+            "kind": "slow_tests",
+            "text": text,
+            "tests": [
+                {"script": script, "seconds": round(seconds, 3)}
+                for script, seconds in slowest
+            ],
+            "available": bool(slowest),
+        }
+    )
 
     for row in rules(project):
         if not (row["sent_back"] or row["final"]):
@@ -783,7 +891,7 @@ def advice(project: Path) -> list[dict[str, Any]]:
 def render_advice(items: list[dict[str, Any]]) -> str:
     if not items:
         return "Nothing in this project's metrics points to a setting to change yet."
-    lines = ["Suggestions from the recorded changes:"]
+    lines = ["From the recorded changes:"]
     lines += [f"- {item['text']}" for item in items]
     return "\n".join(lines)
 

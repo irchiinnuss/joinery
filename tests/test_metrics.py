@@ -592,19 +592,25 @@ def test_advice_is_backed_by_recorded_steps_and_check_timings(
     items = {
         item["kind"]: item for item in json.loads(capsys.readouterr().out)["advice"]
     }
-    assert set(items) == {"light_model", "check_seconds"}
+    assert set(items) == {"light_model", "check_seconds", "slow_tests"}
     assert items["light_model"]["steps"] == 1
     assert items["light_model"]["main_turns"] == 1
+    assert items["light_model"]["light_turns"] == 0
+    assert items["light_model"]["suggest"] is True
     assert "1 to-do step ran" in items["light_model"]["text"]
     assert items["check_seconds"]["precheck_seconds"] == 2.0
     assert items["check_seconds"]["check_seconds"] == 5.0
     assert (
         "prechecks averaged 2.0s and scene tests 5.0s" in items["check_seconds"]["text"]
     )
+    assert items["slow_tests"]["tests"] == []
+    assert items["slow_tests"]["available"] is False
+    assert "carry no per-test durations" in items["slow_tests"]["text"]
     assert main(["metrics", "--advice", "--project", str(tmp_path)]) == 0
     text = capsys.readouterr().out
     assert "set [agents] light_model = <name>" in text
     assert "consider [checks] check_seconds" in text
+    assert "slowest test scripts cannot be named" in text
 
 
 def test_advice_names_rules_that_send_changes_back(
@@ -631,7 +637,11 @@ def test_advice_names_rules_that_send_changes_back(
     )
     trace.save(tmp_path)
     assert main(["metrics", "--advice", "--project", str(tmp_path), "--json"]) == 0
-    items = json.loads(capsys.readouterr().out)["advice"]
+    items = [
+        item
+        for item in json.loads(capsys.readouterr().out)["advice"]
+        if item["kind"] == "rule"
+    ]
     assert [item["kind"] for item in items] == ["rule", "rule"]
     assert items[0]["rule"] == "height"
     assert items[0]["sent_back"] == 0 and items[0]["final"] == 1
@@ -647,3 +657,124 @@ def test_advice_on_an_empty_project_says_nothing_points_to_a_setting(
     assert "points to a setting to change" in capsys.readouterr().out
     assert main(["metrics", "--advice", "--project", str(tmp_path), "--json"]) == 0
     assert json.loads(capsys.readouterr().out) == {"advice": []}
+
+
+def _advice(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> dict[str, dict[str, Any]]:
+    assert main(["metrics", "--advice", "--project", str(tmp_path), "--json"]) == 0
+    return {
+        item["kind"]: item for item in json.loads(capsys.readouterr().out)["advice"]
+    }
+
+
+def _routing_change(
+    project: Path, tiers: list[str], *, continuations: int = 0
+) -> None:
+    """A to-do whose recorded turns ran at the given tiers, plus fix turns."""
+    trace = metrics.Trace()
+    trace.attributes[metrics.STEPS_MODE] = "one_by_one"
+    trace.attributes[metrics.CONTINUATIONS] = continuations
+    for number, tier in enumerate(tiers, 1):
+        task = f"task-{number}"
+        trace.add(
+            metrics.STEP,
+            f"step {number}",
+            number * 10,
+            number * 10 + 5,
+            {
+                metrics.STEP_NUMBER: number,
+                metrics.STEP_STATE: "done",
+                metrics.TASK: task,
+            },
+        )
+        trace.add(
+            metrics.AGENT_TURN,
+            f"invoke_agent {task}",
+            0,
+            1,
+            {
+                metrics.TASK: task,
+                metrics.MODEL_TIER: tier,
+                **metrics.token_attributes((100, 20, 50)),
+            },
+        )
+    trace.save(project)
+
+
+def test_advice_checks_step_tier_when_a_set_light_model_never_runs(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    (tmp_path / "joinery.toml").write_text('[agents]\nlight_model = "haiku"\n')
+    _routing_change(tmp_path, ["main", "main"], continuations=1)
+    item = _advice(tmp_path, capsys)["light_model"]
+    assert item["configured"] is True
+    assert (item["main_turns"], item["light_turns"]) == (2, 0)
+    assert item["light_share"] == 0.0
+    assert (item["steps"], item["fixes"]) == (2, 1)
+    assert item["suggest"] is True
+    assert "A light model is set but never used" in item["text"]
+    assert "check step_tier" in item["text"]
+    assert "2 routine steps and 1 fix turn" in item["text"]
+    assert (tmp_path / "joinery.toml").read_text() == (
+        '[agents]\nlight_model = "haiku"\n'
+    )  # Advice never edits the project.
+
+
+def test_advice_reports_the_light_share_when_light_turns_exist(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    (tmp_path / "joinery.toml").write_text('[agents]\nlight_model = "haiku"\n')
+    _routing_change(tmp_path, ["light", "main", "main"], continuations=1)
+    item = _advice(tmp_path, capsys)["light_model"]
+    assert (item["main_turns"], item["light_turns"]) == (2, 1)
+    assert item["light_share"] == pytest.approx(1 / 3, abs=0.001)
+    assert (item["steps"], item["fixes"]) == (3, 1)
+    assert item["suggest"] is False
+    assert "1 of 3 agent turns ran on the light model (33%)" in item["text"]
+    assert "check step_tier" not in item["text"]
+
+
+def test_a_project_with_no_steps_has_no_light_model_advice(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    trace = metrics.Trace()
+    trace.add(
+        metrics.AGENT_TURN,
+        "invoke_agent lead",
+        0,
+        1,
+        {metrics.MODEL_TIER: "main", **metrics.token_attributes((100, 20, 50))},
+    )
+    trace.save(tmp_path)
+    assert "light_model" not in _advice(tmp_path, capsys)
+
+
+def test_advice_names_the_slowest_recorded_test_scripts(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    trace = metrics.Trace()
+    trace.add(
+        metrics.CHECKS,
+        "checks",
+        0,
+        5_000_000_000,
+        {
+            metrics.CHECK_INFO: (
+                "res://tests/turtle.gd took 4.2 s of the 10 s limit; "
+                "res://tests/mid.gd took 1.8 s of the 10 s limit; "
+                "res://tests/quick.gd took 0.3 s of the 10 s limit."
+            )
+        },
+    )
+    trace.save(tmp_path)
+    item = _advice(tmp_path, capsys)["slow_tests"]
+    assert item["available"] is True
+    assert [t["script"] for t in item["tests"]] == [
+        "res://tests/turtle.gd",
+        "res://tests/mid.gd",
+        "res://tests/quick.gd",
+    ]
+    assert item["tests"][0]["seconds"] == 4.2
+    assert "res://tests/turtle.gd (4.2 s)" in item["text"]
+    assert "res://tests/quick.gd" in item["text"]
