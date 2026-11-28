@@ -5,13 +5,15 @@ from __future__ import annotations
 import asyncio
 from collections.abc import AsyncIterator, Callable
 from pathlib import Path
-from typing import Any
+from types import SimpleNamespace
+from typing import Any, cast
 
 import pytest
 
-from bridge.protocol import Done, Execution, Message, Prompt
-from bridge.reviewer import Debugger, ReviewAgent
+from bridge.protocol import Done, Execution, Message, Prompt, Usage
+from bridge.reviewer import Debugger, ReviewAgent, _record
 from bridge.turn_runner import run_turn
+from joinery import metrics
 from joinery.bootstrap import transactions
 from joinery.debugging import DebugRequest, Diagnosis, debug_request
 from joinery.gateway import ProjectGateway
@@ -677,3 +679,32 @@ def test_debug_from_the_sidebar_ends_in_a_reviewed_fix_the_user_accepts(
     (preview,) = previews(host.events)
     assert preview["reviewer"]["status"] == "reviewed"
     assert (project / "notes/player.md").read_text() == "move()\n"
+
+
+def test_a_review_span_is_labelled_even_when_usage_has_no_model() -> None:
+    """A provider that reports tokens without naming the model still ran the one
+    Execution announced, and aliases group the same way in spans and summaries."""
+    clock = metrics.Clock()
+
+    def record(model: str, usage: Usage) -> list[dict[str, Any]]:
+        trace = metrics.Trace()
+        gateway = cast(
+            ProjectGateway,
+            SimpleNamespace(timing=SimpleNamespace(trace=trace), task_id="t"),
+        )
+        _record(gateway, "reviewer", "codex", model, usage, clock, "main")
+        return trace.spans
+
+    spans = record("Model One", Usage(input_tokens=5, output_tokens=2))
+    attrs = spans[0]["attributes"]
+    assert attrs[metrics.REQUEST_MODEL] == "Model One"
+    assert attrs[metrics.RESPONSE_MODEL] == "Model One"
+
+    spans = record("Model One", Usage(model="claude-opus-5-5", input_tokens=5))
+    attrs = spans[0]["attributes"]
+    assert attrs[metrics.REQUEST_MODEL] == "opus"
+    assert attrs[metrics.RESPONSE_MODEL] == "opus"
+    summary = metrics.summarise("x", spans)
+    assert summary["models"] == [
+        {"role": "reviewer", "model": "opus", "tier": "main", "turns": 1}
+    ]

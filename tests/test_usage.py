@@ -2,10 +2,16 @@
 
 from __future__ import annotations
 
-from bridge.acp_session import ACPUsage
+import asyncio
+from typing import Any
+
+import pytest
+
+from bridge.acp_session import ACPSession, ACPUsage
 from bridge.claude_session import ClaudeUsage
 from bridge.codex_session import token_usage
-from bridge.protocol import Usage
+from bridge.models import Selection
+from bridge.protocol import Execution, Prompt, Usage
 
 
 def test_codex_thread_token_usage() -> None:
@@ -117,3 +123,74 @@ def test_acp_usage_when_reported_and_nothing_otherwise() -> None:
         {"inputTokens": 100, "outputTokens": 5, "totalTokens": 105}
     )
     assert only_turn is not None and only_turn.context_used == 105
+
+
+def test_acp_usage_keeps_the_model_it_was_given() -> None:
+    usage = ACPUsage("gemini-2.5-flash")
+    context = usage.context({"used": 1_000, "size": 100_000})
+    assert context is not None and context.model == "gemini-2.5-flash"
+    turn = usage.turn({"inputTokens": 10, "outputTokens": 5, "totalTokens": 15})
+    assert turn is not None and turn.model == "gemini-2.5-flash"
+
+
+def test_an_acp_turn_is_labelled_with_the_model_it_runs(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """ACP usage updates carry no model: the session's own model labels them."""
+
+    def config(current: str) -> list[dict[str, Any]]:
+        return [
+            {
+                "id": "provider-model",
+                "category": "model",
+                "type": "select",
+                "currentValue": current,
+                "options": [
+                    {"value": "session-default", "name": "Default"},
+                    {"value": "chosen", "name": "Chosen"},
+                ],
+            }
+        ]
+
+    session = ACPSession("opencode")
+    session.session_id = "existing"
+    session._adopt(
+        {
+            "models": {
+                "currentModelId": "session-default",
+                "availableModels": [{"modelId": "session-default"}],
+            },
+            "configOptions": config("session-default"),
+        }
+    )
+    context = session.usage.context({"used": 100, "size": 1_000})
+    assert context is not None and context.model == "session-default"
+
+    async def request(method: str, params: dict[str, Any], *args: Any) -> dict[str, Any]:
+        if method == "session/set_config_option":
+            return {"configOptions": config(params["value"])}
+        return {
+            "stopReason": "end_turn",
+            "usage": {"inputTokens": 10, "outputTokens": 5, "totalTokens": 15},
+        }
+
+    monkeypatch.setattr(session, "request", request)
+
+    async def run() -> list[Any]:
+        return [
+            event
+            async for event in session.send(
+                Prompt(
+                    text="hi",
+                    project_dir="/fixture",
+                    model="chosen",
+                    selection=Selection(model="chosen"),
+                )
+            )
+        ]
+
+    events = asyncio.run(run())
+    (execution,) = [e for e in events if isinstance(e, Execution)]
+    usages = [e for e in events if isinstance(e, Usage)]
+    assert execution.model == "chosen"
+    assert usages and all(u.model == "chosen" for u in usages)

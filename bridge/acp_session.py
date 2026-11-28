@@ -94,8 +94,10 @@ class ACPUsage:
     gives the context (`used` of `size`), and a prompt response's `usage` the turn's
     tokens, added to the session totals. Agents that report neither show nothing."""
 
-    def __init__(self) -> None:
-        self.model = ""
+    def __init__(self, model: str = "") -> None:
+        # An ACP provider doesn't put a model in its usage updates, so the session
+        # supplies the one it is running; otherwise every Usage would be unlabelled.
+        self.model = model
         self.used = 0
         self.size = 0
         self.input = 0
@@ -287,7 +289,7 @@ class ACPSession:
             for m in models.get("availableModels", [])
         ]
         self.load_config(session.get("configOptions", []))
-        self.usage = ACPUsage()
+        self.usage = ACPUsage(self.current_model)
 
     async def new_session(self) -> None:
         """A fresh ACP session in the same agent process, for a new chat."""
@@ -561,6 +563,10 @@ class ACPSession:
                     {"sessionId": self.session_id, "modelId": prompt.model},
                 )
             self.current_model = prompt.model
+        # Every usage update of this turn is labelled with the model it runs. A
+        # session with no config options has no Execution event, so its current
+        # model id from session/new is the fallback.
+        self.usage.model = self.current_model
         if self.config_options:
             choice, effort, mode = route(
                 prompt.selection.model_copy(update={"model": prompt.model}),
@@ -570,6 +576,7 @@ class ACPSession:
             thought = self.config("thought_level")
             if thought and effort:
                 await self.set_config(thought, effort)
+            self.usage.model = choice.id
             yield Models(models=self.model_choices)
             yield Execution(model=choice.id, name=choice.name, effort=effort, mode=mode)
         blocks = self.prompt_blocks(prompt)

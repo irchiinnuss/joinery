@@ -134,8 +134,12 @@ def _record(
     timing = gateway.timing
     if timing is None:
         return
-    attrs = metrics.agent_attributes(agent, role, usage.model if usage else "", tier)
-    attrs[metrics.REQUEST_MODEL] = model
+    # A provider that reports tokens without naming the model still ran the one
+    # Execution told us; label both attributes with it so the raw span and its
+    # summary agree after aliases are canonicalised.
+    label = (usage.model if usage else "") or model
+    attrs = metrics.agent_attributes(agent, role, label, tier)
+    attrs[metrics.REQUEST_MODEL] = model or label
     attrs[metrics.TASK] = gateway.task_id
     attrs.update(
         metrics.token_attributes(
