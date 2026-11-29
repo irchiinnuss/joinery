@@ -1,6 +1,8 @@
 extends SceneTree
 ## Provider-reported options, progress, cancellation, change cards and light/dark layout.
 
+const TARGET := preload("res://addons/joinery/target_chip.gd")
+
 var _failed := false
 var _selection: Dictionary = {}
 
@@ -24,6 +26,13 @@ func _count(node: Node, script_path: String) -> int:
 	return found
 
 
+static func _has_replay(targets: Array) -> bool:
+	for target: Variant in targets:
+		if target is Dictionary and target.get("kind") == "Replay":
+			return true
+	return false
+
+
 func _texts(node: Node) -> PackedStringArray:
 	var texts := PackedStringArray()
 	for child: Node in node.find_children("*", "Label", true, false):
@@ -41,6 +50,66 @@ func _capture(name: String) -> void:
 	RenderingServer.force_draw()
 	var image := root.get_texture().get_image()
 	_check(image.save_png(capture.path_join(name)) == OK, "Save " + name)
+
+
+## The ring is square and quiet, and it never consumes the header buttons' room. The Details /
+## Plain switch is a visible, keyboard-reachable button on a quiet line under the ring, and both
+## views stay inside the header at every width and in both themes.
+func _check_usage_header(chat: Control, width: int, detailed := true) -> void:
+	var meter: Control = chat._header.usage
+	_check(meter.is_visible_in_tree(), "The context ring shows at %d px" % width)
+	_check(
+		meter.size.x <= chat.get_theme_default_font_size() * 2.0 + 1.0
+			and is_equal_approx(meter.size.x, meter.size.y),
+		"The context ring stays small and square at %d px" % width
+	)
+	var dock := chat.get_global_rect()
+	var buttons: Array[Control] = []
+	for child: Node in chat._header.row.get_children():
+		var control := child as Control
+		if control == null or not control.is_visible_in_tree():
+			continue
+		var rect := control.get_global_rect()
+		_check(
+			rect.position.x >= dock.position.x - 0.5 and rect.end.x <= dock.end.x + 0.5,
+			"A header control stays on screen at %d px: %s" % [width, control.name]
+		)
+		if control is Button:
+			buttons.append(control)
+	_check(buttons.size() >= 3, "The header keeps its chats, new-chat and settings buttons")
+	if not buttons.is_empty():
+		_check(
+			meter.get_global_rect().end.x <= buttons[0].get_global_rect().position.x + 0.5,
+			"The context ring leaves the header buttons their room at %d px" % width
+		)
+	var switch: Button = chat._header.detail_switch
+	_check(switch.is_visible_in_tree(), "The detail switch shows at %d px" % width)
+	_check(
+		switch.text == ("Details" if detailed else "Plain"),
+		"The switch names its state at %d px: %s" % [width, switch.text]
+	)
+	_check(
+		switch.focus_mode == Control.FOCUS_ALL and not switch.disabled,
+		"The switch is keyboard reachable at %d px" % width
+	)
+	_check(
+		not switch.accessibility_name.is_empty() and not switch.tooltip_text.is_empty(),
+		"The switch has an accessible name and tooltip at %d px" % width
+	)
+	var rect := switch.get_global_rect()
+	_check(
+		rect.position.x >= dock.position.x - 0.5
+			and rect.end.x <= dock.end.x + 0.5
+			and rect.position.y >= dock.position.y - 0.5
+			and rect.end.y <= dock.end.y + 0.5,
+		"The detail switch stays inside the header at %d px" % width
+	)
+	_check(
+		rect.position.y >= meter.get_global_rect().end.y - 0.5,
+		"The switch sits just under the ring at %d px" % width
+	)
+	if not detailed:
+		_check(meter.call("segments").is_empty(), "Plain view never segments at %d px" % width)
 
 
 func _run() -> void:
@@ -108,7 +177,84 @@ func _run() -> void:
 		chat.set_chat_state("connected", "Codex connected")
 		_check(chat._header._name.text.is_empty(), "A healthy header names nobody")
 		_check(not chat._header._banner.visible, "No banner while connected")
-		chat.set_resource_target("res://models/assembly.glb", "PackedScene")
+		chat.min_em = chat.SHARED_MIN_EM
+		chat._header.usage.show_usage(
+			{
+				"context_used": 50,
+				"context_window": 100,
+				"context_categories": {
+					"instructions": 5, "project_map": 10, "transcript": 20, "tool_results": 15
+				},
+			}
+		)
+		for width: int in [340, 480, 1000]:
+			root.size = Vector2i(width, 760)
+			await process_frame
+			await process_frame
+			for detailed: bool in [true, false]:
+				chat._header.usage.call("set_detailed", detailed)
+				await process_frame
+				_check_usage_header(chat, width, detailed)
+		chat._header.usage.call("set_detailed", true)
+		chat._header.usage.show_usage({"context_used": 50, "context_window": 100})
+		await process_frame
+		_check(
+			chat._header.usage.tooltip_text.contains("Category breakdown not reported"),
+			"The real unreported category state stays visible in the header"
+		)
+		var replay := {
+			"id": "replay:capture-fixture:120",
+			"label": "Capture · frame 120",
+			"kind": "Replay",
+			"replay": "capture-fixture",
+			"frame": "120",
+			"resource": "res://main.tscn",
+			"capture": "capture:fixture-moment",
+			"recorded": "true",
+		}
+		var replay_targets: Array[Dictionary] = [replay]
+		chat._set_targets(replay_targets)
+		var action: Button = chat._composer.get("capture_action")
+		_check(action.visible, "A capture offers its replay action")
+		_check(action.theme_type_variation == "JoineryQuietLink", "Capture action uses quiet styling")
+		_check(
+			action.get_theme_color("font_color").is_equal_approx(
+				chat.get_theme_color("text_muted", "Joinery")
+			),
+			"Capture action is muted rather than accent-colored"
+		)
+		_check(
+			action.accessibility_name == action.text and not action.tooltip_text.is_empty(),
+			"Capture action keeps its accessible name and tooltip"
+		)
+		var capture_requests: Array = []
+		chat._composer.capture_action_requested.connect(
+			func(id: String, recorded: bool) -> void: capture_requests.append([id, recorded])
+		)
+		action.pressed.emit()
+		_check(
+			capture_requests.size() == 1
+			and capture_requests[0][0] == "capture:fixture-moment"
+			and capture_requests[0][1],
+			"The quiet capture action still performs its action"
+		)
+
+		chat._prompt.text = "/help"
+		chat._composer.call("_on_enter", chat._prompt.text)
+		_check(chat._prompt.text.is_empty(), "A local command clears its text")
+		_check(_has_replay(chat.target_snapshot()), "/help preserves replay context")
+		_check(action.visible, "/help keeps the capture action available")
+		chat._command_popup.close()
+		var arts: Array[String] = []
+		chat.art_review_requested.connect(func() -> void: arts.append("/art"))
+		chat._prompt.text = "/art"
+		chat._composer.call("_on_enter", chat._prompt.text)
+		_check(arts == ["/art"], "/art still runs as a local command")
+		_check(_has_replay(chat.target_snapshot()), "/art preserves replay context")
+
+		var resource: Dictionary = TARGET.for_resource("res://models/assembly.glb", "PackedScene")
+		replay_targets.append(resource)
+		chat._set_targets(replay_targets)
 		var submitted := {"count": 0, "text": "", "targets": []}
 		chat.prompt_submitted.connect(
 			func(message: String, targets: Array) -> void:
@@ -116,14 +262,23 @@ func _run() -> void:
 				submitted["text"] = message
 				submitted["targets"] = targets
 		)
-		chat._on_submit("Make this assembly a little wider")
+		chat._prompt.text = "Make this assembly a little wider"
+		chat._composer.call("_on_enter", chat._prompt.text)
 		await process_frame
 		var card: Control = chat._transcript.current_card()
 		_check(card != null and card.state == "sending", "A request shows at once, sending")
 		_check(
-			submitted["count"] == 1 and submitted["targets"].size() == 1,
-			"The request goes out once with the selected resource"
+			submitted["count"] == 1
+			and submitted["targets"].size() == 2
+			and _has_replay(submitted["targets"]),
+			"The request goes out once with its replay and selected resource"
 		)
+		var remaining: Array = chat.target_snapshot()
+		_check(
+			remaining.size() == 1 and remaining[0]["id"] == resource["id"],
+			"Normal send consumes replay but keeps the selected resource"
+		)
+		_check(not action.visible, "Normal send clears the capture action with its replay")
 		_check(not chat._transcript._empty.visible, "The empty state leaves after a message")
 		chat.set_chat_busy(true)
 		chat.show_execution({"name": "GPT-6.1 Sol", "mode": "fast", "effort": "low"})
@@ -244,6 +399,29 @@ func _run() -> void:
 			change.review_row().visible and chat._footer.text().is_empty(),
 			"The card offers the review; the footer doesn't say it again"
 		)
+		_check(change.review_row().status_text() == "Draft", "The change card says Draft")
+		_check(change.review_row().tally_text() == "1 change", "A text-only draft has a tally")
+		_check(
+			change.review_row().handoff_line.visible and not change.review_row()._detail.visible,
+			"A small text-only change settles to one line"
+		)
+		change.review_row().set_expanded(true)
+		_check(
+			change.review_row()._open.visible and change.review_row()._open.text == "Review changes",
+			"The line opens onto one Review changes handoff"
+		)
+		_check(
+			not change.review_row()._decision.visible and not change.review_row()._quiet.visible,
+			"The sidebar does not duplicate the Review panel's controls"
+		)
+		var handed_off: Array[int] = [0]
+		chat.review_requested.connect(func() -> void: handed_off[0] += 1)
+		change.review_row()._open.pressed.emit()
+		_check(handed_off == [1], "Review changes opens the bottom Review panel")
+		_check(
+			not change.review_row()._detail.visible,
+			"The handoff settles back to one line after the panel opens"
+		)
 		_check(chat._prompt.editable, "The composer stays open to queue a message")
 		_check(
 			chat._prompt.placeholder_text == "Next message…", "Say how to continue during review"
@@ -309,6 +487,71 @@ func _run() -> void:
 			"Streaming must not move readers away from earlier messages"
 		)
 		_check(not "Ready" in _texts(chat), "The sidebar never says Ready")
+		# The grouped Chats page uses the same native theme in light and dark, and its search,
+		# filter chips, headers and one-line rows stay inside 340/480/1000 px columns.
+		var chats_page: Control = load("res://addons/joinery/chats_page.gd").new()
+		chat.add_child(chats_page)
+		chats_page.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		var chat_fixtures: Array[Dictionary] = [
+			{
+				"id": "review", "title": "Review the harbour door", "provider": "codex",
+				"updated": 1_800_000_000, "state": "needs_review",
+			},
+			{
+				"id": "working", "title": "Working on the lamps", "provider": "claude",
+				"updated": 1_800_000_001, "state": "working",
+			},
+			{
+				"id": "done", "title": "Finished the pier", "provider": "codex",
+				"updated": 1_800_000_002, "state": "done",
+			},
+			{
+				"id": "stopped", "title": "Stopped the rain", "provider": "claude",
+				"updated": 1_800_000_003, "state": "stopped",
+			},
+			{
+				"id": "other", "title": "Legacy conversation", "provider": "",
+				"updated": 1_800_000_004, "state": "",
+			},
+		]
+		chats_page.show_chats(chat_fixtures, "review", 1_800_000_005)
+		var search: LineEdit = chats_page.get("_search")
+		var filter_buttons: Dictionary = chats_page.get("_filter_buttons")
+		var chat_rows: Dictionary = chats_page.get("_rows")
+		for width: int in [340, 480, 1000]:
+			root.size = Vector2i(width, 760)
+			for _frame in 4:
+				await process_frame
+			var outer := chats_page.get_global_rect()
+			_check(
+				search.get_global_rect().end.x <= outer.end.x + 1.0,
+				"Chat search fits in %s at %d px" % [theme_name, width]
+			)
+			for state: String in filter_buttons:
+				var button: Button = filter_buttons[state]
+				var rect := button.get_global_rect()
+				_check(
+					rect.position.x >= outer.position.x - 1.0 and rect.end.x <= outer.end.x + 1.0,
+					"%s chat filter fits in %s at %d px" % [state, theme_name, width]
+				)
+				_check(
+					button.get_theme_color("font_color") != Color.MAGENTA,
+					"%s chat filter has a real theme colour" % state
+				)
+			for state: String in ["needs_review", "working", "done", "stopped", "other"]:
+				var header: Control = chats_page.call("group_header", state)
+				_check(header != null, "%s group is present in %s" % [state, theme_name])
+				if header != null:
+					_check(
+						header.get_global_rect().end.x <= outer.end.x + 1.0,
+						"%s group header fits in %s at %d px" % [state, theme_name, width]
+					)
+			for id: String in chat_rows:
+				var row: Control = chats_page.call("row_for", id)
+				var title: Label = row.get("title")
+				_check(title.get_visible_line_count() == 1, "Chat titles stay one line in %s" % theme_name)
+				_check(row.get_global_rect().end.x <= outer.end.x + 1.0, "Chat row fits in %s" % theme_name)
+		chats_page.queue_free()
 		chat.queue_free()
 		host.queue_free()
 		await process_frame

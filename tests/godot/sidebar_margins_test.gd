@@ -99,6 +99,17 @@ func _measure(width: int) -> void:
 	chat.set_chat_state("connected", "Codex connected")
 	chat.set_resource_target("res://art/props/door.blend", "PackedScene")
 	var header: Node = chat.get("_header")
+	header.get("usage").call(
+		"show_usage",
+		{
+			"context_used": 50,
+			"context_window": 100,
+			"context_categories": {
+				"instructions": 5, "project_map": 10, "transcript": 20, "tool_results": 15
+			},
+		}
+	)
+	await _frames(2)
 	var refresh := {"id": "rebuild", "label": "Refresh tools"}
 	var needs := {"text": "Godot needs a refresh before it can work.", "action": refresh}
 	header.get("notice").call("show_readiness", {"notice": needs})
@@ -175,12 +186,73 @@ func _measure(width: int) -> void:
 	else:
 		_check(false, "The header shows its icon buttons (%d px)" % width)
 	_on(header.get("title"), "left", column_left, "The header's title", width)
+	var usage: Control = header.get("usage")
+	_check(usage.is_visible_in_tree(), "The context ring shows in the measured header (%d px)" % width)
+	var before_buttons := (
+		trailing == null or usage.get_global_rect().end.x <= trailing.get_global_rect().position.x + 0.5
+	)
+	_check(
+		usage.get_global_rect().end.x <= dock.end.x + 0.5 and before_buttons,
+		"The context ring does not push the header controls off-screen (%d px)" % width
+	)
+	var detail_switch: Button = header.get("detail_switch")
+	_check(
+		detail_switch != null and detail_switch.is_visible_in_tree(),
+		"The detail switch shows with the ring (%d px)" % width
+	)
+	for detailed: bool in [true, false]:
+		usage.call("set_detailed", detailed)
+		await _frames(2)
+		var rect := detail_switch.get_global_rect()
+		_check(
+			rect.position.x >= dock.position.x - 0.5 and rect.end.x <= column_right + 1.0,
+			"The detail switch fits the header column in both views (%d px)" % width
+		)
+		_check(
+			rect.position.y >= usage.get_global_rect().end.y - 0.5
+				and rect.end.y <= dock.end.y + 0.5,
+			"The detail switch sits under the ring, inside the dock (%d px)" % width
+		)
+		_check(
+			detail_switch.text == ("Details" if detailed else "Plain"),
+			"The switch names its view (%d px)" % width
+		)
+	usage.call("set_detailed", true)
 	_both(header.get("notice").get("_panel"), column_left, column_right, "The setup notice", width)
 
 	# The conversation: the bubble, the reply and the review row on the same edges.
 	_both(card.get("_bubble"), column_left, column_right, "The user's bubble", width)
 	_both(_reply(transcript), column_left, column_right, "The reply", width)
 	_both(card.get("_ready_row"), column_left, column_right, "The review row", width)
+	var launch: Control = card.get("_ready_row")
+	_check(launch.call("status_text") == "Draft", "The change row says Draft (%d px)" % width)
+	_check(
+		launch.get("handoff_line").is_visible_in_tree() and not launch.get("_detail").visible,
+		"A small change settles to one line (%d px)" % width
+	)
+	_check(
+		launch.get("handoff_line").get_global_rect().end.x <= column_right + 1.0,
+		"The settled line fits the conversation column (%d px)" % width
+	)
+	launch.call("set_expanded", true)
+	await _frames(2)
+	_check(
+		launch.get("_open").is_visible_in_tree() and launch.get("_open").text == "Review changes",
+		"The line offers Review changes (%d px)" % width
+	)
+	_check(
+		not launch.get("_decision").visible and not launch.get("_quiet").visible,
+		"The change row leaves decisions and quiet review actions to the panel (%d px)" % width
+	)
+	var visible_buttons := 0
+	for node: Node in launch.find_children("*", "Button", true, false):
+		if (node as Button).is_visible_in_tree():
+			visible_buttons += 1
+	_check(visible_buttons == 2, "A toggle and one handoff, never per-item controls (%d px)" % width)
+	_check(
+		launch.get("_open").get_global_rect().end.x <= column_right + 1.0,
+		"Review changes fits the conversation column (%d px)" % width
+	)
 
 	# A check card and the composer.
 	_both(tasks.get("design_card"), column_left, column_right, "The design card", width)

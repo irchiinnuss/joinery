@@ -5,6 +5,7 @@ const UI_THEME := preload("res://addons/joinery/ui_theme.gd")
 const UI_MOTION := preload("res://addons/joinery/ui_motion.gd")
 const UI := preload("res://addons/joinery/ui_components.gd")
 const INDICATOR := preload("res://addons/joinery/activity_indicator.gd")
+const USAGE := preload("res://addons/joinery/usage_meter.gd")
 const SETTINGS := preload("res://addons/joinery/journeyman_settings.gd")
 const STYLE := preload("res://addons/joinery/sidebar_style.gd")
 const BLOCKS := preload("res://addons/joinery/ui_blocks.gd")
@@ -64,6 +65,7 @@ func _run() -> void:
 	await _check_watch(config)
 	await _check_motion()
 	await _check_components()
+	await _check_usage_switch()
 	await _check_blocks()
 	await _check_column()
 	await _check_settings()
@@ -101,6 +103,12 @@ func _check_contrast() -> void:
 				for surface: String in SURFACES:
 					var ratio := _contrast(colors[role], colors[surface])
 					_check(ratio >= 4.5, "%s %s on %s is %.2f:1" % [where, role, surface, ratio])
+			var ring_roles: Array[String] = []
+			for category: Dictionary in USAGE.CATEGORIES:
+				var role: String = category["role"]
+				_check(role in TEXT_ROLES, "The context ring uses a contrast-tested role: " + role)
+				_check(not ring_roles.has(role), "Context categories have distinct colour roles")
+				ring_roles.append(role)
 			for fill: String in ["accent", "accent_hover", "accent_pressed"]:
 				var ratio := _contrast(colors["on_accent"], colors[fill])
 				_check(ratio >= 4.5, "%s on_accent on %s is %.2f:1" % [where, fill, ratio])
@@ -529,6 +537,63 @@ func _check_components() -> void:
 	_check(not indicator.visible and not indicator.is_processing(), "Stopped indicator hides")
 	await _check_readiness_parts(themed)
 	themed.queue_free()
+	await process_frame
+
+
+## The header's Details/Plain switch: a real, named, focusable button whose view survives a theme
+## rebuild and later usage events, and which creates no animation under reduced motion.
+func _check_usage_switch() -> void:
+	var header: Control = load("res://addons/joinery/sidebar_header.gd").new()
+	header.theme = UI_THEME.build(_host)
+	header.size = Vector2(480, 200)
+	_host.add_child(header)
+	var meter: Control = header.get("usage")
+	var reported: Dictionary = {
+		"context_used": 31_200,
+		"context_window": 272_000,
+		"context_categories": {
+			"instructions": 2_000, "project_map": 3_000, "transcript": 10_000,
+			"tool_results": 16_200,
+		},
+	}
+	meter.call("show_usage", reported)
+	await process_frame
+	var button: Button = header.get("detail_switch")
+	_check(button is Button and button.is_visible_in_tree(), "The switch is a visible Button")
+	_check(
+		button.focus_mode == Control.FOCUS_ALL and not button.disabled,
+		"The switch is keyboard reachable"
+	)
+	_check(button.get_theme_stylebox("focus") != null, "The switch has a focus ring")
+	_check(
+		not button.accessibility_name.is_empty() and button.accessibility_name != button.text,
+		"The switch has its own accessible name"
+	)
+	_check(not button.tooltip_text.is_empty(), "The switch has a tooltip")
+	button.set_pressed(false)
+	_check(button.text == "Plain" and not meter.get("detailed"), "The switch names its plain state")
+	_check(meter.call("segments").is_empty(), "Plain never segments a complete report")
+	_check(UI_THEME.set_pref("theme", "light") == OK, "Change the theme with Plain chosen")
+	await process_frame
+	_check(
+		button.text == "Plain" and not meter.get("detailed"),
+		"A theme rebuild keeps the user's view"
+	)
+	_check(UI_THEME.set_pref("theme", "match") == OK, "Restore the theme")
+	meter.call("show_usage", reported)
+	await process_frame
+	_check(
+		button.text == "Plain" and meter.call("segments").is_empty(),
+		"A later usage event keeps the user's view"
+	)
+	_check(UI_THEME.set_pref("reduce_motion", "on") == OK, "Reduce motion")
+	button.set_pressed(true)
+	_check(not UI_MOTION.is_enabled(), "Toggling does not re-enable motion")
+	_check(button.scale == Vector2.ONE, "Reduced motion leaves the switch unscaled")
+	_check(button.text == "Details", "The switch still works with reduced motion")
+	_check(UI_THEME.set_pref("reduce_motion", "off") == OK, "Restore motion")
+	UI_MOTION.set_enabled(false)
+	header.queue_free()
 	await process_frame
 
 
