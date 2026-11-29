@@ -1,7 +1,8 @@
 @tool
 extends VBoxContainer
 ## Settings → Agent: which agent Journeyman runs (its name with "Change ›", or "No agent" with
-## Connect), its model (the composer's choice, with ↻ to read the provider's list again), and the
+## Connect), its model (the composer's choice, with ↻ to read the provider's list again), its
+## effort (the composer's choice too: Automatic, or a level the model offers), and the
 ## question asked in place before the chat restarts while Journeyman works. Restarting stops
 ## the current request and the parallel tasks; changes waiting in Review stay (the chat host
 ## keeps them, chat_bridge.gd close()).
@@ -22,9 +23,13 @@ var switch_button: Button
 var model_row: UI.SettingRow
 var model_picker: OptionButton
 var refresh_button: Button
+## "Effort": Automatic, then the levels the current model offers; the composer's choice.
+var effort_row: UI.SettingRow
+var effort_picker: OptionButton
 ## "Switching stops …" with Cancel and Switch (or Reconnect); hidden until needed.
 var confirm: MarginContainer
 var _model_ids: Array[String] = []
+var _effort_ids: Array[String] = []
 var _ask: Label
 var _go: Button
 var _command := ""
@@ -61,6 +66,11 @@ func _init() -> void:
 	tools.add_child(refresh_button)
 	model_row = UI.setting_row("Model", tools)
 	add_child(model_row)
+	effort_picker = UI.picker()
+	effort_picker.accessibility_name = "Effort"
+	effort_picker.item_selected.connect(_choose_effort)
+	effort_row = UI.setting_row("Effort", effort_picker)
+	add_child(effort_row)
 	confirm = MarginContainer.new()
 	confirm.theme_type_variation = "JoineryInset"
 	confirm.name = "RestartConfirm"
@@ -101,6 +111,8 @@ func refresh() -> void:
 	var options := _options()
 	if options != null and not options.is_connected("models_changed", refresh):
 		options.connect("models_changed", refresh)
+		# A new model can offer other levels: the Effort row follows the composer.
+		options.connect("changed", _on_options_changed)
 	model_picker.clear()
 	_model_ids.clear()
 	model_picker.add_item("Automatic")
@@ -115,6 +127,38 @@ func refresh() -> void:
 	model_picker.tooltip_text = (
 		"This agent offers no other model" if model_picker.disabled else "The model replies use"
 	)
+	_refresh_effort(options)
+
+
+## Automatic, the current model's levels, and a saved effort it no longer offers (disabled),
+## the same entries as the composer's Effort submenu.
+func _refresh_effort(options: Object) -> void:
+	effort_picker.clear()
+	_effort_ids.clear()
+	effort_picker.add_item("Automatic")
+	_effort_ids.append("")
+	var chosen := ""
+	if options != null:
+		chosen = str(options.call("selection").get("effort", ""))
+		var offered: Array = options.call("efforts")
+		for effort: String in offered:
+			effort_picker.add_item(str(options.call("effort_label", effort)))
+			_effort_ids.append(effort)
+		if not chosen.is_empty() and not offered.has(chosen):
+			effort_picker.add_item("Unavailable: " + str(options.call("effort_label", chosen)))
+			effort_picker.set_item_disabled(effort_picker.item_count - 1, true)
+			_effort_ids.append(chosen)
+	effort_picker.select(maxi(0, _effort_ids.find(chosen)))
+	effort_picker.disabled = _effort_ids.size() < 2
+	effort_picker.tooltip_text = (
+		"This model offers no effort choice"
+		if effort_picker.disabled
+		else "How hard the model thinks. Automatic follows the reply mode."
+	)
+
+
+func _on_options_changed(_selection: Dictionary) -> void:
+	refresh()
 
 
 ## The composer's options picker on the sidebar, or null.
@@ -127,6 +171,12 @@ func _choose_model(index: int) -> void:
 	var options := _options()
 	if options != null and index >= 0 and index < _model_ids.size():
 		options.call("choose_model", _model_ids[index])
+
+
+func _choose_effort(index: int) -> void:
+	var options := _options()
+	if options != null and index >= 0 and index < _effort_ids.size():
+		options.call("choose_effort", _effort_ids[index])
 
 
 ## Run [param command] ("connect" or "reconnect") now, or, while Journeyman works, ask first
