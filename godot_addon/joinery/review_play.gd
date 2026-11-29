@@ -13,6 +13,8 @@ var _change := ""
 var _live := false
 var _job: RefCounted
 var _snapshot_path := ""
+## The last preview's result (code, output, error), kept for [method describe].
+var _last: Dictionary = {}
 
 
 static func install(editor: EditorPlugin, panel: Control) -> Node:
@@ -68,6 +70,7 @@ func _process(_delta: float) -> void:
 	var result: Dictionary = _job.call("poll")
 	if result.is_empty():
 		return
+	_last = result
 	stop()
 	if int(result["code"]) != 0:
 		var detail := str(result.get("error", ""))
@@ -107,8 +110,23 @@ func _play() -> void:
 		_remove_snapshot()
 		_editor.call("_status", "Could not start the play preview.")
 		return
+	_last = {}
 	_editor.call("_status", "Opening the preview in a separate game window…")
 	set_process(true)
+
+
+## How the last play preview went, with everything it printed: why a game never opened.
+func describe() -> String:
+	if _job != null:
+		var lines: PackedStringArray = _job.call("take_lines")
+		var rest: PackedByteArray = _job.get("_stdout")
+		var errors: PackedByteArray = _job.get("_stderr")
+		return "Still running.\n%s\n%s\n%s" % [
+			"\n".join(lines), rest.get_string_from_utf8(), errors.get_string_from_utf8()
+		]
+	if _last.is_empty():
+		return "No preview ran."
+	return "Exited with %d.\n%s\n%s" % [int(_last["code"]), _last["output"], _last["error"]]
 
 
 func _remove_snapshot() -> void:

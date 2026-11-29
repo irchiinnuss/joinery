@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
@@ -48,12 +49,22 @@ def run(
         raise ValueError("Invalid review snapshot.")
     packed = project / SNAPSHOTS / (snapshot + ".tscn")
     stop = threading.Event()
+    began = time.monotonic()
+
+    def trace(line: str) -> None:
+        # Each step on stdout (the editor keeps it, and shows it only when a test asks), so a
+        # preview that never opens says how far it got.
+        try:
+            print(f"review-play {time.monotonic() - began:5.1f}s: {line}", flush=True)
+        except (OSError, ValueError):
+            pass  # The editor stopped listening.
 
     def watch_editor() -> None:
         try:
             os.read(sys.stdin.fileno(), 1)
-        except OSError:
-            pass
+        except OSError as exc:
+            trace(f"could not read from the editor: {exc}")
+        trace("the editor closed the preview")
         stop.set()
 
     threading.Thread(target=watch_editor, daemon=True).start()
@@ -74,9 +85,10 @@ def run(
         if prepare is not None:
             prepare(copy)
         env = playtest._env(work, {})
+        trace(f"copied the review to {copy}")
         # Godot imports with the editor executable. Do not start its editor add-ons.
         if not stop.is_set():
-            import_cache.ensure(godot, copy, env)
+            import_cache.ensure(godot, copy, env, trace)
         if stop.is_set():
             return 0
         argv = [str(godot), "--path", str(copy)]
@@ -93,6 +105,7 @@ def run(
         # Never the editor's pipe as the game's stdin: watch_editor is blocked reading it,
         # and on Windows a child's start-up query of an inherited handle with a pending
         # synchronous read waits for that read, so the game would hang until the editor quit.
+        trace("starting " + subprocess.list2cmdline(argv))
         with subprocess.Popen(argv, env=env, stdin=subprocess.DEVNULL) as game:
             while game.poll() is None:
                 if stop.wait(0.15):
@@ -102,6 +115,7 @@ def run(
                     except subprocess.TimeoutExpired:
                         game.kill()
                     return 0
+            trace(f"the game exited with {game.returncode}")
             return game.returncode
 
 

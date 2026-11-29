@@ -132,8 +132,10 @@ def loadable_marks(project: Path) -> dict[str, tuple[int, int]]:
     return marks
 
 
-def run_import(godot: Path, project: Path, env: Mapping[str, str] | None = None) -> None:
-    subprocess.run(
+def run_import(
+    godot: Path, project: Path, env: Mapping[str, str] | None = None
+) -> subprocess.CompletedProcess[bytes]:
+    return subprocess.run(
         # The user argument keeps Joinery's editor plugin unbuilt: it only imports.
         [str(godot), "--headless", "--path", str(project), "--import"]
         + ["--", "--joinery-import-only"],
@@ -147,15 +149,33 @@ def run_import(godot: Path, project: Path, env: Mapping[str, str] | None = None)
     )
 
 
-def ensure(godot: Path, project: Path, env: Mapping[str, str] | None = None) -> bool:
-    """Import the project when its cache is missing or stale. True when it imported."""
+def ensure(
+    godot: Path,
+    project: Path,
+    env: Mapping[str, str] | None = None,
+    log: Callable[[str], None] | None = None,
+) -> bool:
+    """Import the project when its cache is missing or stale. True when it imported.
+    ``log`` hears why it imported and how the import ended."""
+    say = log or (lambda _line: None)
     with _LOCK:
-        if not stale(project, limit=1):
+        reasons = stale(project, limit=1)
+        if not reasons:
             return False
+        say(f"importing: {reasons[0]} is not imported yet")
         try:
-            run_import(godot, project, env)
-        except (OSError, subprocess.TimeoutExpired):
+            done = run_import(godot, project, env)
+        except subprocess.TimeoutExpired:
+            say(f"the import took over {TIMEOUT} s and was stopped")
             return False
+        except OSError as exc:
+            say(f"the import could not start: {exc}")
+            return False
+        if isinstance(done, subprocess.CompletedProcess):
+            say(f"the import exited with {done.returncode}")
+            if done.returncode:
+                tail = (done.stdout + done.stderr).decode(errors="replace")
+                say("\n".join(tail.strip().splitlines()[-15:]))
         return True
 
 

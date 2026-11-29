@@ -407,14 +407,26 @@ func _play_staged_script(plugin: EditorPlugin) -> void:
 		button.pressed.emit()
 		var marker := OS.get_environment("JOINERY_PREVIEW_TEST_MARKER")
 		var deadline := Time.get_ticks_msec() + 20000
-		while not FileAccess.file_exists(marker) and Time.get_ticks_msec() < deadline:
-			await get_tree().process_frame
+		await _wait_for_game(plugin, marker, deadline)
 		_check(FileAccess.get_file_as_string(marker) == "staged", "Preview used the staged script")
 		DirAccess.remove_absolute(marker)
 	_check(FileAccess.get_file_as_string("res://preview_probe.gd") == script, "Source stayed intact")
 	plugin._file_review.clear()
 	plugin._close_review("", "info")
 	await get_tree().process_frame
+
+
+## Wait for the played game's [param marker]; when it never comes, print how the preview went.
+func _wait_for_game(plugin: EditorPlugin, marker: String, deadline: int) -> void:
+	var began := Time.get_ticks_msec()
+	while not FileAccess.file_exists(marker) and Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
+	if FileAccess.file_exists(marker):
+		print("The preview game wrote its marker after %d ms." % (Time.get_ticks_msec() - began))
+		return
+	print("No game marker at %s after %d ms. %s" % [
+		marker, Time.get_ticks_msec() - began, plugin._review_play.call("describe")
+	])
 
 
 func _existing_scene(plugin: EditorPlugin, box: Dictionary) -> void:
@@ -441,8 +453,7 @@ func _existing_scene(plugin: EditorPlugin, box: Dictionary) -> void:
 		play.pressed.emit()
 		var marker := OS.get_environment("JOINERY_PREVIEW_TEST_MARKER")
 		var deadline := Time.get_ticks_msec() + 20000
-		while not FileAccess.file_exists(marker) and Time.get_ticks_msec() < deadline:
-			await get_tree().process_frame
+		await _wait_for_game(plugin, marker, deadline)
 		_check(FileAccess.get_file_as_string(marker) == "played", "The game ran with the pending box")
 		_check(plugin._edits.pending(), "Playing leaves the change undecided")
 		_check(
