@@ -111,7 +111,7 @@ CLI (or use a Gemini API key), with the Sign in fix, which opens the agent list.
 
 ## Checked live
 
-On Linux with agy 1.5.17 and a signed-in personal account, through
+On Linux with agy 1.5.17, signed in with a saved Google sign-in, through
 `joinery chat` (the editor's own bridge) in a throwaway project with only
 Godot enabled:
 
