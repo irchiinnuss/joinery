@@ -91,17 +91,19 @@ Accepting a model import opens its 3D asset preview automatically. Exporting a
 model does not place an instance in the game scene unless that was requested.
 The chat status shows the current work phase while the native application runs.
 Codex uses its persistent app-server transport; Claude uses stream-json, and
-Gemini/OpenCode use ACP. Authentication, transport and tool readiness are separate.
+Gemini, OpenCode and Antigravity use ACP. Authentication, transport and tool readiness are separate.
 Codex is tested against a real signed-in account. Claude returned an account quota
 error during the live check; Gemini/OpenCode protocol tests pass with fixtures,
 but their CLIs are not installed on the development machine for live verification.
+Antigravity CLI passed a short signed-in check through the chat bridge: one
+registry call ran and the gate refused two calls it should refuse.
 
 ### How a change reaches you
 
 Each request makes at most one change, and Joinery, not the agent, decides when
 you see it. When Journeyman has finished, it hands the change over with
-`submit_for_review` (the same tool for Codex, Claude Code, Gemini CLI and
-opencode). Joinery then checks it: art bible rules, the Godot import, scenes
+`submit_for_review` (the same tool for Codex, Claude Code, Gemini CLI, opencode
+and Antigravity CLI). Joinery then checks it: art bible rules, the Godot import, scenes
 that point at missing files, asset provenance and the project's own GUT tests
 when it has them. A problem goes back to Journeyman so it can fix it in the
 same turn, up to three tries. The review opens as soon as the checks pass, with
@@ -1093,8 +1095,8 @@ to five images go with one message. A file dropped anywhere else in the
 editor is imported into the project as before.
 
 How each agent receives them: Codex as images (`localImage` input), Claude
-Code as image blocks in its stream-json input, and Gemini CLI or opencode as
-images when the agent says it accepts them; otherwise the agent gets the
+Code as image blocks in its stream-json input, and Gemini CLI, opencode or
+Antigravity CLI as images when the agent says it accepts them; otherwise the agent gets the
 images' file paths in the message and opens them itself.
 
 Screenshots and attached images are references for Journeyman only, never
@@ -1114,7 +1116,8 @@ the count over.
 
 The numbers come from the agent's own reports, after each turn and never by
 polling: Codex's token usage updates, the usage in Claude Code's stream-json
-results, and Gemini CLI or opencode when they send usage over ACP. An agent
+results, and Gemini CLI, opencode or Antigravity CLI when they send usage over
+ACP. An agent
 that reports nothing shows no ring; one that reports tokens but not its
 context window shows an empty ring with the counts.
 
@@ -1151,7 +1154,7 @@ How a chat continues depends on the agent:
 | --- | --- |
 | Codex | Resumes the same Codex thread (app-server `thread/resume`). |
 | Claude Code | Resumes the same session (`--resume`), while Claude Code still keeps it for this project. |
-| Gemini CLI, opencode | Reopens the session with ACP `session/load` when the agent offers it. |
+| Gemini CLI, opencode, Antigravity CLI | Reopens the session with ACP `session/load` when the agent offers it. |
 
 When the agent can't resume (an agent without session loading, a session the
 agent no longer has, another agent or API connection than the one that saved
@@ -1596,8 +1599,8 @@ extra buttons. Audio previews include a clickable waveform, seeking, play/pause,
 stop, restart, five-second skips, looping, volume, mute and playback speed.
 Speed changes pitch. These controls affect the preview only.
 
-The Project Manager first connects a local Claude Code, Codex, Gemini or opencode
-account (**Connect an agent**). Each row is the action: a signed-in agent
+The Project Manager first connects a local Claude Code, Codex, Gemini, opencode
+or Antigravity account (**Connect an agent**). Each row is the action: a signed-in agent
 continues, an installed one starts its provider-owned sign-in (**Sign in ›**),
 and one that is missing sits under **Not installed** with **Get ›**. Successful
 sign-in advances automatically. Provider marks are imported from locally
@@ -1605,6 +1608,33 @@ installed apps/extensions. After connection, create or open a project; the
 agent chip at the top right (**Change agent…**, **Check for updates**) returns
 to connection.
 The selected agent sidebar connects after the editor opens.
+
+**Antigravity CLI** (`agy`) is how a personal Google account signs in now that
+Google no longer serves that sign-in to Gemini CLI. When Gemini CLI fails with
+Google's "no longer supported" answer, the sidebar says to switch; Gemini CLI
+stays in the list for a Gemini API key. Sign in by running `agy` once in your
+own terminal. Joinery never signs in for you: it reads the sign-in with
+`agy models`, which lists the account's models without a model call. Then pick
+**Antigravity CLI** under **Connect an agent**, or, in an open project, click
+**Change ›** on the agent row in Journeyman settings (or **Switch agent** under
+a connection problem).
+
+agy reads its hooks from the project's `.agents/hooks.json`. New projects get
+Joinery's gate there. A project made before Antigravity CLI joined has none, so
+its first connection stops with "The shared project policy hook is missing" and
+a **Repair** button. Repair writes the gate and keeps any other hooks in the
+file; `joinery connect repair-gate --agent antigravity --project <path>` does
+the same from a terminal, and `joinery setup --project <path>` writes every
+agent's gate. `joinery connect verify --agent antigravity --project <path>` then
+sends one small message to check the chat works.
+
+Under Automatic, Antigravity CLI keeps agy's default model and changes only the
+reasoning effort. Joinery starts it as `agy acp` and never with
+`--dangerously-skip-permissions`, which turns agy's hooks off. agy's built-in
+image tool, `generate_image`, is stopped by Rule Zero like any generative
+service. To use a Gemini API key with agy instead of the Google sign-in, set
+`"modelProvider": "gemini"` in `~/.gemini/antigravity-cli/settings.json` and
+export `GEMINI_API_KEY`; the variable alone changes nothing.
 
 The **Use an API key** page accepts a base endpoint, model ID and
 masked API key. It can also activate an environment key. Custom profiles use
