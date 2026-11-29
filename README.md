@@ -25,8 +25,8 @@ is still missing: [1.0.0 release notes](docs/releases/1.0.0.md). Earlier:
 [0.7.1](docs/releases/0.7.1.md), [0.7.2](docs/releases/0.7.2.md),
 [0.7.3](docs/releases/0.7.3.md), [0.7.4](docs/releases/0.7.4.md),
 [0.8.0](docs/releases/0.8.0.md), [0.8.1](docs/releases/0.8.1.md),
-[0.8.2](docs/releases/0.8.2.md) and [0.8.3](docs/releases/0.8.3.md) (0.8.x was
-tagged but never published).
+[0.8.2](docs/releases/0.8.2.md), [0.8.3](docs/releases/0.8.3.md) and
+[0.8.4](docs/releases/0.8.4.md) (0.8.x was tagged but never published).
 
 ## How a change works
 
