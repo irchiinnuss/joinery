@@ -1609,10 +1609,10 @@ agent chip at the top right (**Change agent…**, **Check for updates**) returns
 to connection.
 The selected agent sidebar connects after the editor opens.
 
-**Antigravity CLI** (`agy`) is how a personal Google account signs in now that
-Google no longer serves that sign-in to Gemini CLI. When Gemini CLI fails with
-Google's "no longer supported" answer, the sidebar says to switch; Gemini CLI
-stays in the list for a Gemini API key. Sign in by running `agy` once in your
+**Antigravity CLI** (`agy`) signs in with a personal Google account, which
+Gemini CLI no longer accepts. When Gemini CLI fails with Google's "no longer
+supported" answer, the sidebar says to switch; Gemini CLI stays in the list for
+a Gemini API key. Sign in by running `agy` once in your
 own terminal. Joinery never signs in for you: it reads the sign-in with
 `agy models`, which lists the account's models without a model call. Then pick
 **Antigravity CLI** under **Connect an agent**, or, in an open project, click
