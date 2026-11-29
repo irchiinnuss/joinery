@@ -240,12 +240,13 @@ and **Left** / **Right** step a frame. Moving to another change crossfades;
 Reduce motion makes every transition instant.
 
 In the chat, the finished steps fold into one line ("Blender · 5 steps ·
-0:14"), and the waiting change shows large across its card, named by its file
-("door.blend · +1 sound"), with **Try other ways** on the left and **Discard** /
-**Accept** on the right, so a small change is decided without opening the panel.
-Cmd+Enter accepts and Cmd+Backspace discards while you are not typing a message.
-A bigger one (several assets, many changed lines, or a reviewer's warning)
-offers **Review 2 changes** instead, which brings the panel up.
+0:14"), and a change ready for review shows as one line: Draft, its title, a
+tally and **Review ›**. A bigger change (several assets, many changed lines, or
+a reviewer's warning) keeps a short card. Either way the decision is made in the
+Review panel only: **Review ›** brings it up with the keyboard on it, and the
+chat shows the outcome once you decide. Only when the Review panel can't be
+shown does the card keep **Discard** / **Accept** itself, with Cmd+Enter to
+accept and Cmd+Backspace to discard while you are not typing a message.
 
 ### Accepting changes automatically
 

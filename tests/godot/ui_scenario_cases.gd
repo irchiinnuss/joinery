@@ -612,7 +612,7 @@ func _denied_call() -> void:
 	await s.shot("done")
 
 
-## A change ready for review, then Accept.
+## A change ready for review: the chat hands it to the Review panel, which takes Accept.
 func _review_accept() -> void:
 	await _review(true)
 
@@ -636,22 +636,22 @@ func _review(accept: bool) -> void:
 	)
 	s.check(ready, "The change waits for review")
 	await s.frames(4)
-	CHECKS.quiet_actions(s)
 	await s.shot("waiting")
+	var panel: Control = await CHECKS.review_handoff(s)
+	if panel == null:
+		return
 	var started := Time.get_ticks_usec()
 	if accept:
-		# The card's own shortcut, with the message box empty.
-		s.prompt().grab_focus()
-		s.key(KEY_ENTER, false, true)
+		s.key(KEY_A)
 		await s.frames(1)
 	else:
-		var discard: Button = s.transcript().find_child("Discard", true, false)
-		s.check(discard != null and s.on_screen(discard), "Discard is under the change")
+		var discard: Button = panel.get("_reject")
+		s.check(discard != null and s.on_screen(discard), "Discard is in the Review panel")
 		if discard != null:
 			await s.click(discard)
 	s.check(
 		s.card().call("awaiting_decision") == false,
-		"The %s took the decision" % ("⌘↩ shortcut" if accept else "Discard button")
+		"The %s took the decision" % ("panel's A key" if accept else "panel's Discard button")
 	)
 	var word := "Change accepted" if accept else "Change discarded"
 	await s.frames(1)

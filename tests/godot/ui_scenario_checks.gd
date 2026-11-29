@@ -78,20 +78,56 @@ static func policy_stop(s: Variant) -> void:
 		s.prompt().text = ""
 
 
-## The change card's quiet buttons: Preview and Try other ways look alike, on one row.
-static func quiet_actions(s: Variant) -> void:
-	var row: Node = s.transcript().find_child("QuietActions", true, false)
-	var preview: Button = row.find_child("Preview", true, false) if row != null else null
-	var ways: Button = row.get_child(-1) if row != null else null
+## The chat's handoff of a ready change: one line ("Draft · Door … · Review ›") or, for a
+## bigger change, a short card with one Review changes action. The chat offers no Accept or
+## Discard of its own, and ⌘↩ there leaves the decision to the panel. Review changes brings the
+## Review panel up with the keys in it. Returns the panel, or null when it never came up.
+static func review_handoff(s: Variant) -> Control:
+	var row: Control = s.card().call("review_row")
+	var line: Button = row.get("handoff_line")
+	var open: Button = row.find_child("ReviewChanges", true, false)
+	var words: String = s.visible_text(row)
 	s.check(
-		(
-			preview != null
-			and ways != null
-			and preview.theme_type_variation == ways.theme_type_variation
-			and absf(preview.get_global_rect().position.y - ways.get_global_rect().position.y) < 1.0
-		),
-		"Preview and Try other ways are alike quiet buttons, side by side"
+		row.is_visible_in_tree() and words.contains("Draft"),
+		"The chat hands the change on as a Draft: " + words
 	)
+	var deciders := 0
+	for button: Button in s.transcript().find_children("*", "Button", true, false):
+		if button.is_visible_in_tree() and button.text in ["Accept", "Discard"]:
+			deciders += 1
+	s.check(deciders == 0, "The chat offers no Accept or Discard of its own (%d)" % deciders)
+	s.prompt().grab_focus()
+	s.key(KEY_ENTER, false, true)
+	await s.frames(2)
+	s.check(
+		s.card().call("awaiting_decision") == true,
+		"⌘↩ in the chat leaves the decision to the panel"
+	)
+	var scroll := s.transcript() as ScrollContainer
+	if line.is_visible_in_tree():
+		s.check(words.contains("Review ›"), "The one line ends in Review ›")
+		scroll.ensure_control_visible(line)
+		await s.frames(2)
+		await s.click(line)
+		await s.frames(2)
+	s.check(
+		open != null and open.is_visible_in_tree(), "The handoff offers one Review changes action"
+	)
+	if open == null or not open.is_visible_in_tree():
+		return null
+	scroll.ensure_control_visible(open)
+	await s.frames(2)
+	await s.click(open)
+	await s.frames(3)
+	var panel: Control = s.dock.call("take_review_panel")
+	s.check(panel.is_visible_in_tree(), "Review changes brings the Review panel up")
+	var focus: Control = panel.get_viewport().gui_get_focus_owner()
+	s.check(
+		focus != null and (focus == panel or panel.is_ancestor_of(focus)),
+		"…with the keys in it, not in the message box"
+	)
+	await s.shot("in-review")
+	return panel if panel.is_visible_in_tree() else null
 
 
 ## After an accepted change: Revert asks first, in place under the line, with Cancel focused,

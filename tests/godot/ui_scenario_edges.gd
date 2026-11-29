@@ -449,7 +449,9 @@ func _switch_in_review() -> void:
 	)
 	s.check(settled, "Discard after switching back decides it")
 	await s.frames(3)
-	s.check(s.visible_text().count("Change discarded") == 1, "It says Change discarded once")
+	# The header's review chip confirms the outcome for a moment too; the chat says it once.
+	var said: String = s.visible_text(s.transcript())
+	s.check(said.count("Change discarded") == 1, "The chat says Change discarded once")
 
 
 ## Journeyman's own turn and another chat's finish at the same moment: each ends in its view.

@@ -1,8 +1,9 @@
 extends SceneTree
 ## The UI scenarios (ui_scenarios.gd) against the Journeyman sidebar on its own, at the
 ## sidebar's three widths in dark and light. The chat bridge is wired to the dock as the
-## plugin wires it (plugin.gd _connect_chat); a change's review is decided through the dock's
-## own Accept and Discard handlers, which the Review panel calls. Run with
+## plugin wires it (plugin.gd _connect_chat), and the dock's Review panel sits under it as the
+## editor's bottom panel does: it comes up when the dock asks for it (the chat's handoff, or by
+## itself once nobody types) and goes when the review closes. Decisions are made there. Run with
 ## --path <project with addons/joinery> --script; JOINERY_TEST_PYTHON names the Python for
 ## the scripted chat host (scripted_host.py beside this script, or JOINERY_SCRIPTED_HOST). Ends with
 ## "ui scenarios dock: ok" or "… FAILED".
@@ -12,6 +13,8 @@ extends SceneTree
 
 const WIDTHS: Array[int] = [340, 480, 1000]
 const HEIGHT := 760
+## The Review panel's share of the window while it is up, as the editor's bottom panel.
+const REVIEW_SHARE := 0.45
 var _lib: RefCounted
 var _host: Control
 var _light := false
@@ -91,10 +94,29 @@ func _build() -> Array:
 		dock.set("min_em", dock.get("SHARED_MIN_EM"))
 	_host.add_child(dock)
 	dock.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_dock_review(dock)
 	var chat: Node = load("res://addons/joinery/chat_bridge.gd").new()
 	dock.add_child(chat)
 	_wire(dock, chat)
 	return [dock, chat]
+
+
+## The dock's Review panel as the editor's bottom panel (plugin.gd take_review_panel): hidden
+## until the dock asks for it, then across the bottom with the sidebar above it, and gone once
+## the review closes (plugin.gd _show_edit_review_panel, _hide_edit_review_panel).
+func _dock_review(dock: Control) -> void:
+	var panel: Control = dock.call("take_review_panel")
+	panel.hide()
+	_host.add_child(panel)
+	panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	var place := func(up: bool) -> void:
+		var tall := roundf(HEIGHT * REVIEW_SHARE) if up else 0.0
+		panel.offset_top = -tall
+		panel.offset_bottom = 0.0
+		dock.offset_bottom = -tall
+		panel.visible = up
+	dock.connect("review_requested", place.bind(true))
+	dock.connect("review_closed", place.bind(false))
 
 
 ## plugin.gd's _connect_chat links, plus the file review it opens (review_flow.gd).
