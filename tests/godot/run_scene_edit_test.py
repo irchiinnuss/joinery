@@ -63,7 +63,7 @@ def main() -> int:
                 '[plugin]\nname="Edit Check"\ndescription="Test"\nauthor="Joinery"\nversion="1"\nscript="test.gd"\n'
             )
             (project / "project.godot").write_text(
-                'config_version=5\n[application]\nconfig/name="Scene edit check"\n[rendering]\nrenderer/rendering_method="gl_compatibility"\n[editor_plugins]\nenabled=PackedStringArray("res://addons/joinery/plugin.cfg", "res://addons/edit_check/plugin.cfg")\n'
+                'config_version=5\n[application]\nconfig/name="Scene edit check"\nrun/main_scene="res://main.tscn"\n[rendering]\nrenderer/rendering_method="gl_compatibility"\n[editor_plugins]\nenabled=PackedStringArray("res://addons/joinery/plugin.cfg", "res://addons/edit_check/plugin.cfg")\n'
             )
             (project / "joinery.toml").write_text('[tools]\nenabled=["godot"]\n')
             from joinery.wiring import write_agent_wiring
@@ -72,6 +72,21 @@ def main() -> int:
             (project / "main.tscn").write_text(
                 '[gd_scene format=3]\n[node name="Scene" type="Node3D"]\n[node name="Existing" type="Node3D" parent="."]\nposition=Vector3(2,3,4)\n'
             )
+            if mode == "existing":
+                (project / "main.tscn").write_text(
+                    '[gd_scene format=3]\n[ext_resource type="Script" path="res://preview_probe.gd" id="1"]\n'
+                    '[node name="Scene" type="Node3D"]\nscript = ExtResource("1")\n'
+                    '[node name="Existing" type="Node3D" parent="."]\nposition=Vector3(2,3,4)\n'
+                )
+                (project / "preview_probe.gd").write_text(
+                    "extends Node3D\n\n"
+                    "func _ready() -> void:\n"
+                    '\tvar marker := OS.get_environment("JOINERY_PREVIEW_TEST_MARKER")\n'
+                    "\tvar file := FileAccess.open(marker, FileAccess.WRITE)\n"
+                    '\tfile.store_string("played" if has_node("ReviewBox") else "missing box")\n'
+                    "\tfile.close()\n"
+                    "\tget_tree().quit()\n"
+                )
             if args.live:
                 # One real inference needs the signed-in agent from the real profile.
                 env = os.environ.copy()
@@ -87,6 +102,7 @@ def main() -> int:
             env.update(
                 JOINERY_BACKGROUND="1",
                 JOINERY_HOME=str(ROOT),
+                JOINERY_PREVIEW_TEST_MARKER=str(temporary / "review-play.txt"),
                 JOINERY_AGENT="codex",
                 JOINERY_EMPTY_SCENE="1" if empty else "0",
                 JOINERY_SCENE_EDIT_LIVE="1" if args.live and empty else "0",

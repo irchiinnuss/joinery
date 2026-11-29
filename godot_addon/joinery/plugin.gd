@@ -69,6 +69,7 @@ var _file_accept_live_id := ""
 var _accepted_changes: Dictionary = {}
 var _review_panel: Control
 var _review_tab: Control
+var _review_play: Node
 var _review_button: Button
 var _review_open := false
 ## True while a file decision is on its way to the gateway; an error message arriving
@@ -113,9 +114,9 @@ func _enter_tree() -> void:
 	_dock = DOCK_SCRIPT.new()
 	_dock.name = "Journeyman"
 	_dock.min_em = DOCK_SCRIPT.MIN_EM if _joinery_layout else DOCK_SCRIPT.SHARED_MIN_EM
-	# Right column, lower slot: alone in Joinery's layout, below the Inspector in the classic one.
 	add_control_to_dock(DOCK_SLOT_RIGHT_BL, _dock)
 	_review_panel = _dock.take_review_panel()
+	_review_play = preload("review_play.gd").install(self, _review_panel)
 	_review_tab = REVIEW_TAB_SCRIPT.new()
 	_review_tab.set_detail(_review_panel)
 	_review_tab.changes_applied.connect(_on_review_row_applied)
@@ -123,9 +124,7 @@ func _enter_tree() -> void:
 	_review_button = add_control_to_bottom_panel(_review_tab, "Review")
 	for tab: String in ["timeline_tab", "share_tab", "tour", "update_dialog", "errors_card"]:
 		load("res://addons/joinery/%s.gd" % tab).install(self)
-	# Revert runs the sidebar's own, so the chat's change card follows.
 	_review_tab.attach(_dock.get("_slash"), _review_button)
-	# Accessibility and performance (ADR 0049, 0050): last scores, and their cards.
 	REVIEW_CHECKS.attach(_review_tab.get("_bible_decided"), _dock.get("_slash"))
 	_dock.review_requested.connect(_show_edit_review_panel)
 	_dock.review_closed.connect(_hide_edit_review_panel)
@@ -348,7 +347,6 @@ func _exit_tree() -> void:
 
 # --- Review panel ----------------------------------------------------------------------------
 
-
 ## Show the Review panel: reveal its tab, open the bottom panel on it, and in Focus mode bring
 ## the bottom panel back with only this tab.
 func _show_edit_review_panel() -> void:
@@ -377,11 +375,13 @@ func _open_review(summary: String) -> void:  # The dock opens the panel when no 
 	if _file_review.is_empty():
 		_review_tab.set_live({"id": "scene-edit", "summary": summary, "tools": ["godot"]})
 	_call_dock("show_edit_review", [summary, _edits.changes.size()])
+	_review_play.show_change({}, true)
 
 
 ## Close the review with one notice in the transcript ([param kind]: success, rejected, info,
 ## error).
 func _close_review(message: String, kind: String) -> void:
+	_review_play.stop()
 	_deciding = false
 	_call_dock("hide_edit_review", [message, kind])
 	_hide_edit_review_panel()

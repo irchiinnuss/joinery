@@ -43,6 +43,7 @@ func _run() -> void:
 	if plugin == null:
 		get_tree().quit(1)
 		return
+	_capture_handoff(plugin)
 	_part_picking(plugin)
 	await _review_layout(plugin)
 	await _accepted_model_preview(plugin)
@@ -53,6 +54,7 @@ func _run() -> void:
 	if OS.get_environment("JOINERY_EMPTY_SCENE") == "1":
 		await _empty_scene(plugin, box)
 	else:
+		await _play_staged_script(plugin)
 		await _existing_scene(plugin, box)
 	# This fixture exits the SceneTree directly rather than using the editor's
 	# window-close flow. Drain owned preview viewports before renderer shutdown.
@@ -64,6 +66,50 @@ func _run() -> void:
 	RenderingServer.force_draw()
 	print("editor scene edits: ", "FAILED" if _failed else "ok")
 	get_tree().quit(1 if _failed else 0)
+
+
+func _capture_handoff(plugin: EditorPlugin) -> void:
+	var watch := plugin.get_node("JoineryPlayed")
+	var listener: EditorDebuggerPlugin = watch.get("_listener")
+	var dock: Control = plugin._dock
+	var prompt: TextEdit = dock.get("_prompt")
+	prompt.text = "Draft before play"
+	_check(listener.call("_has_capture", "joinery"), "The editor hears Joinery gameplay messages")
+	_check(listener.call("_capture", "joinery:moment", [{
+		"id": "fixture-moment", "scene": "res://main.tscn", "frame": 120,
+	}], 0), "The debugger routes a captured moment")
+	var targets: Array = dock.call("target_snapshot")
+	_check(
+		prompt.text == "Draft before play" and not targets.is_empty()
+		and targets[0].get("replay") == "capture:fixture-moment",
+		"The debugger attaches evidence to the existing editor draft"
+	)
+	var composer: Control = dock.get("_composer")
+	var action: Button = composer.get("capture_action")
+	_check(
+		action.visible and action.text == "How to record a replay test", "Ordinary capture links to help"
+	)
+	action.pressed.emit()
+	var flow: Node = plugin.get("_flow")
+	var guide: AcceptDialog = flow.get("_gameplay_help")
+	_check(
+		guide != null and guide.visible and guide.title == "Play & Test",
+		"The help link opens Play & Test"
+	)
+	if guide != null:
+		guide.hide()
+		guide.queue_free()
+	listener.call("_capture", "joinery:moment", [{
+		"id": "recorded-fixture", "scene": "res://main.tscn", "frame": 120, "recorded": true,
+	}], 0)
+	_check(
+		action.visible and action.text == "Save as replay test",
+		"The recorded capture keeps its test action"
+	)
+	prompt.clear()
+	var none: Array[Dictionary] = []
+	dock.call("_set_targets", none)
+	_check(not action.visible, "The action leaves with the capture")
 
 
 ## Alt+click part picking listens to every 3D view event, so it must pass everything else
@@ -333,6 +379,44 @@ func _reimport_selected_model(plugin: EditorPlugin, old_viewer_id: int) -> void:
 	)
 
 
+func _play_staged_script(plugin: EditorPlugin) -> void:
+	var id := "fedcba9876543210fedcba9876543210"
+	var stage := "res://.joinery/transactions".path_join(id).path_join("stage")
+	DirAccess.make_dir_recursive_absolute(stage)
+	var config := FileAccess.open(stage.path_join("project.godot"), FileAccess.WRITE)
+	config.store_string(
+		'config_version=5\n[application]\nrun/main_scene="res://main.tscn"\n'
+		+ '[rendering]\nrenderer/rendering_method="gl_compatibility"\n'
+	)
+	config.close()
+	DirAccess.copy_absolute("res://main.tscn", stage.path_join("main.tscn"))
+	var script := FileAccess.get_file_as_string("res://preview_probe.gd")
+	var file := FileAccess.open(stage.path_join("preview_probe.gd"), FileAccess.WRITE)
+	var replaced := script.replace('"played" if has_node("ReviewBox") else "missing box"', '"staged"')
+	file.store_string(replaced)
+	file.close()
+	plugin._chat.file_preview.emit({
+		"transaction_id": id,
+		"summary": "Adjust the game controller",
+		"changes": [{"path": "preview_probe.gd", "change": "modified"}],
+	})
+	await get_tree().process_frame
+	var button := _button_starting(plugin._review_panel, "Play preview")
+	_check(button != null and button.visible, "A script-only review offers a playable preview")
+	if button != null:
+		button.pressed.emit()
+		var marker := OS.get_environment("JOINERY_PREVIEW_TEST_MARKER")
+		var deadline := Time.get_ticks_msec() + 20000
+		while not FileAccess.file_exists(marker) and Time.get_ticks_msec() < deadline:
+			await get_tree().process_frame
+		_check(FileAccess.get_file_as_string(marker) == "staged", "Preview used the staged script")
+		DirAccess.remove_absolute(marker)
+	_check(FileAccess.get_file_as_string("res://preview_probe.gd") == script, "Source stayed intact")
+	plugin._file_review.clear()
+	plugin._close_review("", "info")
+	await get_tree().process_frame
+
+
 func _existing_scene(plugin: EditorPlugin, box: Dictionary) -> void:
 	var scene := EditorInterface.get_edited_scene_root() as Node3D
 	_check(scene != null, "Test scene must be open")
@@ -350,6 +434,21 @@ func _existing_scene(plugin: EditorPlugin, box: Dictionary) -> void:
 		FileAccess.get_file_as_bytes(scene.scene_file_path) == bytes,
 		"A preview must not write the scene file"
 	)
+
+	var play := _button_starting(plugin._review_panel, "Play preview")
+	_check(play != null and play.is_visible_in_tree(), "Review offers to play the changed scene")
+	if play != null:
+		play.pressed.emit()
+		var marker := OS.get_environment("JOINERY_PREVIEW_TEST_MARKER")
+		var deadline := Time.get_ticks_msec() + 20000
+		while not FileAccess.file_exists(marker) and Time.get_ticks_msec() < deadline:
+			await get_tree().process_frame
+		_check(FileAccess.get_file_as_string(marker) == "played", "The game ran with the pending box")
+		_check(plugin._edits.pending(), "Playing leaves the change undecided")
+		_check(
+			FileAccess.get_file_as_bytes(scene.scene_file_path) == bytes,
+			"Playing preserves working scene bytes"
+		)
 	plugin._dock.reject_edit_requested.emit()
 	_check(not scene.has_node("ReviewBox"), "Reject removes preview geometry")
 	_check(not plugin._edits.pending(), "Reject clears the transaction")

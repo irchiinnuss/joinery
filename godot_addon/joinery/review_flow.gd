@@ -24,6 +24,7 @@ extends Node
 ## Reasons a turn ends without its change ("idle" with one of these): the preview goes.
 const DROPPED := ["failed", "cancelled", "stopped", "needs_user"]
 const AUTO_ACCEPTED := "Accepted automatically"
+const GAMEPLAY_HELP := preload("gameplay_help.gd")
 const PLAYED_WATCH := preload("played_watch.gd")
 const REMOTE_RELAY := preload("remote_relay.gd")
 
@@ -32,6 +33,10 @@ var history_for := Callable()
 ## The plugin (plugin.gd): its review panel, sidebar and live preview.
 var _plugin: Object
 var _chat: Node
+var _tuning: Node
+var _gameplay_help: AcceptDialog
+## The parallel-task panel's own play-preview service, bound to its transaction.
+var _task_play: Node
 var _live_summary := ""
 var _live_waiting := false
 ## The task whose live edit is on screen ("" for Journeyman's own request).
@@ -60,10 +65,40 @@ func setup(plugin: Object, chat: Node) -> void:
 			chat.connect(signal_name, links[signal_name])
 	# Not yet played by you: the editor hears a person's run and each decision says the state.
 	if plugin is EditorPlugin and chat.has_signal("file_decision"):
-		chat.connect("file_decision", PLAYED_WATCH.install(plugin as EditorPlugin).on_decision)
+		var watch := PLAYED_WATCH.install(plugin as EditorPlugin)
+		chat.connect("file_decision", watch.on_decision)
+		watch.connect("moment_captured", _on_capture)
+		var dock: Control = plugin.get("_dock")
+		var slash: Object = dock.get("_slash")
+		_tuning = preload("gameplay_tuning.gd").new()
+		_tuning.dock = dock
+		_tuning.chat = chat
+		add_child(_tuning)
+		plugin.call("add_command", "Play & Test…", _open_gameplay_help)
+		dock.get("_composer").capture_action_requested.connect(_capture_action)
+		slash.connect("requested", func(command: String) -> void:
+			if command == "/tune":
+				_tuning.open()
+			elif command == "/play-tools":
+				_open_gameplay_help()
+		)
+		slash.connect("keep_replay_requested", _keep_capture)
 	var panel := _panel()
 	if panel != null and panel.has_signal("revise_requested"):
 		panel.connect("revise_requested", _on_revise)
+	if panel != null and panel.has_signal("fix_replay_requested"):
+		panel.connect("fix_replay_requested", _on_fix_replay)
+	var tab: Variant = _plugin.get("_review_tab")
+	var tasks: Variant = tab.get("_tasks") if tab is Object else null
+	if tasks is Object and tasks.get("panel") is Control:
+		var task_panel: Control = tasks.get("panel")
+		task_panel.connect("fix_replay_requested", _on_fix_replay)
+		task_panel.connect("revise_requested", _on_task_panel_revise.bind(tasks))
+		if plugin is EditorPlugin:
+			_task_play = load("res://addons/joinery/review_play.gd").install(
+				plugin as EditorPlugin, task_panel
+			)
+			tasks.call("set_play_service", _task_play)
 	# A paired phone's send, Stop, Go, Accept and Discard, done here as if clicked (ADR 0093).
 	REMOTE_RELAY.attach(self, plugin, chat)
 
@@ -193,6 +228,9 @@ func _on_file_preview(event: Dictionary) -> void:
 	)
 	# The sidebar opens the review itself once the user isn't typing (review_opener.gd).
 	_glance(event)
+	var player: Variant = _plugin.get("_review_play") if _plugin is EditorPlugin else null
+	if player is Node:
+		player.call("show_change", event, _pending() and owns_live())
 
 
 ## The review panel (review_panel.gd) held by the Review tab, or null.
@@ -209,8 +247,114 @@ func _glance(event: Dictionary) -> void:
 		panel.call("show_glance", event)
 
 
-## Ask for changes, from the review: the chat's message box takes the focus with the changed
-## asset as its target, so the user says what to change about this change.
+func _open_gameplay_help() -> void:
+	if is_instance_valid(_gameplay_help) and not _gameplay_help.is_queued_for_deletion():
+		_gameplay_help.grab_focus()
+		return
+	_gameplay_help = GAMEPLAY_HELP.new()
+	_gameplay_help.open(_plugin.get("_dock"), Callable(_tuning, "open"))
+
+
+func _capture_action(id: String, recorded: bool) -> void:
+	if recorded:
+		_keep_capture(id)
+	else:
+		_open_gameplay_help()
+
+
+## Attach a replay checkpoint and focus the current draft, preserving its text.
+func _on_capture(moment: Dictionary) -> void:
+	var id := str(moment.get("id", ""))
+	if id.is_empty():
+		return
+	var dock: Variant = _plugin.get("_dock")
+	if not dock is Object:
+		return
+	var prompt := dock.get("_prompt") as TextEdit
+	if prompt != null and prompt.text.strip_edges().is_empty():
+		var note := str(moment.get("note", "")).strip_edges()
+		prompt.text = note if not note.is_empty() else "Look at this captured moment."
+	_on_fix_replay({
+		"name": "capture:" + id, "scene": moment.get("scene", ""),
+		"frame": moment.get("frame", 0), "capture": id,
+		"recorded": bool(moment.get("recorded", false)),
+	})
+
+
+func _keep_capture(id: String) -> void:
+	var dock: Variant = _plugin.get("_dock")
+	if id.is_empty():
+		for target: Dictionary in dock.call("target_snapshot"):
+			id = str(target.get("capture", ""))
+			if not id.is_empty():
+				if target.get("recorded") != "true":
+					dock.call(
+						"show_status", "Start with Record gameplay to save a replay test."
+					)
+					return
+				break
+	if id.is_empty():
+		dock.call("show_status", "Attach a recording or enter /keep-replay with its capture ID.")
+	elif _chat.call("start_task", "", [], {"kind": "keep_capture", "id": id.trim_prefix("capture:")}):
+		dock.call("show_status", "Verifying the replay before Review.")
+	else:
+		dock.call("show_status", "Connect Journeyman to keep this replay.")
+
+
+func _on_fix_replay(trace: Dictionary) -> void:
+	var dock: Variant = _plugin.get("_dock")
+	var replay := str(trace.get("name", ""))
+	if not dock is Object or replay.is_empty():
+		return
+	var frame := str(int(trace.get("frame", 0)))
+	var scene := str(trace.get("scene", ""))
+	var targets: Array[Dictionary] = [{
+		"id": "replay:" + replay + ":" + frame,
+		"label": "%s · frame %s" % [
+			"Capture" if trace.has("capture") else replay, frame,
+		],
+		"kind": "Replay",
+		"replay": replay,
+		"frame": frame,
+		"resource": scene,
+	}]
+	if trace.has("capture"):
+		targets[0]["capture"] = str(trace["capture"])
+		targets[0]["recorded"] = "true" if trace.get("recorded") else "false"
+	var states: Array = trace.get("states", [])
+	if not states.is_empty():
+		var first: Dictionary = states[0]
+		targets[0]["finding"] = "%s · expected %s · actual %s" % [
+			first.get("field", ""), first.get("expected", ""), first.get("actual", ""),
+		]
+	if not (trace.get("probe", []) as Array).is_empty():
+		targets[0]["probe"] = "true"
+	for target: Dictionary in dock.call("target_snapshot"):
+		if trace.has("capture") and str(target.get("kind", "")) != "Replay":
+			targets.append(target)
+		elif not scene.is_empty() and str(target.get("id", "")).begins_with(scene + "::"):
+			targets.append(target)
+	dock.call("_set_targets", targets)
+	if _plugin is EditorPlugin and dock is Control and not dock.is_visible_in_tree():
+		var focus: Variant = _plugin.get("_focus")
+		if focus is Object and focus.call("is_active"):
+			_plugin.call("_on_toggle_focus")
+		var tabs := dock.get_parent() as TabContainer
+		if tabs != null:
+			tabs.current_tab = tabs.get_tab_idx_from_control(dock)
+	var prompt := dock.get("_prompt") as TextEdit
+	var draft := prompt.text if prompt != null else ""
+	var text := "Fix the behavior at this recorded moment."
+	dock.call("fill_composer", text if draft.strip_edges().is_empty() else draft)
+	if bool(dock.get("_review_pending")):
+		dock.call("show_status", "This request can run once the current review is decided.", 5.0)
+	elif trace.has("capture"):
+		dock.call(
+			"show_status", "Moment attached. Describe what you expected, then send the draft.", 6.0
+		)
+
+
+## Ask for changes with the asset attached to the draft.
 func _on_revise(path: String) -> void:
 	var dock: Variant = _plugin.get("_dock")
 	if not dock is Object:
@@ -220,6 +364,37 @@ func _on_revise(path: String) -> void:
 	var prompt: Variant = (dock as Object).get("_prompt")
 	if prompt is Control and (prompt as Control).is_visible_in_tree():
 		(prompt as Control).grab_focus()
+
+
+## A task's Ask for changes uses the same composer handoff, in the chat that owns the task when
+## it came from another chat. A plain parallel task belongs to the chat already on screen.
+func _on_task_panel_revise(path: String, tasks: Object) -> void:
+	var transaction_id := str(tasks.get("showing"))
+	if tasks.has_method("preview"):
+		var preview: Dictionary = tasks.call("preview", transaction_id)
+		if not _open_task_chat(str(preview.get("chat_id", ""))):
+			return
+	_on_revise(path)
+
+
+func _open_task_chat(chat_id: String) -> bool:
+	if chat_id.is_empty():
+		return true
+	var dock: Variant = _plugin.get("_dock")
+	if not dock is Object:
+		return false
+	var sessions: Variant = (dock as Object).get("_chats")
+	if not sessions is Object or not sessions.has_method("open_chat"):
+		return true
+	if str(sessions.call("current_id")) == chat_id:
+		return true
+	sessions.call("open_chat", chat_id)
+	if str(sessions.call("current_id")) != chat_id:
+		(dock as Object).call(
+			"show_status", "Open the task's chat to ask for changes.", 6.0
+		)
+		return false
+	return true
 
 
 ## Journeyman's own change was kept without asking: no review opened for it, so the card takes

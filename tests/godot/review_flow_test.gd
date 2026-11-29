@@ -23,6 +23,11 @@ class FakeChat:
 	var live: Array[bool] = []
 	var decided: Array = []
 	var rolled_back: Array[String] = []
+	var started: Array[Dictionary] = []
+
+	func start_task(_text: String, _targets: Array, extra: Dictionary) -> bool:
+		started.append(extra)
+		return true
 
 	func decide_files(id: String, accept: bool, auto := false) -> void:
 		decided.append([id, accept, auto])
@@ -80,12 +85,49 @@ class FakeDock:
 	extends RefCounted
 	var card := FakeCard.new()
 	var revertible_asked := 0
+	var targets: Array[Dictionary] = []
+	var resource_target := ""
+	var draft := ""
+	var status := ""
+	var _prompt: TextEdit
+	var _review_pending := true
+	var _chats: Object
+
+	func target_snapshot() -> Array[Dictionary]:
+		return targets
+
+	func _set_targets(values: Array[Dictionary]) -> void:
+		targets = values
+
+	func fill_composer(value: String) -> void:
+		draft = value
+
+	func set_resource_target(path: String, _type := "Resource", _source := "") -> void:
+		resource_target = path
+
+	func show_status(value: String, _seconds := 5.0) -> void:
+		status = value
+
 
 	func _card() -> Object:
 		return card
 
 	func refresh_revertible() -> void:
 		revertible_asked += 1
+
+
+## Saved chats: Ask for changes opens the chat that owns a chat task.
+class FakeSessions:
+	extends RefCounted
+	var current := "main"
+	var opened: Array[String] = []
+
+	func current_id() -> String:
+		return current
+
+	func open_chat(chat_id: String) -> void:
+		opened.append(chat_id)
+		current = chat_id
 
 
 ## The review panel (review_panel.gd).
@@ -97,10 +139,30 @@ class FakePanel:
 		media = items
 
 
+## A task panel's outward signals (review_tasks.gd forwards the asset and transaction).
+class FakeTaskPanel:
+	extends Control
+	signal revise_requested(path: String)
+	signal fix_replay_requested(trace: Dictionary)
+	signal play_requested
+
+
+class FakeTasks:
+	extends RefCounted
+	signal revise_requested(transaction_id: String, path: String)
+	var panel := FakeTaskPanel.new()
+	var showing := ""
+	var data: Dictionary = {}
+
+	func preview(_id: String) -> Dictionary:
+		return data
+
+
 ## The Review tab (review_tab.gd).
 class FakeTab:
 	extends RefCounted
 	var panel := FakePanel.new()
+	var _tasks: Object
 
 	func detail() -> Object:
 		return panel
@@ -161,9 +223,44 @@ func _run() -> void:
 	var chat := FakeChat.new()
 	root.add_child(chat)
 	var plugin := FakePlugin.new()
+	var tasks := FakeTasks.new()
+	plugin._review_tab._tasks = tasks
+	root.add_child(tasks.panel)
 	var flow: Node = FLOW.new()
 	root.add_child(flow)
 	flow.setup(plugin, chat)
+	var prompt := TextEdit.new()
+	prompt.text = "Keep my draft"
+	plugin._dock._prompt = prompt
+	plugin._dock.targets.assign([{"id": "res://game/door.tscn::Door"}])
+	flow._on_fix_replay({"name": "vault", "frame": 60, "scene": "res://game/door.tscn"})
+	_check(
+		plugin._dock.targets.size() == 2 and plugin._dock.targets[0].get("replay") == "vault"
+		and plugin._dock.targets[0].get("frame") == "60",
+		"The handoff attaches the checkpoint and keeps the selected node"
+	)
+	_check(plugin._dock.draft == "Keep my draft", "The handoff keeps the user's draft")
+	_check(not plugin._dock.status.is_empty(), "A pending review explains the queue")
+	flow._on_capture({
+		"id": "test-123", "scene": "res://game/door.tscn", "frame": 17, "note": "A note",
+		"recorded": true,
+	})
+	_check(
+		plugin._dock.draft == "Keep my draft" and plugin._dock.targets[0].replay == "capture:test-123",
+		"Capture attaches evidence and preserves the user's draft"
+	)
+	_check(plugin._dock.targets[0].recorded == "true", "The draft marks a testable recording")
+	flow._keep_capture("")
+	_check(
+		chat.started == [{"kind": "keep_capture", "id": "test-123"}],
+		"The explicit regression action requests review"
+	)
+	prompt.text = "  "
+	flow._on_capture({"id": "second", "note": "Jump missed"})
+	_check(plugin._dock.draft == "Jump missed", "The capture note fills an empty draft")
+	_check(plugin._dock.targets[0].recorded == "false", "Ordinary play still attaches evidence")
+	_check_task_revision(plugin, tasks)
+	prompt.free()
 
 	flow.live_ready("Rename the lamp")
 	_check(flow.live_waiting(), "The live edit waits for its review")
@@ -213,12 +310,16 @@ func _run() -> void:
 	_check(plugin._dock.card.media == rendered, "The card takes its thumbnail")
 	_check(plugin._file_review["media"] == rendered, "The held review has them too")
 
-	# A review opens before its renders exist: the real card waits for review_media quietly.
+	# A review opens before its renders exist: the card keeps its one decision surface, but
+	# shows no empty picture frame while the render is still running.
 	var card: VBoxContainer = CARD.new("Weather the crate")
 	root.add_child(card)
 	card.set_ready([{"path": "art/crate.blend", "media": "image", "after": "/x/not_yet.png"}])
 	_check(card.review_row().thumbnail() == null, "No thumbnail before the render exists")
-	_check(not card.review_row().visible, "No empty picture row while the render runs")
+	_check(
+		card.review_row().panel_available() or card.review_row().decidable(),
+		"A waiting card offers one decision surface before its render exists"
+	)
 	card.queue_free()
 
 	# A task's live edit, once the main request is idle: its own turn moves its review.
@@ -258,6 +359,29 @@ func _run() -> void:
 	await process_frame
 	print("review flow: ", "FAILED" if _failed else "ok")
 	quit(1 if _failed else 0)
+
+
+## A task's Ask for changes opens its own chat before attaching the asset; a plain parallel
+## task stays in the chat already on screen.
+func _check_task_revision(plugin: FakePlugin, tasks: FakeTasks) -> void:
+	var sessions := FakeSessions.new()
+	plugin._dock._chats = sessions
+	tasks.data = {"chat_id": "task-chat"}
+	tasks.showing = "t1"
+	tasks.panel.revise_requested.emit("art/lamp.glb")
+	_check(sessions.opened == ["task-chat"], "The owning task chat opens: %s" % [sessions.opened])
+	_check(
+		plugin._dock.resource_target == "res://art/lamp.glb",
+		"The task's changed asset is attached: " + plugin._dock.resource_target
+	)
+	tasks.data = {}
+	tasks.showing = "t2"
+	tasks.panel.revise_requested.emit("scripts/door.gd")
+	_check(sessions.current == "task-chat", "A plain task uses the current chat")
+	_check(
+		plugin._dock.resource_target == "res://scripts/door.gd",
+		"The plain task's asset is attached"
+	)
 
 
 ## A change kept without asking (`[agents] auto_accept`): no review opens, the card takes the

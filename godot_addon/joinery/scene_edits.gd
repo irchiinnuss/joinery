@@ -215,6 +215,31 @@ func accept(undo: EditorUndoRedoManager) -> Dictionary:
 	return result
 
 
+## Serialize the current live tree to a scratch scene without changing editor ownership.
+func save_play_snapshot(path: String) -> Error:
+	if not pending() or not is_instance_valid(root):
+		return ERR_UNAVAILABLE
+	var packed := PackedScene.new()
+	var error := packed.pack(root)
+	if error == OK:
+		error = DirAccess.make_dir_recursive_absolute(path.get_base_dir())
+	if error == OK:
+		error = ResourceSaver.save(packed, path)
+	if error != OK or _generic.staged.is_empty():
+		return error
+	# Godot serializes a staged import by its absolute cache path. Use its project
+	# resource path in the copy, where Godot will resolve the same staged asset.
+	var text := FileAccess.get_file_as_string(path)
+	for relative: String in _generic.staged:
+		var external := str(_generic.staged[relative])
+		text = text.replace(external.c_escape(), relative.c_escape())
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	if file == null:
+		return FileAccess.get_open_error()
+	file.store_string(text)
+	return file.get_error()
+
+
 func reject() -> void:
 	_generic.restore_group(_generic_plans)
 	_generic.discard_unattached()
