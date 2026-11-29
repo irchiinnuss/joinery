@@ -41,8 +41,8 @@ static func _editor_connected() -> bool:
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	if enabled():
-		var caption := "Capture this moment" if _editor_connected() else "Report a bug"
-		Menus.add_entry(&"pause", &"report_bug", caption, open_page, 85)
+		var entry_label := "Capture this moment" if _editor_connected() else "Report a bug"
+		Menus.add_entry(&"pause", &"report_bug", entry_label, open_page, 85)
 
 
 func _unhandled_input(event: InputEvent) -> void:
