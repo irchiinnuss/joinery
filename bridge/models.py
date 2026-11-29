@@ -29,6 +29,18 @@ class Selection(BaseModel):
 
 #: Reasoning efforts from least to most, across providers.
 EFFORT_ORDER = ("none", "minimal", "low", "medium", "high", "xhigh", "max", "ultra")
+#: What the editor calls each effort, whatever the provider names it (the
+#: composer's EFFORT_NAMES says the same).
+EFFORT_NAMES = {
+    "none": "None",
+    "minimal": "Minimal",
+    "low": "Low",
+    "medium": "Medium",
+    "high": "High",
+    "xhigh": "Extra high",
+    "max": "Max",
+    "ultra": "Ultra",
+}
 
 
 def capped(effort: str, cap: str, efforts: tuple[str, ...]) -> str:
@@ -43,6 +55,12 @@ def unavailable(selection: Selection, choices: list[ModelChoice]) -> bool:
     return bool(selection.model) and all(c.id != selection.model for c in choices)
 
 
+def effort_unavailable(selection: Selection, model: ModelChoice) -> bool:
+    """True when the chosen effort is not among ``model``'s levels (`route` then
+    falls back to Automatic for the turn, and the caller says so once)."""
+    return bool(selection.effort) and selection.effort not in model.efforts
+
+
 def route(
     selection: Selection,
     text: str,
@@ -52,7 +70,8 @@ def route(
 ) -> tuple[ModelChoice, str, str]:
     """Never invent a model or effort absent from the connected provider catalog.
 
-    Auto only treats short, single-purpose edits/questions as fast. Ambiguous
+    A chosen effort overrides the mode's; one the model doesn't offer falls back to
+    Automatic for this turn, the same way an unavailable model does. Auto only treats short, single-purpose edits/questions as fast. Ambiguous
     requests retain the provider default; creative and multi-step work is thorough.
     Model family hints rank *discovered* choices, never establish entitlement.
     ``family_hints=False`` (``Agent.model_family_hints``) keeps the provider's
@@ -86,7 +105,7 @@ def route(
     if selection.model and explicit is None:
         # Chosen for another agent, or no longer offered: the provider's own choice, as
         # Automatic. The caller says so once (see `unavailable`).
-        selection = selection.model_copy(update={"model": "", "effort": ""})
+        selection = selection.model_copy(update={"model": ""})
     model = explicit or default
     if not family_hints:
         pass  # The provider's default model; the mode still sets the effort.
@@ -113,11 +132,11 @@ def route(
             ),
             default,
         )
+    if effort_unavailable(selection, model):
+        selection = selection.model_copy(update={"effort": ""})
     effort = selection.effort or (
         model.default_effort if model.default_effort in model.efforts else ""
     )
-    if selection.effort and selection.effort not in model.efforts:
-        raise ValueError("This model does not support the selected reasoning effort.")
     if not selection.effort and model.efforts:
         supported = [e for e in EFFORT_ORDER if e in model.efforts]
         if supported and mode == "fast":

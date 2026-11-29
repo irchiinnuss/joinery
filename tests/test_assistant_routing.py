@@ -9,8 +9,16 @@ import pytest
 from bridge.acp_session import ACPSession
 from bridge.codex_session import CodexSession
 from bridge.host import Bridge
-from bridge.models import ModelChoice, Selection, route, unavailable
-from bridge.protocol import Done, Message, Prompt
+from bridge.models import (
+    EFFORT_NAMES,
+    EFFORT_ORDER,
+    ModelChoice,
+    Selection,
+    effort_unavailable,
+    route,
+    unavailable,
+)
+from bridge.protocol import Done, Execution, Message, Models, Prompt
 from joinery.timing import TurnTiming
 
 CHOICES = [
@@ -128,12 +136,45 @@ def test_the_bridge_routes_antigravity_by_its_default_model(monkeypatch):
 
     events = asyncio.run(run())
     assert sent[0].model == "gemini-4-neon-high"
-    assert next(e for e in events if e.kind == "execution").model == "gemini-4-neon-high"
+    assert (
+        next(e for e in events if e.kind == "execution").model == "gemini-4-neon-high"
+    )
 
 
-def test_unsupported_effort_never_silently_switches():
-    with pytest.raises(ValueError):
-        route(Selection(model="available-luna", effort="ultra"), "hello", CHOICES)
+def test_an_effort_the_model_lacks_falls_back_to_automatic_for_the_turn():
+    # The model changed, or the provider's list did: no error mid-turn, the mode's
+    # own effort instead. The caller says so once (see `effort_unavailable`).
+    stale = Selection(model="available-luna", effort="ultra", mode="thorough")
+    luna = CHOICES[1]
+    assert effort_unavailable(stale, luna)
+    assert not effort_unavailable(Selection(effort="high"), luna)
+    assert not effort_unavailable(Selection(), luna)
+    choice, effort, mode = route(stale, "hello", CHOICES)
+    assert (choice.id, effort, mode) == ("available-luna", "high", "thorough")
+    fast = stale.model_copy(update={"mode": "fast"})
+    assert route(fast, "hello", CHOICES)[1] == "low"
+
+
+def test_an_explicit_effort_overrides_the_mode_and_keeps_the_routine_cap():
+    xhigh = ModelChoice(
+        id="neon",
+        name="Neon",
+        efforts=("low", "medium", "high", "xhigh"),
+        is_default=True,
+    )
+    for mode in ("auto", "fast", "thorough"):
+        chosen = Selection(mode=mode, effort="xhigh")
+        assert route(chosen, "hello", [xhigh])[1] == "xhigh", mode
+    routine = Selection(effort="xhigh", effort_cap="medium")
+    assert route(routine, "hello", [xhigh])[1] == "medium"
+    # A model this agent lacks: its effort still applies to the default model.
+    other = Selection(model="other-agents-model", effort="xhigh")
+    assert route(other, "hello", [xhigh])[:2] == (xhigh, "xhigh")
+
+
+def test_effort_names_cover_every_level():
+    assert set(EFFORT_NAMES) == set(EFFORT_ORDER)
+    assert EFFORT_NAMES["xhigh"] == "Extra high"
 
 
 def test_a_model_this_provider_lacks_falls_back_to_automatic():
@@ -168,6 +209,76 @@ def test_the_bridge_says_once_that_a_chosen_model_is_unavailable(monkeypatch):
     assert len(notes) == 1 and "Claude Code doesn't offer gpt-old" in notes[0].text
     assert not any(isinstance(e, Message) for e in second)
     assert first[-1].ok and sent[0].model in {c.id for c in CHOICES}
+
+
+def test_the_bridge_says_once_that_a_chosen_effort_is_unavailable(monkeypatch):
+    bridge = Bridge("claude")
+    bridge.model_choices = CHOICES
+    sent: list[Prompt] = []
+
+    async def run(message):
+        sent.append(message)
+        yield Done()
+
+    monkeypatch.setattr(bridge._adapter, "run", run)
+    prompt = Prompt(
+        text="hello",
+        project_dir="/fixture",
+        selection=Selection(model="available-luna", effort="xhigh", mode="thorough"),
+    )
+
+    async def turn():
+        return [event async for event in bridge.send(prompt)]
+
+    first, second = asyncio.run(turn()), asyncio.run(turn())
+    notes = [e for e in first if isinstance(e, Message)]
+    assert len(notes) == 1 and notes[0].level == "warn"
+    assert "Quick doesn't offer Extra high effort" in notes[0].text
+    assert not any(isinstance(e, Message) for e in second)
+    # Automatic for the turn: the mode's own effort.
+    assert sent[0].effort == "high" and first[-1].ok
+
+
+def test_the_bridge_judges_the_effort_by_the_model_the_agent_switched_to(monkeypatch):
+    # Antigravity CLI lists the levels of its current model only: Argon lacks Extra
+    # high, Neon has it. The bridge waits for the agent's own route after the
+    # switch before it says anything.
+    argon = ModelChoice(
+        id="argon", name="Argon", efforts=("low", "medium", "high"), is_default=True
+    )
+    neon = ModelChoice(id="neon", name="Neon", efforts=("low", "medium", "high"))
+    switched = [
+        argon.model_copy(
+            update={"is_default": False, "efforts": neon.efforts + ("xhigh",)}
+        ),
+        neon.model_copy(update={"efforts": neon.efforts + ("xhigh",)}),
+    ]
+    for after, said in ((switched, False), ([argon, neon], True)):
+        bridge = Bridge("antigravity")
+        bridge.model_choices = [argon, neon]
+
+        async def run(message, after=after):
+            effort = "xhigh" if any("xhigh" in c.efforts for c in after) else "high"
+            yield Models(models=after)
+            yield Execution(model="neon", name="Neon", effort=effort, mode="auto")
+            yield Done()
+
+        monkeypatch.setattr(bridge._adapter, "run", run)
+        prompt = Prompt(
+            text="hello",
+            project_dir="/fixture",
+            selection=Selection(model="neon", effort="xhigh"),
+        )
+
+        async def turn(bridge=bridge, prompt=prompt):
+            return [event async for event in bridge.send(prompt)]
+
+        events = asyncio.run(turn())
+        notes = [e for e in events if isinstance(e, Message)]
+        assert bool(notes) == said, after
+        if said:
+            # Said before the reply, after the agent's own route.
+            assert events.index(notes[0]) == len(events) - 2
 
 
 def test_single_model_endpoints_and_missing_inventory_keep_provider_defaults():
@@ -376,12 +487,16 @@ def test_acp_preferred_config_models_and_model_dependent_efforts_are_revalidated
     }
 
 
-def test_acp_rejects_explicit_effort_if_the_model_change_removes_it(monkeypatch):
+def test_acp_falls_back_when_the_model_change_removes_the_explicit_effort(
+    monkeypatch,
+):
     session = ACPSession("opencode")
     session.session_id = "existing"
     session.load_config(acp_config())
 
     async def request(method, params, *args):
+        if method == "session/prompt":
+            return {"stopReason": "end_turn"}
         assert method == "session/set_config_option"
         return {"configOptions": acp_config("strong", "high", ("high",))}
 
@@ -400,8 +515,10 @@ def test_acp_rejects_explicit_effort_if_the_model_change_removes_it(monkeypatch)
             )
         ]
 
-    with pytest.raises(ValueError, match="reasoning effort"):
-        asyncio.run(run())
+    # Automatic for this turn, by the new model's own levels; the bridge says so.
+    events = asyncio.run(run())
+    assert next(e for e in events if e.kind == "execution").effort == "high"
+    assert events[-1].ok
 
 
 def test_latency_evidence_refuses_symlinks_outside_the_project(tmp_path: Path):
@@ -444,3 +561,4 @@ def test_a_quick_turn_finds_mini_as_a_word_never_inside_gemini():
         ModelChoice(id="gpt-6-mini", name="Mini"),
     ]
     assert route(Selection(mode="fast"), "hello", minis)[0].id == "gpt-6-mini"
+
