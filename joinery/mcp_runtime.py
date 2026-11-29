@@ -22,6 +22,7 @@ from mcp.types import CallToolResult, TextContent, Tool
 from pydantic import BaseModel, ConfigDict, Field
 
 from joinery import docker_cli
+from joinery.generative_approval import released
 from joinery.hook import mcp_violation
 from joinery.policy import Severity, command_violation, load_denylist, normalise
 from joinery.read_access import read_only
@@ -498,6 +499,8 @@ class MCPConnection:
                 await asyncio.wait_for(asyncio.shield(self._ready), timeout)
             return
         verdict = mcp_violation(self.spec.name, "", self.project)
+        if verdict is not None and released(self.project, verdict):
+            verdict = None  # The user approved this exact target (generative_approval).
         if verdict:
             if verdict.severity is Severity.STOP:
                 raise PolicyStop(verdict.reason)
@@ -671,6 +674,8 @@ class MCPConnection:
         self, tool: str, arguments: dict[str, Any], timeout: float = 60
     ) -> CallToolResult:
         verdict = mcp_violation(self.spec.name, tool, self.project, arguments)
+        if verdict is not None and released(self.project, verdict):
+            verdict = None  # The user approved this exact target (generative_approval).
         if verdict is not None:
             if verdict.severity is Severity.STOP:
                 raise PolicyStop(verdict.reason)

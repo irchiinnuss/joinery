@@ -12,7 +12,9 @@ call. A refusal lands one of two ways (see `joinery.policy.Severity`):
   the agent supports it (`stop_mode == "json"`), the hook halts the whole turn
   with `continue: false` so the user is told, instead of letting the agent
   quietly try another route. The same payload also denies the call, so if
-  `continue` is ignored the call is still refused; it cannot fail open.
+  `continue` is ignored the call is still refused; it cannot fail open. The
+  stop names the target, and the user's own approval of exactly that target
+  (joinery.generative_approval) releases it — nothing else ever does.
 * **deny** — not available here (a server the project did not enable, a narrow
   escape-hatch tool). Exit 2 refuses that one call and the turn carries on.
 * **redirect** — refused exactly like a deny, but only to point the agent at a
@@ -34,7 +36,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
-from joinery import read_budget
+from joinery import generative_approval, read_budget
 from joinery.agents import StopMode
 from joinery.agents import get as get_agent
 from joinery.catalog import (
@@ -48,6 +50,7 @@ from joinery.catalog import (
 from joinery.policy import (
     Severity,
     Verdict,
+    asset_names,
     command_violation,
     generative_names,
     load_denylist,
@@ -207,9 +210,19 @@ def mcp_violation(
             server = aliases[0]
     if server not in enabled:
         # A server named after a known generative service is a Rule Zero
-        # attempt, not a configuration gap, so it stops the turn.
-        if normalise(server) in generative_names(load_denylist()):
-            return Verdict(Severity.STOP, f"{server} is a generative asset service")
+        # attempt, not a configuration gap, so it stops the turn. One named for
+        # an asset site stops with no way on: assets are never fetched.
+        denylist = load_denylist()
+        name = normalise(server)
+        if name in generative_names(denylist):
+            if name in asset_names(denylist):
+                return Verdict(
+                    Severity.STOP,
+                    f"{server} is an asset site: assets are never fetched",
+                )
+            return Verdict(
+                Severity.STOP, f"{server} is a generative asset service", server
+            )
         return Verdict(
             Severity.DENY, f"MCP server {server!r} is not enabled for this project"
         )
@@ -217,6 +230,7 @@ def mcp_violation(
         return Verdict(
             Severity.STOP,
             f"{tool} on {server} runs a generative model (Rule Zero)",
+            f"{server}/{tool}",
         )
     if tool in blocked_tools(catalog, server):
         return Verdict(
@@ -342,7 +356,7 @@ def canonical_call(raw: dict[str, Any], event: Event) -> dict[str, Any]:
     return {**raw, key: call_target(values)}
 
 
-def violation(raw: dict[str, Any]) -> Verdict | None:
+def _judged(raw: dict[str, Any]) -> Verdict | None:
     event = normalise_event(raw)
     canonical = canonical_call(raw, event)
     if canonical is not raw:
@@ -418,6 +432,18 @@ def violation(raw: dict[str, Any]) -> Verdict | None:
                 "This specialist is read-only. Use the main thread for changes.",
             )
     return rule_zero(event)
+
+
+def violation(raw: dict[str, Any]) -> Verdict | None:
+    """The call's verdict: a refusal, unless the user's own approval of a
+    generative stop's exact target releases it (joinery.generative_approval).
+    Nothing else — no agent's word, no argument's cleverness — ever does."""
+    verdict = _judged(raw)
+    if verdict is not None and verdict.severity is Severity.STOP:
+        project = normalise_event(raw).project_dir
+        if generative_approval.released(project, verdict):
+            return None
+    return verdict
 
 
 def search_allowed(raw: dict[str, Any]) -> bool:
@@ -505,11 +531,26 @@ def self_check(agent_id: str, project: Path) -> Verdict | None:
 
 #: How a redirect's refusal starts, for the agent and for the chat that shows it.
 REDIRECTED = "Redirected by Joinery"
-_RULE_ZERO = (
-    "Joinery is creation, not generation: assets are made by operating real "
-    "tools, never generated. Tell the user what was attempted and agree on a "
-    "tool-based approach instead."
+_FETCH_NEVER = (
+    "Joinery never fetches assets from the internet, and this stop has no "
+    "approval: make it with a tool in this project, or ask the user to supply "
+    "the file as their own import."
 )
+
+
+def _rule_zero_note(target: str) -> str:
+    """What the stop tells the agent (and, through the chat, the user): the rule
+    and the one way on — the user's own approval of exactly this target."""
+    if not target:
+        return _FETCH_NEVER
+    return (
+        "Joinery is creation, not generation: assets are made by operating real "
+        "tools, never generated. Tell the user what was attempted and why no "
+        "tool here can do it, then ask them to approve this one call themselves: "
+        f"joinery approve generation {target} --by <name>. Agents never "
+        "approve, and until the user does the call stays blocked; never retry "
+        "around it."
+    )
 
 
 # Claude Code validates hook output per event. PreToolUse takes its verdict in
@@ -540,7 +581,7 @@ def _stop_payload(verdict: Verdict, event_name: str) -> dict[str, Any]:
     still refuses the call rather than letting it through. The deny fields take
     the shape the firing event documents.
     """
-    message = f"Blocked by Joinery policy: {verdict.reason}. {_RULE_ZERO}"
+    message = f"Blocked by Joinery policy: {verdict.reason}. {_rule_zero_note(verdict.target)}"
     payload: dict[str, Any] = {
         "continue": False,
         "stopReason": message,
@@ -565,7 +606,9 @@ def _emit(verdict: Verdict, stop_mode: StopMode, event_name: str) -> int:
         print(f"{REDIRECTED}: {verdict.reason}", file=sys.stderr)
         return 2
     prefix = "STOP, Rule Zero" if verdict.severity is Severity.STOP else "Blocked"
-    detail = f" {_RULE_ZERO}" if verdict.severity is Severity.STOP else ""
+    detail = (
+        f" {_rule_zero_note(verdict.target)}" if verdict.severity is Severity.STOP else ""
+    )
     print(f"{prefix} by Joinery policy: {verdict.reason}.{detail}", file=sys.stderr)
     return 2
 
@@ -599,6 +642,8 @@ def main(agent_id: str | None = None) -> int:
                         {
                             "reason": "STOP, Rule Zero by Joinery policy: "
                             + verdict.reason
+                            + ". "
+                            + _rule_zero_note(verdict.target)
                         },
                     ),
                     5,

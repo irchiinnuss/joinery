@@ -5,7 +5,10 @@ A refusal carries a severity, because the two cases deserve different handling:
 * ``STOP`` — a Rule Zero violation: something tried to *generate* an asset. The
   whole turn halts and the user is told, rather than the agent quietly probing
   for another route. Everything in ``policy/denylist.toml`` is of this kind:
-  generative services and asset sites.
+  generative services and asset sites. A generative stop names its ``target``,
+  so the user's own ``joinery approve generation <target>`` can release exactly
+  that one call (joinery.generative_approval); an asset site has no target and
+  no way on: assets are never fetched.
 * ``DENY`` — not available here, which is a configuration state, not a
   violation: an MCP server the project did not enable, or a narrow escape-hatch
   tool on a server that is otherwise fine. The call is refused and the agent is
@@ -48,6 +51,11 @@ class Verdict:
 
     severity: Severity
     reason: str
+    #: The stopped target, spelled as `joinery approve generation` takes it: a
+    #: denylisted host, a normalised package, or a ``server/tool``. The user's
+    #: approval of exactly this releases the stop; "" is a stop with no way on
+    #: (an asset site: never fetched, whatever is approved).
+    target: str = ""
 
     def __str__(self) -> str:
         return self.reason
@@ -71,7 +79,11 @@ def normalise(package: str) -> str:
 @dataclass(frozen=True)
 class Denylist:
     packages: frozenset[str]
+    #: Generative services: a call to one stops, and the user's approval of the
+    #: target releases it.
     hosts: tuple[str, ...]
+    #: Asset sites: assets are never fetched, and no approval releases the stop.
+    assets: tuple[str, ...] = ()
 
 
 def load_denylist(path: Path = DENYLIST_PATH) -> Denylist:
@@ -80,6 +92,7 @@ def load_denylist(path: Path = DENYLIST_PATH) -> Denylist:
     return Denylist(
         packages=frozenset(normalise(p) for p in raw["packages"]),
         hosts=tuple(h.lower() for h in raw["hosts"]),
+        assets=tuple(h.lower() for h in raw.get("assets", ())),
     )
 
 
@@ -88,17 +101,23 @@ def _host_matches(host: str, denied: str) -> bool:
 
 
 def generative_names(denylist: Denylist) -> frozenset[str]:
-    """Names that identify a generative service, for judging MCP server names.
+    """Names that identify a blocked creation-only service, for judging MCP names.
 
     Built from the denylist: package names as written, and the leading label of
-    each denied host (``meshy.ai`` -> ``meshy``). Matching is exact, so an
-    unrecognised name reads as an ordinary ``DENY`` rather than a false alarm;
-    the sandbox and the CI asset gate are the backstop for that.
+    each denied host and asset site (``meshy.ai`` -> ``meshy``). Matching is
+    exact, so an unrecognised name reads as an ordinary ``DENY`` rather than a
+    false alarm; the sandbox and the CI asset gate are the backstop for that.
     """
     names = set(denylist.packages)
-    for host in denylist.hosts:
+    for host in (*denylist.hosts, *denylist.assets):
         names.add(normalise(host.split(".", 1)[0]))
     return frozenset(names)
+
+
+def asset_names(denylist: Denylist) -> frozenset[str]:
+    """The leading labels of asset sites: a server named for one fetches assets,
+    and that stop has no approval (assets are never fetched)."""
+    return frozenset(normalise(h.split(".", 1)[0]) for h in denylist.assets)
 
 
 #: `joinery timeline restore` and `start` are the user's own choices in the
@@ -142,6 +161,11 @@ _USER_TIDY = re.compile(
 #: The wizard's answers given at creation draft the look, which is then approved as
 #: the user's own (art_approval): only the user passes them, never an agent.
 _USER_ANSWERS = re.compile(r"\bjoinery\b(?:\s+\S+)*?\s+new\b.*\s--answers\b")
+
+
+#: Approving a stopped generative call is the user's own act, from their own
+#: terminal (`running_agent` refuses it too): the agent asks, the user decides.
+_USER_APPROVE = re.compile(r"\bjoinery\b(?:\s+\S+)*?\s+approve\s+generation\b")
 
 
 #: A playtest is the user's choice (joinery.playtest_gate): an agent asked for one
@@ -211,6 +235,11 @@ _MESSAGES = {
         "its look, so only the user passes them: in the new-project wizard, or "
         "`joinery new --answers` in their own terminal. Ask the user to run it."
     ),
+    "approve": (
+        "Approving a stopped generative call is the user's own choice: they run "
+        "`joinery approve generation <target> --by <name>` in their own terminal. "
+        "Tell them the target the stop named; agents never approve."
+    ),
 }
 
 
@@ -236,6 +265,8 @@ def _guard(argv: tuple[str, ...]) -> str | None:
         return "answers"
     if "playtest" in args and not _flag(args, ("--heatmap",)):
         return "playtest"
+    if _follows(args, "approve", frozenset({"generation"})):
+        return "approve"
     return None
 
 
@@ -249,6 +280,7 @@ def _guard_text(segment: str) -> str | None:
         ("import", _USER_IMPORT),
         ("answers", _USER_ANSWERS),
         ("playtest", _USER_PLAYTEST),
+        ("approve", _USER_APPROVE),
     ):
         if pattern.search(segment):
             return name
@@ -275,15 +307,30 @@ def url_violation(url: str, denylist: Denylist) -> Verdict | None:
     host = (urlparse(url).hostname or "").lower()
     for denied in denylist.hosts:
         if _host_matches(host, denied):
-            return Verdict(Severity.STOP, f"{denied} is a blocked generative host")
+            return Verdict(
+                Severity.STOP, f"{denied} is a blocked generative host", denied
+            )
+    for denied in denylist.assets:
+        if _host_matches(host, denied):
+            # No target: the user's approval never covers fetching an asset.
+            return Verdict(
+                Severity.STOP, f"{denied} is an asset site: assets are never fetched"
+            )
     return None
 
 
 def command_violation(command: str, denylist: Denylist) -> Verdict | None:
     lowered = command.lower()
     for denied in denylist.hosts:
-        if re.search(rf"(?<![\w-]){re.escape(denied)}(?![\w-])", lowered):
-            return Verdict(Severity.STOP, f"{denied} is a blocked generative host")
+        if _mentions(lowered, denied):
+            return Verdict(
+                Severity.STOP, f"{denied} is a blocked generative host", denied
+            )
+    for denied in denylist.assets:
+        if _mentions(lowered, denied):
+            return Verdict(
+                Severity.STOP, f"{denied} is an asset site: assets are never fetched"
+            )
     try:
         segments = [shlex.join(argv) for argv in invocations(command)]
     except ShellParseError:
@@ -298,5 +345,11 @@ def command_violation(command: str, denylist: Denylist) -> Verdict | None:
         for token in tokens:
             name = normalise(_VERSION_SUFFIX.sub("", token))
             if name in denylist.packages:
-                return Verdict(Severity.STOP, f"{name} is a denied generative package")
+                return Verdict(
+                    Severity.STOP, f"{name} is a denied generative package", name
+                )
     return None
+
+
+def _mentions(lowered: str, host: str) -> bool:
+    return re.search(rf"(?<![\w-]){re.escape(host)}(?![\w-])", lowered) is not None

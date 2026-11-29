@@ -402,7 +402,7 @@ function stopBanner(text) {
   return h("section", { class: "banner danger", role: "alert" },
     h("h2", { text: "Stopped by project policy" }),
     h("p", { text: text.replace(/^Stopped by project policy:\s*/, "") }),
-    h("p", { class: "muted", text: "Agree a tool-based approach before continuing." }),
+    h("p", { class: "muted", text: "No tool here can do it? The command above is the user's own approval — only they can run it." }),
     button("I've read it", () => { ui.state.stop = ""; render(); }, "secondary"));
 }
 

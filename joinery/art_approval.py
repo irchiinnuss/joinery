@@ -35,7 +35,7 @@ def approved(project: Path) -> bool:
     return _bible_approved(project)
 
 
-def _owner(project: Path) -> Path:
+def owner(project: Path) -> Path:
     """The project a change's stage belongs to, or ``project`` itself.
 
     A stage (``<project>/.joinery/transactions/<id>/stage``) copies the project
@@ -55,7 +55,7 @@ def _owner(project: Path) -> Path:
 
 def _bible_approved(project: Path) -> bool:
     try:
-        record = _owner(project) / ".joinery/art-approval.json"
+        record = owner(project) / ".joinery/art-approval.json"
         data = json.loads(record.read_text())
         return data.get("bible_sha256") == fingerprint(project) and bool(
             data.get("approved_by")

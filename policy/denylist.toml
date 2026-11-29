@@ -1,4 +1,7 @@
 # Creation-only policy. Remove entries only through a reviewed policy change.
+# A generative package or host stops the turn, and the user's own
+# `joinery approve generation <target> --by <name>` releases exactly that
+# target for a day (Rule Zero's last resort). Asset sites have no approval.
 
 # Package names, compared after PEP 503 normalisation.
 packages = [
@@ -28,7 +31,7 @@ packages = [
   "tripo3d",
 ]
 
-# Generative services, plus asset sites: assets are never fetched.
+# Generative services: assets are never generated without the user's approval.
 hosts = [
   "elevenlabs.io",
   "fal.ai",
@@ -37,11 +40,15 @@ hosts = [
   "lumalabs.ai",
   "meshy.ai",
   "midjourney.com",
-  "polyhaven.com",
   "replicate.com",
   "runwayml.com",
-  "sketchfab.com",
   "stability.ai",
   "suno.com",
   "tripo3d.ai",
+]
+
+# Asset sites: assets are never fetched, for any approval.
+assets = [
+  "polyhaven.com",
+  "sketchfab.com",
 ]
