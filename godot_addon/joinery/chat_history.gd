@@ -50,6 +50,7 @@ const NOTICES := preload("chat_notices.gd")
 const MARKDOWN := preload("chat_markdown.gd")
 const WORDS := preload("sidebar_turn_words.gd")
 const USAGE := preload("usage_meter.gd")
+const OPTIONS := preload("composer_options.gd")
 const NO_AGENT := "No agent connected"
 ## Time a frame may spend building older turns while the user scrolls up to them.
 const OLDER_BUDGET_MS := 12
@@ -464,7 +465,7 @@ func show_timing(event: Dictionary) -> bool:
 	if not str(event.get("model", "")).is_empty():
 		var route := [str(event["model"]), str(event.get("mode", "auto")).capitalize()]
 		if not str(event.get("effort", "")).is_empty():
-			route.append(str(event["effort"]).capitalize())
+			route.append(OPTIONS.effort_label(str(event["effort"])))
 		lines.append(" · ".join(route))
 	if event.get("first_response_ms") != null:
 		lines.append("First response " + WORDS.duration(float(event["first_response_ms"]) / 1000.0))
