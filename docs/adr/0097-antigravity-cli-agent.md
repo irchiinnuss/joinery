@@ -98,6 +98,15 @@ put a Flash model on a quick turn, so for agy (`model_family_hints = False`)
 Automatic keeps the model agy offers as its default and varies only the
 reasoning effort.
 
+**Effort.** agy sets effort per session with the `thought_level` config option
+(Low, Medium, High, and "Extra" for `xhigh`), listed for the current model only.
+A config-only probe on 2026-11-29 found Extra high on `gemini-4-neon` and
+`gemini-4-hydrogen`; Carbon, Argon, `gemini-3.8-flash`, Claude Opus 5.5 and
+Sonnet 5.5 stop at High, and the orchestrators and `gpt-oss-120b-medium` have no
+`thought_level` at all. The editor's Effort choice calls `xhigh` "Extra high"
+(ADR 0098). agy keeps the level across model switches and lowers it to the new
+model's highest when that model lacks it.
+
 **Registry schemas.** Gemini's API refuses a whole request when one tool's enum
 holds an empty string ("enum[0]: cannot be empty"). `perf_check`'s `target` and
 `grow_level`'s `mode` offered `""` as their default choice, which failed every

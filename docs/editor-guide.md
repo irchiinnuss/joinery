@@ -98,6 +98,33 @@ but their CLIs are not installed on the development machine for live verificatio
 Antigravity CLI passed a short signed-in check through the chat bridge: one
 registry call ran and the gate refused two calls it should refuse.
 
+### Reply mode, model and effort
+
+The picker beside Send reads as the reply mode (**Auto**, **Fast** or
+**Thorough**), with the model after it when you chose one. Its menu holds:
+
+- the three modes;
+- **Model**: Automatic, then the models the connected agent offers;
+- **Effort**: how hard the model thinks. **Automatic** lets the mode decide:
+  Fast takes the lowest level the model offers, Thorough takes High, and Auto
+  keeps the agent's own level unless the request is plainly quick or plainly
+  big. A level such as **High** or **Extra high** overrides the mode for every
+  reply until you change it. The list shows only the levels the current model
+  offers (Antigravity CLI's Gemini 4 Neon and Hydrogen offer Extra high, for
+  example), and the submenu is hidden when the model offers none;
+- **Try 3 ways**.
+
+The picker's tooltip names the mode, model and effort, then the model, mode and
+effort the last reply actually ran at. **Settings → Agent** has the same
+**Model** and **Effort** rows: changing one changes the other. Each agent keeps
+its own choice in the project.
+
+A routine to-do step still runs at Medium at most, whatever effort you chose
+([ADR 0094](adr/0094-lean-session-setup.md)). If you switch to a model that
+lacks the chosen level, the menu shows it as **Unavailable: Extra high**, the
+reply runs at Automatic, and the chat says so once. Choose another level or
+Automatic to clear it ([ADR 0098](adr/0098-explicit-effort-choice.md)).
+
 ### How a change reaches you
 
 Each request makes at most one change, and Joinery, not the agent, decides when
