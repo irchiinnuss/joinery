@@ -73,7 +73,7 @@ def _place(place: Any) -> dict[str, str] | None:
 def rust_hook_main(agent_id: str | None = None) -> int:
     payload = sys.stdin.read()
     argv = [str(BINARY), "hook", *(["--agent", agent_id] if agent_id else [])]
-    done = subprocess.run(argv, input=payload, capture_output=True, text=True)
+    done = subprocess.run(argv, input=payload, capture_output=True, text=True, check=False)
     sys.stdout.write(done.stdout)
     sys.stderr.write(done.stderr)
     return done.returncode

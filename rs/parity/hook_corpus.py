@@ -40,9 +40,9 @@ RS = Path(__file__).resolve().parents[1]
 ROOT = RS.parent
 sys.path.insert(0, str(ROOT))
 
-from joinery import hook  # noqa: E402
-from joinery.catalog import load_catalog  # noqa: E402
-from joinery.policy import load_denylist, normalise  # noqa: E402
+from joinery import hook
+from joinery.catalog import load_catalog
+from joinery.policy import load_denylist, normalise
 
 BINARY = Path(os.environ.get("JOINERY_RS_BINARY", RS / "target" / "release" / "joinery"))
 GOLDEN = RS / "parity" / "golden" / "hook.json"
@@ -87,7 +87,7 @@ def tokens() -> list[tuple[str, str]]:
         for index, name in enumerate(NAMES[kind]):
             if name and name not in seen:
                 seen.add(name)
-                found.append((name, "{%s:%d}" % (kind, index)))
+                found.append((name, f"{{{kind}:{index}}}"))
     return sorted(found, key=lambda pair: -len(pair[0]))
 
 
@@ -176,11 +176,11 @@ def cases() -> list[dict[str, Any]]:
                              ("claude_ai_Gmail", "authenticate")]:
             out.append(case(f"{a}/mcp/{server}/{tool}", mcp_payloads(agent, server, tool, {}), agent=agent))
         for i in range(len(NAMES["label"])):
-            out.append(case(f"{a}/mcp/service-label/{i}", mcp_payloads(agent, "{label:%d}" % i, "make", {}), agent=agent))
+            out.append(case(f"{a}/mcp/service-label/{i}", mcp_payloads(agent, f"{{label:{i}}}", "make", {}), agent=agent))
         for i in range(len(NAMES["package"])):
-            out.append(case(f"{a}/mcp/service-package/{i}", mcp_payloads(agent, "{package:%d}" % i, "run", {}), agent=agent))
+            out.append(case(f"{a}/mcp/service-package/{i}", mcp_payloads(agent, f"{{package:{i}}}", "run", {}), agent=agent))
         for i in range(len(NAMES["assetlabel"])):
-            out.append(case(f"{a}/mcp/asset-label/{i}", mcp_payloads(agent, "{assetlabel:%d}" % i, "get", {}), agent=agent))
+            out.append(case(f"{a}/mcp/asset-label/{i}", mcp_payloads(agent, f"{{assetlabel:{i}}}", "get", {}), agent=agent))
         for server, tool in generative[:3]:
             out.append(case(f"{a}/mcp/generative-tool/{server}/{tool}", mcp_payloads(agent, server, tool, {}), agent=agent, toml=ENABLED_ALL))
         for server, tool in blocked[:3]:
@@ -206,20 +206,20 @@ def cases() -> list[dict[str, Any]]:
         for i, command in enumerate(commands):
             out.append(case(f"{a}/bash/{i}", shell(agent, command), agent=agent))
         for i in range(len(NAMES["package"])):
-            out.append(case(f"{a}/bash/install/{i}", shell(agent, "pip install {package:%d}==1.0" % i), agent=agent))
-            out.append(case(f"{a}/bash/mention/{i}", shell(agent, "grep -r {package:%d} docs" % i), agent=agent))
+            out.append(case(f"{a}/bash/install/{i}", shell(agent, f"pip install {{package:{i}}}==1.0"), agent=agent))
+            out.append(case(f"{a}/bash/mention/{i}", shell(agent, f"grep -r {{package:{i}}} docs"), agent=agent))
         for i in range(len(NAMES["host"])):
-            out.append(case(f"{a}/bash/host/{i}", shell(agent, "curl https://api.{host:%d}/v1" % i), agent=agent))
-            out.append(case(f"{a}/fetch/host/{i}", fetch(agent, "https://api.{host:%d}/v1" % i), agent=agent))
-            out.append(case(f"{a}/fetch/query/{i}", fetch(agent, "https://docs.example.org/?q={host:%d}" % i), agent=agent))
+            out.append(case(f"{a}/bash/host/{i}", shell(agent, f"curl https://api.{{host:{i}}}/v1"), agent=agent))
+            out.append(case(f"{a}/fetch/host/{i}", fetch(agent, f"https://api.{{host:{i}}}/v1"), agent=agent))
+            out.append(case(f"{a}/fetch/query/{i}", fetch(agent, f"https://docs.example.org/?q={{host:{i}}}"), agent=agent))
         for i in range(len(NAMES["asset"])):
-            out.append(case(f"{a}/bash/asset/{i}", shell(agent, "wget {asset:%d}/models/1" % i), agent=agent))
-            out.append(case(f"{a}/fetch/asset/{i}", fetch(agent, "https://{asset:%d}/x" % i), agent=agent))
+            out.append(case(f"{a}/bash/asset/{i}", shell(agent, f"wget {{asset:{i}}}/models/1"), agent=agent))
+            out.append(case(f"{a}/fetch/asset/{i}", fetch(agent, f"https://{{asset:{i}}}/x"), agent=agent))
         out.append(case(f"{a}/fetch/bad-ipv6", fetch(agent, "http://[::1/x"), agent=agent))
         out.append(case(f"{a}/fetch/docs", fetch(agent, "https://docs.godotengine.org/en/stable/"), agent=agent))
         out.append(case(f"{a}/other/read", {"tool_name": "Read", "tool_input": {"file_path": "/x"}, "cwd": "{PROJECT}"}, agent=agent))
         # Approvals: valid, expired, other target, and an asset site (never released).
-        grant = lambda target, expires: {".joinery/generative-approval.json": json.dumps(  # noqa: E731
+        grant = lambda target, expires: {".joinery/generative-approval.json": json.dumps(
             {"version": 1, "grants": [{"target": target, "approved_by": "Ana", "expires": expires}]})}
         out.append(case(f"{a}/approval/valid", shell(agent, "curl https://api.{host:0}/v1"), agent=agent,
                         files=grant("{host:0}", "2999-01-01T00:00:00+00:00")))
@@ -366,14 +366,14 @@ def rust_env(env: dict[str, str]) -> dict[str, str]:
 
 def rust_run(c: dict[str, Any], text: str, env: dict[str, str], project: Path) -> tuple[int, str, str]:
     argv = [str(BINARY), "hook", *(["--agent", c["agent"]] if c["agent"] else [])]
-    done = subprocess.run(argv, input=text, capture_output=True, text=True, env=rust_env(env), cwd=project)
+    done = subprocess.run(argv, input=text, capture_output=True, text=True, env=rust_env(env), cwd=project, check=False)
     return done.returncode, done.stdout, done.stderr
 
 
 def subprocess_python(c: dict[str, Any], text: str, env: dict[str, str], project: Path) -> tuple[int, str, str]:
     argv = ["uv", "run", "--frozen", "--quiet", "--project", str(ROOT), "joinery", "hook",
             *(["--agent", c["agent"]] if c["agent"] else [])]
-    done = subprocess.run(argv, input=text, capture_output=True, text=True, env=rust_env(env), cwd=project)
+    done = subprocess.run(argv, input=text, capture_output=True, text=True, env=rust_env(env), cwd=project, check=False)
     return done.returncode, done.stdout, done.stderr
 
 

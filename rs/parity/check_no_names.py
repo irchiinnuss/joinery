@@ -14,7 +14,7 @@ from pathlib import Path
 RS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(RS.parent))
 
-from joinery.policy import load_denylist  # noqa: E402
+from joinery.policy import load_denylist
 
 SKIP = {"target"}
 SUFFIXES = {".rs", ".py", ".json", ".toml", ".md"}

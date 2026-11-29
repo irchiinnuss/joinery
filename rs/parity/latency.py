@@ -22,14 +22,14 @@ RS = Path(__file__).resolve().parents[1]
 ROOT = RS.parent
 sys.path.insert(0, str(ROOT))
 
-from joinery.policy import load_denylist  # noqa: E402
+from joinery.policy import load_denylist
 
 BINARY = RS / "target" / "release" / "joinery"
 VENV = ROOT / ".venv" / "bin" / "joinery"
 
 
 def payloads(project: str) -> dict[str, dict[str, object]]:
-    package = sorted(load_denylist().packages)[0]
+    package = min(load_denylist().packages)
     base = {"session_id": "s", "cwd": project, "permission_mode": "default", "hook_event_name": "PreToolUse"}
     return {
         "mcp-allowed": {**base, "tool_name": "mcp__godot__scene_create", "tool_input": {"path": "res://a.tscn"},
@@ -43,7 +43,7 @@ def measure(argv: list[str], payload: str, env: dict[str, str], runs: int) -> li
     times = []
     for _ in range(runs):
         start = time.perf_counter()
-        subprocess.run(argv, input=payload, capture_output=True, text=True, env=env)
+        subprocess.run(argv, input=payload, capture_output=True, text=True, env=env, check=False)
         times.append((time.perf_counter() - start) * 1000)
     return times
 

@@ -29,7 +29,7 @@ RS = Path(__file__).resolve().parents[1]
 ROOT = RS.parent
 sys.path.insert(0, str(ROOT))
 
-from joinery.transactions import FileTransaction  # noqa: E402
+from joinery.transactions import FileTransaction
 
 BINARY = Path(os.environ.get("JOINERY_RS_BINARY", RS / "target" / "release" / "joinery"))
 GOLDEN = RS / "parity" / "golden" / "tx.json"
@@ -108,12 +108,12 @@ def build_pending(root: Path) -> None:
 
 def python_cli(args: list[str]) -> tuple[int, str]:
     done = subprocess.run(["uv", "run", "--frozen", "--quiet", "--project", str(ROOT), "joinery", *args],
-                          capture_output=True, text=True, env=clean_env())
+                          capture_output=True, text=True, env=clean_env(), check=False)
     return done.returncode, done.stdout
 
 
 def rust_cli(args: list[str]) -> tuple[int, str]:
-    done = subprocess.run([str(BINARY), *args], capture_output=True, text=True, env=clean_env())
+    done = subprocess.run([str(BINARY), *args], capture_output=True, text=True, env=clean_env(), check=False)
     return done.returncode, done.stdout
 
 
@@ -184,9 +184,9 @@ def main() -> int:
             twin_py, twin_rs = Path(tmp) / f"py-{key}", Path(tmp) / f"rs-{key}"
             shutil.copytree(main_project, twin_py)
             shutil.copytree(main_project, twin_rs)
-            argv = lambda root: ["transactions", "reject", "--project", str(root), "--id", ids[key]]  # noqa: E731
+            argv = lambda root, key=key: ["transactions", "reject", "--project", str(root), "--id", ids[key]]
             py, rs = python_cli(argv(twin_py)), rust_cli(argv(twin_rs))
-            compare(f"reject/{key}", py, rs, lambda r: (r[0], r[1].replace(str(twin_py), "P").replace(str(twin_rs), "P")))
+            compare(f"reject/{key}", py, rs, lambda r, a=twin_py, b=twin_rs: (r[0], r[1].replace(str(a), "P").replace(str(b), "P")))
             journal = Path(".joinery/transactions") / ids[key] / "journal.json"
             compare(f"reject-journal/{key}", (0, journal_shape(twin_py / journal)), (0, journal_shape(twin_rs / journal)))
             compare(f"reject-tree/{key}", (0, "\n".join(tree(twin_py))), (0, "\n".join(tree(twin_rs))))
