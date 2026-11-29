@@ -229,8 +229,18 @@ def spec(role: str) -> RoleSpec:
         raise ValueError(f"Unknown agent role: {role!r}") from None
 
 
+FOCUSED_GAMEPLAY_TOOLS = frozenset({"run_replay", "compare_tuning"})
+
+
+def focused_replay_enabled() -> bool:
+    """The eval harness can hide this tool for a controlled comparison."""
+    return os.environ.get("JOINERY_EVAL_HIDE_RUN_REPLAY") != "1"
+
+
 def registry_allowed(role: str, tool: str) -> bool:
     """May ``role`` call the joinery-registry tool ``tool``?"""
+    if tool in FOCUSED_GAMEPLAY_TOOLS and not focused_replay_enabled():
+        return False
     allowed = spec(role).registry
     if "*" in allowed:
         excluded = ROLE_ONLY | (LEAD_ONLY if role == "worker" else set())
@@ -269,6 +279,8 @@ REGISTRY_TOOLS: tuple[str, ...] = (
     "sound_audit",
     TIDY_CHECK,
     TIDY_REMOVE,
+    "run_replay",
+    "compare_tuning",
     RERECORD_REPLAY,
     SAVE_DESIGN_DOC,
     "report_review",

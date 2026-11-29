@@ -29,6 +29,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import os
 import re
 import shutil
@@ -36,6 +37,7 @@ import subprocess
 import sys
 import tempfile
 import tomllib
+from collections import deque
 from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -128,13 +130,18 @@ class Outcome:
     build: str = ""
     recorded_build: str = ""
     note: str = ""
+    trace: dict[str, Any] = field(default_factory=dict)
+    probe: list[dict[str, Any]] = field(default_factory=list)
+    through: int | None = None
 
     @property
     def ok(self) -> bool:
-        return self.status == "passed"
+        return self.status in {"passed", "passed_through"}
 
     def line(self) -> str:
         """One sentence for a person or an agent."""
+        if self.status == "passed_through":
+            return f"{self.name}: passed through frame {self.through} ({self.checks} checkpoints)."
         if self.ok:
             return f"{self.name}: passed ({self.checks} checkpoints)."
         where = (
@@ -151,6 +158,9 @@ class Outcome:
 
     def as_dict(self) -> dict[str, Any]:
         data = asdict(self)
+        for key in ("trace", "probe", "through"):
+            if not data[key] and data[key] != 0:
+                data.pop(key)
         data["ok"] = self.ok
         return data
 
@@ -329,6 +339,16 @@ def outcome(name: str, console: str, code: int | None, replay: Replay) -> Outcom
         result.frame = frame
         result.seconds = round(frame / max(ticks, 1), 2)
         result.differs = [str(d) for d in divergence.get("differs", [])]
+        if "recorded" in divergence and "replayed" in divergence:
+            result.trace = _failure_trace(
+                replay,
+                frame,
+                divergence["recorded"],
+                divergence["replayed"],
+                divergence.get("logs", []),
+                result.differs,
+                "Recording",
+            )
         result.detail = str(divergence.get("error", "")) or (
             "The game's state no longer matches the recording."
         )
@@ -348,7 +368,134 @@ def outcome(name: str, console: str, code: int | None, replay: Replay) -> Outcom
         if result.frame is not None:
             result.seconds = round(result.frame / max(ticks, 1), 2)
     result.errors = errors[:10]
+    probe = data.get("probe", [])
+    if isinstance(probe, list):
+        result.probe = [
+            {
+                "frame": row["frame"],
+                "node": str(row.get("node", ""))[:220],
+                "vertical_velocity": row["vertical_velocity"],
+                **{
+                    key: row[key]
+                    for key in (
+                        "grounded",
+                        "jump_held",
+                        "jump_pressed",
+                        "jump_accepted",
+                    )
+                    if type(row.get(key)) is bool
+                },
+            }
+            for row in probe[:25]
+            if isinstance(row, dict)
+            and type(row.get("frame")) is int
+            and isinstance(row.get("vertical_velocity"), (int, float))
+            and abs(row["vertical_velocity"]) < math.inf
+        ]
+    through = data.get("through")
+    if type(through) is int and result.status == "passed" and through < replay.frames:
+        result.status, result.through = "passed_through", through
     return result
+
+
+def _failure_trace(
+    replay: Replay,
+    frame: int,
+    expected: dict[str, Any],
+    actual: dict[str, Any],
+    logs: list[dict[str, Any]],
+    differences: list[str],
+    reference: str,
+) -> dict[str, Any]:
+    """Bound evidence carried by Review events. Prioritize the reported differences."""
+    nearby: deque[dict[str, Any]] = deque(maxlen=8)
+    last_press: dict[str, Any] = {}
+    try:
+        with replay.path.open(encoding="utf-8") as stream:
+            for raw in stream:
+                try:
+                    line = json.loads(raw)
+                    if not isinstance(line, dict) or not isinstance(
+                        line.get("e"), list
+                    ):
+                        continue
+                    at = int(line.get("f", 0))
+                except (TypeError, ValueError):
+                    continue
+                # Godot checks the checkpoint before dispatching that frame's input.
+                if at >= frame:
+                    continue
+                for event in line["e"]:
+                    if isinstance(event, dict):
+                        row = {"frame": at, "event": _trace_input(event)}
+                        nearby.append(row)
+                        if event.get("d") is True and not event.get("e"):
+                            last_press = row
+    except OSError:
+        pass
+    fields = []
+    for difference in differences[:12]:
+        if difference.startswith("saved "):
+            key = difference.removeprefix("saved ").rsplit(": ", 1)[0]
+            before = (expected.get("saveable") or {}).get(key)
+            after = (actual.get("saveable") or {}).get(key)
+        else:
+            key = difference.split(":", 1)[0]
+            state_key = "player" if key in {"players", "health"} else key
+            before, after = expected.get(state_key), actual.get(state_key)
+        fields.append(
+            {
+                "field": key[:160],
+                "expected": _trace_text(before),
+                "actual": _trace_text(after),
+            }
+        )
+    return {
+        "name": replay.name,
+        "scene": str(
+            actual.get("scene")
+            or expected.get("scene")
+            or (replay.header.get("start") or {}).get("scene", "")
+        )[:200],
+        "frame": frame,
+        "seconds": round(frame / max(replay.ticks, 1), 2),
+        "reference": reference,
+        "states": fields,
+        "inputs": list(nearby),
+        "last_press": last_press,
+        "logs": [
+            {
+                "frame": line.get("frame", frame),
+                "kind": str(line.get("kind", ""))[:32],
+                "message": str(line.get("message", ""))[:360],
+                "where": str(line.get("where", ""))[:160],
+            }
+            for line in logs[-8:]
+            if isinstance(line, dict)
+        ],
+    }
+
+
+def _trace_input(event: dict[str, Any]) -> str:
+    kind = str(event.get("t", ""))
+    transition = "pressed" if event.get("d") else "released"
+    if kind == "act":
+        return f"{event.get('a', 'Action')} {transition}"[:240]
+    if kind == "key":
+        return f"Key {event.get('k') or event.get('p') or 'unknown'} {transition}"[:240]
+    if kind in {"mb", "jb"}:
+        device = "Mouse" if kind == "mb" else "Controller"
+        return f"{device} button {event.get('b', '?')} {transition}"[:240]
+    if kind == "call":
+        return f"{event.get('node', '')}.{event.get('method', '')}()"[:240]
+    return _trace_text(event, 240)
+
+
+def _trace_text(value: Any, limit: int = 480) -> str:
+    text = json.dumps(
+        value, ensure_ascii=False, sort_keys=True, separators=(", ", ": ")
+    )
+    return text if len(text) <= limit else text[: limit - 1] + "…"
 
 
 def _first_frame(errors: Iterable[Any]) -> int | None:
@@ -636,7 +783,14 @@ def _quote(text: str) -> str:
     return "'" + text.replace("'", "'\\''") + "'"
 
 
-def _script(replays: list[Replay], tag: str, *, rerecord: bool = False) -> str:
+def _script(
+    replays: list[Replay],
+    tag: str,
+    *,
+    rerecord: bool = False,
+    through: int | None = None,
+    probe_frame: int | None = None,
+) -> str:
     """One shell script that replays each file in the worker, each result marked.
     With ``rerecord`` each run also hands back its checkpoints (``recaptured``) for the
     whole run, compared afterwards by :func:`compare_runs`."""
@@ -652,6 +806,10 @@ def _script(replays: list[Replay], tag: str, *, rerecord: bool = False) -> str:
         )
         if rerecord:
             argv.append(RERECORD_ARG)
+        if through is not None:
+            argv.append(f"--joinery-through-frame={through}")
+        if probe_frame is not None:
+            argv.append(f"--joinery-probe-frame={probe_frame}")
         settings = str(replay.header.get("settings", ""))
         parts.append(
             f"mkdir -p {_quote(work + '/saves')}; "
@@ -932,6 +1090,20 @@ def _against_run(
     result.frame = frame
     result.seconds = round(frame / max(replay.ticks, 1), 2)
     result.differs = what
+    expected: dict[str, Any] = next(
+        (row["check"].get("state", {}) for row in reference if row["f"] == frame), {}
+    )
+    actual = next((row for row in run if row["f"] == frame), {})
+    if actual:
+        result.trace = _failure_trace(
+            replay,
+            frame,
+            expected,
+            actual["check"].get("state", {}),
+            actual.get("logs", []),
+            what,
+            "Recording" if same_build else "Before the change",
+        )
     result.detail = (
         "The game's state no longer matches the recording."
         if same_build
@@ -949,6 +1121,7 @@ def _against_baseline(after: Outcome, before: dict[str, Any]) -> Outcome:
         and before.get("differs") == after.differs
     ):
         after.status = "passed"
+        after.trace = {}
         after.note = (
             "Differs from its recording on this build, exactly as before the change "
             f"(frame {after.frame})."

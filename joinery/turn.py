@@ -148,6 +148,8 @@ class Problem:
     #: The same failure as items of one shape (rule, file, node, measured,
     #: expected, fix); empty means one generic item per path (``reasons()``).
     items: list[Reason] = field(default_factory=list, compare=False)
+    #: Bounded runtime evidence for the Review panel.
+    replay_traces: list[dict[str, Any]] = field(default_factory=list, compare=False)
 
     def reasons(self) -> list[Reason]:
         return self.items or reasons.generic(self.check, self.message, self.paths)
@@ -1876,8 +1878,15 @@ class TurnController:
             preview["art_gate"] = {k: v for k, v in gate.items() if k != "kind"}
         preview["origin"] = origin
         preview["checks"] = self._passed
+        traces = [trace for problem in failing or [] for trace in problem.replay_traces]
         if failing:
             preview["failed_checks"] = [problem.as_dict() for problem in failing]
+        if tx is not None and getattr(self.gateway, "focused_replay_cache", None):
+            from joinery.focused_replay import review_samples
+
+            traces.extend(await review_samples(self.gateway, tx.stage))
+        if traces:
+            preview["replay_traces"] = traces
         if self._crossed:
             # Which Keep/Avoid line of the brief the change touched, for the review.
             preview["keep_avoid"] = [flag.as_dict() for flag in self._crossed]

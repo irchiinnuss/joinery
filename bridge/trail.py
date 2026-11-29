@@ -93,6 +93,8 @@ JOINERY = {
     "sound_audit": "Listening through the sounds",
     "tidy_check": "Looking for unused files",
     "tidy_remove": "Removing unused files",
+    "compare_tuning": "Comparing gameplay settings",
+    "run_replay": "Checking the recorded moment",
     "rerecord_replay": "Recording the replay again",
     "save_design_doc": "Saving the design doc",
     "report_review": "Writing the review",

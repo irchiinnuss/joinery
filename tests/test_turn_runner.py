@@ -118,6 +118,9 @@ class Host:
             async def start(self) -> None:
                 pass
 
+            def start_turn(self) -> dict[str, Any]:
+                return {}
+
             async def close(self) -> None:
                 await self.gateway.close()
 

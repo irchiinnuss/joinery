@@ -11,6 +11,7 @@ whose replay plays back.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import re
 import shutil
@@ -18,7 +19,8 @@ from pathlib import Path
 
 import pytest
 
-from joinery import blueprints, bug_reports, playtest, replays
+from evals import vault_fixture
+from joinery import blueprints, bug_reports, done_when, playtest, replays
 from tests.blueprints.godot_run import (
     boot,
     godot_binary,
@@ -85,6 +87,26 @@ def test_a_recorded_session_replays_identically(tmp_path: Path, blueprint: str) 
     assert first.final_hash and first.final_hash == second.final_hash
     assert first.build == first.recorded_build
 
+    todo = done_when.proposal(
+        {
+            "steps": ["Tune movement"],
+            "done_when": [
+                {
+                    "text": "The recorded route still works",
+                    "kind": "replay",
+                    "target": "walk",
+                }
+            ],
+        }
+    )
+
+    def checked() -> done_when.Result:
+        return asyncio.run(
+            done_when.verify(todo, project=project, stage=project, ran=[], skipped=[])
+        )[0]
+
+    assert checked().status == "pass"
+
     # The level gains nodes the player never touches: the replay still plays the same,
     # since it compares what the player experiences, not the scene tree.
     level = project / "game/level.tscn"
@@ -110,6 +132,9 @@ def test_a_recorded_session_replays_identically(tmp_path: Path, blueprint: str) 
     assert changed.status == "diverged", changed.line()
     assert changed.frame is not None and changed.frame % 60 == 0
     assert any(d.startswith("players:") for d in changed.differs), changed.differs
+    criterion = checked()
+    assert criterion.status == "fail"
+    assert "diverged at frame" in criterion.evidence
 
     # The change is meant to make the player faster: re-recording keeps the same input
     # and takes the new checkpoints, and the replay passes again.
@@ -237,3 +262,47 @@ def test_a_recorded_playtest_replays_on_first_person_3d_with_every_feature(
     played = _replay(project, kept)
     assert played.ok, played.line()
     assert played.checks == replays.read(kept).checks >= 15
+
+
+@needs_godot
+def test_done_when_replays_a_locked_door_and_key_sequence(tmp_path: Path) -> None:
+    project = make_project(tmp_path, "blank")
+    script, kept = vault_fixture.install(project)
+    source = script.read_text()
+    checks = replays.recorded_checks(kept)
+    states = [check["check"]["state"]["saveable"]["vault"] for check in checks]
+    assert states[:3] == [
+        {"key": False, "open": False},
+        {"key": True, "open": False},
+        {"key": True, "open": True},
+    ]
+    todo = done_when.proposal(
+        {
+            "steps": ["Check the vault"],
+            "done_when": [
+                {"text": "The vault opens only with its key", "kind": "replay", "target": "vault"}
+            ],
+        }
+    )
+
+    def checked() -> done_when.Result:
+        return asyncio.run(
+            done_when.verify(todo, project=project, stage=project, ran=[], skipped=[])
+        )[0]
+
+    assert checked().status == "pass"
+    script.write_text(source.replace(" and key:", ":"))
+    regression = checked()
+    assert regression.status == "fail"
+    assert "frame 60" in regression.evidence
+    assert "saved vault: changed" in regression.evidence
+    trace = regression.as_dict()["trace"]
+    assert trace["frame"] == 60 and trace["reference"] == "Recording"
+    assert trace["last_press"]["event"] == "ui_accept pressed"
+    assert trace["last_press"]["frame"] < 60
+    assert trace["states"] == [{
+        "field": "vault",
+        "expected": '{"key": false, "open": false}',
+        "actual": '{"key": false, "open": true}',
+    }]
+    assert any(line["message"] == "Vault opened." for line in trace["logs"])

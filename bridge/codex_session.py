@@ -71,6 +71,8 @@ APPROVED_TOOLS = (
     "edit_scene",
     "submit_for_review",
     "precheck",
+    "run_replay",
+    "compare_tuning",
     "start_task",
     "start_variants",
     "propose_todo",
@@ -636,6 +638,7 @@ class CodexSession:
                         yield ToolActivity(
                             server=str(item.get("server", "codex")),
                             tool=str(item.get("tool", "tool")),
+                            call_id=str(item.get("id", "")),
                         )
                 elif method == "thread/tokenUsage/updated":
                     usage = token_usage(params.get("tokenUsage"), prompt.model)

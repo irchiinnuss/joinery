@@ -32,6 +32,8 @@ Kinds of "done when" item and how each is checked:
   run of the changed game and says whether, and when, the player got there.
 - ``no_errors`` (seconds, 10 to 300, default 60): the same run has no crash, freeze, script or
   engine error.
+- ``replay`` (target: a recording name under ``tests/replays/``): the recorded inputs run
+  against the staged game and every checkpoint must match.
 - ``test`` (target: a res:// test the agent wrote with the change): it ran with the
   project's tests in Joinery's checks, which pass before anything here runs. Two kinds
   run: GUT tests in the project's GUT folders, and SceneTree tests (a script under
@@ -47,6 +49,7 @@ the same for Codex, Claude Code, Gemini CLI and opencode.
 from __future__ import annotations
 
 import argparse
+import asyncio
 import json
 import re
 import sys
@@ -58,10 +61,10 @@ from difflib import SequenceMatcher
 from pathlib import Path
 from typing import Any, Literal
 
-from joinery import playtest, playtest_gate, playtest_report
+from joinery import playtest, playtest_gate, playtest_report, replays
 
-Kind = Literal["reach", "no_errors", "test", "check", "look"]
-KINDS: tuple[str, ...] = ("reach", "no_errors", "test", "check", "look")
+Kind = Literal["reach", "no_errors", "test", "check", "replay", "look"]
+KINDS: tuple[str, ...] = ("reach", "no_errors", "test", "check", "replay", "look")
 Status = Literal["pass", "fail", "inconclusive"]
 #: ``[agents] todo_go``: when the agent waits for the user's Go.
 GO_MODES = ("auto", "multi", "always", "never")
@@ -222,6 +225,7 @@ class Result:
     text: str
     status: Status
     evidence: str
+    trace: dict[str, Any] = field(default_factory=dict)
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -229,6 +233,7 @@ class Result:
             "text": self.text,
             "status": self.status,
             "evidence": self.evidence,
+            **({"trace": self.trace} if self.trace else {}),
         }
 
 
@@ -418,6 +423,8 @@ def proposal(
             )
         if kind == "test" and not target.startswith("res://"):
             raise ValueError("A test item's target is the test's res:// path.")
+        if kind == "replay" and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", target):
+            raise ValueError("A replay item names a recording in tests/replays/.")
         if kind == "check" and target.lower().replace(" ", "_") not in CHECK_NAMES:
             raise ValueError(
                 "A check item names one of: " + ", ".join(CHECK_NAMES) + "."
@@ -999,11 +1006,20 @@ async def verify(
         except (OSError, ValueError, RuntimeError) as exc:
             failure = str(exc) or "the playtest didn't run"
     results: list[Result] = []
+    replay_results: dict[str, tuple[Status, str, dict[str, Any]]] = {}
     for criterion in todo.done_when:
         if criterion.kind in {"reach", "no_errors"}:
             results.append(_played(criterion, report, stage, failure))
         elif criterion.kind == "test":
             results.append(_test(criterion, stage, ran, skipped, failing or []))
+        elif criterion.kind == "replay":
+            name = criterion.target.removesuffix(replays.SUFFIX)
+            if name not in replay_results:
+                replay_results[name] = await asyncio.to_thread(_recorded, stage, name)
+            status, evidence, trace = replay_results[name]
+            results.append(
+                Result(criterion.id, criterion.text, status, evidence, trace)
+            )
         elif criterion.kind == "check":
             results.append(_check(criterion, ran, skipped))
         else:
@@ -1016,6 +1032,39 @@ async def verify(
                 )
             )
     return results
+
+
+def _recorded(stage: Path | None, name: str) -> tuple[Status, str, dict[str, Any]]:
+    if stage is None:
+        return "inconclusive", "The change has no playable project snapshot.", {}
+    path = replays.folder(stage) / (name + replays.SUFFIX)
+    if not path.is_file():
+        return "inconclusive", f"No recording named {name} in tests/replays/.", {}
+    try:
+        recording = replays.read(path)
+        if (
+            not recording.end
+            or recording.header.get("partial")
+            or not recording.steady
+            or not recording.events
+            or not recording.checks
+            or recording.end.get("errors")
+        ):
+            return (
+                "inconclusive",
+                f"{name} needs a complete fixed-rate recording with inputs, checkpoints and no errors.",
+                {},
+            )
+        outcome = replays.run(stage, path)
+    except (OSError, RuntimeError, ValueError) as exc:
+        return "inconclusive", f"Could not run {name}: {exc}", {}
+    if outcome.ok and outcome.checks != recording.checks:
+        return (
+            "fail",
+            f"{name} reached {outcome.checks} of {recording.checks} checkpoints.",
+            {},
+        )
+    return ("pass" if outcome.ok else "fail"), outcome.line(), outcome.trace
 
 
 def playtest_folder(project: Path) -> Path:

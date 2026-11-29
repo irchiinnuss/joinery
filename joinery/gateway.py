@@ -462,6 +462,10 @@ class ProjectGateway:
         #: The last few identical failed tool calls: an agent that repeats one is
         #: told to stop instead of spending more turns on the same ValueError.
         self.error_streak: dict[tuple[str, str, str], int] = {}
+        self.focused_replay_lock = asyncio.Lock()
+        self.focused_replay_cache: dict[
+            tuple[str, str, str, int | None, bool], dict[str, Any]
+        ] = {}
         #: The prompt's attached images (a sketch to build a blockout from).
         self.attachments: tuple[str, ...] = ()
         #: The project's rules for some files only, each given once per turn when a

@@ -1598,6 +1598,7 @@ async def run_replays(
             "replays",
             replays.problems_text(outcomes),
             [f"{replays.FOLDER.as_posix()}/{o.name}{replays.SUFFIX}" for o in failed],
+            replay_traces=[o.trace for o in failed if o.trace][:6],
         )
     ]
 

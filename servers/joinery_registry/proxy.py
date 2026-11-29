@@ -33,7 +33,7 @@ class DoneWhenArgument(BaseModel):
     """One item of a to-do's "done when": what done means, and what checks it."""
 
     text: Annotated[str, Field(min_length=1, max_length=1000)]
-    kind: Literal["reach", "no_errors", "test", "check", "look"] = "look"
+    kind: Literal["reach", "no_errors", "test", "check", "replay", "look"] = "look"
     target: Annotated[str, Field(max_length=200)] | None = None
     seconds: Annotated[float, Field(ge=10, le=300)] | None = None
 
@@ -143,7 +143,9 @@ def _target(
     return {k: target[k] for k in ("server", "tool", "arguments")}
 
 
-def make_server(socket: Path, role: str | None = None) -> MCPServer[Any]:
+def make_server(
+    socket: Path, role: str | None = None, *, hide_focused_gameplay: bool = False
+) -> MCPServer[Any]:
     """The proxy's tools. With ``role`` (joinery.roles), only what that role may call
     is listed, so a read-only agent never carries a writer's schemas; None lists all."""
     reader = role is not None and roles.spec(role).read_only
@@ -564,6 +566,32 @@ def make_server(socket: Path, role: str | None = None) -> MCPServer[Any]:
         """Only when the user asked to clean up: stage the removal of tidy_check findings (by id) in your change, as one reviewed change: the files go with their .import, .uid, native sources, recipes and joinery.lock entries; an unused input action or autoload leaves project.godot; a dead node leaves its scene; an empty script is taken off its nodes. Refused when a file that stays would still load one that goes. Never remove a 'maybe' finding without the user's word. Then call submit_for_review; the user reviews what goes and the space it frees."""
         return await rpc(socket, "tidy_remove", {"ids": ids})
 
+    @server.tool(annotations=ToolAnnotations(read_only_hint=True))
+    @tool_errors
+    async def compare_tuning(after: dict[str, float]) -> dict[str, Any]:
+        """Try a few numeric 2D platformer settings in disposable offline copies from the same spawn and seed. Set coyote_time (seconds), jump_velocity (px/s) or look_ahead (px). Reports original and candidate jump height, air time, camera lead, run distance and effective coyote time. Changes nothing; if you edit the controller afterward, use the existing staging workflow."""
+        return await rpc(socket, "compare_tuning", {"after": after})
+
+    @server.tool(annotations=ToolAnnotations(read_only_hint=True))
+    @tool_errors
+    async def run_replay(
+        name: Annotated[str, Field(min_length=1, max_length=87)],
+        source: Literal["auto", "current", "staged"] = "auto",
+        frame: Annotated[int | None, Field(ge=0)] = None,
+        probe: bool = False,
+    ) -> dict[str, Any]:
+        """Reproduce one saved tests/replays recording or an editor capture named capture:<id> on a disposable offline copy. Before editing, use current; after editing, use staged. Auto uses the stage when there is one. Pass frame to check a short prefix at a known checkpoint, or omit it to verify the whole replay. Optional probe=true samples ground contact, jump input, controller acceptance when supported and vertical velocity around frame. Returns the first divergence, exact snapshot, and nearby input and logs. Does not change the project or consume a submit attempt."""
+        return await rpc(
+            socket,
+            "run_replay",
+            {
+                "name": name,
+                "source": source,
+                "frame": frame,
+                "probe": probe,
+            },
+        )
+
     @server.tool()
     @tool_errors
     async def rerecord_replay(
@@ -662,11 +690,14 @@ def make_server(socket: Path, role: str | None = None) -> MCPServer[Any]:
             await rpc(socket, "call", _target(server, tool, name, arguments))
         )
 
-    if role is not None:
-        offered = roles.offered_tools(role)
-        for name in roles.REGISTRY_TOOLS:
-            if name not in offered:
-                server.remove_tool(name)
+    offered = (
+        set(roles.REGISTRY_TOOLS) if role is None else set(roles.offered_tools(role))
+    )
+    if hide_focused_gameplay or not roles.focused_replay_enabled():
+        offered.difference_update(roles.FOCUSED_GAMEPLAY_TOOLS)
+    for name in roles.REGISTRY_TOOLS:
+        if name not in offered:
+            server.remove_tool(name)
     preload(server)
     return server
 
@@ -703,8 +734,11 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--socket", type=Path, required=True)
     parser.add_argument("--role", choices=roles.ROLES, default=None)
+    parser.add_argument("--hide-focused-gameplay", action="store_true")
     args = parser.parse_args()
-    make_server(args.socket, args.role).run()
+    make_server(
+        args.socket, args.role, hide_focused_gameplay=args.hide_focused_gameplay
+    ).run()
 
 
 if __name__ == "__main__":

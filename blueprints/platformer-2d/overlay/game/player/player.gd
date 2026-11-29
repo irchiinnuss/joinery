@@ -51,6 +51,8 @@ var _buffer: float = 0.0
 var _drop: float = 0.0
 var _shake: float = 0.0
 var _was_on_floor: bool = true
+var _jump_press_frame: int = -1
+var _jump_accept_frame: int = -1
 
 @onready var visual: Node2D = $Visual
 @onready var camera: Camera2D = $Camera
@@ -61,6 +63,15 @@ func _ready() -> void:
 	camera.enabled = is_multiplayer_authority()
 	if camera.enabled:
 		camera.make_current()
+
+
+## Called only by an opt-in replay probe, just before the next physics step.
+func joinery_jump_sample() -> Dictionary:
+	var previous := Engine.get_physics_frames() - 1
+	return {
+		"jump_pressed": _jump_press_frame == previous,
+		"jump_accepted": _jump_accept_frame == previous,
+	}
 
 
 func _physics_process(delta: float) -> void:
@@ -79,6 +90,7 @@ func _physics_process(delta: float) -> void:
 	if controls_enabled and not Menus.is_open():
 		axis = Input.get_axis(&"move_left", &"move_right")
 		if Input.is_action_just_pressed(&"jump"):
+			_jump_press_frame = Engine.get_physics_frames()
 			if _wants_drop() and standing_on_one_way():
 				_drop = drop_through_time
 				_coyote = 0.0
@@ -175,6 +187,7 @@ func load_state(state: Dictionary) -> void:
 
 
 func _jump() -> void:
+	_jump_accept_frame = Engine.get_physics_frames()
 	velocity.y = -jump_velocity
 	_buffer = 0.0
 	_coyote = 0.0

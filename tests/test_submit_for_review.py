@@ -169,6 +169,42 @@ def test_a_final_conflict_or_script_failure_keeps_the_work(
     assert tx.unchecked is (check == "scripts")
 
 
+def test_a_held_replay_links_to_the_checkpoint(
+    session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from joinery.submission import Validation
+    from joinery.turn import Problem
+
+    trace = {
+        "name": "vault",
+        "frame": 60,
+        "states": [
+            {"field": "vault", "expected": "locked", "actual": "open"},
+        ],
+    }
+
+    async def failing(_live: set[str]) -> Validation:
+        tx = session.gateway.transaction
+        assert tx is not None
+        return Validation(
+            changes=tx.diff(),
+            problems=[Problem("replays", "Vault diverged.", replay_traces=[trace])],
+        )
+
+    monkeypatch.setattr(session.gateway, "submit_checks", failing)
+    session.turn.begin("Edit the vault")
+    session.stage({"vault.gd": "extends Node\n"})
+
+    async def submit() -> None:
+        for _ in range(MAX_SUBMITS):
+            await session.turn.submit("Vault")
+
+    session.run(submit)
+    preview = next(event for event in session.events if event["kind"] == "file_preview")
+    assert preview["replay_traces"] == [trace]
+    assert preview["failed_checks"][0]["check"] == "replays"
+
+
 def test_a_final_conflict_with_a_policy_file_still_drops_the_change(
     session: Session, monkeypatch: pytest.MonkeyPatch
 ) -> None:

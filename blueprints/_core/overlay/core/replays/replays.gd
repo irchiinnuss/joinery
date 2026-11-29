@@ -110,6 +110,9 @@ var _finished: bool = false
 ## Re-recording (`--joinery-rerecord`): play the input, keep fresh checkpoints, compare none.
 var _rerecord: bool = false
 var _recaptured: Array[Dictionary] = []
+var _through: int = -1
+var _probe_frame: int = -1
+var _probe: Array[Dictionary] = []
 ## A person's editor run: tells the editor once it has been played (play_report.gd).
 var _play: PlayReport = null
 
@@ -128,6 +131,10 @@ func _ready() -> void:
 			fixed_seed = int(argument.substr(SEED_ARG.length()))
 		elif argument == RERECORD_ARG:
 			_rerecord = true
+		elif argument.begins_with("--joinery-through-frame="):
+			_through = int(argument.get_slice("=", 1))
+		elif argument.begins_with("--joinery-probe-frame="):
+			_probe_frame = int(argument.get_slice("=", 1))
 		elif argument == RECORD_ARG or argument.begins_with(RECORD_ARG + "="):
 			_record_to = argument.substr(RECORD_ARG.length() + 1)
 			if _record_to.is_empty():
@@ -347,6 +354,7 @@ func _on_physics_frame() -> void:
 	if _pending_frame < frame:
 		_flush_pending()
 	if mode == Mode.REPLAY:
+		_sample_probe()
 		_replay_step()
 	elif mode == Mode.RECORD and frame > 0 and frame % _check_every == 0:
 		_last_check = ReplayState.capture(get_tree())
@@ -553,7 +561,11 @@ func _replay_step() -> void:
 		# Through JSON, as the recorded state was, so 78 and 78.0 read the same.
 		var replayed: Dictionary = JSON.parse_string(JSON.stringify(now["state"]))
 		if _rerecord:
-			_recaptured.append({"f": frame, "check": {"hash": now["hash"], "state": replayed}})
+			_recaptured.append({
+				"f": frame,
+				"check": {"hash": now["hash"], "state": replayed},
+				"logs": _checkpoint_logs(),
+			})
 		else:
 			# What the player experiences, with tolerance; looser on another build.
 			var loose: bool = str(_replay.get("build", "")) != build_id()
@@ -567,6 +579,7 @@ func _replay_step() -> void:
 					"differs": differs,
 					"recorded": check.get("state", {}),
 					"replayed": replayed,
+					"logs": _checkpoint_logs(),
 				}
 				_finish("")
 				return
@@ -579,8 +592,52 @@ func _replay_step() -> void:
 		if event != null:
 			Input.parse_input_event(event)
 			Input.flush_buffered_events()
-	if frame >= _replay_end:
+	if frame >= _replay_end or (_through >= 0 and frame >= _through):
 		_finish("")
+
+
+## Samples describe the controller after the preceding physics step. No sampling
+## happens in ordinary play or in replays run without an explicit probe frame.
+func _sample_probe() -> void:
+	if _probe_frame < 0 or frame == 0 or absi(frame - 1 - _probe_frame) > 12:
+		return
+	var game := get_tree().root.get_node_or_null(^"Game")
+	if game == null:
+		return
+	var players: Array = game.call(&"players")
+	if players.is_empty():
+		return
+	var player: Node = players[0]
+	if not (player is CharacterBody2D or player is CharacterBody3D):
+		return
+	var velocity: Variant = player.get(&"velocity")
+	var row := {
+		"frame": frame - 1,
+		"node": str(player.get_path()),
+		"grounded": bool(player.call(&"is_on_floor")),
+		"vertical_velocity": snappedf(float(velocity.y), 0.001),
+		"jump_held": InputMap.has_action(&"jump") and Input.is_action_pressed(&"jump"),
+	}
+	if player.has_method(&"joinery_jump_sample"):
+		var jump: Variant = player.call(&"joinery_jump_sample")
+		if jump is Dictionary:
+			for key: String in ["jump_pressed", "jump_accepted"]:
+				if (jump as Dictionary).get(key) is bool:
+					row[key] = jump[key]
+	_probe.append(row)
+
+
+## Keep a small log window with the checkpoint even when the replay runs past it.
+func _checkpoint_logs() -> Array[Dictionary]:
+	var nearby: Array[Dictionary] = []
+	var previous := frame - 2 * Engine.physics_ticks_per_second
+	var logs := log_lines.lines()
+	for entry: Dictionary in logs.slice(maxi(logs.size() - 8, 0)):
+		if int(entry.get("frame", 0)) >= previous:
+			var line := entry.duplicate()
+			line["message"] = str(line.get("message", "")).left(360)
+			nearby.append(line)
+	return nearby
 
 
 func _replay_call(call: Dictionary) -> void:
@@ -626,6 +683,10 @@ func _finish(reason: String) -> void:
 	elif reason.is_empty() and get_tree().current_scene != null:
 		end = ReplayState.capture(get_tree())
 		result["final_hash"] = end["hash"]
+	if _through >= 0 and frame >= _through and _through < _replay_end:
+		result["through"] = _through
+	if not _probe.is_empty():
+		result["probe"] = _probe
 	if _rerecord:
 		# The same input's checkpoints on the game as it is now (`joinery replay
 		# rerecord` writes them into the replay in place of the old ones).

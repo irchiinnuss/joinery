@@ -446,6 +446,8 @@ def test_on_the_recording_build_the_whole_run_is_held_to_the_recording(
     (bad,) = asyncio.run(replays.check_stage(project, stage, runner))
     # Off its own recording on the very build that made it: the CLI says the same.
     assert bad.status == "diverged" and bad.differs == ["players: 1 -> 2"], bad
+    assert bad.trace["frame"] == 120 and bad.trace["reference"] == "Recording"
+    assert bad.trace["states"][0]["expected"] != bad.trace["states"][0]["actual"]
 
 
 def test_worker_runs_rerecord_to_keep_the_whole_run(tmp_path: Path) -> None:

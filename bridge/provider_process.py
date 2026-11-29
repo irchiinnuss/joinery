@@ -24,6 +24,7 @@ from joinery.connection import status
 from joinery.project_map import cached as cached_map
 from joinery.project_map import near_line
 from joinery.provider_support import WINDOWS_BOUNDARY_REASON, require_supported
+from joinery.roles import focused_replay_enabled
 from joinery.tool_names import callable_names, for_agent
 from joinery.wiring import _command_str
 
@@ -35,7 +36,7 @@ INSTRUCTIONS = (
     "Raw project files are read-only in this agent process. The gateway owns mutations and user review; "
     "never claim staged changes are accepted or saved. "
     "Inspect existing sources before editing; preserve named parts. No creative asset work before user-approved art direction. "
-    "Never generate or fetch assets: operate actual tools. A Rule Zero STOP halts the turn. "
+    "Operate actual tools; never fetch assets and never generate one on your own — a Rule Zero STOP halts the turn and names the user's own approval to ask for, and only they can give it. "
     + ECONOMY_GUIDE
     + REVIEW_GUIDE
     + " Document operators export, import and record provenance themselves. "
@@ -128,6 +129,34 @@ def clone_check(prompt: Prompt) -> str:
     return "\n" + note if note else ""
 
 
+def replay_focus(prompt: Prompt, agent: str) -> str:
+    if not focused_replay_enabled():
+        return ""
+    for target in prompt.target_context:
+        if target.get("kind") == "Replay":
+            tool = callable_names("run_replay", agent)
+            if str(target.get("replay", "")).startswith("capture:"):
+                return (
+                    f"\nUse {tool} on the attached capture and frame to read the observed "
+                    "inputs, runtime state and log. A matching replay reproduces what the "
+                    "developer saw. Use the request to identify the intended behavior and "
+                    "check it on the staged game. If exact replay is unavailable, use the "
+                    "captured observations and state what you can verify."
+                )
+            return (
+                f"\nUse {tool} on the attached replay and frame before editing. "
+                "Use the staged snapshot if this request resumes a held change. "
+                "Rerun the full replay on the staged fix, covering the later behavior too. "
+                "A short pass covers only the prefix. Confirm a full pass before concluding that the starting game already works."
+                + (
+                    " Probe the attached frame before and after the edit with probe=true."
+                    if target.get("probe") == "true"
+                    else ""
+                )
+            )
+    return ""
+
+
 def turn_part(prompt: Prompt, images_inline: bool = False, agent: str = "") -> str:
     """What only this turn has: the summary, the editor's per-turn keys, the
     selection and the files near it, the request and the attached images (listed
@@ -143,6 +172,7 @@ def turn_part(prompt: Prompt, images_inline: bool = False, agent: str = "") -> s
         + "\nSelection:\n"
         + _json(prompt.target_context)
         + nearby(prompt)
+        + replay_focus(prompt, agent)
         + scoped(prompt)
         + clone_check(prompt)
         + "\n\nUser:\n"
@@ -300,7 +330,11 @@ def offered_role(role: str, inspection_only: bool) -> str | None:
 def proxy_args(socket: Path, role: str | None) -> list[str]:
     """How the joinery-registry proxy runs for one agent (``python <args>``)."""
     args = ["-m", "servers.joinery_registry.proxy", "--socket", str(socket)]
-    return args + ["--role", role] if role else args
+    if role:
+        args.extend(["--role", role])
+    if not focused_replay_enabled():
+        args.append("--hide-focused-gameplay")
+    return args
 
 
 def proxy_config(socket: Path, role: str | None = None) -> dict[str, Any]:
