@@ -102,8 +102,10 @@ def test_journal_states_are_read_from_their_first_bytes(project: Path) -> None:
 
 @pytest.mark.parametrize("path", ["", ".", "./.", "/abs", "a/../b", "..", "C:/x", "a\\b"])
 def test_unsafe_journal_paths_are_still_refused(path: str) -> None:
-    if path in {"a\\b", "C:/x"} and sys.platform != "win32":
-        _safe(path)  # Ordinary relative names on POSIX, as before.
+    # A backslash name is relative everywhere (a nested path on Windows, one odd file
+    # name on POSIX); a drive path is rooted only on Windows.
+    if path == "a\\b" or (path == "C:/x" and sys.platform != "win32"):
+        _safe(path)
         return
     with pytest.raises(ValueError):
         _safe(path)

@@ -340,7 +340,9 @@ def _safe(path: str) -> None:
     ):
         return
     parts = Path(path).parts
-    if Path(path).is_absolute() or ".." in parts or not parts:
+    # A leading slash is rooted on every platform (Windows' Path calls "/abs" relative).
+    rooted = path.startswith(("/", "\\")) or Path(path).is_absolute()
+    if rooted or ".." in parts or not parts:
         raise ValueError("Unsafe journal path.")
 
 

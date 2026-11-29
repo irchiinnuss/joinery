@@ -38,7 +38,8 @@ def kept_private(folder: Path, *, parents: bool = False) -> Path:
     """``folder``, made if missing, and private (0700) every time it is used: a folder
     someone loosened since (or made before Joinery did) is put right, not trusted."""
     if not folder.is_dir():
-        folder.mkdir(parents=parents, mode=0o700)
+        # Another thread or process may make it between the check and here.
+        folder.mkdir(parents=parents, mode=0o700, exist_ok=True)
         private_directory(folder)
         _PROTECTED.add(folder)
     elif os.name != "nt":
