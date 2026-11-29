@@ -80,6 +80,11 @@ AUTH: dict[str, AgentAuth] = {
             kind="subscription",
             how="run `gemini` and sign in with a Google account for Gemini Code Assist",
             get_at="https://codeassist.google/",
+            notes=(
+                "Google no longer serves Gemini Code Assist for individuals to Gemini "
+                "CLI: with a personal Google account, use Antigravity CLI. An API key "
+                "still works here."
+            ),
         ),
         api_key=AuthPath(
             kind="api-key",

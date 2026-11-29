@@ -191,6 +191,17 @@ _AUTH = re.compile(
     r"log ?in again|sign ?in|authenticat|invalid api key|expired (?:token|session)",
     re.IGNORECASE,
 )
+#: Google's answer to Gemini CLI signed in with a personal Google account: Gemini
+#: Code Assist for individuals moved to the Antigravity suite.
+RETIRED = re.compile(
+    r"no longer supported for Gemini Code Assist|migrate to the Antigravity",
+    re.IGNORECASE,
+)
+#: What to do about it: the same account works in Antigravity CLI.
+RETIRED_FIX = (
+    "Switch to Antigravity CLI, which signs in with the same Google account, or use "
+    "a Gemini API key."
+)
 
 
 def short_name(agent_id: str) -> str:
@@ -279,6 +290,8 @@ Turn = Callable[[str, Path, float], TurnResult]
 def classify(result: TurnResult) -> VerifyState:
     if result.ok and result.done:
         return "ok"
+    if RETIRED.search(result.text):
+        return "auth"
     if _QUOTA.search(result.text):
         return "quota"
     if _AUTH.search(result.text):
@@ -292,6 +305,8 @@ def _message(agent_id: str, state: VerifyState, result: TurnResult | None) -> st
         return f"{name}: verified. It answered a test message."
     if state == "quota":
         return f"{name}: signed in, but the account is out of quota or rate limited."
+    if state == "auth" and result is not None and RETIRED.search(result.text):
+        return f"{name}: Google no longer accepts this sign-in. {RETIRED_FIX}"
     if state == "auth":
         return f"{name}: the provider refused the sign-in. Sign in again."
     if state == "not-installed":
