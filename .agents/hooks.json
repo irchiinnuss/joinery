@@ -1,0 +1,16 @@
+{
+  "joinery-gate": {
+    "PreToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uv run --frozen --quiet joinery hook --agent antigravity",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}
