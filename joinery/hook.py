@@ -1,9 +1,9 @@
 """PreToolUse policy hook, shared by every supported agent.
 
 One command, `joinery hook`, enforces Rule Zero for Claude Code, Codex, Gemini
-CLI and opencode. Each agent sends a slightly different JSON payload on stdin;
-`normalise_event` folds them into one canonical shape before the policy check
-runs.
+CLI, opencode and Antigravity CLI. Each agent sends a slightly different JSON
+payload on stdin; `canonical_payload` and `normalise_event` fold them into one
+canonical shape before the policy check runs.
 
 Nothing is disabled or removed: every tool stays callable and is judged per
 call. A refusal lands one of two ways (see `joinery.policy.Severity`):
@@ -21,7 +21,9 @@ call. A refusal lands one of two ways (see `joinery.policy.Severity`):
   better way to do the same thing ("Redirected by Joinery: ..."), so the chat
   shows a quiet step rather than a refusal.
 
-Any internal error also exits 2 (fail-closed).
+An agent whose hook reads a JSON decision (`HookOutput` "decision", Antigravity
+CLI) gets each verdict that way instead, with exit 0: `allow`, or `deny` with the
+same words. Any internal error also exits 2 (fail-closed).
 """
 
 from __future__ import annotations
@@ -37,7 +39,7 @@ from pathlib import Path
 from typing import Any
 
 from joinery import generative_approval, read_budget
-from joinery.agents import StopMode
+from joinery.agents import HookOutput, StopMode
 from joinery.agents import get as get_agent
 from joinery.catalog import (
     ROOT,
@@ -54,6 +56,7 @@ from joinery.policy import (
     command_violation,
     generative_names,
     load_denylist,
+    native_violation,
     normalise,
     url_violation,
     user_only_violation,
@@ -76,9 +79,14 @@ from joinery.tool_names import callable_names
 # Env vars an agent may set to tell the hook its project directory, in order.
 _PROJECT_DIR_ENVS = ("CLAUDE_PROJECT_DIR", "CODEX_PROJECT_DIR")
 # Shell tool names across agents, normalised to "Bash".
-_SHELL_TOOLS = {"bash", "run_shell_command", "shell", "exec_command"}
-# Web-fetch tool names across agents, normalised to "WebFetch".
-_FETCH_TOOLS = {"webfetch", "web_fetch", "fetch"}
+_SHELL_TOOLS = {"bash", "run_shell_command", "shell", "exec_command", "run_command"}
+# Web-fetch tool names across agents, normalised to "WebFetch". A web search
+# (Antigravity CLI's search_web, Claude Code's WebSearch) names no URL and stays
+# an "other" call: it reads the web, it does not fetch an asset.
+_FETCH_TOOLS = {"webfetch", "web_fetch", "fetch", "read_url_content"}
+#: Antigravity CLI adds a one-line summary of each call to its arguments. It is no
+#: argument of the tool, so every check judges the call without it.
+_SUMMARY = "toolSummary"
 
 
 @dataclass(frozen=True)
@@ -93,6 +101,8 @@ class Event:
     project_dir: Path
     #: The MCP call's arguments, so operation-level blocks apply to every agent.
     arguments: Mapping[str, Any] = field(default_factory=dict, compare=False)
+    #: The agent's own name for the tool it called ("run_command", "Read").
+    native: str = field(default="", compare=False)
 
 
 def _split_mcp(tool_name: str, explicit_server: str) -> tuple[str, str]:
@@ -162,14 +172,59 @@ def _resolve_project_dir(cwd: str) -> Path:
     return start if cwd else ROOT
 
 
+def _without_summary(value: object) -> dict[str, Any]:
+    """A tool's arguments as a dict, without Antigravity CLI's ``toolSummary``. A
+    JSON object sent as text is read; anything else is no arguments."""
+    if isinstance(value, str) and value.strip():
+        try:
+            value = json.loads(value)
+        except ValueError:
+            return {}
+    if not isinstance(value, Mapping):
+        return {}
+    return {str(k): v for k, v in value.items() if k != _SUMMARY}
+
+
+def canonical_payload(raw: dict[str, Any]) -> dict[str, Any]:
+    """``raw`` in the shape every check reads: ``tool_name``, ``tool_input``, ``cwd``.
+
+    Antigravity CLI sends ``toolCall: {id, name, args}`` beside ``hookEventName``
+    and ``cwd``, with a ``toolSummary`` added to the arguments. A loaded MCP
+    server's tool is named ``mcp_<server>_<tool>``; ``call_mcp_tool`` calls one
+    by ``ServerName``, ``ToolName`` and ``Arguments`` instead, and is judged as
+    the MCP call it makes, with the server stated beside it (no server, no pass).
+    A payload in another agent's shape comes back unchanged."""
+    call = raw.get("toolCall")
+    if not isinstance(call, Mapping) or "tool_name" in raw or "tool" in raw:
+        return raw
+    name = str(call.get("name") or "")
+    values = _without_summary(call.get("args"))
+    payload = {k: v for k, v in raw.items() if k != "toolCall"}
+    if raw.get("hookEventName"):
+        payload["hook_event_name"] = str(raw["hookEventName"])
+    if name == "call_mcp_tool":
+        server = str(values.get("ServerName") or "")
+        tool = str(values.get("ToolName") or "")
+        # The dunder spelling keeps an empty server empty, so it is refused.
+        payload["tool_name"] = f"mcp__{server}__{tool}"
+        payload["mcp_server"] = server
+        payload["tool_input"] = _without_summary(values.get("Arguments"))
+    else:
+        payload["tool_name"] = name
+        payload["tool_input"] = values
+    return payload
+
+
 def normalise_event(raw: dict[str, Any]) -> Event:
     """Fold any supported agent's PreToolUse payload into an Event.
 
     Agents name the fields differently but overlap enough to read uniformly:
     Claude/Codex/Gemini use ``tool_name``/``tool_input``; opencode's plugin
-    bridge forwards ``tool``/``args``/``server``. Missing fields read as empty,
+    bridge forwards ``tool``/``args``/``server``; Antigravity CLI's ``toolCall``
+    is read through :func:`canonical_payload`. Missing fields read as empty,
     which the policy check treats as "nothing to block" rather than crashing.
     """
+    raw = canonical_payload(raw)
     tool_name = str(raw.get("tool_name") or raw.get("tool") or "")
     tool_input = raw.get("tool_input") or raw.get("args") or {}
     if not isinstance(tool_input, dict):
@@ -181,14 +236,22 @@ def normalise_event(raw: dict[str, Any]) -> Event:
     lowered = tool_name.lower()
     if tool_name.startswith(("mcp__", "mcp_")) or explicit_server:
         server, tool = _split_mcp(tool_name, explicit_server)
-        return Event("mcp", server, tool, "", "", project_dir, tool_input)
+        return Event(
+            "mcp", server, tool, "", "", project_dir, tool_input, native=tool_name
+        )
     if lowered in _SHELL_TOOLS:
-        command = str(tool_input.get("command") or tool_input.get("cmd") or "")
-        return Event("bash", "", "", command, "", project_dir)
+        command = str(_command_of(tool_input))
+        return Event("bash", "", "", command, "", project_dir, native=tool_name)
     if lowered in _FETCH_TOOLS:
-        url = str(tool_input.get("url") or "")
-        return Event("fetch", "", "", "", url, project_dir)
-    return Event("other", "", "", "", "", project_dir)
+        url = str(tool_input.get("url") or tool_input.get("Url") or "")
+        return Event("fetch", "", "", "", url, project_dir, native=tool_name)
+    return Event("other", "", "", "", "", project_dir, native=tool_name)
+
+
+def _command_of(values: Mapping[str, Any]) -> object:
+    """A shell tool's command: ``command`` (Claude Code, Gemini CLI, opencode),
+    ``cmd`` (Codex) or ``CommandLine`` (Antigravity CLI)."""
+    return values.get("command") or values.get("cmd") or values.get("CommandLine") or ""
 
 
 def mcp_violation(
@@ -257,16 +320,22 @@ def rule_zero(event: Event) -> Verdict | None:
         )
     if event.kind == "fetch":
         return url_violation(event.url, load_denylist())
-    return None
+    # An agent's own tool that runs a generative model (Antigravity CLI's
+    # generate_image) is a Rule Zero stop like a generative MCP tool.
+    return native_violation(event.native)
 
 
 def shell_place(event: Event, raw: dict[str, Any]) -> ShellPlace:
     """Where ``raw``'s shell command runs: its own working folder (Codex's
-    ``workdir``, Gemini's ``directory``), else the call's cwd, else the project."""
+    ``workdir``, Gemini's ``directory``, Antigravity CLI's ``Cwd``), else the
+    call's cwd, else the project."""
+    raw = canonical_payload(raw)
     values = raw.get("tool_input") or raw.get("args") or {}
     folder = ""
     if isinstance(values, Mapping):
-        folder = str(values.get("workdir") or values.get("directory") or "")
+        folder = str(
+            values.get("workdir") or values.get("directory") or values.get("Cwd") or ""
+        )
     folder = folder or str(raw.get("cwd") or raw.get("directory") or "")
     cwd = Path(folder) if folder else event.project_dir
     if not cwd.is_absolute():
@@ -357,6 +426,7 @@ def canonical_call(raw: dict[str, Any], event: Event) -> dict[str, Any]:
 
 
 def _judged(raw: dict[str, Any]) -> Verdict | None:
+    raw = canonical_payload(raw)
     event = normalise_event(raw)
     canonical = canonical_call(raw, event)
     if canonical is not raw:
@@ -452,6 +522,7 @@ def search_allowed(raw: dict[str, Any]) -> bool:
     substitution (``joinery.roles.read_only_command``). Only asked once
     :func:`violation` has passed the call, so Rule Zero, the denylist and the
     staged-change folders have judged it first."""
+    raw = canonical_payload(raw)
     event = normalise_event(raw)
     return event.kind == "bash" and shell_search(
         {"command": event.command}, shell_place(event, raw)
@@ -459,13 +530,13 @@ def search_allowed(raw: dict[str, Any]) -> bool:
 
 
 def shell_search(arguments: object, place: ShellPlace | None = None) -> bool:
-    """``arguments`` (a shell tool's input: ``command`` or ``cmd``) only read the
-    project, and nothing in it is refused by Rule Zero or the denylist. The one
-    test every agent's own shell is let through by (the hook for Claude Code,
-    the permission answer for ACP agents)."""
+    """``arguments`` (a shell tool's input: ``command``, ``cmd`` or ``CommandLine``)
+    only read the project, and nothing in it is refused by Rule Zero or the
+    denylist. The one test every agent's own shell is let through by (the hook for
+    Claude Code, the permission answer for ACP agents)."""
     if not isinstance(arguments, Mapping):
         return False
-    command = arguments.get("command") or arguments.get("cmd") or ""
+    command = _command_of(arguments)
     if isinstance(command, list):
         command = " ".join(str(part) for part in command)
     command = str(command)
@@ -597,20 +668,52 @@ def _stop_payload(verdict: Verdict, event_name: str) -> dict[str, Any]:
     return payload
 
 
-def _emit(verdict: Verdict, stop_mode: StopMode, event_name: str) -> int:
+def refusal_text(verdict: Verdict) -> str:
+    """A refusal in the words the agent (and, through the chat, the user) reads."""
+    if verdict.severity is Severity.REDIRECT:
+        return f"{REDIRECTED}: {verdict.reason}"
+    if verdict.severity is Severity.STOP:
+        return (
+            f"STOP, Rule Zero by Joinery policy: {verdict.reason}. "
+            + _rule_zero_note(verdict.target)
+        )
+    return f"Blocked by Joinery policy: {verdict.reason}."
+
+
+def _decision(decision: str, reason: str = "") -> str:
+    """A PreToolUse answer for an agent that reads a JSON decision (HookOutput
+    "decision"): "allow", or "deny" with the reason it shows."""
+    return json.dumps(
+        {"decision": decision, "reason": reason} if reason else {"decision": decision}
+    )
+
+
+def _emit(
+    verdict: Verdict,
+    stop_mode: StopMode,
+    event_name: str,
+    output: HookOutput = "exit",
+) -> int:
+    if output == "decision":
+        # Exit 0: this agent takes its verdict from stdout only. Its PreToolUse has
+        # no stop field, so a Rule Zero stop is a deny whose reason says so; the
+        # chat host ends the turn (policy_stop, in main).
+        print(_decision("deny", refusal_text(verdict)))
+        return 0
     if verdict.severity is Severity.STOP and stop_mode == "json":
         # Exit 0 is required for the agent to read the decision from stdout.
         print(json.dumps(_stop_payload(verdict, event_name)))
         return 0
-    if verdict.severity is Severity.REDIRECT:
-        print(f"{REDIRECTED}: {verdict.reason}", file=sys.stderr)
-        return 2
-    prefix = "STOP, Rule Zero" if verdict.severity is Severity.STOP else "Blocked"
-    detail = (
-        f" {_rule_zero_note(verdict.target)}" if verdict.severity is Severity.STOP else ""
-    )
-    print(f"{prefix} by Joinery policy: {verdict.reason}.{detail}", file=sys.stderr)
+    print(refusal_text(verdict), file=sys.stderr)
     return 2
+
+
+def _decides(agent_id: str | None) -> bool:
+    """``agent_id`` reads its hook's verdict as a JSON decision (HookOutput)."""
+    try:
+        return bool(agent_id) and get_agent(str(agent_id)).hook_output == "decision"
+    except KeyError:
+        return False
 
 
 def main(agent_id: str | None = None) -> int:
@@ -619,7 +722,11 @@ def main(agent_id: str | None = None) -> int:
         raw = json.load(sys.stdin)
         verdict = violation(raw)
         if verdict is None:
-            if agent_id and search_allowed(raw):
+            if _decides(agent_id):
+                # On to the agent's own permission step; Joinery's chat answers it
+                # (bridge.acp_session), as for any ACP agent.
+                print(_decision("allow"))
+            elif agent_id and search_allowed(raw):
                 agent = get_agent(agent_id)
                 if agent.allow_mode == "json":
                     # The session shows no permission prompts: a judged read-only
@@ -654,17 +761,23 @@ def main(agent_id: str | None = None) -> int:
             except (OSError, RuntimeError, TimeoutError):
                 pass  # The original hook verdict still stops/denies the child.
         stop_mode: StopMode = "exit"
+        output: HookOutput = "exit"
         event_name = "PreToolUse"
         said = verdict
         if agent_id:
             agent = get_agent(agent_id)
             stop_mode = agent.stop_mode
+            output = agent.hook_output
             event_name = agent.pre_tool_event
             # The refusal names Joinery's tools as this agent calls them; the
             # verdict itself, and the target a stop names, are unchanged.
             said = replace(verdict, reason=callable_names(verdict.reason, agent_id))
         event_name = str(raw.get("hook_event_name") or event_name)
-        return _emit(said, stop_mode, event_name)
+        return _emit(said, stop_mode, event_name, output)
     except Exception as exc:  # noqa: BLE001 - a broken policy check must block, not pass.
-        print(f"Joinery policy check failed: {exc}", file=sys.stderr)
+        message = f"Joinery policy check failed: {exc}"
+        print(message, file=sys.stderr)
+        if _decides(agent_id):
+            # Exit 2 still blocks the call; the decision may carry the reason.
+            print(_decision("deny", message))
         return 2

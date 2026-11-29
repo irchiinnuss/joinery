@@ -38,9 +38,21 @@ ProjectDirEnv = Literal["CLAUDE_PROJECT_DIR", "CODEX_PROJECT_DIR", ""]
 #             for Claude Code and Gemini CLI. The same payload also carries a
 #             deny decision, so if `continue` is ignored the call is still
 #             refused: it cannot fail open.
-#   "exit"  -> no verified JSON stop path, so use exit 2, which reliably refuses
-#             the call, and say loudly in stderr that Rule Zero was hit.
+#   "exit"  -> no verified JSON stop path: the call is refused (exit 2, or a JSON
+#             deny where HookOutput is "decision") and the refusal says loudly that
+#             Rule Zero was hit. Inside a Joinery chat the hook also tells the chat
+#             host, which ends the turn (policy_stop).
 StopMode = Literal["json", "exit"]
+
+# How a refusal reaches the agent from its pre-tool hook.
+#   "exit"     -> exit 2 with the reason on stderr (a json-stop agent's Rule Zero stop
+#                 is the StopMode "json" payload instead); an allowed call exits 0
+#                 with nothing on stdout.
+#   "decision" -> every verdict is a JSON object on stdout with exit 0:
+#                 `{"decision": "allow"}`, or `{"decision": "deny", "reason": ...}`.
+#                 Antigravity CLI reads only that, and blocks a non-zero exit with
+#                 a generic message of its own, so the reason would be lost.
+HookOutput = Literal["exit", "decision"]
 
 # How the gate lets a read-only project search through the agent's own permission
 # step, when the session can't show permission prompts (``joinery.hook``).
@@ -70,6 +82,8 @@ class Agent(BaseModel):
     project_dir_env: ProjectDirEnv
     # How to halt the whole turn on a Rule Zero violation.
     stop_mode: StopMode
+    # How a refusal (and, for "decision", an allowed call) is written.
+    hook_output: HookOutput = "exit"
     # True when a blocking PreToolUse hook is available and reliable enough to
     # be the project's gate. False means Joinery must refuse to rely on it
     # (fail-closed) and say why.
