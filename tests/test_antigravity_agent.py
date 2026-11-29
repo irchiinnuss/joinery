@@ -537,3 +537,72 @@ def test_a_broken_check_still_blocks(
     captured = capsys.readouterr()
     assert json.loads(captured.out)["decision"] == "deny"
     assert "policy check failed" in captured.err
+
+
+# --- The registry's schemas reach a Gemini model -------------------------------------
+
+
+def _empty_choices(schema: Any, where: str = "") -> list[str]:
+    """Every place in a JSON schema whose enum offers an empty string."""
+    found: list[str] = []
+    if isinstance(schema, dict):
+        if "" in (schema.get("enum") or []):
+            found.append(where or "/")
+        for key, value in schema.items():
+            found += _empty_choices(value, f"{where}/{key}")
+    elif isinstance(schema, list):
+        for index, value in enumerate(schema):
+            found += _empty_choices(value, f"{where}/{index}")
+    return found
+
+
+def test_no_registry_tool_offers_an_empty_choice(tmp_path: Path) -> None:
+    """Gemini's API refuses a whole request when one tool's enum holds an empty
+    string (400 INVALID_ARGUMENT, "enum[0]: cannot be empty"), so a single such
+    argument failed every agy turn before the model saw the prompt."""
+    from mcp import Client
+
+    from servers.joinery_registry.proxy import make_server
+
+    async def schemas() -> dict[str, Any]:
+        async with Client(make_server(tmp_path / "gateway.sock")) as client:
+            return {t.name: t.input_schema for t in (await client.list_tools()).tools}
+
+    found = {
+        name: places
+        for name, schema in asyncio.run(schemas()).items()
+        if (places := _empty_choices(schema))
+    }
+    assert found == {}
+
+
+def test_an_unnamed_target_or_mode_still_reaches_the_gateway_empty(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from mcp import Client
+
+    from servers.joinery_registry.proxy import make_server
+
+    sent: dict[str, list[dict[str, Any]]] = {}
+
+    async def fake(_socket: Path, method: str, params: dict[str, Any]) -> Any:
+        sent.setdefault(method, []).append(params)
+        return {"status": "ok"}
+
+    monkeypatch.setattr("servers.joinery_registry.proxy.rpc", fake)
+
+    async def go() -> None:
+        async with Client(make_server(tmp_path / "gateway.sock")) as client:
+            for tool, arguments in (
+                ("perf_check", {}),
+                ("grow_level", {"sample": "design/blockouts/a.toml", "size": [8, 8]}),
+            ):
+                result = await client.call_tool(tool, arguments)
+                assert not result.is_error, (tool, result.content)
+            for target in ("web", ""):
+                result = await client.call_tool("perf_check", {"target": target})
+                assert not result.is_error, result.content
+
+    asyncio.run(go())
+    assert sent["perf_check"] == [{"target": ""}, {"target": "web"}, {"target": ""}]
+    assert [params["mode"] for params in sent["grow_level"]] == [""]

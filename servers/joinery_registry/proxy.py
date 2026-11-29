@@ -9,7 +9,7 @@ from typing import Annotated, Any, Literal
 
 from mcp.server import MCPServer
 from mcp.types import CallToolResult, ImageContent, TextContent, ToolAnnotations
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, BeforeValidator, Field
 
 from joinery import chat_attachments, project_search, read_access, roles
 from joinery.blockout.layout import Layout
@@ -141,6 +141,23 @@ def _target(
     if target.get("arguments") is None:
         target["arguments"] = {}
     return {k: target[k] for k in ("server", "tool", "arguments")}
+
+
+def _unset(value: Any) -> Any:
+    """An empty string, the old way to leave a choice to the project, reads as None."""
+    return value or None
+
+
+#: Optional choices offer no empty string: Gemini's API refuses a request whose
+#: tool enum holds one, which failed every turn of an agent on a Gemini model. An
+#: empty string is still accepted from callers that send it.
+PerfTarget = Annotated[
+    Literal["high", "mid", "low", "steam-deck", "web"] | None,
+    BeforeValidator(_unset),
+]
+LevelMode = Annotated[
+    Literal["3d", "2d-topdown", "2d-side"] | None, BeforeValidator(_unset)
+]
 
 
 def make_server(
@@ -443,10 +460,10 @@ def make_server(
     @server.tool(annotations=ToolAnnotations(read_only_hint=True))
     @tool_errors
     async def perf_check(
-        target: Literal["", "high", "mid", "low", "steam-deck", "web"] = "",
+        target: PerfTarget = None,
     ) -> dict[str, Any]:
         """Measure how the game runs: stock Godot plays a seeded run headless and in a background window, and returns frame times (p50/p95/p99, scaled to the target machine), draw calls, primitives, texture memory, shader compilations, nodes, physics bodies, load time, memory growth and each script's cost, with findings that say where (scene, node, seed) and how each is fixed. target: the project's own by default. Changes nothing."""
-        return await rpc(socket, "perf_check", {"target": target})
+        return await rpc(socket, "perf_check", {"target": target or ""})
 
     @server.tool()
     @tool_errors
@@ -490,7 +507,7 @@ def make_server(
         ],
         seed: Annotated[int, Field(ge=0, le=2**31 - 1)] = 1,
         name: Annotated[str, Field(max_length=32)] = "grown",
-        mode: Literal["", "3d", "2d-topdown", "2d-side"] = "",
+        mode: LevelMode = None,
         scene: Annotated[str, Field(max_length=200)] = "",
         blueprint: Annotated[str, Field(max_length=40)] = "",
     ) -> CallToolResult:
@@ -503,7 +520,7 @@ def make_server(
                 "size": size,
                 "seed": seed,
                 "name": name,
-                "mode": mode,
+                "mode": mode or "",
                 "scene": scene,
                 "blueprint": blueprint,
             },
