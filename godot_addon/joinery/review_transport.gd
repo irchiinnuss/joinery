@@ -11,6 +11,8 @@ signal play_toggled
 signal scrubbed(fraction: float)
 
 const UI := preload("ui_components.gd")
+const UI_MOTION := preload("ui_motion.gd")
+const UI_THEME := preload("ui_theme.gd")
 const CLIP := preload("review_clip.gd")
 const MODEL_VIEW := preload("review_model_view.gd")
 
@@ -26,8 +28,9 @@ func _init() -> void:
 	accessibility_name = "Animation playback"
 	play_button = UI.quiet("")
 	play_button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	# Pressing play leaves the keys where they were.
-	play_button.focus_mode = Control.FOCUS_NONE
+	play_button.focus_mode = Control.FOCUS_ALL
+	play_button.gui_input.connect(_on_control_key)
+	play_button.focus_entered.connect(_show_focus)
 	play_button.pressed.connect(func() -> void: play_toggled.emit())
 	UI.bind_height(play_button, "sm")
 	UI.bind_width(play_button, "sm")
@@ -39,13 +42,32 @@ func _init() -> void:
 	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	# A full hit target, as tall as the play button beside it.
 	UI.bind_height(bar, "sm")
-	bar.focus_mode = Control.FOCUS_NONE
+	bar.focus_mode = Control.FOCUS_ALL
+	bar.gui_input.connect(_on_control_key)
+	bar.focus_entered.connect(_show_focus)
 	bar.accessibility_name = "Position in the loop"
 	bar.tooltip_text = "Drag to scrub both clips (Left and Right step a frame)"
+	_style_focus()
 	bar.value_changed.connect(func(value: float) -> void: scrubbed.emit(value))
 	add_child(bar)
 	set_playing(true)
 	hide()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_THEME_CHANGED and bar != null:
+		_style_focus()
+
+
+## HSlider has no focus style in the base editor theme. Give it the same visible native ring
+## as the transport button, without changing its hit target.
+func _style_focus() -> void:
+	var ring := StyleBoxFlat.new()
+	ring.bg_color = Color.TRANSPARENT
+	ring.border_color = UI_THEME.color(bar, "accent")
+	ring.set_border_width_all(maxi(2, roundi(2.0 * UI_THEME.unit(bar))))
+	ring.set_corner_radius_all(roundi(float(UI_THEME.radius(bar, "full"))))
+	bar.add_theme_stylebox_override("focus", ring)
 
 
 ## Drive [param clip]'s clock and pose [param model]'s live models from it.
@@ -93,6 +115,29 @@ func handle_key(event: InputEventKey) -> bool:
 	if is_inside_tree():
 		get_viewport().set_input_as_handled()
 	return true
+
+
+## Keyboard focus must not land on the overlay while it is faded out. Bring its raised bar back
+## before the native focus ring is drawn.
+func _show_focus() -> void:
+	var holder := get_parent() as Control
+	if holder == null:
+		return
+	UI_MOTION.stop(holder)
+	holder.modulate.a = 1.0
+	holder.mouse_filter = Control.MOUSE_FILTER_STOP
+	var overlay := holder.get_parent()
+	if overlay != null:
+		overlay.set("_shown", true)
+
+
+## The focused play button or scrub bar takes the same keys as a clicked clip. The gui_input
+## signal runs before the native control, so marking it handled prevents a second Space press
+## or a native slider step.
+func _on_control_key(event: InputEvent) -> void:
+	var key := event as InputEventKey
+	if key != null:
+		handle_key(key)
 
 
 func _on_tick(seconds: float) -> void:

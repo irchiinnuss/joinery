@@ -38,6 +38,37 @@ class TaskChat:
 		decided.append([id, accepted])
 
 
+## The task panel's play-preview service: it must hear that task's transaction, not the main
+## review's, and its button must stay wired.
+class FakePlay:
+	extends RefCounted
+	var panel: Control
+	var changes: Array[Dictionary] = []
+	var live: Array[bool] = []
+	var played := 0
+	var stopped := 0
+	var running := false
+
+	func show_change(review: Dictionary, is_live: bool) -> void:
+		stop()
+		changes.append(review.duplicate(true))
+		live.append(is_live)
+		var available := false
+		for change: Dictionary in review.get("changes", []):
+			if str(change.get("path", "")).get_extension() in ["tscn", "scn"]:
+				available = true
+				break
+		panel.call("_set_play_available", available)
+
+	func _play() -> void:
+		played += 1
+		running = true
+
+	func stop() -> void:
+		stopped += 1
+		running = false
+
+
 func _initialize() -> void:
 	_run.call_deferred()
 
@@ -475,6 +506,13 @@ func _check_task_review(tab: TAB, panel: PANEL) -> void:
 	var chat := TaskChat.new()
 	_host.add_child(chat)
 	tab.follow(chat)
+	var play := FakePlay.new()
+	play.panel = tab._tasks.panel
+	tab._tasks.set_play_service(play)
+	var revisions: Array = []
+	tab._tasks.revise_requested.connect(
+		func(id: String, path: String) -> void: revisions.append([id, path])
+	)
 	var now := Time.get_unix_time_from_system()
 	tab.apply_listing({"transactions": [_tx("t1x", "review", "Model a lamp", now - 30, 0.0, true)]})
 	panel.show_file_review("Paint the walls", "", [], [{"path": "a.tres", "change": "modified"}])
@@ -486,7 +524,11 @@ func _check_task_review(tab: TAB, panel: PANEL) -> void:
 		"transaction_id": "t1x",
 		"summary": "Model a lamp",
 		"diff": "",
-		"changes": [{"path": "art/lamp.glb", "change": "created"}],
+		"changes":
+		[
+			{"path": "art/lamp.glb", "change": "created"},
+			{"path": "scenes/lamp.tscn", "change": "created"},
+		],
 		"media": [{"path": "art/lamp.glb", "media": "image", "after": "/missing/after.png"}],
 		"media_pending": true,
 	}
@@ -506,7 +548,21 @@ func _check_task_review(tab: TAB, panel: PANEL) -> void:
 	_check(not panel.visible, "One review panel at a time")
 	_check(str(task_panel.get("_title").text) == "Model a lamp", "It shows the task's change")
 	_check(bool(task_panel.get("pending")), "With Accept and Discard")
+	_check(
+		play.changes.back().get("transaction_id") == "t1x",
+		"Play preview is bound to the task's transaction"
+	)
 	var task_rail: Control = task_panel.get("_rail")
+	var task_play: Button = task_rail.get("play_link") as Button
+	_check(task_play.visible, "The task review offers Play preview")
+	task_play.pressed.emit()
+	_check(play.played == 1, "Play preview runs the task panel's service")
+	_check((task_panel.get("_revise") as Button).visible, "The task review offers Ask for changes")
+	(task_panel.get("_revise") as Button).pressed.emit()
+	_check(
+		revisions == [["t1x", "art/lamp.glb"]],
+		"Ask for changes carries the owning task and asset: %s" % [revisions]
+	)
 	_check(
 		(task_rail.get("place") as Label).text == "2 of 2",
 		"Its rail says where it sits: " + (task_rail.get("place") as Label).text
@@ -515,12 +571,17 @@ func _check_task_review(tab: TAB, panel: PANEL) -> void:
 	(task_rail.get("previous") as Button).pressed.emit()
 	await _frames()
 	_check(panel.visible and not task_panel.visible, "Previous shows the change before it")
+	_check(not play.running and play.stopped > 0, "Hiding the task panel stops its preview")
 	var main_rail: Control = panel.get("_rail")
 	_check((main_rail.get("place") as Label).text == "1 of 2", "…the first of two")
 	panel.step_requested.emit(1)
 	await _frames()
 	_check(task_panel.visible and not panel.visible, "Next (or Right) goes back to the task's")
+	task_play.pressed.emit()
+	_check(play.running, "The task preview runs again when its panel returns")
 	tab.show_list()
+	await _frames()
+	_check(not play.running, "Showing the list stops the task preview too")
 	(_find(_row(tab, "m1"), "Open") as Button).pressed.emit()
 	await _frames()
 	_check(panel.visible and not task_panel.visible, "The main request's row swaps it back")
@@ -530,6 +591,9 @@ func _check_task_review(tab: TAB, panel: PANEL) -> void:
 	tab.show_detail()
 	_check(panel.visible and not task_panel.visible, "The main request's review takes priority")
 	chat.task_review.emit("t1x")
+	chat.task_event.emit({"kind": "task", "task_id": "t1", "transaction_id": "t1x", "live": true})
+	await _frames()
+	_check(play.live.back(), "A task's live edit is packed for its own play preview")
 	(task_panel.get("_accept") as Button).pressed.emit()
 	await _frames()
 	_check(chat.decided == [["t1x", true]], "Accept decides it through the chat")
@@ -548,6 +612,7 @@ func _check_task_review(tab: TAB, panel: PANEL) -> void:
 	await create_timer(UI_MOTION.duration("confirm") + 0.2).timeout
 	await _frames()
 	_check(panel.visible and not task_panel.visible, "After it, the waiting main review is back")
+	_check(play.stopped > 0, "A decided task stops its play-preview service")
 	_check(not tab._tasks.has("t1x"), "The decided change leaves")
 	tab.clear_live()
 	panel.clear()

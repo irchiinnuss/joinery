@@ -70,6 +70,11 @@ func _run() -> void:
 	_check(sides.tag("after").text == "After", sides.tag("after").text)
 	_check(sides.both_shown, "Each tag sits under its own clip")
 	_check(media.transport().visible, "Animations get one play/pause and scrub bar")
+	_check(
+		media.transport().play_button.focus_mode == Control.FOCUS_ALL
+		and media.transport().bar.focus_mode == Control.FOCUS_ALL,
+		"Play and scrub are keyboard reachable"
+	)
 	_check(clip.side_at(0).frames == 10 and clip.side_at(1).frames == 8, "Frames per strip")
 	_check(media.side == "compare", "Both alike to start: " + media.side)
 	_check(
@@ -197,6 +202,36 @@ func _check_playback(media: MEDIA, clip: CLIP) -> void:
 	clip.key_pressed.emit(space)
 	_check(clip.playing and bar.is_playing(), "Space plays again")
 	_check(clip.focus_mode == Control.FOCUS_CLICK, "The clips take focus only when clicked")
+	var press := func(code: Key) -> void:
+		var event := InputEventKey.new()
+		event.keycode = code
+		event.physical_keycode = code
+		event.pressed = true
+		root.push_input(event)
+		var release := event.duplicate() as InputEventKey
+		release.pressed = false
+		root.push_input(release)
+	media.overlay()._show_bar(false)
+	bar.play_button.grab_focus()
+	_check(
+		media.overlay().bar.modulate.a == 1.0 and media.overlay()._shown,
+		"Keyboard focus brings the faded transport back"
+	)
+	press.call(KEY_SPACE)
+	_check(not clip.playing, "Focused Play handles Space once")
+	press.call(KEY_SPACE)
+	_check(clip.playing and bar.is_playing(), "Focused Play handles the second Space once")
+	bar.bar.grab_focus()
+	clip.seek(0.4)
+	press.call(KEY_RIGHT)
+	_check(clip.frames_shown() == [5, 5], "Focused scrub keeps Right as a frame step")
+	press.call(KEY_LEFT)
+	_check(clip.frames_shown() == [4, 4], "Focused scrub keeps Left as a frame step")
+	_check(bar.bar.has_focus(), "The scrub bar keeps native focus")
+	_check(
+		bar.play_button.has_theme_stylebox("focus") and bar.bar.has_theme_stylebox("focus"),
+		"Native focus is visible on both transport controls"
+	)
 
 
 func _check_facts() -> void:

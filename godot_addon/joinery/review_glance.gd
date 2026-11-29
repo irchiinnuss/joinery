@@ -96,9 +96,9 @@ static func _said(lines: Array) -> int:
 	)
 
 
-## The changed files by name: the lead asset's own file (its source when there is one, so
-## door.blend over door.glb), then the other assets counted by kind: "door.blend · +1 sound".
-## Without assets, the plain counts ("3 files").
+## The changed assets in plain words: the lead asset's name (its source when there is one, so
+## door.blend names door.glb), then the other assets counted by kind: "door wood · +1 sound".
+## Exact paths stay in Details and their tooltips. Without assets, the plain counts ("3 files").
 static func named_text(changes: Array) -> String:
 	# One entry per asset ([path, kind]), in KINDS order; a source names its asset.
 	var assets: Array = []
@@ -118,7 +118,7 @@ static func named_text(changes: Array) -> String:
 				same[0][0] = path
 	if assets.is_empty():
 		return DETAILS.counts_text(changes)
-	var parts := PackedStringArray([str(assets[0][0]).get_file()])
+	var parts := PackedStringArray([plain_name(str(assets[0][0]))])
 	for kind: String in DETAILS.KINDS:
 		var count := (
 			assets.slice(1).filter(func(entry: Array) -> bool: return entry[1] == kind).size()
@@ -154,9 +154,10 @@ static func changed_lines(diff: String) -> Array[int]:
 ## The asset's name in plain words: "art/textures/door_wood.png" -> "door wood".
 static func plain_name(path: String) -> String:
 	var stem := path.get_file().get_basename()
+	stem = RegEx.create_from_string("(?<=[a-z0-9])(?=[A-Z])").sub(stem, " ", true)
 	for mark: String in ["_", "-", "."]:
 		stem = stem.replace(mark, " ")
-	return stem.strip_edges()
+	return " ".join(stem.split(" ", false))
 
 
 ## What changed in an image, measured, as one fact: "door wood darker and warmer, 256 → 512
@@ -193,27 +194,54 @@ static func audio_fact(name: String, before: float, after: float) -> String:
 	return "%s %.1f → %.1f s" % [name, before, after]
 
 
-## The checks as one quiet status: a review only opens once its checks passed.
-static func checks_text(_review: Dictionary) -> String:
-	return "Checks passed"
+## The checks as one quiet status. A missing payload is unknown, not a pass; failures win over
+## the list of checks that ran.
+static func checks_text(review: Dictionary) -> String:
+	if not failed_checks(review).is_empty():
+		return "Checks failed"
+	var checks: Variant = review.get("checks", {})
+	if not checks is Dictionary:
+		return "Not checked"
+	var ran: Variant = (checks as Dictionary).get("ran", [])
+	return "Checks passed" if ran is Array and not ran.is_empty() else "Not checked"
+
+
+## The failed checks as the host recorded them ([{check, message, ...}], with legacy text);
+## malformed payloads are treated as absent rather than guessed at.
+static func failed_checks(review: Dictionary) -> Array:
+	var failed: Variant = review.get("failed_checks", [])
+	return failed if failed is Array else []
 
 
 ## What the checks covered, for the status tooltip and Details: "Checked references,
-## dependencies and the Godot import. No tests to run." ("" when unknown).
+## dependencies and the Godot import. No tests to run." Failures keep their own words.
 static func checks_detail(review: Dictionary) -> String:
 	var checks: Variant = review.get("checks", {})
-	if not checks is Dictionary:
-		return ""
-	var ran := PackedStringArray()
-	for name: Variant in (checks as Dictionary).get("ran", []):
-		ran.append(_check_words(str(name)))
 	var text := ""
-	if not ran.is_empty():
-		var last := ran[-1]
-		var lead := ", ".join(ran.slice(0, -1))
-		text = "Checked " + (last if lead.is_empty() else lead + " and " + last) + "."
-	if "tests" in (checks as Dictionary).get("skipped", []):
-		text = (text + " No tests to run.").strip_edges()
+	if checks is Dictionary:
+		var ran := PackedStringArray()
+		for name: Variant in (checks as Dictionary).get("ran", []):
+			ran.append(_check_words(str(name)))
+		if not ran.is_empty():
+			var last := ran[-1]
+			var lead := ", ".join(ran.slice(0, -1))
+			text = "Checked " + (last if lead.is_empty() else lead + " and " + last) + "."
+		if "tests" in (checks as Dictionary).get("skipped", []):
+			text = (text + " No tests to run.").strip_edges()
+	var failures := PackedStringArray()
+	for failure: Variant in failed_checks(review):
+		if not failure is Dictionary:
+			continue
+		var words := str(
+			(failure as Dictionary).get("message", (failure as Dictionary).get("text", ""))
+		).strip_edges()
+		var name := _check_words(str((failure as Dictionary).get("check", ""))).strip_edges()
+		if not name.is_empty():
+			words = name if words.is_empty() else "%s: %s" % [name, words]
+		if not words.is_empty():
+			failures.append(words)
+	if not failures.is_empty():
+		text = (text + "\nFailed: " + "\n".join(failures)).strip_edges()
 	return text
 
 

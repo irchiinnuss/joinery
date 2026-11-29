@@ -12,7 +12,7 @@ extends VBoxContainer
 ##   (review_model_view.gd), once their GLB files load; until then, or when they do not load in
 ##   time, the renders: the front and the far side, Before and After crossfading both.
 ## - Sounds: one compact audio_preview with its waveform; Before and After play A/B in step.
-## - Text: only the changed lines (review_diff.gd).
+## - Text: unified or split Before/After, with changed characters marked (review_diff.gd).
 ## - A scene variant (ADR 0066): its base and the variant as one split picture, with only
 ##   what it overrides listed under it (review_overrides.gd, which draws the pictures).
 ## - Dialogue (.dlg): the conversation, played through Before or After (review_dialogue.gd).
@@ -304,7 +304,7 @@ func clear_media() -> void:
 	_swipe.set_pictures(null, null)
 	_swipe.hide()
 	_clip.stop()
-	_diff.hide()
+	_diff.clear()
 	_dialogue.hide()
 	_failure.hide()
 	_overrides.forget()
@@ -404,7 +404,6 @@ func swipe() -> SWIPE:
 	return _swipe
 
 
-## The changed lines view (text items).
 func diff_view() -> DIFF:
 	return _diff
 
@@ -420,6 +419,7 @@ func set_room(_area: Control) -> void:
 	# The preview's own rectangle beside the list, which the list's width never holds open.
 	for part: Control in [_front, _back, _clip, _model]:
 		part.set("room", _split.room)
+	_diff.set_room(_split.room)
 
 
 ## The live 3D view of models.

@@ -8,7 +8,11 @@ extends SceneTree
 ## offers Review for a big one.
 
 const PANEL := preload("res://addons/joinery/review_panel.gd")
+const UI_THEME := preload("res://addons/joinery/ui_theme.gd")
 const GLANCE := preload("res://addons/joinery/review_glance.gd")
+const DETAILS := preload("res://addons/joinery/review_details.gd")
+const DIFF := preload("res://addons/joinery/review_diff.gd")
+const UI_MOTION := preload("res://addons/joinery/ui_motion.gd")
 const CARD := preload("res://addons/joinery/sidebar_change_card.gd")
 
 var _failed := false
@@ -49,6 +53,7 @@ func _run() -> void:
 	await _frames()
 	await _check_facts_and_notes(panel)
 	await _check_keyboard(panel)
+	await _check_diff_controls(panel)
 	await _check_filmstrip(panel)
 	await _check_model(panel)
 	await _check_blockout(panel)
@@ -102,7 +107,7 @@ func _check_words() -> void:
 	_check(
 		(
 			GLANCE.facts_line(review)
-			== "Door 20% wider · wood darker · hinge moved · a.gd · +1 script"
+			== "Door 20% wider · wood darker · hinge moved · a · +1 script"
 		),
 		"Agent facts first, three at most: " + GLANCE.facts_line(review)
 	)
@@ -113,6 +118,30 @@ func _check_words() -> void:
 	)
 	var skipped := {"checks": {"ran": ["references"], "skipped": ["tests"]}}
 	_check(GLANCE.checks_detail(skipped) == "Checked references. No tests to run.", "Skipped tests")
+	_check(GLANCE.checks_text({}) == "Not checked", "No check payload is unknown")
+	_check(
+		GLANCE.checks_text({"checks": {"ran": [], "skipped": []}}) == "Not checked",
+		"An empty check payload did not run checks"
+	)
+	_check(
+		GLANCE.checks_text({"checks": {"ran": ["references"], "skipped": []}})
+		== "Checks passed",
+		"Checks that ran without failures passed"
+	)
+	var failed := {
+		"checks": {"ran": ["references"], "skipped": []},
+		"failed_checks": [{"check": "references", "message": "Door is missing"}],
+	}
+	_check(GLANCE.checks_text(failed) == "Checks failed", "Failures win over checks that ran")
+	_check(
+		GLANCE.checks_detail(failed).contains("Failed: references: Door is missing"),
+		"Failure words stay in Details: " + GLANCE.checks_detail(failed)
+	)
+	_check(
+		GLANCE.checks_detail({"failed_checks": [{"check": "legacy", "text": "Old wording"}]})
+		.contains("legacy: Old wording"),
+		"Legacy text remains a fallback"
+	)
 	var notes := (
 		GLANCE
 		. sorted_notes(
@@ -129,6 +158,38 @@ func _check_words() -> void:
 	_check(not GLANCE.is_simple({}, 1, notes), "A blocking note is not simple")
 	_check(GLANCE.is_simple({}, 1, []), "One asset is simple")
 	_check(not GLANCE.is_simple({}, 2, []), "Two assets are not simple")
+	var edges := "\n".join(
+		[
+			"--- /dev/null",
+			"+++ b/scripts/new_file.gd",
+			"@@ -0,0 +1 @@",
+			"+var ready := true",
+			"--- a/scripts/old_file.gd",
+			"+++ /dev/null",
+			"@@ -1 +0,0 @@",
+			"-var obsolete := true",
+		]
+	)
+	var edge_sections := DETAILS.split_diff(edges)
+	_check(
+		edge_sections.keys() == ["scripts/new_file.gd", "scripts/old_file.gd"],
+		"New and deleted diff paths lose /dev/null and a/b: " + str(edge_sections.keys())
+	)
+	var details := DETAILS.new()
+	details.show_changes(
+		edges,
+		[
+			{"path": "scripts/new_file.gd", "change": "created"},
+			{"path": "scripts/old_file.gd", "change": "deleted"},
+		]
+	)
+	_check(details.rows().size() == 2, "Normalized paths merge with the transaction rows")
+	if details.rows().size() == 2:
+		var new_toggle: Button = details.rows()[0].get_meta("toggle")
+		var old_toggle: Button = details.rows()[1].get_meta("toggle")
+		_check(new_toggle.tooltip_text == "res://scripts/new_file.gd", "New path stays exact")
+		_check(old_toggle.tooltip_text == "res://scripts/old_file.gd", "Deleted path stays exact")
+	details.free()
 
 
 func _check_facts_and_notes(panel: PANEL) -> void:
@@ -155,8 +216,16 @@ func _check_facts_and_notes(panel: PANEL) -> void:
 	)
 	await _frames()
 	var facts: String = panel._summary.facts_text()
-	_check(facts == "Door wood darker · door_wood.kra", "Measured facts: " + facts)
-	_check(panel._summary.status_text() == "Checks passed", "The checks are one quiet status")
+	_check(facts == "Door wood darker · door wood", "Measured facts: " + facts)
+	_check(
+		panel._summary.status_text() == "Not checked",
+		"Missing checks are not reported as passed"
+	)
+	_check(
+		panel._summary.facts_text().contains("door wood")
+		and panel._summary._facts.tooltip_text.contains("art/textures/door_wood.kra"),
+		"Glance names are plain while tooltips keep exact paths"
+	)
 	_check(panel._summary.notes_text().is_empty(), "No notes line without notes")
 	_check(panel._summary.note_chips().is_empty(), "No note chips without notes")
 	(
@@ -171,10 +240,27 @@ func _check_facts_and_notes(panel: PANEL) -> void:
 	)
 	await _frames()
 	facts = panel._summary.facts_text()
-	_check(facts == "Wood darker · door_wood.kra", "Agent facts replace measured: " + facts)
+	_check(facts == "Wood darker · door wood", "Agent facts replace measured: " + facts)
 	_check(
 		panel._summary.status_text() == "Checks passed · Reviewer checking…",
 		"A running reviewer joins the status: " + panel._summary.status_text()
+	)
+	panel.show_glance(
+		{
+			"failed_checks": [{"check": "references", "message": "Door is missing"}],
+			"reviewer_status": "error",
+		}
+	)
+	_check(
+		panel._summary.status_text() == "Checks failed · Reviewer couldn't run",
+		"Failures and reviewer status stay independent: " + panel._summary.status_text()
+	)
+	_check(
+		panel._summary._status.tooltip_text.contains("Door is missing"),
+		"The failed check keeps its words in the tooltip"
+	)
+	panel.show_glance(
+		{"checks": {"ran": ["references", "provenance"], "skipped": []}, "reviewer_status": "done"}
 	)
 	(
 		panel
@@ -298,6 +384,100 @@ func _check_keyboard(panel: PANEL) -> void:
 	field.queue_free()
 
 
+## The diff follows the preview column, keeps exact changed-character spans, and folds long
+## context. Its controls are named, focusable buttons that work from the keyboard.
+func _check_diff_controls(panel: PANEL) -> void:
+	var parts := ["--- scripts/door.gd", "+++ scripts/door.gd", "@@ -1,18 +1,18 @@"]
+	for index: int in 8:
+		parts.append(" before_%d" % index)
+	parts.append("-var speed := 1")
+	parts.append("+var speed := 2")
+	for index: int in 8:
+		parts.append(" after_%d" % index)
+	panel.show_file_review("Change the door speed", "\n".join(parts), [], [])
+	await _frames(6)
+	var view: DIFF = panel._media.diff_view()
+	var unified := view.mode_button("unified")
+	var split := view.mode_button("split")
+	var fold := view.fold_button()
+	_check(view.mode() == "unified", "A narrow review defaults to a unified diff")
+	_check(not split.is_visible_in_tree(), "The layout toggle stays out of a narrow column")
+	_check(view.fold_button().is_visible_in_tree(), "Long context offers Fold context")
+	_check(view.shown_text().contains(" before_0"), "Unified includes unchanged context")
+	_check(
+		view.highlighted_chars() == ["1", "2"],
+		"One changed character per replaced line: " + str(view.highlighted_chars())
+	)
+	_check(unified.accessibility_name == "Show one unified diff", "Unified has an action name")
+	_check(
+		split.accessibility_name == "Show Before and After side by side",
+		"Split has an action name"
+	)
+	_check(fold.accessibility_name == "Fold unchanged context", "Fold has an action name")
+	for button: Button in [unified, split, fold]:
+		_check(button.focus_mode == Control.FOCUS_ALL, "%s is keyboard focusable" % button.text)
+	fold.grab_focus()
+	_key(KEY_ENTER)
+	await _frames()
+	var folded := view.shown_text()
+	_check(view.context_folded(), "Enter activates Fold context from the keyboard")
+	_check(folded.contains("⋯ 4 unchanged lines ⋯"), "The fold counts what it hides")
+	_check(
+		folded.contains(" before_0")
+		and folded.contains(" before_1")
+		and not folded.contains(" before_2"),
+		"Two unchanged lines remain before the change"
+	)
+	_check(
+		folded.contains(" after_6") and folded.contains(" after_7") and not folded.contains(" after_5"),
+		"Two unchanged lines remain after the change"
+	)
+	_check(folded.contains("-var speed := 1"), "Folding keeps the removed line")
+	_check(fold.accessibility_name == "Show unchanged context", "Fold names its reverse action")
+	fold.grab_focus()
+	_key(KEY_ENTER)
+	await _frames()
+	_check(view.shown_text().contains(" before_2"), "Show context restores the hidden lines")
+	var numbers: Array[String] = view.line_numbers("unified")
+	_check(numbers[0] == "1" and numbers[8] == "9", "Numbers follow the hunk: %s" % [numbers])
+	_check(view.shown_text().begins_with(" before_0"), "Numbers stay out of the diff text")
+	root.size = Vector2i(1280, 720)
+	_host.size = Vector2(1280, 720)
+	await _frames(6)
+	_check(view.mode() == "split", "A wide review defaults to Before and After")
+	_check(split.is_visible_in_tree(), "A wide column shows the layout toggle")
+	_check(split.button_pressed, "Split is the active wide layout")
+	_check(view.before_text().contains("var speed := 1"), "Before shows the original line")
+	_check(view.after_text().contains("var speed := 2"), "After shows the changed line")
+	_check(
+		view.line_numbers("before")[0] == "1" and view.line_numbers("after")[0] == "1",
+		"Both split gutters start at the hunk line"
+	)
+	unified.grab_focus()
+	_key(KEY_ENTER)
+	await _frames()
+	_check(view.mode() == "unified", "Enter activates Unified from the keyboard")
+	split.grab_focus()
+	_key(KEY_ENTER)
+	await _frames()
+	_check(view.mode() == "split", "Enter activates Split from the keyboard")
+	UI_MOTION.set_enabled(true)
+	UI_THEME.set_pref("reduce_motion", "on")
+	view.mode_button("unified").pressed.emit()
+	_check(is_equal_approx(view._text.modulate.a, 1.0), "Reduced motion swaps instantly")
+	UI_THEME.set_pref("reduce_motion", "off")
+	UI_MOTION.set_enabled(false)
+	_host.size = Vector2(340, 560)
+	await _frames(4)
+	_check(view.mode() == "unified", "A narrow review forces the unified layout")
+	_check(not split.is_visible_in_tree(), "The toggle hides again when narrow")
+	_check(view._before.accessibility_name == "Before diff", "Before text is named")
+	_check(view._after.accessibility_name == "After diff", "After text is named")
+	root.size = Vector2i(900, 560)
+	_host.size = Vector2(900, 560)
+	await _frames(4)
+
+
 ## A left click on [param control], as the viewport would deliver it.
 func _click(control: Control) -> void:
 	var click := InputEventMouseButton.new()
@@ -305,6 +485,15 @@ func _click(control: Control) -> void:
 	click.pressed = true
 	click.position = control.get_global_rect().get_center()
 	control.call("_gui_input", click)
+
+
+func _visible_buttons(node: Node) -> Array[Button]:
+	var buttons: Array[Button] = []
+	for found: Node in node.find_children("*", "Button", true, false):
+		var button := found as Button
+		if button.is_visible_in_tree():
+			buttons.append(button)
+	return buttons
 
 
 func _check_filmstrip(panel: PANEL) -> void:
@@ -625,6 +814,7 @@ func _check_stacked(panel: PANEL, name: String) -> void:
 func _check_card(panel: PANEL) -> void:
 	var card: VBoxContainer = CARD.new("Darken the crate")
 	_host.add_child(card)
+	card.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var media := [
 		{
 			"path": "art/textures/crate.png",
@@ -637,9 +827,120 @@ func _check_card(panel: PANEL) -> void:
 	card.set_ready(media, panel)
 	await _frames()
 	var row: Control = card.review_row()
-	_check(row.visible and row.call("thumbnail") != null, "The card shows a tiny picture")
-	_check(bool(row.call("decidable")), "A small change is decided from the card")
-	_check(row._line.text == "Crate darker · crate.png", "The card's one line: " + row._line.text)
+	_check(row.visible and row.call("thumbnail") != null, "The card holds a tiny picture")
+	_check(row.call("status_text") == "Draft", "The card says this change is a Draft")
+	_check(row.call("tally_text") == "1 asset", "One asset has a singular tally")
+	_check(row.call("title_text") == "Darken the crate", "The card shows the review title")
+	_check(row._line.text == "Crate darker · crate", "The card's one facts line: " + row._line.text)
+	_check(
+		row._collapsible and row.handoff_line.visible and not row._detail.visible,
+		"A small change settles to one line"
+	)
+	_check(
+		(
+			row.handoff_line.get_node("Line/Status").text == "Draft"
+			and row.handoff_line.get_node("Line/Name").text == "Darken the crate · 1 asset"
+			and row.handoff_line.get_node("Line/Cue").text == "Review ›"
+		),
+		"The line says the state, change and handoff"
+	)
+	_check(
+		row.handoff_line.accessibility_name.contains("Darken the crate"),
+		"The line is named for the change"
+	)
+	_check(
+		not row._decision.visible and not row._accept.visible and not row._discard.visible,
+		"No duplicate decisions beside the settled line"
+	)
+	_check(
+		_visible_buttons(row).size() == 1 and _visible_buttons(row)[0] == row.handoff_line,
+		"One focusable control on the settled line"
+	)
+	var shown: Array[int] = [0]
+	panel.show_requested.connect(func() -> void: shown[0] += 1)
+	row.set_expanded(true)
+	await _frames()
+	_check(
+		row._expanded and row._detail.visible and row._open.visible and row._frame.visible,
+		"Expanding the line reveals the preview and its one Review action"
+	)
+	_check(row._open.text == "Review changes", "One Review changes action")
+	_check(not row._quiet.visible, "No duplicate preview, revise or variants in the sidebar")
+	_check(not row.ways.visible and not row._note.links.visible, "The panel owns quiet review actions")
+	row._open.pressed.emit()
+	_check(shown[0] == 1, "Review changes hands off to the Review panel")
+	_check(
+		not row._expanded and not row._detail.visible and row.handoff_line.visible,
+		"The handoff settles back to one line when the panel takes over"
+	)
+	# The same calm handoff fits the narrow, shared and wide sidebar widths.
+	for width: int in [340, 480, 1000]:
+		_host.size = Vector2(width, 420)
+		await _frames(4)
+		var buttons := _visible_buttons(row)
+		_check(
+			buttons.size() == 1 and buttons[0] == row.handoff_line,
+			"%d px: one settled line" % width
+		)
+		_check(
+			row.handoff_line.get_global_rect().end.x <= _host.get_global_rect().end.x + 1.0,
+			"%d px: the settled line stays inside the sidebar" % width
+		)
+		row.set_expanded(true)
+		await _frames(3)
+		_check(
+			row._open.get_global_rect().end.x <= _host.get_global_rect().end.x + 1.0,
+			"%d px: Review changes stays inside the sidebar" % width
+		)
+		var preview_ceiling: float = float(row.PREVIEW_MAX_H) * UI_THEME.unit(row._frame) + 1.0
+		_check(
+			row._frame.size.y <= preview_ceiling,
+			"%d px: the preview stays a glance (%.0f px)" % [width, row._frame.size.y]
+		)
+		row.set_expanded(false)
+		await _frames()
+	panel.hide()
+	await _frames()
+	_check(row.handoff_line.visible and not row._detail.visible, "A closed panel keeps the one line")
+	_check(not bool(row.call("decidable")), "Closing the panel does not restore duplicate decisions")
+	_check(_visible_buttons(row).size() == 1, "Closed panel: still exactly one sidebar action")
+	row.set_expanded(true)
+	await _frames()
+	_check(row._open.visible, "A closed but available panel still gets the handoff")
+	row._open.pressed.emit()
+	_check(shown[0] == 2, "Review changes brings a closed panel back")
+	panel.show()
+	await _frames()
+	_check(row._open.tooltip_text.contains("back into view"), "An open panel's action offers focus")
+	row._open.pressed.emit()
+	_check(shown[0] == 3, "Review changes focuses an already open panel")
+	var accepted: Array[int] = [0]
+	panel.accept_pressed.connect(func() -> void: accepted[0] += 1)
+	var key := InputEventKey.new()
+	key.pressed = true
+	key.keycode = KEY_ENTER
+	key.meta_pressed = true
+	key.ctrl_pressed = true
+	row._input(key)
+	_check(accepted[0] == 0, "The sidebar handoff never accepts with ⌘↩")
+	var second := media.duplicate(true)
+	(second[0] as Dictionary)["path"] = "art/textures/crate_metal.png"
+	panel.show_file_review("Retexture the crate", "", media + second, [])
+	panel.hide()
+	await _frames()
+	_check(row.call("tally_text") == "2 assets", "Several assets have a plural tally")
+	_check(
+		not row._collapsible and not row.handoff_line.visible and row._detail.visible,
+		"Several assets keep the full card, not the one line"
+	)
+	_check(row._open.visible and row._open.text == "Review changes", "One handoff on the full card")
+	panel.show_glance({"review_notes": [{"severity": "block", "text": "Clips the wall"}]})
+	await _frames()
+	_check(not bool(row.call("decidable")), "A blocking note still leaves the decision to the panel")
+	_check(not row._collapsible and row._open.visible, "A reviewer warning keeps the full card")
+	_check(_visible_buttons(row).size() == 1, "A blocking note adds no sidebar controls")
+	_host.size = Vector2(900, 560)
+	await _frames()
 	# The request's parts, ticked: quiet lines above the change's row, blanks dropped.
 	card.set_done(["Made the mug in Blender", " ", "Put it on Table in kitchen.tscn"])
 	await _frames()
@@ -656,31 +957,42 @@ func _check_card(panel: PANEL) -> void:
 	_check(first.theme_type_variation == "JoineryCaption", "The list is quiet caption text")
 	card.set_done([])
 	_check(not done_list.visible, "An empty list hides it")
+	card.hide()
+	await _check_fallback(media)
+	card.queue_free()
+
+
+## Without a showable Review panel the card keeps a compact, usable direct-decision fallback.
+func _check_fallback(media: Array) -> void:
+	var unavailable := Control.new()
+	_host.add_child(unavailable)
+	var card: VBoxContainer = CARD.new("Darken the crate")
+	_host.add_child(card)
+	card.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	card.set_ready(media, unavailable)
+	await _frames()
+	var row: Control = card.review_row()
+	_check(not bool(row.call("panel_available")), "A plain stand-in cannot show the Review panel")
+	_check(row.call("status_text") == "Draft", "The fallback still says Draft")
+	_check(row.call("tally_text") == "1 asset", "The fallback keeps the compact tally")
+	_check(not row._open.visible, "No dead Review changes action in the fallback")
+	_check(bool(row.call("decidable")), "The fallback can decide without the panel")
+	_check(row._accept.visible and row._discard.visible, "Discard and Accept return only as fallback")
+	_check(row.ways.visible, "Try other ways returns only as fallback")
 	var accepted: Array[int] = [0]
-	panel.accept_pressed.connect(func() -> void: accepted[0] += 1)
-	# ⌘↩ accepts from the card while nothing is being typed.
-	var typing := LineEdit.new()
-	_host.add_child(typing)
-	typing.text = "half a message"
-	typing.grab_focus()
+	var rejected: Array[int] = [0]
+	row.connect("accept_requested", func() -> void: accepted[0] += 1)
+	row.connect("reject_requested", func() -> void: rejected[0] += 1)
+	row._accept.pressed.emit()
+	row._discard.pressed.emit()
+	_check(accepted == [1] and rejected == [1], "Fallback decisions reach its host")
 	var key := InputEventKey.new()
 	key.pressed = true
 	key.keycode = KEY_ENTER
 	key.meta_pressed = true
 	key.ctrl_pressed = true
 	row._input(key)
-	_check(accepted[0] == 0, "⌘↩ leaves a message being typed alone")
-	typing.text = ""
-	row._input(key)
-	_check(accepted[0] == 1 and not panel.pending or panel._state == "deciding", "Card accepts")
-	typing.queue_free()
-	panel.show_error("Try again")
-	panel.show_glance({"review_notes": [{"severity": "block", "text": "Clips the wall"}]})
-	await _frames()
-	_check(not bool(row.call("decidable")), "A blocking note takes the decision to the panel")
-	_check(row._open.visible, "The card offers Review instead")
-	var shown: Array[int] = [0]
-	panel.show_requested.connect(func() -> void: shown[0] += 1)
-	row._open.pressed.emit()
-	_check(shown[0] == 1, "Review brings the panel into view")
+	_check(accepted == [2], "⌘↩ still works in the degraded fallback")
 	card.queue_free()
+	unavailable.queue_free()
+	await _frames()

@@ -2,10 +2,10 @@
 extends VBoxContainer
 ## The headline of a ready change's card, before Accept: what the change made or changed, by
 ## name and with the tool that owns it ("Engine sound in SuperCollider"), and two quiet
-## buttons, "Preview" and "Ask to fix" ([member links]; the change card puts them on its row of
-## quiet buttons beside "Try other ways"). Preview shows that asset in the Review panel's
-## preview (a model turning, a sound to play, before and after); Ask to fix puts the asset on
-## the message and focuses the message box, so Journeyman can be asked to fix it first.
+## buttons, "Preview" and "Ask for changes" ([member links]; the change card puts them on its row
+## of quiet buttons beside "Try other ways"). Preview shows that asset in the Review panel's
+## preview (a model turning, a sound to play, before and after); Ask for changes puts the asset
+## on the message and focuses the message box, so Journeyman can be asked to fix it first.
 ##
 ## Never a popup, a sound or a stack of toasts: one line in body text at the top of the card,
 ## faded in once (still with reduced motion). Accept and Discard stay as they are.
@@ -18,7 +18,7 @@ const UI_MOTION := preload("ui_motion.gd")
 const STYLE := preload("sidebar_style.gd")
 const OWNERS := preload("review_owners.gd")
 
-## Preview and Ask to fix, shown while the note is: a holder may move them to its own row.
+## Preview and Ask for changes, shown while the note is: a holder may move them to its own row.
 var links: HBoxContainer
 var _text: Label
 var _preview: Button
@@ -45,13 +45,13 @@ func _init() -> void:
 	_preview.pressed.connect(func() -> void: preview_requested.emit(_path))
 	# Its words on the text's own edge; the hover fill reaches past it.
 	STYLE.hug_left(_preview)
-	_fix = _action("Ask to fix", "Ask Journeyman to fix it before you accept")
+	_fix = _action("Ask for changes", "Ask Journeyman to change it before you accept")
 	_fix.pressed.connect(func() -> void: fix_requested.emit(_path))
 	hide()
 
 
 ## Show [param items] (review_owners.gd's {path, name, kind, tool}); none hides the note.
-## [param can_fix] offers Ask to fix.
+## [param can_fix] offers Ask for changes.
 func show_items(items: Array, can_fix: bool) -> void:
 	var line := OWNERS.line(items)
 	_path = str((items[0] as Dictionary).get("path", "")) if not items.is_empty() else ""

@@ -359,9 +359,7 @@ func run_alongside(text: String) -> void:
 		return
 	if composer != null:
 		(composer.get("prompt") as TextEdit).clear()
-		var images: Object = composer.get("attachments")
-		if images != null:
-			images.call("clear")
+		composer.call("consume_context")
 	dock.call("show_status", "Started alongside", 2.0)
 
 

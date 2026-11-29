@@ -22,17 +22,28 @@ extends VBoxContainer
 ## "3 agents working" with the activity dots ([method show_agents]).
 ##
 ## Beside the menu, a small ring shows how full the conversation's context is, with token use
-## on hover ([member usage]); it appears only once the provider reports usage.
+## and any provider-reported category counts on hover ([member usage]); it appears only once the
+## provider reports usage. Today's payload has no category counts, so the ring stays one honest
+## used/left arc and the card says "not reported" rather than inventing slices. A small Details /
+## Plain button just under the ring switches how that same event is shown ([member detail_switch]);
+## it never changes what was recorded or sent, and missing counts stay "not reported" either way.
 ##
 ## When accepted changes to the game wait to be played by a person, a quiet link under the title
 ## row says how many
 ## ("3 changes not played yet", joinery/played.py) and runs the game from the editor: playing it
 ## is what clears them ([method show_unplayed], played_watch.gd keeps it current).
+##
+## While a change waits for review, a quiet chip in the same stack says how many ("2 to review ›")
+## and opens the Review panel when pressed ([signal review_chip_pressed],
+## [method show_review_chip]). Decisions stay in that panel; the chip only settles to the outcome
+## ([method settle_review_chip]) and leaves.
 
 signal reconnect_pressed
 signal connect_pressed
 ## The "not played yet" link: run the game.
 signal play_pressed
+## The pending review chip was pressed: hand off to the Review panel.
+signal review_chip_pressed
 
 const UI_THEME := preload("ui_theme.gd")
 const UI_MOTION := preload("ui_motion.gd")
@@ -54,6 +65,12 @@ var row: HBoxContainer
 var title: Label
 ## The context ring beside the menu (usage_meter.gd), shown once the provider reports usage.
 var usage: USAGE_SCRIPT
+## Details/Plain switch under the ring: how the same usage is shown, never what is sent.
+var detail_switch: Button
+## "2 to review ›": opens the Review panel; the header never decides ([method show_review_chip]).
+var review_chip: Button
+## How many pending changes the chip is showing.
+var review_chip_count := 0
 ## "3 changes not played yet": runs the game ([method show_unplayed]).
 var unplayed: Button
 ## Off in tests: the link only emits [signal play_pressed].
@@ -63,6 +80,7 @@ var notice: NOTICE_SCRIPT
 var _dot: Control
 var _indicator: Control
 var _name: Label
+var _review_settle: Timer
 var _banner: PanelContainer
 var _banner_gap: MarginContainer
 var _banner_style: StyleBoxFlat
@@ -130,8 +148,38 @@ func _init() -> void:
 	# Its own line under the title row, so a narrow sidebar never pushes the menu off the edge.
 	unplayed.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	stack.add_child(unplayed)
+	# A pending review's chip sits in the same quiet stack under the title row, right-aligned
+	# like the ring's switch: in 340 px it keeps its own line instead of pushing the menu out.
+	review_chip = UI.quiet_link("")
+	review_chip.name = "ReviewChip"
+	review_chip.size_flags_horizontal = Control.SIZE_SHRINK_END
+	UI.bind_height(review_chip, "sm")
+	review_chip.pressed.connect(func() -> void: review_chip_pressed.emit())
+	UI_MOTION.press_feedback(review_chip)
+	review_chip.hide()
+	stack.add_child(review_chip)
+	_review_settle = Timer.new()
+	_review_settle.name = "ReviewChipSettle"
+	_review_settle.one_shot = true
+	_review_settle.wait_time = 4.0
+	_review_settle.timeout.connect(hide_review_chip)
+	add_child(_review_settle)
 	usage = USAGE_SCRIPT.new()
 	row.add_child(usage)
+	# The switch belongs to the ring: a quiet line just under it, right-aligned, so a 340 px
+	# sidebar keeps its title and buttons instead of widening the dock. It shares the ring's
+	# visibility: an idle header stays quiet.
+	detail_switch = UI.quiet_link("Details")
+	detail_switch.name = "DetailSwitch"
+	detail_switch.toggle_mode = true
+	detail_switch.size_flags_horizontal = Control.SIZE_SHRINK_END
+	UI.bind_height(detail_switch, "sm")
+	detail_switch.toggled.connect(func(on: bool) -> void: usage.set_detailed(on))
+	usage.detail_mode_changed.connect(_set_detail_switch)
+	usage.visibility_changed.connect(func() -> void: detail_switch.visible = usage.visible)
+	_set_detail_switch(usage.detailed)
+	detail_switch.visible = usage.visible
+	stack.add_child(detail_switch)
 	add_to_group(&"joinery_unplayed")
 	# The gap around the banner comes and goes with it, so the idle header stays tight.
 	_banner_gap = MarginContainer.new()
@@ -185,6 +233,68 @@ func _init() -> void:
 	)
 	_banner_links.add_child(_copy_link)
 	set_process(false)
+
+
+## Keep the button's text, accessible name and toggle state in step with the meter's view. This is
+## the only writer, so a theme rebuild or a later usage event cannot reset the user's choice.
+func _set_detail_switch(detailed: bool) -> void:
+	var text := "Details" if detailed else "Plain"
+	var other := "Plain" if detailed else "Details"
+	detail_switch.text = text
+	detail_switch.set_pressed_no_signal(detailed)
+	detail_switch.accessibility_name = "Context display: %s. Switch to %s" % [text, other]
+	detail_switch.tooltip_text = (
+		"Details: coloured segments and exact counts when the provider reports them. "
+		+ "Plain: one used/left arc, with categories not reported."
+	)
+
+
+## [param count] pending changes wait for review: the chip says so and hands off to the Review
+## panel when pressed. It never offers Accept or Discard here.
+func show_review_chip(count: int) -> void:
+	_review_settle.stop()
+	review_chip_count = maxi(1, count)
+	var word := "change" if review_chip_count == 1 else "changes"
+	_set_review_chip(
+		"%d to review ›" % review_chip_count,
+		"%d %s to review. Open the Review panel" % [review_chip_count, word]
+	)
+	UI_MOTION.fade_in(review_chip)
+
+
+## The decision [param kind] ("success" or "rejected") settles the chip: it confirms the outcome
+## briefly, then leaves. Any other close clears it at once.
+func settle_review_chip(kind: String) -> void:
+	if not review_chip.visible:
+		return
+	var word := "change" if review_chip_count == 1 else "changes"
+	if kind == "success":
+		_set_review_chip(
+			"%d accepted ✓" % review_chip_count,
+			"%d %s accepted. Review complete" % [review_chip_count, word]
+		)
+	elif kind == "rejected":
+		_set_review_chip(
+			"Change discarded", "%d %s discarded. Review complete" % [review_chip_count, word]
+		)
+	else:
+		hide_review_chip()
+		return
+	UI_MOTION.pulse(review_chip)
+	_review_settle.start()
+
+
+## Clear the chip now (the settle timer, or a review closed with no decision).
+func hide_review_chip() -> void:
+	_review_settle.stop()
+	UI_MOTION.exit(review_chip)
+	review_chip_count = 0
+
+
+func _set_review_chip(text: String, accessible: String) -> void:
+	review_chip.text = text
+	review_chip.accessibility_name = accessible
+	review_chip.tooltip_text = "Open the Review panel to see the change and decide there."
 
 
 ## Show [param state] ("connected", "connecting", "error", "none"). [param agent] names the

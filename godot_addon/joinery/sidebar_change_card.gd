@@ -1,15 +1,15 @@
-# gdlint: disable=max-public-methods
+# gdlint: disable=max-public-methods, max-file-lines
 @tool
 extends VBoxContainer
 ## One request in the transcript, kept as a change card so the session reads as a history you
 ## can trace and revert. The user's bubble holds only the request text. Under it, on the
 ## same edges, Journeyman's side: the apps at work and a quiet timer, the live
-## steps, the change when it is ready, and inline errors. A ready change shows a tiny picture,
-## one line of what changed and Discard / Accept (sidebar_review_row.gd), so a small change is
-## decided right here; a bigger one offers Review, which opens the Review panel. Either way the
-## decision runs through the panel. The decision line ("Change accepted", with "Revert" on
-## accepted file changes) is placed by the transcript at the end of the turn, after the reply
-## ([signal outcome_placing]).
+## steps, the change when it is ready, and inline errors. A ready change is a concise launchpad
+## for the bottom Review panel (sidebar_review_row.gd): Draft, a compact tally, preview, title
+## and facts, then one "Review changes" action. The panel owns the decision and its detailed
+## actions; the card keeps a direct-decision fallback only when that panel cannot be shown. The
+## decision line ("Change accepted", with "Revert" on accepted file changes) is placed by the
+## transcript at the end of the turn, after the reply ([signal outcome_placing]).
 ##
 ## Revert asks first, in place (change_revert.gd), and is not optimistic: "Reverting…" until
 ## Joinery confirms, then "Reverted" with Undo revert, or the error with Revert again. A change
@@ -52,9 +52,9 @@ signal unrevert_requested(transaction_id: String, overwrite: bool)
 ## The decision line is about to show; the transcript moves [param row] to the end of the turn.
 ## Without a listener the row is shown under the card's own steps.
 signal outcome_placing(row: Control)
-## The ready change's row (picture, line, Discard / Accept) is about to show; the transcript
-## moves [param row] after the reply, so the explanation is read before the decision. Without a
-## listener the row stays under the card's own steps.
+## The ready change's launchpad (Draft, tally, preview, title, facts and Review changes) is about
+## to show; the transcript moves [param row] after the reply, so the explanation is read before
+## the handoff. Without a listener the row stays under the card's own steps.
 signal review_placing(row: Control)
 ## "Review the look" on the art gate.
 signal gate_review_requested
@@ -139,7 +139,7 @@ var _departures: DEPARTURES
 ## "Not played since this change", under the decision line, and the ids it last heard.
 var _unplayed := UNPLAYED.new()
 var _unplayed_ids: Array = []
-## The ready change: picture, one line, Discard / Accept or Review.
+## The ready change: a concise launchpad for the bottom Review panel.
 var _ready_row: REVIEW_ROW
 var _outcome: HBoxContainer
 var _outcome_icon: TextureRect
@@ -642,7 +642,7 @@ func finish(outcome: String) -> void:
 
 ## A change is waiting for a decision. [param media] is the review's media list (its first
 ## "after" image is the picture until the panel has one); [param review] is the Review panel
-## (review_panel.gd) that decides it, kept from an earlier call when null.
+## (review_panel.gd) the card hands off to, kept from an earlier call when null.
 func set_ready(media: Array = [], review: Object = null) -> void:
 	set_sent()
 	_timer.hide()
@@ -724,7 +724,8 @@ func _sync_unplayed() -> void:
 		_sync_activity()
 
 
-## "Try other ways": a few more versions of this request beside this change (sidebar_variants.gd).
+## "Try other ways" in the degraded fallback: a few more versions of this request beside this
+## change (sidebar_variants.gd). The Review panel owns this action whenever it can be shown.
 func _try_other_ways() -> void:
 	if is_inside_tree() and not transaction_id.is_empty():
 		get_tree().call_group(
@@ -732,7 +733,7 @@ func _try_other_ways() -> void:
 		)
 
 
-## The ready change's row in this card (picture, line, Discard / Accept).
+## The ready change's Review panel launchpad in this card.
 func review_row() -> REVIEW_ROW:
 	return _ready_row
 

@@ -44,6 +44,7 @@ var actions: BoxContainer
 var links: HFlowContainer
 var revise: Button
 var open_link: Button
+var play_link: Button
 var buttons: HBoxContainer
 var reject: Button
 var accept: Button
@@ -200,6 +201,10 @@ func _build_actions() -> void:
 	)
 	open_link = _link("Open in editor", "external", "Select the changed nodes in the scene")
 	open_link.accessibility_name = "Open the change in the editor: select the changed nodes"
+	play_link = _link(
+		"Play preview", "play", "Try the proposed change in a separate game window before accepting"
+	)
+	play_link.hide()
 	links.hide()
 	buttons = HBoxContainer.new()
 	buttons.theme_type_variation = "JoineryRow"
@@ -264,7 +269,7 @@ func _row_width() -> float:
 
 ## Show the links row only when one of its links is on.
 func sync_links() -> void:
-	links.visible = details_button.visible or revise.visible or open_link.visible
+	links.visible = details_button.visible or revise.visible or open_link.visible or play_link.visible
 	_arrange_actions.call_deferred()
 
 

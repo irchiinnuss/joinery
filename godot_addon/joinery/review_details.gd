@@ -197,11 +197,21 @@ static func changes_from(diff: String, media: Array) -> Array:
 static func _header_path(old: String, new: String) -> String:
 	var before := old.split("\t")[0].strip_edges()
 	var after := new.split("\t")[0].strip_edges()
-	if after == "/dev/null":
+	# A new file has only b/path; a deleted one only a/path. Replace the null side before
+	# stripping the prefix so both become the same path the transaction's changes use.
+	if before == "/dev/null":
+		before = after
+	elif after == "/dev/null":
 		after = before
-	if before.begins_with("a/") and after.begins_with("b/") and before.substr(2) == after.substr(2):
+	if before.begins_with("a/"):
+		before = before.substr(2)
+	elif before.begins_with("b/"):
+		before = before.substr(2)
+	if after.begins_with("b/"):
 		after = after.substr(2)
-	return after
+	elif after.begins_with("a/"):
+		after = after.substr(2)
+	return after if not after.is_empty() else before
 
 
 func _add_row(path: String, word: String, lines: Array) -> void:

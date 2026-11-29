@@ -8,10 +8,13 @@ extends VBoxContainer
 ## A request with a to-do (ADR 0060) adds what "done" meant, checked: a chip "2 of 3 done" and
 ## one row per item, Pass, Fail or Inconclusive with the evidence under its words.
 
+signal fix_replay_requested(trace: Dictionary)
+
 const UI_THEME := preload("ui_theme.gd")
 const UI_MOTION := preload("ui_motion.gd")
 const UI := preload("ui_components.gd")
 const GLANCE := preload("review_glance.gd")
+const REPLAY_TRACE := preload("review_replay_trace.gd")
 ## Severity -> [icon, tint role, word].
 const NOTE_LOOK := {
 	0: ["", "text_muted", "note"],
@@ -48,8 +51,13 @@ var _info_checks: Label
 var _info_notes: VBoxContainer
 ## The to-do's done-when results ({id, text, status, evidence}), and where they show.
 var _done: Array[Dictionary] = []
+var _replay_traces: Array = []
 var _done_chip: Array
 var _done_rows: VBoxContainer
+## Advisory hunk marks from the diff, reported but never applied here.
+var _hunk_chip: Array
+var _hunk_decided := 0
+var _hunk_total := 0
 
 
 func _init() -> void:
@@ -77,6 +85,8 @@ func _init() -> void:
 	_reviewer_chip.hide()
 	_done_chip = _chip("success", "success")
 	(_done_chip[0] as Control).hide()
+	_hunk_chip = _chip("", "text_muted")
+	(_hunk_chip[0] as Control).hide()
 	for severity: int in [2, 1, 0]:
 		var look: Array = NOTE_LOOK[severity]
 		var made := _chip(look[0], look[1])
@@ -85,7 +95,7 @@ func _init() -> void:
 	_done_rows = VBoxContainer.new()
 	_done_rows.name = "DoneWhen"
 	_done_rows.theme_type_variation = "JoineryTight"
-	_done_rows.accessibility_name = "Done when"
+	_done_rows.accessibility_name = "Check evidence"
 	_done_rows.hide()
 	add_child(_done_rows)
 	_notes_row = HBoxContainer.new()
@@ -125,6 +135,7 @@ func show_review(review: Dictionary) -> void:
 	_notes = GLANCE.sorted_notes(review.get("review_notes", []))
 	_reviewer = _status_of(review)
 	_done = _results(review.get("done_when", []))
+	_replay_traces = review.get("replay_traces", [])
 	_sync()
 
 
@@ -142,6 +153,10 @@ func update(extra: Dictionary) -> void:
 	for key: String in ["facts", "checks"]:
 		if extra.has(key):
 			_review[key] = extra[key]
+	if extra.has("checks") and not extra.has("failed_checks"):
+		_review.erase("failed_checks")
+	if extra.has("failed_checks"):
+		_review["failed_checks"] = extra["failed_checks"]
 	var fresh := false
 	if extra.has("review_notes"):
 		var arrived := GLANCE.sorted_notes(extra["review_notes"])
@@ -152,6 +167,8 @@ func update(extra: Dictionary) -> void:
 		_reviewer = status
 	if extra.has("done_when"):
 		_done = _results(extra["done_when"])
+	if extra.has("replay_traces"):
+		_replay_traces = extra["replay_traces"]
 	_sync()
 	if fresh and is_inside_tree():
 		UI_MOTION.fade_in(_notes_row)
@@ -195,6 +212,19 @@ func note_chips() -> Array[String]:
 ## The done-when chip as shown ("" without a to-do): "2 of 3 done".
 func done_text() -> String:
 	return (_done_chip[2] as Label).text if (_done_chip[0] as Control).visible else ""
+
+
+## The diff's hunk marks, as a chip in the checks row. They are notes; only the panel's
+## Accept and Discard apply the change.
+func set_hunk_tally(decided: int, total: int) -> void:
+	_hunk_decided = decided
+	_hunk_total = total
+	_sync()
+
+
+## The hunk tally as shown ("" when the diff has no hunks).
+func hunk_tally_text() -> String:
+	return (_hunk_chip[2] as Label).text if (_hunk_chip[0] as Control).visible else ""
 
 
 ## The done-when rows as shown: [{text, status, evidence}].
@@ -245,11 +275,27 @@ func _sync() -> void:
 	_facts_line = line
 	# A wrapped line never starts with its separator: the dot stays with the fact before it.
 	_facts.text = line.replace(" · ", "\u00a0· ")
-	_facts.tooltip_text = line
+	var paths := PackedStringArray()
+	for change: Variant in _review.get("changes", []):
+		if change is Dictionary:
+			var path := str((change as Dictionary).get("path", "")).strip_edges()
+			if not path.is_empty() and not path in paths:
+				paths.append(path)
+	_facts.tooltip_text = line if paths.is_empty() else line + "\n" + "\n".join(paths)
 	_facts.visible = not line.is_empty()
-	_status_text.text = GLANCE.checks_text(_review)
+	var checks := GLANCE.checks_text(_review)
+	_status_text.text = checks
 	var detail := GLANCE.checks_detail(_review)
 	_status.tooltip_text = detail
+	if detail.is_empty() and checks == "Not checked":
+		_status.tooltip_text = "No check results were recorded."
+	_status_icon.visible = checks != "Not checked"
+	if checks == "Checks failed":
+		UI.bind_icon(_status_icon, "error", "texture")
+		_status_icon.set_meta("role", "danger")
+	else:
+		UI.bind_icon(_status_icon, "success", "texture")
+		_status_icon.set_meta("role", "success")
 	_status.visible = not _review.is_empty()
 	var reviewer := GLANCE.reviewer_text(_reviewer)
 	_reviewer_text.text = reviewer
@@ -269,7 +315,15 @@ func _sync() -> void:
 		(chip[2] as Label).text = "%d %s%s" % [count, word, "" if count == 1 else "s"]
 		(chip[0] as Control).tooltip_text = "\n".join(words)
 	_sync_done()
-	_chips.visible = _status.visible or _reviewer_chip.visible or not _notes.is_empty()
+	var hunk_chip := _hunk_chip[0] as Control
+	hunk_chip.visible = _hunk_total > 0 and not _review.is_empty()
+	(_hunk_chip[2] as Label).text = "%d of %d hunks decided" % [_hunk_decided, _hunk_total]
+	hunk_chip.tooltip_text = (
+		"Your marks in the diff are notes. Only Accept or Discard applies the change."
+	)
+	_chips.visible = (
+		_status.visible or _reviewer_chip.visible or not _notes.is_empty() or hunk_chip.visible
+	)
 	var summary := GLANCE.notes_line(_notes)
 	_notes_text.text = summary
 	_notes_text.tooltip_text = "\n".join(words)
@@ -301,7 +355,9 @@ func _sync_done() -> void:
 		child.queue_free()
 	var chip := _done_chip[0] as Control
 	chip.visible = not _done.is_empty() and not _review.is_empty()
-	_done_rows.visible = chip.visible
+	_done_rows.visible = chip.visible or not _replay_traces.is_empty()
+	for trace: Dictionary in _replay_traces:
+		_done_rows.add_child(REPLAY_TRACE.button(self, trace, fix_replay_requested.emit))
 	if not chip.visible:
 		return
 	var passed := 0
@@ -346,6 +402,8 @@ func _done_row(result: Dictionary) -> HBoxContainer:
 	var evidence := UI.label(str(result.get("evidence", "")), "JoineryCaption", true)
 	evidence.name = "Evidence"
 	words.add_child(evidence)
+	if result.get("trace") is Dictionary and not result["trace"].is_empty():
+		words.add_child(REPLAY_TRACE.button(self, result["trace"], fix_replay_requested.emit))
 	return row
 
 

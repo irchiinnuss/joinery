@@ -51,6 +51,8 @@ signal step_requested(step: int)
 ## Ask for changes: the chat should take a message about this change; [param path] is the
 ## changed asset ("" for a scene edit). Shown only when something listens.
 signal revise_requested(path: String)
+signal fix_replay_requested(trace: Dictionary)
+signal play_requested
 ## A part of the reviewed model was clicked (review_media.gd): the next message's target.
 signal part_picked(target: Dictionary)
 
@@ -231,6 +233,7 @@ func show_scene_review(summary: String, count: int, media: Array = []) -> void:
 	_music.clear()
 	_details.clear_changes()
 	_summary.show_review({"scene_count": count})
+	_sync_hunk_tally()
 	_scene_note.visible = not _media.visible
 	_open_link.visible = SNAPSHOT.can_open()
 	_revise_path = ""
@@ -260,6 +263,7 @@ func show_file_review(
 	_music.show_change(diff, media, listed)
 	_details.show_changes(diff, listed)
 	_summary.show_review({"changes": listed, "diff": diff})
+	_sync_hunk_tally()
 	_revise_path = _asset_path(media, listed)
 	_owned = OWNERS.owned(media, listed)
 	_rail.sync_links()
@@ -269,8 +273,13 @@ func show_file_review(
 	_present(arriving)
 
 
-## The review event's extra fields: the agent's "facts", the "checks" that ran, the reviewer's
-## "review_notes" and "reviewer_status". Missing keys keep what is shown.
+func _set_play_available(available: bool) -> void:
+	_rail.play_link.visible = available
+	_rail.sync_links()
+	_measure()
+
+
+## Merge facts, checks and reviewer notes into the review on screen.
 func show_glance(extra: Dictionary) -> void:
 	if _state == "empty":
 		return
@@ -288,8 +297,8 @@ func update_media(media: Array) -> void:
 	glance_changed.emit()
 
 
-## The review as the chat card shows it: {line, count, simple, thumbnail, title}. "simple"
-## changes can be decided from the card; others open this panel.
+## The review as the chat card shows it: {line, count, simple, thumbnail, title, variants}.
+## "simple" changes settle to one line in the chat; others, and any with variants, keep a card.
 func glance() -> Dictionary:
 	if not pending:
 		return {}
@@ -302,6 +311,8 @@ func glance() -> Dictionary:
 		"title": _title.text,
 		"owned": _owned,
 		"can_fix": not revise_requested.get_connections().is_empty(),
+		# Ways in the rail mean a bigger change: the chat handoff keeps its full card.
+		"variants": not _rail.slot.get_children().is_empty(),
 	}
 
 
@@ -315,8 +326,8 @@ func preview(path: String) -> void:
 	request_show()
 
 
-## Ask Journeyman to fix [param path] before accepting (the chat card's Ask to fix): the same
-## as the rail's Ask for changes.
+## Ask Journeyman to change [param path] before accepting (the chat card's Ask for changes):
+## the same as the rail's Ask for changes.
 func ask_to_fix(path: String) -> void:
 	revise_requested.emit(path if not path.is_empty() else _revise_path)
 
@@ -368,6 +379,7 @@ func details_open() -> bool:
 ## the review (the decision did not go through).
 func set_applying(on: bool) -> void:
 	_accept.disabled = on
+	_rail.play_link.disabled = on
 	_reject.disabled = on
 	var idle_text := "Try again" if _failed else "Accept"
 	_accept.text = "" if on else idle_text
@@ -448,6 +460,7 @@ func clear() -> void:
 	_music.clear()
 	_details.clear_changes()
 	_summary.clear()
+	_sync_hunk_tally()
 	_title.text = ""
 	_set_details(false, false)
 	_set_error("")
@@ -573,6 +586,7 @@ func _has_focus_inside() -> bool:
 
 func _build_body() -> void:
 	_rail = RAIL.new()
+	_rail.play_link.pressed.connect(func() -> void: play_requested.emit())
 	_rail.list_requested.connect(func() -> void: list_requested.emit())
 	_rail.step_requested.connect(func(step: int) -> void: step_requested.emit(step))
 	_stage_area = Control.new()
@@ -597,6 +611,8 @@ func _build_body() -> void:
 	)
 	_media = MEDIA.new()
 	_media.hide()
+	# Hunk marks are notes; the rail only reports them, never applies them.
+	_media.diff_view().hunk_decisions_changed.connect(_sync_hunk_tally)
 	_media.model_view().part_clicked.connect(_on_model_clicked)
 	_media.set_room(_stage_area)
 	column.add_child(_media)
@@ -618,6 +634,7 @@ func _build_body() -> void:
 	_header = _rail.head
 	_title = _rail.title
 	_summary = _rail.summary
+	_summary.fix_replay_requested.connect(fix_replay_requested.emit)
 	_details_button = _rail.details_button
 	_details_button.toggled.connect(func(open: bool) -> void: _set_details(open, true))
 	_error_row = _rail.error_row
@@ -747,6 +764,7 @@ func _begin(summary: String) -> bool:
 	_failed = false
 	set_applying(false)
 	_set_error("")
+	_rail.play_link.hide()
 	_title.text = summary
 	_title.tooltip_text = summary
 	_revise.visible = not revise_requested.get_connections().is_empty()
@@ -838,6 +856,18 @@ static func _asset_path(media: Array, changes: Array) -> String:
 ## Take what the media can measure into the facts line.
 func _measure() -> void:
 	_summary.set_measured(_media.measured_facts())
+
+
+## The rail reports the diff's hunk marks as a tally. Only [method _decide] applies a change.
+func _sync_hunk_tally() -> void:
+	if _summary == null or not is_instance_valid(_media):
+		return
+	var decisions := _media.diff_view().hunk_decisions()
+	var decided := 0
+	for decision: Dictionary in decisions:
+		if decision["verdict"] != "undecided":
+			decided += 1
+	_summary.set_hunk_tally(decided, decisions.size())
 
 
 ## Details show when there is anything behind them: files, checks or notes.
