@@ -492,8 +492,11 @@ func _replay_group(group: Array, view: Control, added: Array[String]) -> void:
 		var text := str(entry.get("text", ""))
 		match str(entry.get("type", "")):
 			"user":
+				if card != null:
+					card.call("fold_replay", false)
 				card = view.call("add_request", text, _targets(entry))
 				card.call("set_sent")
+				card.call("fold_replay", true)  # Finished steps fold until opened.
 			"step":
 				if card != null and bool(entry.get("skipped", false)):
 					card.call("add_trail", {"kind": "trail", "text": text, "state": "skipped"})
@@ -563,6 +566,8 @@ func _replay_group(group: Array, view: Control, added: Array[String]) -> void:
 			"session":
 				if str(entry.get("mode", "")) == "summary":
 					view.call("add_notice", "Continued with a summary; the agent starts fresh.")
+	if card != null:
+		card.call("fold_replay", false)
 
 
 ## A change card's decision line for [param state] (from the chat, then from Joinery).

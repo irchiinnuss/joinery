@@ -173,6 +173,32 @@ back arrow or Esc returns to the chat. Without the sidebar the same look opens
 in a window.
 Use `/tools` for actual MCP connection/probe status; diagnostics stay in Output.
 
+### Watching an asset being made
+
+While Journeyman models in Blender, paints in Krita or builds a material in
+Material Maker, the request's card shows the asset taking shape, not only the
+steps in words. Under the running line ("Modelling the mug in Blender") a
+picture of the model updates as the work goes on, with the step it shows
+("Bevelling the rim…") and a filmstrip of every picture so far. Press a picture
+in the filmstrip to look at it again; the next one that comes in takes over.
+When the step ends the picture stays on its last frame, and once the next step
+starts it moves to the card's full record (open the fold to see it). In the
+Review panel, **How it was made** under the preview replays the pictures in
+order, with **Replay** to watch again.
+
+Every picture is the tool's own quick render of the real document (Blender:
+a small Workbench view from a fixed three-quarter angle; Krita: the painting's
+own thumbnail; Material Maker: each texture as it is exported). Nothing is
+generated. A long Blender or Krita script is pictured every couple of seconds
+and labelled by the nearest `# comment` in its code; a batch of Blender
+operations is pictured after each operation. At most two pictures a second
+reach the sidebar, newer ones replace older ones that have not shown yet, and
+the work never waits for them. They are kept only for the session: never in
+the project, never committed and never in `joinery.lock`, and a recipe replayed
+by `joinery rebuild` renders none. With **Reduce motion** on, pictures swap
+without the crossfade and the review's replay does not play by itself. Sound
+work shows no live picture yet. Decision record: ADR 0096.
+
 ### Reviewing a change
 
 A review is made to be taken in at one look (ADR 0040). The same layout shows in

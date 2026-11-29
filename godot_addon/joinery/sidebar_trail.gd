@@ -14,7 +14,12 @@ extends VBoxContainer
 ##
 ## The whole record is kept: when the card's fold is opened ([method show_all]), every line
 ## shows, newest first, each with its tick or its error, an edit's +/− line count, a picture
-## that landed and a test run's results.
+## that landed and a test run's results. A saved chat put back keeps its finished lines as
+## records until then ([method fold_replay], sidebar_trail_fold.gd), so long trails cost
+## nothing to switch to or scroll past.
+##
+## While Journeyman makes an asset in its tool, the frames it renders join the call's line
+## ([method add_frame], sidebar_live_preview.gd, ADR 0096).
 ##
 ## A line that names a project file shows its name as a link (sidebar_trail_link.gd), on the
 ## live line and in the opened record alike; pressing it emits [signal file_opened] with the
@@ -29,6 +34,8 @@ const UI := preload("ui_components.gd")
 const STYLE := preload("sidebar_style.gd")
 const RESULTS := preload("sidebar_trail_results.gd")
 const LINK := preload("sidebar_trail_link.gd")
+const LIVE := preload("sidebar_live_preview.gd")
+const FOLD := preload("sidebar_trail_fold.gd")
 ## How a line ends -> [icon, tint role].
 const ENDS := {
 	"success": ["success", "success"],
@@ -67,6 +74,8 @@ const IRREGULAR := {
 }
 ## Height of a picture that landed, in units.
 const PICTURE_UNITS := 40.0
+## Milliseconds a frame spends building folded rows once the fold opens.
+const UNFOLD_BUDGET_MS := 8
 
 ## The one live line while the work runs.
 var _live: VBoxContainer
@@ -75,6 +84,13 @@ var _history: VBoxContainer
 var _all := false
 ## What the live line said last ([row, words, note]), so only a real change fades in.
 var _said: Array = []
+## The asset being made, on the live line (a copy of its row's preview), and that row.
+var _live_frames: LIVE
+var _live_frames_row: Control
+## A saved chat's finished lines, kept as records until they show (sidebar_trail_fold.gd).
+var _fold := FOLD.new()
+## Folded records still to be built after the fold opened, newest first.
+var _unfolding: Array = []
 
 
 func _init() -> void:
@@ -93,9 +109,23 @@ func _init() -> void:
 ## A progress line from Joinery or the agent: the step before it gets its tick and this one
 ## is the live line. [param detail] is the whole text on hover.
 func add_line(text: String, detail := "") -> void:
+	if _fold.on:
+		_fold.push(FOLD.record("step", text, detail))
+		return
 	_settle_kind("step", "success")
 	var row := _add_row("step", text, detail)
 	_set_live(row, true)
+	_sync_live()
+
+
+## While a saved chat is put back ([param on]), its finished lines are kept as records rather
+## than rows (sidebar_trail_fold.gd); off again, the newest becomes the live line's row. The rest
+## are built when the fold is opened ([method show_all]).
+func fold_replay(on: bool) -> void:
+	if on:
+		_fold.on = _rows().is_empty() and not _fold.has_any()
+		return
+	_flush()
 	_sync_live()
 
 
@@ -105,6 +135,9 @@ func add_line(text: String, detail := "") -> void:
 ## has it only in review).
 func add_call(event: Dictionary) -> void:
 	var text := str(event.get("text", "")).strip_edges()
+	if _fold.on and _folds(event, text):
+		return
+	_flush()
 	if str(event.get("note", "")) == "thought":
 		if not text.is_empty():
 			_add_row("thought", text, text)
@@ -159,6 +192,7 @@ func _skip(row: Control, text: String) -> void:
 ## it checks now ("Checking mower starts on lawn") with how far it is and any failure by name
 ## under it; done, the line is the summary, ticked, or marked when a test failed.
 func add_tests(event: Dictionary) -> void:
+	_flush()
 	var id := str(event.get("id", ""))
 	var label := str(event.get("label", "Running the tests"))
 	var results: Array = event.get("results", []) if event.get("results") is Array else []
@@ -200,9 +234,73 @@ func add_tests(event: Dictionary) -> void:
 	_sync_live()
 
 
+## A live frame of an asset being made (the host's "asset_progress" event: {call, tool, app,
+## step, index, image}, ADR 0096). It joins the call that makes it: the running call's line,
+## where the newest frame shows under the words with a filmstrip of the steps, on the live
+## line while that call is the current step and in the opened record for good.
+func add_frame(event: Dictionary) -> void:
+	_flush()
+	var texture := LIVE.load_texture(str(event.get("image", "")))
+	if texture == null:
+		return
+	var call := str(event.get("call", ""))
+	var row := _frames_row(call, str(event.get("app", "")))
+	var preview := row.find_child("LivePreview", true, false) as LIVE
+	if preview == null:
+		preview = LIVE.new()
+		var note := row.find_child("Note", true, false) as Label
+		note.get_parent().add_child(preview)
+		row.set_meta("frames_call", call)
+	preview.add_frame(event, texture)
+	(row.get_node("Under") as Control).show()
+	if _live_frames_row != row:
+		_live_frames_row = row
+		if _live_frames != null:
+			_live_frames.queue_free()
+		_live_frames = LIVE.new()
+		_live_frames.name = "Frames"
+		_live.add_child(_live_frames)
+	_live_frames.add_frame(event, texture)
+	if not bool(row.get_meta("live", false)):
+		preview.settle()
+		_live_frames.settle()
+	_sync_live()
+
+
+## The live line's preview of the asset being made; null while none shows.
+func live_preview() -> LIVE:
+	if _live_frames == null or not _live_frames.visible or not _live.visible:
+		return null
+	return _live_frames
+
+
+## The line a frame of [param call] joins: the line that already has its frames, else the
+## running call, else the newest call; when there is none, a line of its own.
+func _frames_row(call: String, app: String) -> Control:
+	var newest: Control = null
+	for row: Node in _rows():
+		if not call.is_empty() and str(row.get_meta("frames_call", "")) == call:
+			return row as Control
+	var running := _newest_live()
+	if running != null and str(running.get_meta("kind")) == "call":
+		return running
+	for row: Node in _rows():
+		if str(row.get_meta("kind", "")) == "call":
+			newest = row as Control
+			break
+	if newest != null:
+		return newest
+	_settle_kind("step", "success")
+	var said := "Making it in %s…" % (app if not app.is_empty() else "its tool")
+	var made := _add_row("call", said, said)
+	_set_live(made, true)
+	return made
+
+
 ## The project's gate refused the call [param id]: running or already ended, its line ends
 ## with the stop mark and its own words (never "Opened …" with a tick). The card says why.
 func refuse(id: String) -> void:
+	_flush()
 	var row := _find(id)
 	if row == null:
 		return
@@ -215,6 +313,8 @@ func refuse(id: String) -> void:
 ## Progress while a call runs goes under its line ("Importing the result into Godot"). False
 ## when no call is live, so [param text] becomes a line of its own.
 func on_progress(text: String) -> bool:
+	if _fold.on:
+		return false  # Folded lines are finished: none is a call still running.
 	var row := _newest_live()
 	if row == null or str(row.get_meta("kind")) != "call":
 		return false
@@ -236,6 +336,7 @@ func on_progress(text: String) -> bool:
 ## Every live line ends as [param kind] ("success", "stopped" or "error"); the art gate's line
 ## keeps waiting.
 func settle(kind: String) -> void:
+	_fold.settle(kind)
 	for row: Node in _rows():
 		if str(row.get_meta("kind", "")) != "gate":
 			_end(row as Control, kind)
@@ -244,6 +345,8 @@ func settle(kind: String) -> void:
 
 ## The whole record ([param all], when the card's fold is opened), or the one live line.
 func show_all(all: bool) -> void:
+	if all:
+		_unfold_all()
 	_all = all
 	_history.visible = all
 	for row: Node in _rows():
@@ -275,6 +378,7 @@ func texts() -> PackedStringArray:
 	if _live.visible:
 		shown.append(_live_words().text)
 	elif _history.visible:
+		_unfold_some(-1)
 		for row: Node in _rows():
 			shown.append(_words(row).text)
 	return shown
@@ -288,12 +392,14 @@ func live_note() -> String:
 
 ## True once the trail has any line.
 func has_lines() -> bool:
-	return not _rows().is_empty()
+	return _fold.has_any() or not _unfolding.is_empty() or not _rows().is_empty()
 
 
-## Lines that are steps or calls (thoughts aside), for "5 steps".
+## Lines that are steps or calls (thoughts aside), for "5 steps"; folded ones count too.
 func step_count() -> int:
-	var count := 0
+	var count := _fold.step_count()
+	for record: Dictionary in _unfolding:
+		count += 0 if record["kind"] == "thought" else 1
 	for row: Node in _rows():
 		if str(row.get_meta("kind", "")) != "thought":
 			count += 1
@@ -309,6 +415,7 @@ func shows(text: String) -> bool:
 
 ## The art gate's line ("Waiting for the look"); it pulses until [method end_gate].
 func add_gate(text: String) -> Control:
+	_flush()
 	var row := _add_row("gate", text, text)
 	row.name = "GateStep"
 	_set_live(row, true)
@@ -327,6 +434,79 @@ func end_gate(row: Control, text: String) -> void:
 
 func _rows() -> Array:
 	return _history.get_children().filter(func(row: Node) -> bool: return not _gone(row))
+
+
+## A finished call or a thought that is only words is kept as a record while folding; true
+## when [param event] was. Anything with more to show (a picture, a size, a link) is built.
+func _folds(event: Dictionary, text: String) -> bool:
+	var state := str(event.get("state", "running"))
+	if text.is_empty() or _find(str(event.get("id", ""))) != null:
+		return false
+	if str(event.get("note", "")) == "thought":
+		_fold.push(FOLD.record("thought", text, text))
+		return true
+	for key: String in ["picture", "file", "path"]:
+		if not str(event.get(key, "")).is_empty():
+			return false
+	if not state in ["skipped", "done", "failed"]:
+		return false
+	var ends := {"skipped": "stopped", "done": "success", "failed": "error"}
+	_fold.push(FOLD.record("call", text, text, ends[state], state == "skipped"))
+	return true
+
+
+## Folding ends: the newest record becomes a row. The older ones stay folded (they are older
+## than anything built from now on) until [method show_all] opens them.
+func _flush() -> void:
+	if not _fold.on and _fold.tail.is_empty():
+		return
+	_fold.on = false
+	var record := _fold.take_tail()
+	if not record.is_empty():
+		_build_record(record, false)
+
+
+## A row for a folded [param record], newest ([param at_end] false) or oldest of all.
+func _build_record(record: Dictionary, at_end: bool) -> Control:
+	var kind := str(record["kind"])
+	var row := _add_row(kind, str(record["text"]), str(record["detail"]))
+	if at_end:
+		_history.move_child(row, -1)
+	if kind == "thought":
+		return row
+	_set_live(row, true)
+	var end := str(record["end"])
+	if bool(record["skipped"]):
+		_skip(row, str(record["text"]))
+	elif not end.is_empty():
+		_end(row, end)
+	return row
+
+
+## Every folded line as a row, under the ones built (the fold is opened): the newest at once,
+## the rest a frame's budget at a time, so opening a long trail never stalls a frame.
+func _unfold_all() -> void:
+	_flush()
+	var waiting := _unfolding.is_empty()
+	_unfolding.append_array(_fold.take_records())
+	_unfold_some(UNFOLD_BUDGET_MS)
+	if waiting and not _unfolding.is_empty():
+		_unfold_later()
+
+
+## Build waiting folded rows for up to [param budget_ms] (all of them when negative).
+func _unfold_some(budget_ms: int) -> void:
+	var started := Time.get_ticks_msec()
+	while not _unfolding.is_empty():
+		if budget_ms >= 0 and Time.get_ticks_msec() - started >= budget_ms:
+			return
+		_build_record(_unfolding.pop_front(), true)
+
+
+func _unfold_later() -> void:
+	while not _unfolding.is_empty() and is_inside_tree():
+		await get_tree().process_frame
+		_unfold_some(UNFOLD_BUDGET_MS)
 
 
 func _build_live() -> VBoxContainer:
@@ -381,6 +561,9 @@ func _sync_live() -> void:
 			step = row as Control
 			break
 	_live.visible = not _all and (step != null or thought != null)
+	if _live_frames != null:
+		# The asset shows while the call that makes it is the current step.
+		_live_frames.visible = step != null and step == _live_frames_row
 	if not _live.visible:
 		_stop_dot()
 		return
@@ -634,11 +817,18 @@ func _end(row: Control, kind: String) -> void:
 	words.text = past_tense(words.text) if kind == "success" else settled(words.text)
 	words.tooltip_text = words.text if words.tooltip_text.is_empty() else words.tooltip_text
 	LINK.render(words, "", file_opened.emit)
-	# The progress under a finished call has said its piece; a picture and results stay.
+	# The progress under a finished call has said its piece; a picture, the asset it made
+	# and results stay. The asset's preview rests on its last frame.
 	(row.find_child("Note", true, false) as Control).hide()
+	var preview := row.find_child("LivePreview", true, false) as LIVE
+	if preview != null:
+		preview.settle()
+		if row == _live_frames_row and _live_frames != null:
+			_live_frames.settle()
 	var keeps := (
 		row.find_child("Picture", true, false) != null
 		or row.find_child("Results", true, false) != null
+		or preview != null
 	)
 	(row.get_node("Under") as Control).visible = keeps
 

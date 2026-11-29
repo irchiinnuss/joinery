@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import difflib
 import json
+import shutil
 import time
 import uuid
 from collections.abc import Awaitable, Callable, Iterator
@@ -17,6 +18,7 @@ from typing import TYPE_CHECKING, Any, cast
 from mcp.types import CallToolResult, TextContent
 
 from joinery import (
+    asset_progress,
     auto_accept,
     check_mirror,
     import_cache,
@@ -62,6 +64,7 @@ from joinery.mcp_runtime import (
     CHANGE_FOLDERS,
     MCPConnection,
     PolicyStop,
+    Progress,
     filled,
     godot_relative,
     names_changes,
@@ -445,6 +448,9 @@ class ProjectGateway:
         self.on_kept: Callable[[dict[str, Any]], None] | None = None
         #: The chat this gateway's requests belong to; its changes record it.
         self.chat_id = ""
+        #: Live frames of the assets being made, kept for this session only
+        #: (joinery.asset_progress); shared by every lane of this project.
+        self.frames = asset_progress.Relay()
         self.claims.register(MAIN, MAIN_TITLE)
         self.editor_context: dict[str, str] = {}
         self._lane_state()
@@ -491,6 +497,8 @@ class ProjectGateway:
         self.progress: Callable[[str], None] = lambda _text: None
         #: A test run as it goes ({"kind": "tests"}, joinery.test_progress).
         self.tests_report: Callable[[dict[str, Any]], None] | None = None
+        #: An asset as it is made: one live frame ({"kind": "asset_progress"}).
+        self.asset_progress: Callable[[dict[str, Any]], None] = lambda _event: None
         #: Long phases running now: [label, started, detail], innermost last.
         self._ticks: list[list[Any]] = []
         self._ticker: asyncio.Task[None] | None = None
@@ -1129,17 +1137,26 @@ class ProjectGateway:
             names = [self.slots.app_name(app) for app in apps]
             self.progress("Working in " + " and ".join(names) + "…")
         guarded = self._scene_before(server, scene, readonly)
+        on_progress, frames_call = self._live_frames(server, readonly)
         async with self.slots.hold(
             apps,
             lambda app: self.progress(f"Waiting for {app}: another task is using it…"),
         ):
-            result = await connection.call(
-                tool,
-                arguments,
-                timeout=900
-                if server == "blender" or server.startswith("joinery-")
-                else 60,
-            )
+            if frames_call:
+                # The staged connection passes it to this write (one at a time per lane).
+                connection.progress = on_progress
+            try:
+                result = await connection.call(
+                    tool,
+                    arguments,
+                    timeout=900
+                    if server == "blender" or server.startswith("joinery-")
+                    else 60,
+                )
+            finally:
+                if frames_call:
+                    connection.progress = None
+                    self._end_live_frames(frames_call)
         if guarded is not None:
             refused = self._scene_after(scene, *guarded)
             if refused is not None:
@@ -1701,6 +1718,8 @@ class ProjectGateway:
         media, jobs = plan(
             tx, reviewed, [dict(t) for t in self.target_context if t.get("part_kind")]
         )
+        # The review can replay how each asset was made, from its live frames.
+        media = self._root.frames.attach(tx.id, media)
         self._media_jobs = (tx.id, media, jobs)
         extras = self.review_extras.pop(tx.id, {})
         self.review_extras.clear()
@@ -1797,6 +1816,34 @@ class ProjectGateway:
             if not self._ticks and self._ticker is not None:
                 self._ticker.cancel()
                 self._ticker = None
+
+    def _live_frames(
+        self, server: str, readonly: bool
+    ) -> tuple[Progress | None, str]:
+        """The progress callback for a staged first-party tool call, and its id: the
+        frames of the asset it makes go to the sidebar (joinery.asset_progress)."""
+        tx = self.transaction
+        if readonly or not server.startswith("joinery-") or tx is None:
+            return None, ""
+        call = uuid.uuid4().hex[:12]
+        stage, relay, emit = tx.stage, self._root.frames, self.asset_progress
+
+        async def on_progress(
+            progress: float, total: float | None, message: str | None
+        ) -> None:
+            for event in relay.offer(message, stage, call, tx.id):
+                emit(event)
+
+        return on_progress, call
+
+    def _end_live_frames(self, call: str) -> None:
+        """The call ended: its newest frame still waiting shows, and the stage
+        keeps no frame folder."""
+        for event in self._root.frames.finish(call):
+            self.asset_progress(event)
+        tx = self.transaction
+        if tx is not None:
+            shutil.rmtree(tx.stage / asset_progress.PROGRESS_DIR, ignore_errors=True)
 
     def progress_detail(self, text: str) -> None:
         """How far the innermost long phase is ("3 of 8"), said in its next tick."""
@@ -2135,6 +2182,7 @@ class ProjectGateway:
             await connection.close()
         self.connections.clear()
         self.staged.clear()
+        self.frames.close()
         self._lease.close()
 
     def serialise(self, result: CallToolResult) -> dict[str, Any]:

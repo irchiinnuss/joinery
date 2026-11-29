@@ -623,7 +623,7 @@ func _handle(event: Dictionary) -> void:
 				message_received.emit(said)
 		"progress":
 			status_changed.emit("working", str(event.get("text", "")))
-		"trail":
+		"trail", "asset_progress":  # A live frame of an asset joins its call's line.
 			trail_event.emit(event)
 		"tool_activity":  # A call the gate refused joins the trail with its reason.
 			var quiet := REFUSALS.quiet_step(event)  # "Needs approval", a redirect: a step.

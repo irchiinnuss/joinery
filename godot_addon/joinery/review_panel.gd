@@ -61,6 +61,7 @@ const UI_MOTION := preload("ui_motion.gd")
 const UI := preload("ui_components.gd")
 const INDICATOR := preload("activity_indicator.gd")
 const MEDIA := preload("review_media.gd")
+const MADE := preload("review_made.gd")
 const PART_PICK := preload("part_pick.gd")
 const TARGET_CHIP := preload("target_chip.gd")
 const MUSIC := preload("review_music.gd")
@@ -106,6 +107,7 @@ var _rail: RAIL
 var _stage_area: Control
 var _media: MEDIA
 var _music: MUSIC
+var _made: MADE
 var _scene_note: Label
 var _summary: SUMMARY
 var _details_button: Button
@@ -230,6 +232,7 @@ func show_scene_review(summary: String, count: int, media: Array = []) -> void:
 	var arriving := _begin(summary)
 	var frames := media if not media.is_empty() else SNAPSHOT.media()
 	_media.show_media(frames)
+	_made.show_frames([])
 	_music.clear()
 	_details.clear_changes()
 	_summary.show_review({"scene_count": count})
@@ -260,6 +263,7 @@ func show_file_review(
 	if not text.is_empty():
 		items.append(text)
 	_media.show_media(items)
+	_made.show_frames(MADE.frames_in(media))
 	_music.show_change(diff, media, listed)
 	_details.show_changes(diff, listed)
 	_summary.show_review({"changes": listed, "diff": diff})
@@ -618,6 +622,8 @@ func _build_body() -> void:
 	column.add_child(_media)
 	_music = MUSIC.new()
 	column.add_child(_music)
+	_made = MADE.new()  # How the asset was made: its live frames (ADR 0096).
+	column.add_child(_made)
 	_scene_note = UI.label(SCENE_NOTE, "JoineryCaption", true)
 	_scene_note.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_scene_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

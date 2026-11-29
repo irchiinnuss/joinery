@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from joinery import docker_cli, failure_log, tools, worker_platform
+from joinery import asset_progress, docker_cli, failure_log, tools, worker_platform
 from joinery.catalog import load_catalog, load_project_tools, selection_ids
 from joinery.lockfile import GLTF_SUFFIXES, LOCK_NAME
 from joinery.locking import write_lock
@@ -378,13 +378,23 @@ async def edit_document(
         # stale file behind; a failed or refused edit puts them back.
         for old in textures:
             (project / old).unlink(missing_ok=True)
+        # While the app works, the sidebar sees the document as it is made
+        # (joinery.asset_progress); the recipe itself stays as replayed.
+        live = asset_progress.Live(
+            project,
+            tool,
+            source,
+            outputs=tuple(exports),
+            labels=(note,) if note else (),
+        )
         try:
-            argv = module.replay_argv(recipe.script)
-            if module.replay_image:
-                # A tool with its own worker image (Audacity) replays there.
-                result = await run_offline(argv, project, image=module.replay_image)
-            else:
-                result = await run_offline(argv, project)
+            argv = live.argv(module.replay_argv(recipe.script), recipe.script)
+            async with live:
+                if module.replay_image:
+                    # A tool with its own worker image (Audacity) replays there.
+                    result = await run_offline(argv, project, image=module.replay_image)
+                else:
+                    result = await run_offline(argv, project)
         except WorkerTimeout as late:
             raise RuntimeError(
                 failure_log.failure(
@@ -600,20 +610,33 @@ async def edit_document_steps(
     try:
         (folder / "plan.json").write_text(json.dumps(plan))
         (folder / "driver.py").write_text(blender_batch.DRIVER)
+        # Each step's frames are labelled with its note (joinery.asset_progress).
+        live = asset_progress.Live(
+            project,
+            tool,
+            source,
+            outputs=tuple(exports),
+            labels=tuple(step.note for step in steps),
+        )
         try:
-            ran = await run_offline(
-                [
-                    "blender",
-                    "--background",
-                    "--factory-startup",
-                    "--python",
-                    f"{scratch}/driver.py",
-                    "--",
-                    f"{scratch}/plan.json",
-                ],
-                project,
-                BATCH_TIMEOUT,
-            )
+            driver = f"{scratch}/driver.py"
+            async with live:
+                ran = await run_offline(
+                    live.argv(
+                        [
+                            "blender",
+                            "--background",
+                            "--factory-startup",
+                            "--python",
+                            driver,
+                            "--",
+                            f"{scratch}/plan.json",
+                        ],
+                        driver,
+                    ),
+                    project,
+                    BATCH_TIMEOUT,
+                )
         except BaseException:
             _undo_step(project, source, exports, scratch, 0, base)
             for script in scripts:
@@ -1096,9 +1119,18 @@ async def _scripted_export(
     )
     try:
         script.write_text(code)
-        result = await run_offline(
-            ["python3", script.relative_to(project).as_posix()], project
-        )
+        # The app's exports, as each lands, are the sidebar's live frames
+        # (joinery.asset_progress).
+        async with asset_progress.Live(
+            project,
+            tool,
+            source,
+            outputs=tuple(outputs or ()),
+            watch=directory if tool == "material-maker" else "",
+        ):
+            result = await run_offline(
+                ["python3", script.relative_to(project).as_posix()], project
+            )
         if not result.ok:
             raise RuntimeError(result.output[-2000:])
         if outputs is None:

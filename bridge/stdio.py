@@ -420,6 +420,8 @@ async def _serve(
     gateway.progress = lambda text: emit({"kind": "progress", "text": text})
     gateway.health = machine_health.checker(project)
     gateway.tests_report = emit
+    # An asset as it is made in its tool: live frames on the trail (ADR 0096).
+    gateway.asset_progress = emit
     controller = TurnController(gateway, emit, agent_id)
     session_start = time.time()
 

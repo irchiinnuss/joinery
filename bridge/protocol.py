@@ -125,6 +125,26 @@ class Trail(_Msg):
     path: str = ""
 
 
+class AssetProgress(_Msg):
+    """One live frame of an asset being made in its tool (``joinery.asset_progress``,
+    ADR 0096): the owning tool's own small render of the document between steps.
+
+    Frames of one tool call share ``call``; the sidebar shows the newest on the
+    running trail line with a filmstrip of the steps. ``image`` is an absolute
+    path in the session's frame folder, deleted when the session ends.
+    """
+
+    kind: Literal["asset_progress"] = "asset_progress"
+    call: str
+    tool: str
+    app: str = ""
+    step: str = ""
+    index: int = 0
+    image: str
+    source: str = ""
+    transaction_id: str = ""
+
+
 class Preview(_Msg):
     """A before/after artifact for review: image path, clip, or audio A/B."""
 
@@ -207,6 +227,7 @@ AgentEvent = (
     Step
     | ToolActivity
     | Trail
+    | AssetProgress
     | Preview
     | Message
     | MessageDelta

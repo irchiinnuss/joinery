@@ -8,6 +8,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+from joinery import asset_progress
 from joinery.source_folders import source_folder
 from joinery.tools.base import (
     BLENDER_WORKER,
@@ -996,10 +997,15 @@ class Blender(ToolModule):
             "bpy.context.scene.unit_settings.system = 'METRIC'",
             "bpy.context.scene.unit_settings.scale_length = 1.0",
             *extension_lines(code),
+            # A live run shows the model as it is made (joinery.asset_progress);
+            # on replay these lines do nothing.
+            asset_progress.BINDING,
+            asset_progress.START_CALL,
             "_joinery_images_before = [i.name for i in bpy.data.images]",
             code,
             SETTLE_IMAGES,
             "_joinery_settle_images(_joinery_images_before)",
+            asset_progress.END_CALL,
         ]
         lines += [
             "assert all(all(math.isfinite(x) for row in o.matrix_world for x in row) for o in bpy.data.objects), 'Nonfinite object transform'",

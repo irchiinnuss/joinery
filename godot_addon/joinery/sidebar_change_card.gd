@@ -441,6 +441,13 @@ func reply_started() -> void:
 		add_step(WRITING)
 
 
+## While a saved chat puts this request back ([param on]), its finished steps fold into records
+## instead of rows (sidebar_trail_fold.gd): built when the fold opens, so long trails switch
+## and scroll fast.
+func fold_replay(on: bool) -> void:
+	_steps.fold_replay(on)
+
+
 ## A test run as it goes (joinery/test_progress.py): the live line says the test it checks
 ## now; its line in the trail ends as the run's summary with every result under it.
 func add_tests(event: Dictionary) -> void:
@@ -493,13 +500,23 @@ func _on_check_stop() -> void:
 
 
 ## A line of the work trail from the host: {id, text, state, note, file, added, removed,
-## picture} (bridge/trail.py). Apps it names join the status line. A call the project's gate
-## refused ({kind: "tool_activity", allowed: false, reason, call_id}) goes to [method _refuse].
+## picture} (bridge/trail.py), or a live frame of an asset being made ({kind:
+## "asset_progress"}, joinery/asset_progress.py). Apps it names join the status line. A call
+## the project's gate refused ({kind: "tool_activity", allowed: false, reason, call_id}) goes
+## to [method _refuse].
 func add_trail(event: Dictionary) -> void:
 	if state in ["sending", "failed"]:
 		set_sent()
 	if event.get("kind") == "tool_activity":
 		_refuse(event)
+		return
+	if event.get("kind") == "asset_progress":
+		# The asset as it is made, on its call's line (ADR 0096).
+		_steps.add_frame(event)
+		if not (_fold.visible or _summary != null):
+			_show_all_steps(false)
+			_steps.visible = _steps.has_lines()
+		_sync_activity()
 		return
 	_note_apps(str(event.get("text", "")), str(event.get("id", "")), str(event.get("state", "")))
 	_steps.add_call(event)

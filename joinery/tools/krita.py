@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 from xml.etree import ElementTree
 
+from joinery import asset_progress
 from joinery.tools.base import (
     CREATIVE_WORKER,
     ImageCheck,
@@ -63,7 +64,12 @@ class Krita(ToolModule):
                 f"document = app.openDocument(os.path.abspath({base!r}))"
                 if base
                 else "document = None",
+                # A live run shows the painting as it is made
+                # (joinery.asset_progress); on replay these lines do nothing.
+                asset_progress.BINDING,
+                asset_progress.START_CALL,
                 code,
+                asset_progress.END_CALL,
                 "assert document is not None, 'Create or open a native Krita document'",
                 "document.setBatchmode(True)",
                 "document.waitForDone()",

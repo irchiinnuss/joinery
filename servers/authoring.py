@@ -13,9 +13,10 @@ from pathlib import Path
 from typing import Any
 
 from mcp.server import MCPServer
-from mcp.types import ToolAnnotations
+from mcp.server.mcpserver import Context
+from mcp.types import CallToolResult, InputRequiredResult, ToolAnnotations
 
-from joinery import parts, tools
+from joinery import asset_progress, parts, tools
 from joinery.authoring import (
     edit_document,
     edit_graph,
@@ -30,8 +31,23 @@ from joinery.tools.blender_export import ExportShapeKeys
 from servers.errors import tool_errors
 
 
+class AuthoringServer(MCPServer[Any]):
+    """A tool server whose calls report the document's live frames as MCP progress
+    (joinery.asset_progress): the gateway shows them while the app works."""
+
+    async def call_tool(
+        self,
+        name: str,
+        arguments: dict[str, Any],
+        context: Context[Any, Any] | None = None,
+    ) -> CallToolResult | InputRequiredResult:
+        report = context.report_progress if context is not None else None
+        with asset_progress.reporting(report):
+            return await super().call_tool(name, arguments, context)
+
+
 def make_server(project: Path, family: str) -> MCPServer[Any]:
-    server: MCPServer[Any] = MCPServer(family)
+    server: MCPServer[Any] = AuthoringServer(family)
 
     @server.tool(annotations=ToolAnnotations(read_only_hint=True))
     @tool_errors

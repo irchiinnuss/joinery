@@ -64,6 +64,8 @@ CASES = {
     "chat_switch_test.gd": "chat switch: ok",
     "trail_links_test.gd": "trail links: ok",
     "live_preview_test.gd": "live preview: ok",
+    # Prints how long a chat switch and a scroll-up take with long work trails.
+    "trail_perf_test.gd": "trail perf: ok",
     "skipped_steps_test.gd": "skipped steps: ok",
     "chat_rewind_test.gd": "chat rewind: ok",
     "composer_recall_test.gd": "composer recall: ok",

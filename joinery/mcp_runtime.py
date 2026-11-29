@@ -18,6 +18,7 @@ import anyio
 from jsonschema import Draft202012Validator
 from mcp import Client, StdioServerParameters
 from mcp.client.stdio import stdio_client
+from mcp.shared.dispatcher import ProgressFnT
 from mcp.types import CallToolResult, TextContent, Tool
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -371,12 +372,18 @@ def probe_problem(name: str, result: CallToolResult) -> str:
 CONCURRENT_READS = frozenset({"godot"})
 
 
+#: A call's progress callback: (progress, total, message), as the MCP client calls it.
+Progress = ProgressFnT
+
+
 @dataclass(eq=False)
 class _Request:
     tool: str
     arguments: dict[str, Any]
     future: asyncio.Future[CallToolResult]
     timeout: float
+    #: Progress the server reports while the call runs (joinery.asset_progress).
+    on_progress: Progress | None = None
 
 
 #: Seconds between asks while Docker doesn't answer (busy, starting, a hiccup):
@@ -483,6 +490,9 @@ class MCPConnection:
     _requests: ReadWriteLock = field(default_factory=ReadWriteLock, init=False)
     #: One connect at a time: two calls on a new connection start one server.
     _connect_lock: asyncio.Lock = field(default_factory=asyncio.Lock, init=False)
+    #: Progress of the next calls without one of their own (the gateway sets it
+    #: around a staged write: joinery.asset_progress).
+    progress: Progress | None = field(default=None, init=False)
 
     def __post_init__(self) -> None:
         self.readiness = Readiness(
@@ -579,6 +589,7 @@ class MCPConnection:
                             request.tool,
                             request.arguments,
                             read_timeout_seconds=request.timeout,
+                            progress_callback=request.on_progress,
                         )
                         if not request.future.done():
                             request.future.set_result(result)
@@ -671,7 +682,11 @@ class MCPConnection:
                 self.readiness.state = "disconnected"
 
     async def call(
-        self, tool: str, arguments: dict[str, Any], timeout: float = 60
+        self,
+        tool: str,
+        arguments: dict[str, Any],
+        timeout: float = 60,
+        on_progress: Progress | None = None,
     ) -> CallToolResult:
         verdict = mcp_violation(self.spec.name, tool, self.project, arguments)
         if verdict is not None and released(self.project, verdict):
@@ -711,7 +726,9 @@ class MCPConnection:
             future: asyncio.Future[CallToolResult] = (
                 asyncio.get_running_loop().create_future()
             )
-            await self._queue.put(_Request(tool, arguments, future, timeout))
+            await self._queue.put(
+                _Request(tool, arguments, future, timeout, on_progress or self.progress)
+            )
             try:
                 result = await asyncio.wait_for(asyncio.shield(future), timeout + 2)
             except (TimeoutError, asyncio.CancelledError):
