@@ -13,8 +13,9 @@ licence notes: the game's own licence, the MIT notice for the starting-point
 code Joinery copied into it, Godot's licence and its third-party notices, and
 those of any pinned extension. Sizes are checked against itch.io's limits. The
 build for this computer's own system is started once, headless, and the
-playtester plays its exported pack. Builds land in `share/builds/`, which git
-ignores; they are remade from the project at any time.
+playtester plays its exported pack. With Chromium and Node.js present, the Web
+export starts in a browser and receives keyboard input. Builds land in
+`share/builds/`, which git ignores; they are remade from the project at any time.
 """
 
 from __future__ import annotations
@@ -652,12 +653,6 @@ def check_desktop(
 
 
 def _not_run(target: str) -> dict[str, Any]:
-    if target == "web":
-        return {
-            "ran": False,
-            "ok": None,
-            "detail": "Plays in a browser; try it on itch.io.",
-        }
     label = TARGETS[target].label
     return {
         "ran": False,
@@ -838,6 +833,11 @@ def _build(
                 result["boot"] = boot
                 if played is not None:
                     result["playtest"] = played
+            elif target_id == "web":
+                from joinery import share_web
+
+                say("Starting the web build in Chromium")
+                result["boot"] = share_web.check(staging)
             else:
                 result["boot"] = _not_run(target_id)
         except (RuntimeError, OSError, ValueError, StopIteration) as exc:

@@ -143,7 +143,14 @@ def main(args: argparse.Namespace) -> int:
                 progress=say,
             )
             _emit(args, report)
-            return 0 if all(t.get("ok") for t in report["targets"].values()) else 1
+            return (
+                0
+                if all(
+                    t.get("ok") and t.get("boot", {}).get("ok") is not False
+                    for t in report["targets"].values()
+                )
+                else 1
+            )
         elif action == "media":
             only = [k.strip() for k in args.only.split(",") if k.strip()]
             if not only or any(k not in share_media.KINDS for k in only):

@@ -41,6 +41,14 @@ and audio work can start right away. If the bible changes later, approve it
 again with one click in `/art`. Journeyman cannot approve the bible or its own
 changes.
 
+## Play and test
+
+Open **Joinery → Play & Test** to record a playthrough or tune 2D platformer
+controls. Capture a moment from the pause menu or with **F8** to attach gameplay
+evidence to a Journeyman draft. Save a recorded playthrough as a replay test
+through Review, or use **Play preview** to try a proposed change before
+accepting it. [Gameplay walkthrough](docs/getting-started.md#5-play-it)
+
 ## Tools
 
 | Area | Tools |
@@ -68,9 +76,10 @@ whichever agent you use.
 ## Quick start
 
 You need uv, Docker, Git and an agent CLI that is signed in (or an API key).
-Node.js is needed only if you select SuperCollider; the Godot tools are built
-into an offline worker image. The first setup downloads several GB of tool
-images; after that the tools run with networking off.
+SuperCollider requires Node.js. Share can also use Node.js 22 or later with
+Chromium to smoke-test Web builds. The Godot tools are built into an offline
+worker image. The first setup downloads several GB of tool images; after that
+the tools run with networking off.
 
 ```sh
 uv sync --frozen
