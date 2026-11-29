@@ -132,6 +132,15 @@ class ACPUsage:
         return self._event() if self.input or self.output else None
 
 
+def acp_args(agent: str, executable: str, extra: list[str]) -> list[str]:
+    """The provider's ACP command; opencode 2.x rejects --standalone in `acp`."""
+    if agent == "gemini":
+        return [executable, *extra, "--acp"]
+    if agent == "opencode":
+        return [executable, *extra, "acp"]
+    return [executable, *extra, "--standalone", "acp"]
+
+
 class ACPSession:
     def _shell_place(self, raw: object) -> ShellPlace | None:
         """Where an ACP shell call runs, so git is held to the project's own
@@ -222,11 +231,7 @@ class ACPSession:
             raise ValueError(
                 "Connect the project gateway before starting the provider."
             )
-        args = (
-            [executable, *extra, "--acp"]
-            if self.agent == "gemini"
-            else [executable, *extra, "--standalone", "acp"]
-        )
+        args = acp_args(self.agent, executable, extra)
         self.process = await asyncio.create_subprocess_exec(
             *readonly_command(launch_argv(args[0], args[1:]), project),
             cwd=project,
@@ -455,7 +460,13 @@ class ACPSession:
         assert self.process and self.process.stdout
         try:
             while line := await self.process.stdout.readline():
-                data = json.loads(line)
+                try:
+                    data = json.loads(line)
+                except ValueError:
+                    # A CLI may print a banner before the first protocol frame.
+                    continue
+                if not isinstance(data, dict):
+                    continue
                 if "method" in data and "id" in data:
                     await self._client_request(data)
                 elif "method" in data:

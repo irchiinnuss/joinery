@@ -1,6 +1,7 @@
 """Exercise the host boundary and actual ACP protocol flow without model calls."""
 
 import asyncio
+import json
 import subprocess
 import sys
 from pathlib import Path
@@ -8,7 +9,7 @@ from typing import Any
 
 import pytest
 
-from bridge.acp_session import ACPSession
+from bridge.acp_session import ACPSession, acp_args
 from bridge.protocol import Done, MessageDelta, Prompt
 from bridge.provider_process import readonly_command
 
@@ -86,6 +87,39 @@ for line in sys.stdin:
             await session.close()
 
     asyncio.run(asyncio.wait_for(run(), 10))
+
+
+def test_opencode_acp_command_has_no_unsupported_standalone_flag() -> None:
+    assert acp_args("opencode", "/bin/opencode", []) == ["/bin/opencode", "acp"]
+    assert "--standalone" not in acp_args("opencode", "/bin/opencode", ["--flag"])
+    assert acp_args("gemini", "/bin/gemini", []) == ["/bin/gemini", "--acp"]
+
+
+def test_acp_reader_skips_cli_banner_before_the_protocol_frame() -> None:
+    session = ACPSession("opencode")
+    lines = iter(
+        [
+            "DESCRIPTION\n",
+            json.dumps({"jsonrpc": "2.0", "id": 1, "result": {"ok": True}}) + "\n",
+        ]
+    )
+
+    class Stream:
+        async def readline(self) -> str:
+            return next(lines, "")
+
+    class Process:
+        stdout = Stream()
+
+    async def run() -> None:
+        loop = asyncio.get_running_loop()
+        future: asyncio.Future[dict[str, Any]] = loop.create_future()
+        session.pending[1] = future
+        session.process = Process()  # type: ignore[assignment]
+        await asyncio.wait_for(session._read(), 2)
+        assert future.result() == {"ok": True}
+
+    asyncio.run(run())
 
 
 @pytest.mark.parametrize("agent", ["gemini", "opencode"])

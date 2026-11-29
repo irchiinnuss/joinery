@@ -172,6 +172,18 @@ def test_the_near_line_goes_with_the_turn_not_the_stable_map(tmp_path: Path) -> 
     assert "Near the selection" in turn_text(scene)
 
 
+def test_selection_explains_the_script_on_a_specific_node(tmp_path: Path) -> None:
+    root = game(tmp_path)
+    file = root / "game/selected.tscn"
+    file.write_text(
+        '[gd_scene format=3]\n[ext_resource type="Script" path="res://game/player.gd" id="1"]\n'
+        '[node name="Level" type="Node2D"]\n[node name="Runner" type="Node2D" parent="."]\n'
+        'script = ExtResource("1")\n'
+    )
+    line = project_map.near_line(root, ["res://game/selected.tscn::Runner"])
+    assert "game/player.gd (script attached to Runner)" in line
+
+
 def test_the_map_is_cached_by_content(tmp_path: Path) -> None:
     root = game(tmp_path)
     first = project_map.cached(root)

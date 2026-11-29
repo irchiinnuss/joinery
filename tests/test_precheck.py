@@ -16,8 +16,8 @@ import pytest
 from bridge.instructions import REVIEW_GUIDE
 from joinery import metrics, reasons
 from joinery.cli import main
-from joinery.submission import Validation
 from joinery.peer_review import PeerReview, ReviewNote, ReviewRequest, notes_from
+from joinery.submission import Validation
 from joinery.timing import TurnTiming
 from joinery.transactions import inventory
 from joinery.turn import NEXT_PRECHECK_CONFLICT, Problem, TurnController, TurnState

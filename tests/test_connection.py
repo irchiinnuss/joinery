@@ -152,6 +152,58 @@ def test_gemini_saved_signin_is_only_detected_from_credentials(
     assert "PRIVATE" not in json.dumps(result)
 
 
+def test_opencode_saved_account_is_detected_from_json_without_leaking_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(connection.shutil, "which", lambda _: "/bin/opencode")
+    probe = Mock(
+        return_value=(
+            0,
+            json.dumps(
+                [
+                    {
+                        "id": "opencode",
+                        "name": "OpenCode",
+                        "connections": [
+                            {
+                                "type": "credential",
+                                "id": "PRIVATE-ID",
+                                "label": "PRIVATE LABEL",
+                                "method": "oauth",
+                            }
+                        ],
+                    }
+                ]
+            ),
+        )
+    )
+    monkeypatch.setattr(connection, "_probe", probe)
+    result = connection.status("opencode")
+    assert result["connected"] and result["method"] == "Saved provider sign-in"
+    assert "PRIVATE" not in json.dumps(result)
+    probe.assert_called_once_with(["/bin/opencode", "auth", "list", "--format", "json"])
+
+
+def test_opencode_plain_account_listing_is_still_detected(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(connection.shutil, "which", lambda _: "/bin/opencode")
+    monkeypatch.setattr(
+        connection, "_probe", Mock(return_value=(0, "OpenCode  Default  stored"))
+    )
+    assert connection.status("opencode")["connected"]
+
+
+def test_opencode_without_accounts_is_not_connected(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(connection.shutil, "which", lambda _: "/bin/opencode")
+    monkeypatch.setattr(
+        connection, "_probe", Mock(return_value=(0, "[]"))
+    )
+    assert not connection.status("opencode")["connected"]
+
+
 @pytest.mark.parametrize("agent", ["claude", "gemini", "opencode"])
 def test_windows_unsupported_provider_cannot_advance_even_with_saved_auth(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, agent: str

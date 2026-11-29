@@ -17,6 +17,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
 import tomllib
 from collections import Counter, defaultdict
@@ -92,12 +93,15 @@ class Script:
 
 def _files(project: Path) -> list[str]:
     found: list[str] = []
-    for path in project.rglob("*"):
-        rel = path.relative_to(project)
-        if any(part in SKIP_DIRS or part.startswith(".") for part in rel.parts[:-1]):
-            continue
-        if path.is_file() and not path.name.startswith("."):
-            found.append(rel.as_posix())
+    for folder, dirs, names in os.walk(project):
+        dirs[:] = [
+            name for name in dirs if name not in SKIP_DIRS and not name.startswith(".")
+        ]
+        directory = Path(folder)
+        for name in names:
+            path = directory / name
+            if not name.startswith(".") and path.is_file():
+                found.append(path.relative_to(project).as_posix())
     return sorted(found)
 
 
@@ -544,7 +548,67 @@ def near_line(project: Path, selected: list[str]) -> str:
         return ""
     if not listed:
         return ""
-    return "Near the selection (most connected first): " + ", ".join(listed) + "."
+    root = project.resolve()
+    found = _graphs[root][1]
+    seeds = _res_paths(selected)
+    attached: dict[str, str] = {}
+    for target in selected[:8]:
+        path, separator, node = target.partition("::")
+        scene = path.removeprefix("res://")
+        if not separator or scene not in found.scenes:
+            continue
+        text = _text(root, scene)
+        ids = {ident: rel for rel, ident in _EXT.findall(text)}
+        for match in _NODE.finditer(text):
+            name, _, attributes = match.groups()
+            parent = _PARENT.search(attributes)
+            relative = (
+                "."
+                if parent is None
+                else name
+                if parent[1] == "."
+                else f"{parent[1]}/{name}"
+            )
+            if node != relative:
+                continue
+            body = text[match.end() :].partition("\n[")[0]
+            script = _ROOT_SCRIPT.search(body)
+            if script and script[1] in ids:
+                attached[ids[script[1]]] = node
+            break
+    direct_tests = (
+        [
+            path
+            for path, refs in found.edges.items()
+            if path.split("/", 1)[0] in {"test", "tests"}
+            and refs.keys() & attached.keys()
+        ][:2]
+        if attached
+        else []
+    )
+    ordered = list(dict.fromkeys([*attached, *direct_tests, *listed]))[:NEAR]
+    lines = []
+    for path in ordered:
+        if path in attached:
+            reason = f"script attached to {attached[path]}"
+        elif path in direct_tests:
+            reason = "test references the attached script"
+        elif any(
+            found.scenes[s].instances.get(path) for s in seeds if s in found.scenes
+        ):
+            reason = "scene instanced by the selection"
+        elif any(s in found.edges.get(path, {}) for s in seeds):
+            reason = (
+                "test references the selection"
+                if path.split("/", 1)[0] in {"test", "tests"}
+                else "references the selection"
+            )
+        elif any(path in found.edges.get(s, {}) for s in seeds):
+            reason = "used by the selection"
+        else:
+            reason = "related through project references"
+        lines.append(f"{path} ({reason})")
+    return "Near the selection (most connected first): " + ", ".join(lines) + "."
 
 
 def _quick_key(project: Path, files: list[str]) -> str:

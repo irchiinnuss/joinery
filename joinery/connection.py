@@ -95,11 +95,24 @@ def status(agent_id: str) -> dict[str, Any]:
         )
         method = "Saved Google sign-in"
     elif executable and agent_id == "opencode":
-        code, text = _probe([executable, "auth", "list"])
-        plain = re.sub(r"\x1b\[[0-9;]*m", "", text)
-        connected = code == 0 and bool(
-            re.search(r"[1-9]\d* credentials?", plain, re.IGNORECASE)
-        )
+        # Newer OpenCode versions can list accounts as JSON; their plain text says
+        # "stored" rather than "N credentials". Never expose the listing itself.
+        code, text = _probe([executable, "auth", "list", "--format", "json"])
+        try:
+            listed = json.loads(text)
+        except (ValueError, TypeError):
+            listed = None
+        if code == 0 and isinstance(listed, list):
+            connected = any(
+                isinstance(item, dict) and bool(item.get("connections")) for item in listed
+            )
+        else:
+            plain = re.sub(r"\x1b\[[0-9;]*m", "", text).lower()
+            connected = (
+                code == 0
+                and ("stored" in plain or "credential" in plain)
+                and "no credentials" not in plain
+            )
         method = "Saved provider sign-in"
     if (
         support["supported"]
