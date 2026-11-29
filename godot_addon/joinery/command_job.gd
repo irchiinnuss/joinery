@@ -12,8 +12,22 @@ var _input_offset := 0
 
 
 func start(command: String, arguments: PackedStringArray) -> Error:
-	_process = OS.execute_with_pipe(command, arguments, false)
+	_process = OS.execute_with_pipe(command, windows_arguments(arguments), false)
 	return OK if not _process.is_empty() else ERR_CANT_FORK
+
+
+## [param arguments] as Windows passes them on. Godot joins a Windows command line quoting
+## only words with spaces or shell characters, so an empty argument vanished there and the
+## next one took its place ([code]--change "" --snapshot x[/code] reached the program as
+## [code]--change --snapshot x[/code]). An empty argument is written as [code]""[/code],
+## which the program reads back as empty. Elsewhere each argument passes through unchanged.
+static func windows_arguments(arguments: PackedStringArray) -> PackedStringArray:
+	if OS.get_name() != "Windows":
+		return arguments
+	var quoted := PackedStringArray()
+	for argument: String in arguments:
+		quoted.append('""' if argument.is_empty() else argument)
+	return quoted
 
 
 func poll() -> Dictionary:
