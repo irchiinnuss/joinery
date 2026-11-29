@@ -1,0 +1,1897 @@
+{
+ "transactions": [
+  {
+   "id": "5d21f71bf0e54cccbbeb686c4e75d522",
+   "state": "rejected",
+   "summary": "One-handed phone, corner prompts and cigarette throws",
+   "revertible": true,
+   "created": 1795718903.168567,
+   "decided": 1795974811.871383,
+   "history": [],
+   "tools": [],
+   "review_notes": [
+    {
+     "severity": "info",
+     "text": "Checked the fitted two-finger grip and left thumb in the rendered game. Godot tests cover hand clearance through a full puff, phone gestures, held tools, and cigarette impacts. The preceding two-player test verified fire sync.",
+     "file": ""
+    }
+   ],
+   "reviewer": {},
+   "auto_accepted": false,
+   "unchecked": false,
+   "auto_notes": [],
+   "guessed": [],
+   "not_as_asked": [],
+   "unplayed": false,
+   "cost": null,
+   "file_count": 24,
+   "files": [
+    {
+     "path": "art/characters/cigarette_hand.glb",
+     "change": "created"
+    },
+    {
+     "path": "art/characters/cigarette_hand.glb.import",
+     "change": "created"
+    },
+    {
+     "path": "art/characters/phone_hands.glb",
+     "change": "created"
+    },
+    {
+     "path": "art/characters/phone_hands.glb.import",
+     "change": "created"
+    },
+    {
+     "path": "art/sources/cigarette_hand.blend",
+     "change": "created"
+    },
+    {
+     "path": "art/sources/phone_hands.blend",
+     "change": "created"
+    },
+    {
+     "path": "game/fire/fire_field.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/hangout/hand_item.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/hangout/thrown_cigarette.gd",
+     "change": "created"
+    },
+    {
+     "path": "game/hangout/thrown_cigarette.gd.uid",
+     "change": "created"
+    },
+    {
+     "path": "game/player/hold_pose.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/player/phone.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/player/view_arms.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/ui/hud.gd",
+     "change": "modified"
+    },
+    {
+     "path": "joinery.lock",
+     "change": "modified"
+    },
+    {
+     "path": "recipes/60230147e8e64e42a76002e9abe78e32.py",
+     "change": "created"
+    },
+    {
+     "path": "recipes/60230147e8e64e42a76002e9abe78e32.toml",
+     "change": "created"
+    },
+    {
+     "path": "recipes/df6924d7f632403fae320a7209742063.py",
+     "change": "created"
+    },
+    {
+     "path": "recipes/df6924d7f632403fae320a7209742063.toml",
+     "change": "created"
+    },
+    {
+     "path": "tests/test_body_poses.gd",
+     "change": "modified"
+    }
+   ]
+  },
+  {
+   "id": "bfd855c8252849949d21f3e5bf8bb084",
+   "state": "accepted",
+   "summary": "Throw a lit cigarette (it can start a fire); context prompts move to the lower-right corner",
+   "revertible": true,
+   "created": 1795973873.192922,
+   "decided": 1795974806.0828228,
+   "history": [
+    {
+     "state": "accepted",
+     "at": 1795974806.0828228,
+     "commit": "c65dda3842cbf0a0caf0c1ef4479d1c2ddfe2a70"
+    }
+   ],
+   "tools": [
+    "godot"
+   ],
+   "review_notes": [],
+   "reviewer": {},
+   "auto_accepted": false,
+   "unchecked": false,
+   "auto_notes": [],
+   "guessed": [],
+   "not_as_asked": [],
+   "unplayed": true,
+   "cost": null,
+   "file_count": 8,
+   "files": [
+    {
+     "path": "game/fire/fire_field.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/hangout/hand_item.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/hangout/thrown_cigarette.gd",
+     "change": "created"
+    },
+    {
+     "path": "game/hangout/thrown_cigarette.gd.uid",
+     "change": "created"
+    },
+    {
+     "path": "game/ui/hud.gd",
+     "change": "modified"
+    },
+    {
+     "path": "tests/test_cigarette_throw.gd",
+     "change": "created"
+    },
+    {
+     "path": "tests/test_cigarette_throw.gd.uid",
+     "change": "created"
+    },
+    {
+     "path": "tests/test_held_polish.gd",
+     "change": "modified"
+    }
+   ]
+  },
+  {
+   "id": "325b6ac1703d40388f776c8b4af98ec3",
+   "state": "accepted",
+   "summary": "Generated yard ground collision and rolling lawns",
+   "revertible": true,
+   "created": 1795718228.276387,
+   "decided": 1795973819.717973,
+   "history": [
+    {
+     "state": "accepted",
+     "at": 1795973819.717973,
+     "commit": "3fa2ce8c01607a32047899b09afc2e55a2696335"
+    }
+   ],
+   "tools": [],
+   "review_notes": [],
+   "reviewer": {},
+   "auto_accepted": false,
+   "unchecked": false,
+   "auto_notes": [],
+   "guessed": [],
+   "not_as_asked": [],
+   "unplayed": true,
+   "cost": null,
+   "file_count": 12,
+   "files": [
+    {
+     "path": "game/fire/fire_field.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/grass/grass_mask.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/leaves/leaf_litter.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/progress/career.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/speedrun/speedrun.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/yardgen/generated_yard.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/yardgen/yard_gen.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/yardgen/yard_terrain.gd",
+     "change": "created"
+    },
+    {
+     "path": "game/yardgen/yard_terrain.gd.uid",
+     "change": "created"
+    },
+    {
+     "path": "tests/features/online-play/yardgen_pair.gd",
+     "change": "modified"
+    },
+    {
+     "path": "tests/test_yardgen_terrain.gd",
+     "change": "created"
+    },
+    {
+     "path": "tests/test_yardgen_terrain.gd.uid",
+     "change": "created"
+    }
+   ]
+  },
+  {
+   "id": "73a8548b51c54df8bd83a18adeaeb534",
+   "state": "accepted",
+   "summary": "Beehive model, bee buzz and remade claw hammer",
+   "revertible": true,
+   "created": 1795717454.231961,
+   "decided": 1795971975.639919,
+   "history": [
+    {
+     "state": "accepted",
+     "at": 1795971975.639919,
+     "commit": "af32a6d654b547301cd68bd7e16b8a1ee4b260dd"
+    }
+   ],
+   "tools": [
+    "blender",
+    "supercollider"
+   ],
+   "review_notes": [],
+   "reviewer": {},
+   "auto_accepted": false,
+   "unchecked": false,
+   "auto_notes": [],
+   "guessed": [],
+   "not_as_asked": [],
+   "unplayed": true,
+   "cost": null,
+   "file_count": 40,
+   "files": [
+    {
+     "path": "art/props/beehive.glb",
+     "change": "created"
+    },
+    {
+     "path": "art/props/beehive.glb.import",
+     "change": "created"
+    },
+    {
+     "path": "art/props/hammer.glb",
+     "change": "modified"
+    },
+    {
+     "path": "art/sources/beehive.blend",
+     "change": "created"
+    },
+    {
+     "path": "art/sources/hammer.blend",
+     "change": "modified"
+    },
+    {
+     "path": "art/textures/beehive",
+     "change": "created"
+    },
+    {
+     "path": "art/textures/beehive/beehive_hive_band_albedo.png",
+     "change": "created"
+    },
+    {
+     "path": "art/textures/beehive/beehive_hive_band_albedo.png.import",
+     "change": "created"
+    },
+    {
+     "path": "art/textures/beehive/beehive_hive_band_orm.png",
+     "change": "created"
+    },
+    {
+     "path": "art/textures/beehive/beehive_hive_band_orm.png.import",
+     "change": "created"
+    },
+    {
+     "path": "art/textures/beehive/beehive_hive_ink_albedo.png",
+     "change": "created"
+    },
+    {
+     "path": "art/textures/beehive/beehive_hive_ink_albedo.png.import",
+     "change": "created"
+    },
+    {
+     "path": "art/textures/beehive/beehive_hive_ink_orm.png",
+     "change": "created"
+    },
+    {
+     "path": "art/textures/beehive/beehive_hive_ink_orm.png.import",
+     "change": "created"
+    },
+    {
+     "path": "art/textures/beehive/beehive_hive_paper_albedo.png",
+     "change": "created"
+    },
+    {
+     "path": "art/textures/beehive/beehive_hive_paper_albedo.png.import",
+     "change": "created"
+    },
+    {
+     "path": "art/textures/beehive/beehive_hive_paper_orm.png",
+     "change": "created"
+    },
+    {
+     "path": "art/textures/beehive/beehive_hive_paper_orm.png.import",
+     "change": "created"
+    },
+    {
+     "path": "art/textures/beehive/beehive_hive_stem_albedo.png",
+     "change": "created"
+    },
+    {
+     "path": "art/textures/beehive/beehive_hive_stem_albedo.png.import",
+     "change": "created"
+    }
+   ]
+  },
+  {
+   "id": "a2fc459fcf674596a607dfc0587d34f1",
+   "state": "accepted",
+   "summary": "Removed the stray res: texture copy and fixed the Blender recipe's texture path.",
+   "revertible": true,
+   "created": 1795912068.035338,
+   "decided": 1795971909.4904761,
+   "history": [
+    {
+     "state": "accepted",
+     "at": 1795971909.4904761,
+     "commit": "e17357127aa02ac51fc70d3b7cd7218f088f6621"
+    }
+   ],
+   "tools": [
+    "godot"
+   ],
+   "review_notes": [],
+   "reviewer": {
+    "status": "skipped"
+   },
+   "auto_accepted": false,
+   "unchecked": false,
+   "auto_notes": [],
+   "guessed": [],
+   "not_as_asked": [],
+   "unplayed": true,
+   "cost": null,
+   "file_count": 2,
+   "files": [
+    {
+     "path": "recipes/f1be3c63c0774461bf85543b1481b3df.py",
+     "change": "modified"
+    },
+    {
+     "path": "res:/art/textures/raccoon/raccoon_mask_albedo.png",
+     "change": "deleted"
+    }
+   ]
+  },
+  {
+   "id": "db7f49d8e95d48778614f97a7497d2b3",
+   "state": "rejected",
+   "summary": "Generated yards face the tools, teach each threat on its own job, the washer reaches the whole wall, kits lie together, the pool test is one click",
+   "revertible": true,
+   "created": 1795631990.9530518,
+   "decided": 1795971895.242399,
+   "history": [],
+   "tools": [],
+   "review_notes": [
+    {
+     "severity": "warn",
+     "text": "The chat stopped before this change was finished; Joinery's import, lint and test checks did not run on it. Look it over before accepting.",
+     "file": ""
+    }
+   ],
+   "reviewer": {},
+   "auto_accepted": false,
+   "unchecked": true,
+   "auto_notes": [],
+   "guessed": [],
+   "not_as_asked": [],
+   "unplayed": false,
+   "cost": null,
+   "file_count": 6,
+   "files": [
+    {
+     "path": "game/backyard_blockout.tscn",
+     "change": "modified"
+    },
+    {
+     "path": "game/pool/pool.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/progress/jobs.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/tools/pool_test_kit.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/yardgen/yard_presets.gd",
+     "change": "modified"
+    },
+    {
+     "path": "tests/test_pool_test_kit.gd",
+     "change": "modified"
+    }
+   ]
+  },
+  {
+   "id": "cda1684ba2464669bf5de8b3a2ff7204",
+   "state": "rejected",
+   "summary": "Co-op: tools look and sound the same for everyone, fire spreads on the server, grenades and tree pieces exist on every player",
+   "revertible": true,
+   "created": 1795523797.945018,
+   "decided": 1795971893.319773,
+   "history": [],
+   "tools": [],
+   "review_notes": [
+    {
+     "severity": "warn",
+     "text": "The chat stopped before this change was finished; Joinery's import, lint and test checks did not run on it. Look it over before accepting.",
+     "file": ""
+    }
+   ],
+   "reviewer": {},
+   "auto_accepted": false,
+   "unchecked": true,
+   "auto_notes": [],
+   "guessed": [],
+   "not_as_asked": [],
+   "unplayed": false,
+   "cost": null,
+   "file_count": 34,
+   "files": [
+    {
+     "path": "features/online-play/adapter.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/fire/fire_field.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/job/mess_sync.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/tools/flame_weeder.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/tools/fun_rifle.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/tools/garden_hose_end.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/tools/gas_can.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/tools/grenades.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/tools/hammer.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/tools/hedge_trimmer.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/tools/leaf_blower.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/tools/live_grenade.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/tools/mulch_bag.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/tools/paint_brush.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/tools/pole_tool.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/tools/pool_brush.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/tools/pool_skimmer.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/tools/pull_start.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/tools/push_mower.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/tools/rake.gd",
+     "change": "modified"
+    }
+   ]
+  },
+  {
+   "id": "c32dd82b3d5749df88c3198453b81e7f",
+   "state": "rejected",
+   "summary": "HUD, win screen, menus and progression polish from the review council",
+   "revertible": true,
+   "created": 1795631639.720015,
+   "decided": 1795971891.187082,
+   "history": [],
+   "tools": [],
+   "review_notes": [
+    {
+     "severity": "warn",
+     "text": "The chat stopped before this change was finished; Joinery's import, lint and test checks did not run on it. Look it over before accepting.",
+     "file": ""
+    }
+   ],
+   "reviewer": {},
+   "auto_accepted": false,
+   "unchecked": true,
+   "auto_notes": [],
+   "guessed": [],
+   "not_as_asked": [],
+   "unplayed": false,
+   "cost": null,
+   "file_count": 8,
+   "files": [
+    {
+     "path": "core/menus.gd",
+     "change": "modified"
+    },
+    {
+     "path": "core/ui/ui_style.gd",
+     "change": "modified"
+    },
+    {
+     "path": "features/save-load/slots_page.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/ui/dress_up.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/ui/hud.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/ui/theme/title_doodle.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/ui/theme/yard_theme.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/ui/theme/yard_ui.gd",
+     "change": "modified"
+    }
+   ]
+  },
+  {
+   "id": "c1ea9af523c344b887aa41c22fee3093",
+   "state": "rejected",
+   "summary": "Shop and gambling: settle on exit, remove dead gear, clearer prompts, hover highlight, readable keys, jackpot tiers, roulette board and case reveal",
+   "revertible": true,
+   "created": 1795631640.09867,
+   "decided": 1795971888.8921459,
+   "history": [],
+   "tools": [],
+   "review_notes": [
+    {
+     "severity": "warn",
+     "text": "The chat stopped before this change was finished; Joinery's import, lint and test checks did not run on it. Look it over before accepting.",
+     "file": ""
+    }
+   ],
+   "reviewer": {},
+   "auto_accepted": false,
+   "unchecked": true,
+   "auto_notes": [],
+   "guessed": [],
+   "not_as_asked": [],
+   "unplayed": false,
+   "cost": null,
+   "file_count": 10,
+   "files": [
+    {
+     "path": "game/progress/gear.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/shop/blockout.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/shop/coin_flip.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/shop/cosmetics_rack.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/shop/gear_counter.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/shop/hotspot.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/shop/roulette.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/shop/roulette_table.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/shop/shop_sounds.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/shop/slot_machine.gd",
+     "change": "modified"
+    }
+   ]
+  },
+  {
+   "id": "60c16e6ebf40475b860d5fa3238534af",
+   "state": "rejected",
+   "summary": "Update Joinery's core game files",
+   "revertible": true,
+   "created": 1795558110.0225961,
+   "decided": 1795971886.523903,
+   "history": [],
+   "tools": [
+    "joinery"
+   ],
+   "review_notes": [],
+   "reviewer": {},
+   "auto_accepted": false,
+   "unchecked": false,
+   "auto_notes": [],
+   "guessed": [],
+   "not_as_asked": [],
+   "unplayed": false,
+   "cost": null,
+   "file_count": 1,
+   "files": [
+    {
+     "path": "core/audio/music.gd",
+     "change": "modified"
+    }
+   ]
+  },
+  {
+   "id": "34e8499299d84576adde62df39ee1cf1",
+   "state": "rejected",
+   "summary": "Guns, grenades and kicks damage the yard; friendly fire host setting",
+   "revertible": true,
+   "created": 1795657954.752223,
+   "decided": 1795971884.221675,
+   "history": [],
+   "tools": [],
+   "review_notes": [],
+   "reviewer": {},
+   "auto_accepted": false,
+   "unchecked": false,
+   "auto_notes": [],
+   "guessed": [],
+   "not_as_asked": [],
+   "unplayed": false,
+   "cost": null,
+   "file_count": 15,
+   "files": [
+    {
+     "path": "game/damage",
+     "change": "created"
+    },
+    {
+     "path": "game/damage/damage_rules.gd",
+     "change": "created"
+    },
+    {
+     "path": "game/damage/damage_rules.gd.uid",
+     "change": "created"
+    },
+    {
+     "path": "game/damage/world_damage.gd",
+     "change": "created"
+    },
+    {
+     "path": "game/damage/world_damage.gd.uid",
+     "change": "created"
+    },
+    {
+     "path": "game/look_settings.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/paint/paint_target.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/repair/repairable.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/tools/fun_rifle.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/tools/grenades.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/tools/live_grenade.gd",
+     "change": "modified"
+    },
+    {
+     "path": "tests/features/online-play/friendly_fire_pair_test.gd",
+     "change": "created"
+    },
+    {
+     "path": "tests/test_painting.gd",
+     "change": "modified"
+    },
+    {
+     "path": "tests/test_repairs.gd",
+     "change": "modified"
+    },
+    {
+     "path": "tests/test_world_damage.gd",
+     "change": "created"
+    }
+   ]
+  },
+  {
+   "id": "2dd6c4fca9944b088c9d16d2e02766ae",
+   "state": "rejected",
+   "summary": "Carry downed friends over the shoulder; farts give a little forward boost",
+   "revertible": true,
+   "created": 1795657805.79288,
+   "decided": 1795971881.919127,
+   "history": [],
+   "tools": [],
+   "review_notes": [
+    {
+     "severity": "info",
+     "text": "Two-player carry, fart boost, knockdown and kick tests passed. In combination with the damage change, kicks use the host’s friendly-fire setting and can break boards.",
+     "file": ""
+    }
+   ],
+   "reviewer": {},
+   "auto_accepted": false,
+   "unchecked": false,
+   "auto_notes": [],
+   "guessed": [],
+   "not_as_asked": [],
+   "unplayed": false,
+   "cost": null,
+   "file_count": 11,
+   "files": [
+    {
+     "path": "game/hangout/body_noises.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/player/carry.gd",
+     "change": "created"
+    },
+    {
+     "path": "game/player/carry.gd.uid",
+     "change": "created"
+    },
+    {
+     "path": "game/player/hold_pose.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/player/kick.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/player/knockdown.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/player/player.gd",
+     "change": "modified"
+    },
+    {
+     "path": "tests/features/online-play/carry_pair_test.gd",
+     "change": "created"
+    },
+    {
+     "path": "tests/features/online-play/carry_pair_test.gd.uid",
+     "change": "created"
+    },
+    {
+     "path": "tests/test_fart_boost.gd",
+     "change": "created"
+    },
+    {
+     "path": "tests/test_fart_boost.gd.uid",
+     "change": "created"
+    }
+   ]
+  },
+  {
+   "id": "261019c6c1084627b5948555e695c89c",
+   "state": "rejected",
+   "summary": "Shop and gambling: settle on exit, drop dead gear, readable labels, aim highlight, jackpot tiers",
+   "revertible": true,
+   "created": 1795640765.6291788,
+   "decided": 1795971879.335118,
+   "history": [],
+   "tools": [],
+   "review_notes": [],
+   "reviewer": {},
+   "auto_accepted": false,
+   "unchecked": false,
+   "auto_notes": [],
+   "guessed": [],
+   "not_as_asked": [],
+   "unplayed": false,
+   "cost": null,
+   "file_count": 18,
+   "files": [
+    {
+     "path": "game/progress/gear.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/progress/profile.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/shop/blockout.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/shop/case_machine.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/shop/coin_flip.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/shop/cosmetics_rack.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/shop/gear_counter.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/shop/hotspot.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/shop/hover_watch.gd",
+     "change": "created"
+    },
+    {
+     "path": "game/shop/pawn_wall.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/shop/roulette.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/shop/roulette_table.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/shop/shop.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/shop/shop_sounds.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/shop/slot_machine.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/ui/hud.gd",
+     "change": "modified"
+    },
+    {
+     "path": "tests/test_gamble_settle.gd",
+     "change": "created"
+    },
+    {
+     "path": "tests/test_shop.gd",
+     "change": "modified"
+    }
+   ]
+  },
+  {
+   "id": "1073ce60551b45f7bbd3c43bcaa729ec",
+   "state": "rejected",
+   "summary": "Player feel, mayhem, critters and voice fixes from the yard review (shared camera shake, ragdoll deaths, death sticker, kick contact, grenade fuse glow, gator hit voice, partner footsteps, name tags, voice mute)",
+   "revertible": true,
+   "created": 1795631897.460145,
+   "decided": 1795971876.6888409,
+   "history": [],
+   "tools": [],
+   "review_notes": [
+    {
+     "severity": "warn",
+     "text": "The chat stopped before this change was finished; Joinery's import, lint and test checks did not run on it. Look it over before accepting.",
+     "file": ""
+    }
+   ],
+   "reviewer": {},
+   "auto_accepted": false,
+   "unchecked": true,
+   "auto_notes": [],
+   "guessed": [],
+   "not_as_asked": [],
+   "unplayed": false,
+   "cost": null,
+   "file_count": 11,
+   "files": [
+    {
+     "path": "game/critters/alligator.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/critters/alligator_spawner.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/critters/squirrel.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/player/camera_shake.gd",
+     "change": "created"
+    },
+    {
+     "path": "game/player/death_screen.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/player/kick.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/player/knockdown.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/player/player.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/props/live_power.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/tools/live_grenade.gd",
+     "change": "modified"
+    },
+    {
+     "path": "tests/features/online-play/alligator_check.gd",
+     "change": "modified"
+    }
+   ]
+  },
+  {
+   "id": "98bd3dd2f9e44ab69046ac8392bda8ec",
+   "state": "rejected",
+   "summary": "Removed the stray \"res:\" folder and fixed the raccoon mask image path in raccoon.blend",
+   "revertible": true,
+   "created": 1795958151.865261,
+   "decided": 1795971608.451448,
+   "history": [],
+   "tools": [
+    "godot",
+    "blender"
+   ],
+   "review_notes": [
+    {
+     "severity": "info",
+     "text": "The stray file res:/art/textures/raccoon/raccoon_mask_albedo.png is deleted, but its empty folders (res:/art/textures/raccoon) are still in the stage. Godot skips empty folders, so the error should not come back, but the user may want to delete the empty res: folder too."
+    },
+    {
+     "severity": "info",
+     "text": "In recipes/c07762c21ad6433585e8e18e02b39dd8.py the mask image keeps a blend-relative path (//maps/raccoon/raccoon_mask_albedo.png, which exists) and is packed into art/sources/raccoon.blend. The GLB embeds the texture, so nothing points at a res:// path any more. The lift only raises the darkest pixel to the bible's luminance floor (about #353535 sRGB), so the mask stays dark as intended."
+    }
+   ],
+   "reviewer": {
+    "status": "reviewed",
+    "rounds": 0,
+    "elapsed_s": 42.5,
+    "model": "Opus",
+    "tier": "main"
+   },
+   "auto_accepted": false,
+   "unchecked": false,
+   "auto_notes": [],
+   "guessed": [],
+   "not_as_asked": [
+    "Raccoon mask lifted slightly: re-exporting it brought up an older art bible failure (below 0.03 linear luminance)"
+   ],
+   "unplayed": false,
+   "cost": {
+    "total_ms": 729287,
+    "tokens": 1222138,
+    "rounds": 2
+   },
+   "file_count": 16,
+   "files": [
+    {
+     "path": "art/props/raccoon.glb",
+     "change": "modified"
+    },
+    {
+     "path": "art/sources/raccoon.blend",
+     "change": "modified"
+    },
+    {
+     "path": "art/textures/raccoon/raccoon_mask_albedo.png",
+     "change": "modified"
+    },
+    {
+     "path": "joinery.lock",
+     "change": "modified"
+    },
+    {
+     "path": "recipes/0b4fd6d9b1074724b8ba4c1d1eed2fed.py",
+     "change": "created"
+    },
+    {
+     "path": "recipes/c07762c21ad6433585e8e18e02b39dd8.py",
+     "change": "created"
+    },
+    {
+     "path": "recipes/c07762c21ad6433585e8e18e02b39dd8.toml",
+     "change": "created"
+    },
+    {
+     "path": "recipes/f1be3c63c0774461bf85543b1481b3df.toml",
+     "change": "deleted"
+    },
+    {
+     "path": "recipes/f282cd26f03c47919e93ddcc3db394f5.py",
+     "change": "created"
+    },
+    {
+     "path": "recipes/history/0b4fd6d9b1074724b8ba4c1d1eed2fed.toml",
+     "change": "created"
+    },
+    {
+     "path": "recipes/history/f1be3c63c0774461bf85543b1481b3df.toml",
+     "change": "created"
+    },
+    {
+     "path": "recipes/history/f282cd26f03c47919e93ddcc3db394f5.toml",
+     "change": "created"
+    },
+    {
+     "path": "recipes/inputs/c7f2a75dfa0d5797cc8471633d300dbb7aca1b8bccdcb5b5b77ac4107c8b2513.blend",
+     "change": "created"
+    },
+    {
+     "path": "recipes/inputs/e7a0feb580becb5c9ec99653eaf6f825e0b6ca2238b3fa5fa63a666908a265e7.blend",
+     "change": "created"
+    },
+    {
+     "path": "recipes/inputs/eb624140e80c80a9290af875582b3dbd724c280ff2cbaa181299f4799e1faead.blend",
+     "change": "created"
+    },
+    {
+     "path": "res:/art/textures/raccoon/raccoon_mask_albedo.png",
+     "change": "deleted"
+    }
+   ]
+  },
+  {
+   "id": "e263fed6f32d4ff1bc4d4bae83bdc630",
+   "state": "rejected",
+   "summary": "Well fix it",
+   "revertible": true,
+   "created": 1795960433.3548532,
+   "decided": 1795963598.2410371,
+   "history": [],
+   "tools": [
+    "blender",
+    "blender-ops",
+    "godot"
+   ],
+   "review_notes": [],
+   "reviewer": {},
+   "auto_accepted": false,
+   "unchecked": false,
+   "auto_notes": [],
+   "guessed": [],
+   "not_as_asked": [],
+   "unplayed": false,
+   "cost": null,
+   "file_count": 0,
+   "files": []
+  },
+  {
+   "id": "c802aace90234ca4bf46f4f270802918",
+   "state": "rejected",
+   "summary": "can you completely remake raccon with provided refrence image (do not make it low poly like in the image, keep our art bible direction) and do all of the riggin",
+   "revertible": true,
+   "created": 1795951538.443459,
+   "decided": 1795957678.067947,
+   "history": [],
+   "tools": [
+    "blender",
+    "godot"
+   ],
+   "review_notes": [],
+   "reviewer": {},
+   "auto_accepted": false,
+   "unchecked": false,
+   "auto_notes": [],
+   "guessed": [],
+   "not_as_asked": [],
+   "unplayed": false,
+   "cost": null,
+   "file_count": 0,
+   "files": []
+  },
+  {
+   "id": "fff7e01c9b814f01b06631a0ef989b5e",
+   "state": "accepted",
+   "summary": "Update Joinery's core game files",
+   "revertible": true,
+   "created": 1795948992.591274,
+   "decided": 1795949059.565538,
+   "history": [
+    {
+     "state": "accepted",
+     "at": 1795949059.565538,
+     "commit": "2ca46865e147fde2117a016d95dd6977f9e03be9"
+    }
+   ],
+   "tools": [
+    "joinery"
+   ],
+   "review_notes": [],
+   "reviewer": {},
+   "auto_accepted": false,
+   "unchecked": false,
+   "auto_notes": [],
+   "guessed": [],
+   "not_as_asked": [],
+   "unplayed": true,
+   "cost": null,
+   "file_count": 1,
+   "files": [
+    {
+     "path": "core/replays/replays.gd",
+     "change": "modified"
+    }
+   ]
+  },
+  {
+   "id": "242290c0eba8406c814c49afefac4595",
+   "state": "accepted",
+   "summary": "Guns, grenades and kicks damage the yard; friendly fire host setting",
+   "revertible": true,
+   "created": 1795944517.132318,
+   "decided": 1795944722.620058,
+   "history": [
+    {
+     "state": "accepted",
+     "at": 1795944722.620058,
+     "commit": "5ef3f025f3915e59dfa90d086d8bf5fc5e9086b5"
+    }
+   ],
+   "tools": [],
+   "review_notes": [],
+   "reviewer": {},
+   "auto_accepted": false,
+   "unchecked": false,
+   "auto_notes": [],
+   "guessed": [],
+   "not_as_asked": [],
+   "unplayed": true,
+   "cost": null,
+   "file_count": 18,
+   "files": [
+    {
+     "path": "game/damage",
+     "change": "created"
+    },
+    {
+     "path": "game/damage/damage_rules.gd",
+     "change": "created"
+    },
+    {
+     "path": "game/damage/damage_rules.gd.uid",
+     "change": "created"
+    },
+    {
+     "path": "game/damage/world_damage.gd",
+     "change": "created"
+    },
+    {
+     "path": "game/damage/world_damage.gd.uid",
+     "change": "created"
+    },
+    {
+     "path": "game/look_settings.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/paint/paint_target.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/player/kick.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/repair/repairable.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/tools/fun_rifle.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/tools/grenades.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/tools/live_grenade.gd",
+     "change": "modified"
+    },
+    {
+     "path": "tests/features/online-play/friendly_fire_pair_test.gd",
+     "change": "created"
+    },
+    {
+     "path": "tests/features/online-play/friendly_fire_pair_test.gd.uid",
+     "change": "created"
+    },
+    {
+     "path": "tests/test_painting.gd",
+     "change": "modified"
+    },
+    {
+     "path": "tests/test_repairs.gd",
+     "change": "modified"
+    },
+    {
+     "path": "tests/test_world_damage.gd",
+     "change": "created"
+    },
+    {
+     "path": "tests/test_world_damage.gd.uid",
+     "change": "created"
+    }
+   ]
+  },
+  {
+   "id": "435e61bda84b4be89e8b91236c4a36db",
+   "state": "accepted",
+   "summary": "The online replay check waits long enough for the joining player",
+   "revertible": true,
+   "created": 1795944449.121952,
+   "decided": 1795944462.419589,
+   "history": [
+    {
+     "state": "accepted",
+     "at": 1795944462.419589,
+     "commit": "e8463f2be581b05cf5f32d0869ac43efa526f276"
+    }
+   ],
+   "tools": [],
+   "review_notes": [],
+   "reviewer": {},
+   "auto_accepted": false,
+   "unchecked": false,
+   "auto_notes": [],
+   "guessed": [],
+   "not_as_asked": [],
+   "unplayed": false,
+   "cost": null,
+   "file_count": 1,
+   "files": [
+    {
+     "path": "tests/features/online-play/replay_check.gd",
+     "change": "modified"
+    }
+   ]
+  },
+  {
+   "id": "b1105448ea2740a7bdbcebfc65f14107",
+   "state": "accepted",
+   "summary": "Pigeon flocks can carry off any loose item; online replay fix",
+   "revertible": true,
+   "created": 1795656772.167527,
+   "decided": 1795944409.5922549,
+   "history": [
+    {
+     "state": "accepted",
+     "at": 1795944409.5922549,
+     "commit": "4e587541085a60f02ebc1e033368494203f7fdc5"
+    }
+   ],
+   "tools": [],
+   "review_notes": [],
+   "reviewer": {},
+   "auto_accepted": false,
+   "unchecked": false,
+   "auto_notes": [],
+   "guessed": [],
+   "not_as_asked": [],
+   "unplayed": true,
+   "cost": null,
+   "file_count": 9,
+   "files": [
+    {
+     "path": "game/critters/pigeon.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/critters/pigeon_flock.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/tools/live_grenade.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/tools/robot_mower.gd",
+     "change": "modified"
+    },
+    {
+     "path": "tests/critters_checks.gd",
+     "change": "modified"
+    },
+    {
+     "path": "tests/features/online-play/pigeon_pair_test.gd",
+     "change": "created"
+    },
+    {
+     "path": "tests/features/online-play/pigeon_probe.gd",
+     "change": "created"
+    },
+    {
+     "path": "tests/test_kick_polish.gd",
+     "change": "modified"
+    },
+    {
+     "path": "tests/test_pigeon_flock.gd",
+     "change": "created"
+    }
+   ]
+  },
+  {
+   "id": "69b1fdf0b07d4a358b617d2423cdacc1",
+   "state": "accepted",
+   "summary": "Things float or sink in the pool; empty tanks show it",
+   "revertible": true,
+   "created": 1795657820.910069,
+   "decided": 1795944127.554302,
+   "history": [
+    {
+     "state": "accepted",
+     "at": 1795944127.554302,
+     "commit": "553fc0294bac7de84cfcf9193f0813b390e45e17"
+    }
+   ],
+   "tools": [],
+   "review_notes": [],
+   "reviewer": {},
+   "auto_accepted": false,
+   "unchecked": false,
+   "auto_notes": [],
+   "guessed": [],
+   "not_as_asked": [],
+   "unplayed": true,
+   "cost": null,
+   "file_count": 15,
+   "files": [
+    {
+     "path": "game/lobby/decor_item.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/pool/water_physics.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/tools/fuel_gauge.gd",
+     "change": "created"
+    },
+    {
+     "path": "game/tools/fuel_gauge.gd.uid",
+     "change": "created"
+    },
+    {
+     "path": "game/tools/gas_can.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/tools/held_tool.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/tools/pool_skimmer.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/tools/push_mower.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/tools/ride_on_mower.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/ui/fuel_can_icon.gd",
+     "change": "created"
+    },
+    {
+     "path": "game/ui/fuel_can_icon.gd.uid",
+     "change": "created"
+    },
+    {
+     "path": "game/ui/hud.gd",
+     "change": "modified"
+    },
+    {
+     "path": "tests/test_fuel_empty.gd",
+     "change": "created"
+    },
+    {
+     "path": "tests/test_pool_throw.gd",
+     "change": "created"
+    },
+    {
+     "path": "tests/test_pool_throw.gd.uid",
+     "change": "created"
+    }
+   ]
+  },
+  {
+   "id": "99bdd29c9b9c41f2b0014b814aebecc7",
+   "state": "accepted",
+   "summary": "Carry downed friends over the shoulder; farts give a little forward boost",
+   "revertible": true,
+   "created": 1795944015.7207701,
+   "decided": 1795944103.607848,
+   "history": [
+    {
+     "state": "accepted",
+     "at": 1795944103.607848,
+     "commit": "724624c6b510c675aa3cc822eb49bb01d06d84fc"
+    }
+   ],
+   "tools": [],
+   "review_notes": [],
+   "reviewer": {},
+   "auto_accepted": false,
+   "unchecked": false,
+   "auto_notes": [],
+   "guessed": [],
+   "not_as_asked": [],
+   "unplayed": true,
+   "cost": null,
+   "file_count": 11,
+   "files": [
+    {
+     "path": "game/hangout/body_noises.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/player/carry.gd",
+     "change": "created"
+    },
+    {
+     "path": "game/player/carry.gd.uid",
+     "change": "created"
+    },
+    {
+     "path": "game/player/hold_pose.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/player/kick.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/player/knockdown.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/player/player.gd",
+     "change": "modified"
+    },
+    {
+     "path": "tests/features/online-play/carry_pair_test.gd",
+     "change": "created"
+    },
+    {
+     "path": "tests/features/online-play/carry_pair_test.gd.uid",
+     "change": "created"
+    },
+    {
+     "path": "tests/test_fart_boost.gd",
+     "change": "created"
+    },
+    {
+     "path": "tests/test_fart_boost.gd.uid",
+     "change": "created"
+    }
+   ]
+  },
+  {
+   "id": "116954764f604b928b4e66ec69e1dfd2",
+   "state": "accepted",
+   "summary": "Added a rake raccoon and a karaoke crow to the yard.",
+   "revertible": true,
+   "created": 1795907833.8269598,
+   "decided": 1795911680.4925828,
+   "history": [
+    {
+     "state": "accepted",
+     "at": 1795911680.4925828,
+     "commit": "3d6159d83c572214596daeafe4235243727ba55f"
+    }
+   ],
+   "tools": [
+    "blender",
+    "blender-ops",
+    "godot",
+    "supercollider",
+    "krita",
+    "paint"
+   ],
+   "review_notes": [],
+   "reviewer": {
+    "status": "timeout",
+    "rounds": 0,
+    "elapsed_s": 90.2,
+    "message": "The reviewer ran out of time, so this opened without its notes.",
+    "tier": "main"
+   },
+   "auto_accepted": false,
+   "unchecked": false,
+   "auto_notes": [],
+   "guessed": [
+    "The request named no colours: the raccoon's black and white face mask was tinted charcoal and cream to meet the art bible's albedo rule.",
+    "Assumed the raccoon follows the player and regrows cut grass, and the crow sings and drains nearby hand tools."
+   ],
+   "not_as_asked": [],
+   "unplayed": false,
+   "cost": {
+    "total_ms": 3926529,
+    "tokens": 10970391,
+    "rounds": 10
+   },
+   "file_count": 242,
+   "files": [
+    {
+     "path": "art/props/crow.glb",
+     "change": "created"
+    },
+    {
+     "path": "art/props/crow.glb.import",
+     "change": "created"
+    },
+    {
+     "path": "art/props/raccoon.glb",
+     "change": "created"
+    },
+    {
+     "path": "art/props/raccoon.glb.import",
+     "change": "created"
+    },
+    {
+     "path": "art/sources/crow.blend",
+     "change": "created"
+    },
+    {
+     "path": "art/sources/maps/crow",
+     "change": "created"
+    },
+    {
+     "path": "art/sources/maps/crow/crow_accent_albedo.kra",
+     "change": "created"
+    },
+    {
+     "path": "art/sources/maps/crow/crow_accent_albedo.png",
+     "change": "created"
+    },
+    {
+     "path": "art/sources/maps/crow/crow_eye_albedo.kra",
+     "change": "created"
+    },
+    {
+     "path": "art/sources/maps/crow/crow_eye_albedo.png",
+     "change": "created"
+    },
+    {
+     "path": "art/sources/maps/crow/crow_feathers_albedo.kra",
+     "change": "created"
+    },
+    {
+     "path": "art/sources/maps/crow/crow_feathers_albedo.png",
+     "change": "created"
+    },
+    {
+     "path": "art/sources/maps/crow/crow_mic_metal_albedo.kra",
+     "change": "created"
+    },
+    {
+     "path": "art/sources/maps/crow/crow_mic_metal_albedo.png",
+     "change": "created"
+    },
+    {
+     "path": "art/sources/maps/crow/crow_wood_albedo.kra",
+     "change": "created"
+    },
+    {
+     "path": "art/sources/maps/crow/crow_wood_albedo.png",
+     "change": "created"
+    },
+    {
+     "path": "art/sources/maps/raccoon",
+     "change": "created"
+    },
+    {
+     "path": "art/sources/maps/raccoon/raccoon_mask_albedo.kra",
+     "change": "created"
+    },
+    {
+     "path": "art/sources/maps/raccoon/raccoon_mask_albedo.png",
+     "change": "created"
+    },
+    {
+     "path": "art/sources/raccoon.blend",
+     "change": "created"
+    }
+   ]
+  },
+  {
+   "id": "f47324e8a2fc4951af65d49cde7c2846",
+   "state": "accepted",
+   "summary": "Cigarette needs lighting, 10 puffs, burns down, glowing tip, speed kick; realistic rifle with shells, reload and new sounds",
+   "revertible": false,
+   "created": 1795477948.661781,
+   "decided": 1795479528.447447,
+   "history": [
+    {
+     "state": "accepted",
+     "at": 1795479528.447447
+    }
+   ],
+   "tools": [
+    "blender",
+    "supercollider",
+    "godot"
+   ],
+   "review_notes": [],
+   "reviewer": {
+    "status": "timeout",
+    "rounds": 0,
+    "elapsed_s": 90.1,
+    "message": "The reviewer ran out of time, so this opened without its notes.",
+    "tier": "main"
+   },
+   "auto_accepted": false,
+   "unchecked": false,
+   "auto_notes": [],
+   "guessed": [
+    "Boost is 1.2x for 15 s per puff; fatigue at 50 cancels it",
+    "Reload key R and gamepad Y; empty trigger pull clicks then reloads",
+    "Pack prompt now says 'Take a cigarette'"
+   ],
+   "not_as_asked": [
+    "Rifle steel is mid grey, not near-black: the approved palette has no dark grey"
+   ],
+   "unplayed": false,
+   "cost": {
+    "total_ms": 1415380,
+    "tokens": 6012426,
+    "rounds": 2
+   },
+   "file_count": 72,
+   "files": [
+    {
+     "path": "art/props/cigarette.glb",
+     "change": "modified"
+    },
+    {
+     "path": "art/props/fun_rifle.glb",
+     "change": "modified"
+    },
+    {
+     "path": "art/props/rifle_casing.glb",
+     "change": "created"
+    },
+    {
+     "path": "art/props/rifle_casing.glb.import",
+     "change": "created"
+    },
+    {
+     "path": "art/sources/cigarette.blend",
+     "change": "modified"
+    },
+    {
+     "path": "art/sources/fun_rifle.blend",
+     "change": "modified"
+    },
+    {
+     "path": "art/sources/rifle_casing.blend",
+     "change": "created"
+    },
+    {
+     "path": "art/textures/cigarette/cigarette_filter_paper_albedo.png",
+     "change": "modified"
+    },
+    {
+     "path": "art/textures/cigarette/cigarette_filter_paper_orm.png",
+     "change": "modified"
+    },
+    {
+     "path": "art/textures/cigarette/cigarette_paper_plain_albedo.png",
+     "change": "modified"
+    },
+    {
+     "path": "art/textures/cigarette/cigarette_paper_plain_orm.png",
+     "change": "modified"
+    },
+    {
+     "path": "art/textures/cigarette/cigarette_tip_ember_albedo.png",
+     "change": "deleted"
+    },
+    {
+     "path": "art/textures/cigarette/cigarette_tip_ember_orm.png",
+     "change": "deleted"
+    },
+    {
+     "path": "art/textures/cigarette/cigarette_tip_tobacco_albedo.png",
+     "change": "created"
+    },
+    {
+     "path": "art/textures/cigarette/cigarette_tip_tobacco_albedo.png.import",
+     "change": "created"
+    },
+    {
+     "path": "art/textures/cigarette/cigarette_tip_tobacco_orm.png",
+     "change": "created"
+    },
+    {
+     "path": "art/textures/cigarette/cigarette_tip_tobacco_orm.png.import",
+     "change": "created"
+    },
+    {
+     "path": "art/textures/fun_rifle/fun_rifle_grip_plastic_albedo.png",
+     "change": "deleted"
+    },
+    {
+     "path": "art/textures/fun_rifle/fun_rifle_grip_plastic_orm.png",
+     "change": "deleted"
+    },
+    {
+     "path": "art/textures/fun_rifle/fun_rifle_mag_plastic_albedo.png",
+     "change": "deleted"
+    }
+   ]
+  },
+  {
+   "id": "e056777f9f9347599811a1a2dc224f9f",
+   "state": "accepted",
+   "summary": "Generated lawns now have shallow seeded dents and bumps that the grass follows",
+   "revertible": true,
+   "created": 1795898357.47806,
+   "decided": 1795898749.88226,
+   "history": [
+    {
+     "state": "accepted",
+     "at": 1795898749.88226,
+     "commit": "20afc4364e5304541e71dd603203eac552750c51"
+    }
+   ],
+   "tools": [
+    "godot"
+   ],
+   "review_notes": [],
+   "reviewer": {
+    "status": "timeout",
+    "rounds": 0,
+    "elapsed_s": 90.4,
+    "message": "The reviewer ran out of time, so this opened without its notes.",
+    "tier": "main"
+   },
+   "auto_accepted": false,
+   "unchecked": false,
+   "auto_notes": [],
+   "guessed": [
+    "Kept bumps to 5 cm so tools and spawn points still lie properly on the lawn",
+    "Used two noise layers, broad rolls and smaller dents, for the uneven surface"
+   ],
+   "not_as_asked": [],
+   "unplayed": false,
+   "cost": {
+    "total_ms": 545015,
+    "tokens": 1483362,
+    "rounds": 2
+   },
+   "file_count": 2,
+   "files": [
+    {
+     "path": "game/grass/grass_mask.gd",
+     "change": "modified"
+    },
+    {
+     "path": "game/yardgen/yard_gen.gd",
+     "change": "modified"
+    }
+   ]
+  }
+ ],
+ "art_bible": {
+  "state": "approved",
+  "by": "you"
+ },
+ "team_documents": []
+}

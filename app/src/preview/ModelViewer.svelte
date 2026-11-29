@@ -1,0 +1,127 @@
+<script lang="ts">
+  import { onMount } from "svelte";
+  import type { Material, Mesh, MeshStandardMaterial } from "three";
+
+  /** A 3D model (glTF/GLB): orbit and zoom, a neutral lit studio, wireframe.
+   *  three.js loads with this component only (its own chunk). */
+  let { url }: { url: string } = $props();
+  let host: HTMLDivElement | undefined = $state();
+  let wire = $state(false);
+  let status = $state("Loading the model…");
+  let stats = $state("");
+  let setWire: (on: boolean) => void = () => {};
+  let reset: () => void = () => {};
+
+  onMount(() => {
+    let stop = () => {};
+    void (async () => {
+      const THREE = await import("three");
+      const { OrbitControls } = await import("three/examples/jsm/controls/OrbitControls.js");
+      const { GLTFLoader } = await import("three/examples/jsm/loaders/GLTFLoader.js");
+      if (!host) return;
+      const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+      renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      host.appendChild(renderer.domElement);
+      const scene = new THREE.Scene();
+      // A neutral studio: soft sky/ground fill, a key and a rim light, a floor grid.
+      scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8a8a, 1.6));
+      const key = new THREE.DirectionalLight(0xffffff, 2.2);
+      key.position.set(3, 5, 4);
+      scene.add(key);
+      const rim = new THREE.DirectionalLight(0xffffff, 0.8);
+      rim.position.set(-4, 2, -3);
+      scene.add(rim);
+      const camera = new THREE.PerspectiveCamera(40, 1, 0.01, 1000);
+      const controls = new OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      const resize = () => {
+        if (!host) return;
+        const w = host.clientWidth, h = host.clientHeight;
+        renderer.setSize(w, h, false);
+        camera.aspect = w / Math.max(1, h);
+        camera.updateProjectionMatrix();
+      };
+      const ro = new ResizeObserver(resize);
+      ro.observe(host);
+      resize();
+      let frame = 0;
+      const loop = () => {
+        controls.update();
+        renderer.render(scene, camera);
+        frame = requestAnimationFrame(loop);
+      };
+      stop = () => {
+        cancelAnimationFrame(frame);
+        ro.disconnect();
+        controls.dispose();
+        renderer.dispose();
+        renderer.domElement.remove();
+      };
+      try {
+        const gltf = await new GLTFLoader().loadAsync(url);
+        const model = gltf.scene;
+        scene.add(model);
+        const box = new THREE.Box3().setFromObject(model);
+        const size = box.getSize(new THREE.Vector3());
+        const centre = box.getCenter(new THREE.Vector3());
+        const radius = Math.max(size.x, size.y, size.z) || 1;
+        const grid = new THREE.GridHelper(radius * 4, 16, 0x888888, 0x555555);
+        (grid.material as Material).transparent = true;
+        (grid.material as Material).opacity = 0.35;
+        grid.position.y = box.min.y;
+        scene.add(grid);
+        // Fit the bounding sphere in both the vertical and horizontal field of view.
+        const sphere = size.length() / 2 || 1;
+        reset = () => {
+          const v = THREE.MathUtils.degToRad(camera.fov) / 2;
+          const h = Math.atan(Math.tan(v) * camera.aspect);
+          const dist = (sphere / Math.sin(Math.min(v, h))) * 1.05;
+          const dir = new THREE.Vector3(1.4, 0.9, 1.8).normalize();
+          camera.position.copy(centre).addScaledVector(dir, dist);
+          controls.target.copy(centre);
+          controls.update();
+        };
+        reset();
+        let tris = 0, meshes = 0;
+        const materials: Material[] = [];
+        model.traverse((o) => {
+          const mesh = o as Mesh;
+          if (mesh.isMesh) {
+            meshes++;
+            const g = mesh.geometry;
+            tris += (g.index ? g.index.count : g.attributes.position.count) / 3;
+            for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) materials.push(m);
+          }
+        });
+        setWire = (on) => materials.forEach((m) => ((m as MeshStandardMaterial).wireframe = on));
+        stats = `${meshes} ${meshes === 1 ? "mesh" : "meshes"} · ${Math.round(tris).toLocaleString()} triangles · ${size.x.toFixed(2)} × ${size.y.toFixed(2)} × ${size.z.toFixed(2)} m`;
+        status = "";
+        host.dataset.loaded = "true";
+      } catch (e) {
+        status = `The model couldn't be shown: ${e instanceof Error ? e.message : e}`;
+      }
+      loop();
+    })();
+    return () => stop();
+  });
+  $effect(() => setWire(wire));
+</script>
+
+<div class="model" bind:this={host} data-testid="model-viewer">
+  {#if status}<p class="status">{status}</p>{/if}
+  <div class="tools">
+    <label class="toggle"><input type="checkbox" bind:checked={wire} aria-label="Wireframe" />Wireframe</label>
+    <button class="btn sm" onclick={() => reset()}>Reset view</button>
+  </div>
+  {#if stats}<p class="stats">{stats}</p>{/if}
+</div>
+
+<style>
+  .model { position: relative; width: 100%; height: 100%; min-height: 240px; background: radial-gradient(circle at 50% 40%, #3a3b40, #1c1d21); overflow: hidden; border-radius: inherit; }
+  .model :global(canvas) { width: 100% !important; height: 100% !important; display: block; cursor: grab; }
+  .status { position: absolute; inset: 0; margin: 0; display: grid; place-items: center; color: #c9cad0; font-size: 12.5px; padding: 16px; text-align: center; }
+  .tools { position: absolute; top: 8px; right: 8px; display: flex; gap: 6px; align-items: center; }
+  .toggle { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 8px; border-radius: var(--r-sm); background: rgba(10,12,16,.6); color: #fff; font-size: 12px; }
+  .stats { position: absolute; left: 10px; bottom: 8px; margin: 0; font-size: 11.5px; color: #c9cad0; background: rgba(10,12,16,.55); padding: 2px 8px; border-radius: var(--r-xs); }
+</style>

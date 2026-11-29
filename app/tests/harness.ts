@@ -1,0 +1,22 @@
+// Test entry: the real app, with Tauri's IPC mocked (@tauri-apps/api/mocks).
+// Playwright puts a `window.__joineryMock(cmd, args)` handler in place before this
+// runs (tests/e2e/mock.ts); host events are sent with `window.__emit`.
+import { mockConvertFileSrc, mockIPC } from "@tauri-apps/api/mocks";
+import { emit } from "@tauri-apps/api/event";
+
+declare global {
+  interface Window {
+    __joineryMock: (cmd: string, args: unknown) => unknown;
+    __emit: (event: string, payload: unknown) => Promise<void>;
+  }
+}
+
+mockConvertFileSrc("macos");
+// With preview fixtures, project files load from tests/fixtures/files by name.
+if ((window as unknown as { __fixtureFiles?: boolean }).__fixtureFiles) {
+  (window as unknown as { __TAURI_INTERNALS__: { convertFileSrc: (p: string) => string } }).__TAURI_INTERNALS__.convertFileSrc = (p: string) =>
+    `/tests/fixtures/files/${p.split("/").pop()}`;
+}
+mockIPC((cmd, args) => window.__joineryMock(cmd, args), { shouldMockEvents: true });
+window.__emit = (event, payload) => emit(event, payload);
+await import("../src/main");

@@ -1,0 +1,600 @@
+// App state and actions. One store, fed by the Rust commands and host events.
+import * as api from "./api";
+import { applyEvent, fromEntries, type Item } from "./transcript";
+import type {
+  PaneApp,
+  AgentStatus,
+  ChatSummary,
+  HostLog,
+  HostStatus,
+  ProjectInfo,
+  Timeline,
+  Transaction,
+  Workspace,
+} from "./types";
+
+export type View = "chat" | "review" | "assets" | "godot" | "timeline" | "settings";
+export const VIEWS: View[] = ["chat", "review", "assets", "godot", "timeline", "settings"];
+
+export interface Ask {
+  chatId: string;
+  chatTitle: string;
+  text: string;
+  at?: string;
+}
+
+export interface Toast {
+  id: number;
+  text: string;
+  tone: "ok" | "discarded" | "failed" | "info";
+  undo?: () => void;
+}
+
+function readStore(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+function writeStore(key: string, value: string) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    /* a convenience only */
+  }
+}
+
+export const app = $state({
+  /** Before a project is open: connect an agent first, then the projects list. */
+  stage: "connect" as "connect" | "projects",
+  /** Whether a ready agent continues to the projects by itself (off after "Change agent…"). */
+  autoContinue: true,
+  project: null as ProjectInfo | null,
+  view: "chat" as View,
+  agent: "claude",
+  chats: [] as ChatSummary[],
+  /** The open chat; "" is a new chat. */
+  chatId: "",
+  /** Items of the turn in progress (live host events), shown after `items`. */
+  live: [] as Item[],
+  historyLoading: false,
+  txLoaded: false,
+  selected: "",
+  itab: "change" as "change" | "files" | "tools",
+  focus: "change" as "change" | "asset",
+  asset: "",
+  assetsLoading: false,
+  asks: {} as Record<string, Ask>,
+  chatChanges: {} as Record<string, string[]>,
+  theme: "dark" as "dark" | "light",
+  paletteOpen: false,
+  paletteCtx: "",
+  menuOpen: false,
+  toasts: [] as Toast[],
+  undoStack: [] as { id: string; accept: boolean }[],
+  status: { state: "stopped" } as HostStatus,
+  agentName: "",
+  busy: false,
+  logs: [] as HostLog[],
+  error: "",
+  draft: "",
+  /** The asset previewed in the right-hand pane (project path), or null. */
+  preview: null as string | null,
+  /** The apps documents open in (for "Open in <App>"). */
+  paneApps: [] as PaneApp[],
+  openMessage: "",
+  /** A change card to bring into view once the open chat has drawn. */
+  revealCard: "",
+  /** Tools enabled in the project's joinery.toml, for the composer's tool picker. */
+  tools: [] as string[],
+  /** The tools the next request should stick to; empty is "auto" (any enabled tool). */
+  toolChoice: [] as string[],
+  agentStatus: [] as AgentStatus[],
+  /** Project files given to the next request as context (relative paths). */
+  context: [] as string[],
+  /** Whether the selected change rides along as context. */
+  contextChange: true,
+});
+
+/** The big listings, kept raw: each is replaced whole, never changed in place, so
+ *  Svelte doesn't wrap thousands of entries in proxies (a long chat, 1351 assets). */
+class Listings {
+  /** Items of the open chat's record. */
+  items = $state.raw<Item[]>([]);
+  txs = $state.raw<Transaction[]>([]);
+  assets = $state.raw<Workspace | null>(null);
+  timeline = $state.raw<Timeline | null>(null);
+}
+export const data = new Listings();
+
+// ---------- derived lookups ----------
+
+export function txById(id: string): Transaction | undefined {
+  return data.txs.find((t) => t.id === id);
+}
+export function pendingTxs(): Transaction[] {
+  return data.txs.filter((t) => t.state === "review").sort((a, b) => b.created - a.created);
+}
+export function recentTxs(n = 8): Transaction[] {
+  return data.txs
+    .filter((t) => t.state !== "review")
+    .sort((a, b) => (b.decided ?? b.created) - (a.decided ?? a.created))
+    .slice(0, n);
+}
+export function pendingInChat(chatId: string): number {
+  return (app.chatChanges[chatId] ?? []).filter((id) => txById(id)?.state === "review").length;
+}
+
+// ---------- asset preview ----------
+
+export async function loadPaneApps() {
+  if (!app.project) return;
+  try {
+    app.paneApps = await api.paneApps(app.project.path);
+  } catch {
+    app.paneApps = [];
+  }
+}
+/** Preview a project file in the right-hand pane. */
+export function openPreview(path: string) {
+  app.preview = path;
+  app.openMessage = "";
+  if (app.view === "godot" || app.view === "timeline" || app.view === "settings") app.view = "chat";
+}
+export function closePreview() {
+  app.preview = null;
+}
+/** Open a project file in its owning tool, in that tool's own window (`joinery open`). */
+export async function openInTool(tool: string, path: string, name: string) {
+  if (!app.project) return;
+  app.openMessage = "";
+  try {
+    await api.openInApp(app.project.path, tool, path);
+    toast(`Opened ${path.split("/").pop()} in ${name}`, "ok");
+  } catch (e) {
+    app.openMessage = String(e);
+  }
+}
+
+// ---------- toasts ----------
+
+let toastId = 1;
+export function toast(text: string, tone: Toast["tone"] = "info", undo?: () => void) {
+  const t: Toast = { id: toastId++, text, tone, undo };
+  app.toasts = [...app.toasts.slice(-2), t];
+  setTimeout(() => (app.toasts = app.toasts.filter((x) => x.id !== t.id)), 4200);
+}
+
+// ---------- theme ----------
+
+const THEME_KEY = "joinery.theme";
+export function setTheme(theme: "dark" | "light", remember = true) {
+  app.theme = theme;
+  document.documentElement.setAttribute("data-theme", theme);
+  if (remember) writeStore(THEME_KEY, theme);
+}
+export function initTheme(override?: string | null) {
+  const stored = readStore(THEME_KEY);
+  const system = matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+  const pick = override === "light" || override === "dark" ? override : stored === "light" || stored === "dark" ? stored : system;
+  setTheme(pick, false);
+}
+export const toggleTheme = () => setTheme(app.theme === "dark" ? "light" : "dark");
+
+// ---------- project ----------
+
+const RECENT_KEY = "joinery.recentProjects";
+export function recentProjects(): string[] {
+  try {
+    const list: unknown = JSON.parse(readStore(RECENT_KEY) ?? "[]");
+    return Array.isArray(list) ? list.filter((p): p is string => typeof p === "string") : [];
+  } catch {
+    return [];
+  }
+}
+const lastChatKey = (project: string) => `joinery.lastChat:${project}`;
+const agentKey = (project: string) => `joinery.agent:${project}`;
+/** The agent chosen on the connect screen (EditorSettings joinery/agent in the editor). */
+export const GLOBAL_AGENT = "joinery.agent";
+export const globalAgent = () => readStore(GLOBAL_AGENT) ?? "";
+/** Connected: remember the agent and how, and go on to the projects. */
+export function connected(agent: string, method: string, profile = "") {
+  writeStore(GLOBAL_AGENT, agent);
+  writeStore("joinery.authMethod", method);
+  writeStore("joinery.connection", profile);
+  app.agent = agent;
+  app.stage = "projects";
+}
+export function changeAgent() {
+  app.autoContinue = false;
+  app.stage = "connect";
+}
+/** Add a project to the top of the projects list. */
+export function rememberProject(path: string) {
+  writeStore(RECENT_KEY, JSON.stringify([path, ...recentProjects().filter((p) => p !== path)].slice(0, 50)));
+}
+export function forgetProject(path: string) {
+  writeStore(RECENT_KEY, JSON.stringify(recentProjects().filter((p) => p !== path)));
+}
+
+export async function openProject(path: string, wantChat?: string | null) {
+  const project = await api.openProject(path);
+  if (app.status.state === "running" || app.status.state === "starting") await api.stopChat();
+  rememberProject(project.path);
+  data.items = [];
+  data.txs = [];
+  data.assets = null;
+  data.timeline = null;
+  Object.assign(app, {
+    project,
+    chats: [],
+    chatId: "",
+    live: [],
+    txLoaded: false,
+    selected: "",
+    asks: {},
+    chatChanges: {},
+    undoStack: [],
+    error: "",
+    tools: [],
+    toolChoice: [],
+    context: [],
+    preview: null,
+    paneApps: [],
+  });
+  const agent = readStore(agentKey(project.path)) || globalAgent();
+  app.agent = agent && project.agents.includes(agent) ? agent : project.agents.includes("claude") ? "claude" : project.agents[0];
+  // Open at once with what the project showed last time; fresh listings follow.
+  const cached = await api.cachedListing<{ transactions: Transaction[] }>("transactions", project.path).catch(() => null);
+  if (cached?.transactions) {
+    data.txs = cached.transactions;
+    app.txLoaded = true;
+  }
+  const fresh = refreshTxs();
+  await refreshChats();
+  if (!cached) await fresh;
+  void loadPaneApps();
+  void api
+    .projectTools(project.path)
+    .then((t) => { app.tools = t; })
+    .catch(() => { app.tools = []; });
+  void api
+    .connectStatus(project.path)
+    .then((s) => { app.agentStatus = s.agents; })
+    .catch(() => { app.agentStatus = []; });
+  // Reopen the chat this project had open last; a new project opens its newest chat.
+  const remembered = wantChat ?? readStore(lastChatKey(project.path));
+  const chat = app.chats.find((c) => c.id === remembered) ?? app.chats[0];
+  if (chat) await openChat(chat.id);
+  void indexAsks();
+}
+
+export function closeProject() {
+  if (app.status.state === "running" || app.status.state === "starting") void api.stopChat();
+  app.project = null;
+  app.stage = "projects";
+}
+
+/** Choose the agent for this project. A connected host on another agent ends;
+ *  the next message starts the chosen one. */
+export async function setAgent(agent: string) {
+  if (agent === app.agent) return;
+  app.agent = agent;
+  app.agentName = "";
+  if (app.project) writeStore(agentKey(app.project.path), agent);
+  if (isAlive() && !app.busy) await api.stopChat();
+}
+
+export async function refreshChats() {
+  if (!app.project) return;
+  try {
+    app.chats = await api.listChats(app.project.path);
+  } catch (e) {
+    app.error = String(e);
+  }
+}
+
+export async function refreshTxs() {
+  if (!app.project) return;
+  try {
+    const list = await api.listTransactions(app.project.path);
+    data.txs = withHeld(list.transactions);
+    app.txLoaded = true;
+  } catch (e) {
+    app.error = String(e);
+  }
+}
+
+/** Open a chat and show its record. */
+export async function openChat(chatId: string) {
+  if (!app.project) return;
+  const project = app.project.path;
+  app.chatId = chatId;
+  app.live = [];
+  if (app.view !== "godot") app.view = "chat";
+  writeStore(lastChatKey(project), chatId);
+  if (!chatId) {
+    data.items = [];
+    return;
+  }
+  app.historyLoading = true;
+  try {
+    const history = await api.chatHistory(project, chatId);
+    if (app.chatId !== chatId) return;
+    data.items = fromEntries(history.entries);
+    recordChat(chatId, history.chat.title, history.entries);
+    const firstChange = [...data.items].reverse().find((i) => i.kind === "change");
+    if (firstChange && firstChange.kind === "change") {
+      select(firstChange.id);
+      app.revealCard = firstChange.id;
+    }
+  } catch (e) {
+    app.error = String(e);
+    data.items = [];
+  } finally {
+    app.historyLoading = false;
+  }
+}
+
+export function newChat() {
+  app.chatId = "";
+  data.items = [];
+  app.live = [];
+  app.view = "chat";
+  if (app.project) writeStore(lastChatKey(app.project.path), "");
+}
+
+/** Which request each change came from, for the Review feed, from every chat's record. */
+function recordChat(chatId: string, title: string, entries: { type: string; text?: string; at?: string; transaction_id?: string }[]) {
+  let ask: { text: string; at?: string } | null = null;
+  const ids: string[] = [];
+  for (const e of entries) {
+    if (e.type === "user") ask = { text: e.text ?? "", at: e.at };
+    if (e.type === "change" && e.transaction_id) {
+      ids.push(e.transaction_id);
+      app.asks[e.transaction_id] = { chatId, chatTitle: title, text: ask?.text ?? "", at: ask?.at };
+    }
+  }
+  app.chatChanges[chatId] = ids;
+}
+
+async function indexAsks() {
+  const project = app.project?.path;
+  if (!project) return;
+  for (const chat of app.chats) {
+    if (app.project?.path !== project) return;
+    if (app.chatChanges[chat.id]) continue;
+    try {
+      const history = await api.chatHistory(project, chat.id);
+      recordChat(chat.id, chat.title, history.entries);
+    } catch {
+      /* a chat that can't be read just has no asks */
+    }
+  }
+}
+
+export async function loadAssets(refresh = false) {
+  if (!app.project) return;
+  app.assetsLoading = true;
+  try {
+    data.assets = await api.listAssets(app.project.path, refresh);
+    if (!app.asset && data.assets.assets.length) app.asset = data.assets.assets[0].path;
+  } catch (e) {
+    app.error = String(e);
+  } finally {
+    app.assetsLoading = false;
+  }
+}
+
+export async function loadTimeline() {
+  if (!app.project) return;
+  if (!data.timeline) {
+    const cached = await api.cachedListing<Timeline>("timeline", app.project.path).catch(() => null);
+    if (cached && !data.timeline) data.timeline = cached;
+  }
+  try {
+    data.timeline = await api.listTimeline(app.project.path);
+  } catch (e) {
+    app.error = String(e);
+  }
+}
+
+// ---------- selection & decisions ----------
+
+export function select(id: string) {
+  app.selected = id;
+  app.focus = "change";
+}
+
+export function go(view: View) {
+  app.view = view;
+  if (view === "review") {
+    const pending = pendingTxs();
+    if (pending.length && !pending.some((t) => t.id === app.selected)) select(pending[0].id);
+  }
+  if (view === "assets") {
+    app.focus = "asset";
+    if (!data.assets) void loadAssets();
+  } else if (view !== "settings" && view !== "timeline") app.focus = "change";
+  if (view === "timeline" && !data.timeline) void loadTimeline();
+}
+
+/** Decisions shown before the backend has them: a Discard waits out its Undo
+ *  window before files are restored (it can't be brought back after), an
+ *  Accept is sent at once and undone by reverting. */
+const held = new Map<string, { state: string; timer?: ReturnType<typeof setTimeout> }>();
+const UNDO_WINDOW = 4200;
+function withHeld(txs: Transaction[]): Transaction[] {
+  return held.size ? txs.map((t) => (held.has(t.id) && t.state === "review" ? { ...t, state: held.get(t.id)!.state } : t)) : txs;
+}
+function showHeld() {
+  data.txs = withHeld(data.txs);
+}
+function nextPending() {
+  if (app.view === "review") {
+    const rest = pendingTxs();
+    if (rest.length) select(rest[0].id);
+  }
+}
+
+export async function decide(accept: boolean, id = app.selected) {
+  const tx = txById(id);
+  const project = app.project?.path;
+  if (!project || !tx || tx.state !== "review") return;
+  // Optimistic: the change leaves the queue now; the toast offers Undo (Z).
+  held.set(id, { state: accept ? "accepted" : "rejected" });
+  showHeld();
+  app.undoStack.push({ id, accept });
+  toast(accept ? "Accepted" : "Discarded", accept ? "ok" : "discarded", () => void undo());
+  nextPending();
+  if (!accept) {
+    held.get(id)!.timer = setTimeout(() => void sendDecision(project, id, false), UNDO_WINDOW);
+    return;
+  }
+  await sendDecision(project, id, true);
+}
+
+async function sendDecision(project: string, id: string, accept: boolean) {
+  try {
+    await api.decide(project, id, accept);
+  } catch (e) {
+    held.delete(id);
+    app.undoStack = app.undoStack.filter((u) => u.id !== id);
+    toast(`${accept ? "Accepting" : "Discarding"} failed: ${e}`, "failed");
+    data.txs = data.txs.map((t) => (t.id === id ? { ...t, state: "review" } : t));
+    return;
+  }
+  await refreshTxs();
+  held.delete(id);
+}
+
+/** Undo the last decision: a Discard still in its window is called off; an
+ *  Accept is reverted. */
+export async function undo() {
+  const last = app.undoStack.pop();
+  if (!last || !app.project) return;
+  const h = held.get(last.id);
+  if (!last.accept) {
+    if (h?.timer) {
+      clearTimeout(h.timer);
+      held.delete(last.id);
+      data.txs = data.txs.map((t) => (t.id === last.id ? { ...t, state: "review" } : t));
+      select(last.id);
+      toast("Discard undone", "info");
+    } else toast("Files were already restored; this change can't come back.", "failed");
+    return;
+  }
+  try {
+    await api.revertChange(app.project.path, last.id);
+    toast("Reverted", "info");
+  } catch (e) {
+    toast(`Reverting failed: ${e}`, "failed");
+  }
+  await refreshTxs();
+}
+
+// ---------- chat host ----------
+
+const isAlive = () => app.status.state === "running" || app.status.state === "starting";
+
+export async function connect() {
+  if (!app.project) return;
+  app.error = "";
+  try {
+    await api.startChat(app.project.path, app.agent);
+  } catch (e) {
+    app.error = String(e);
+  }
+}
+export async function disconnect() {
+  await api.stopChat();
+}
+
+/** Wait until the host says it's connected. A host that ends first, or never
+ *  connects, is an error; "stopped" before it started is just the state before. */
+function waitForRunning(timeoutMs = 180_000): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const started = Date.now();
+    const tick = () => {
+      const s = app.status;
+      if (s.state === "running") resolve();
+      else if (s.state === "exited") reject(new Error(`The chat host ended before it connected. ${s.detail}`.trim()));
+      else if (Date.now() - started > timeoutMs) reject(new Error("The chat host didn't connect in time."));
+      else setTimeout(tick, 100);
+    };
+    tick();
+  });
+}
+
+/** The request as sent: the user's words, then the context and tool choice they set. */
+export function composeRequest(text: string): string {
+  const parts = [text.trim()];
+  const lines: string[] = [];
+  const tx = app.contextChange && app.focus === "change" ? txById(app.selected) : undefined;
+  if (tx) lines.push(`- Change ${tx.id.slice(0, 7)}: ${tx.summary}`);
+  for (const path of app.context) lines.push(`- ${path}`);
+  if (lines.length) parts.push(`Context:\n${lines.join("\n")}`);
+  if (app.toolChoice.length) parts.push(`Use only these tools: ${app.toolChoice.join(", ")}.`);
+  return parts.join("\n\n");
+}
+
+export async function send(text: string) {
+  const body = composeRequest(text);
+  if (!body || !app.project || app.busy) return;
+  app.error = "";
+  try {
+    if (!isAlive()) {
+      // A host that can't start says why (uv missing, no such agent…).
+      app.status = { state: "starting", detail: "Connecting…" };
+      await api.startChat(app.project.path, app.agent);
+    }
+    await waitForRunning();
+    await api.sendMessage(body, app.chatId || undefined);
+    app.live.push({ kind: "user", text: body });
+    app.busy = true;
+    app.context = [];
+  } catch (e) {
+    app.error = e instanceof Error ? e.message : String(e);
+    if (app.status.state === "starting") app.status = { state: "stopped" };
+  }
+}
+
+let listening = false;
+export async function listen() {
+  if (listening) return;
+  listening = true;
+  await api.onHostEvent((event) => {
+    if (event.kind === "connection") app.agentName = String(event.name ?? event.agent ?? "");
+    applyEvent(app.live, event);
+    if (event.kind === "done") {
+      app.busy = false;
+      void afterTurn();
+    }
+    if (event.kind === "decision" || event.kind === "preview" || event.kind === "review") void refreshTxs();
+  });
+  await api.onHostStatus((status) => {
+    app.status = status;
+    if (status.state !== "running") app.busy = false;
+    if (status.state === "exited" && status.code) {
+      app.live.push({ kind: "notice", level: "warn", text: `The chat host ended (exit ${status.code}). ${status.detail}`.trim() });
+    }
+  });
+  await api.onHostLog((log) => {
+    app.logs.push(log);
+    if (app.logs.length > 500) app.logs.splice(0, app.logs.length - 500);
+  });
+  await api.onEditorAction(() => {
+    app.live.push({ kind: "notice", level: "warn", text: "The agent asked for a live edit in the editor; no Godot editor is connected yet, so it was declined." });
+  });
+}
+
+/** A turn ended: its record is now in the chat file, so show that instead of the live copy. */
+async function afterTurn() {
+  await Promise.all([refreshChats(), refreshTxs()]);
+  let id = app.chatId;
+  if (!id && app.chats.length) {
+    id = [...app.chats].sort((a, b) => Date.parse(b.updated) - Date.parse(a.updated))[0].id;
+  }
+  if (id) await openChat(id);
+}

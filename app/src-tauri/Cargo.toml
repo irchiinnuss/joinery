@@ -1,0 +1,30 @@
+[package]
+name = "joinery-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Joinery desktop app: the chat, review and project shell around the Godot editor."
+publish = false
+# The workspace lives in rs/; this crate sits outside it.
+workspace = "../../rs"
+
+[lib]
+name = "joinery_app_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2.7.4", features = [] }
+
+[dependencies]
+tauri = { version = "2.12.5", features = ["protocol-asset"] }
+tauri-plugin-dialog = "2.8.4"
+tokio = { version = "1.54.1", features = ["process", "io-util", "sync", "time", "macros", "rt-multi-thread"] }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+toml.workspace = true
+image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "webp"] }
+joinery-protocol = { workspace = true, features = ["async"] }
+
+[dev-dependencies]
+tempfile.workspace = true

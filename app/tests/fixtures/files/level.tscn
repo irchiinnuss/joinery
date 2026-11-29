@@ -1,0 +1,8 @@
+[gd_scene load_steps=2 format=3 uid="uid://b1"]
+
+[ext_resource type="PackedScene" path="res://art/props/cube.glb" id="1"]
+
+[node name="Level" type="Node3D"]
+
+[node name="Cube" parent="." instance=ExtResource("1")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 0)

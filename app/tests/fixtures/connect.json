@@ -1,0 +1,92 @@
+{
+ "agents": [
+  {
+   "id": "claude",
+   "name": "Claude Code",
+   "installed": true,
+   "connected": true,
+   "authenticated": true,
+   "supported": true,
+   "reason": "",
+   "method": "Claude account",
+   "api_key_configured": false,
+   "requires_key_confirmation": false,
+   "key_vars": [
+    "ANTHROPIC_API_KEY"
+   ],
+   "install_url": "https://code.claude.com/docs/en/setup",
+   "verified": false,
+   "verification": {
+    "state": "error",
+    "message": "Claude: the chat bridge could not start.",
+    "checked_at": "2026-11-29T10:50:54+00:00"
+   },
+   "summary": "Claude: signed in (Claude account)"
+  },
+  {
+   "id": "codex",
+   "name": "Codex CLI",
+   "installed": true,
+   "connected": true,
+   "authenticated": true,
+   "supported": true,
+   "reason": "",
+   "method": "ChatGPT account",
+   "api_key_configured": false,
+   "requires_key_confirmation": false,
+   "key_vars": [
+    "OPENAI_API_KEY"
+   ],
+   "install_url": "https://developers.openai.com/codex/cli",
+   "verified": false,
+   "verification": null,
+   "summary": "Codex: signed in (ChatGPT account)"
+  },
+  {
+   "id": "gemini",
+   "name": "Gemini CLI",
+   "installed": false,
+   "connected": false,
+   "authenticated": false,
+   "supported": true,
+   "reason": "",
+   "method": "",
+   "api_key_configured": false,
+   "requires_key_confirmation": false,
+   "key_vars": [
+    "GEMINI_API_KEY",
+    "GOOGLE_API_KEY"
+   ],
+   "install_url": "https://geminicli.com/docs/get-started/installation/",
+   "verified": false,
+   "verification": null,
+   "summary": "Gemini CLI: not installed: https://geminicli.com/docs/get-started/installation/"
+  },
+  {
+   "id": "opencode",
+   "name": "opencode",
+   "installed": true,
+   "connected": true,
+   "authenticated": true,
+   "supported": true,
+   "reason": "",
+   "method": "Saved provider sign-in",
+   "api_key_configured": false,
+   "requires_key_confirmation": false,
+   "key_vars": [
+    "OPENAI_API_KEY",
+    "ANTHROPIC_API_KEY",
+    "GEMINI_API_KEY"
+   ],
+   "install_url": "https://opencode.ai/docs/",
+   "verified": false,
+   "verification": {
+    "state": "error",
+    "message": "opencode: the chat bridge could not start.",
+    "checked_at": "2026-11-29T10:51:10+00:00"
+   },
+   "summary": "opencode: signed in (Saved provider sign-in)"
+  }
+ ],
+ "profiles": []
+}
