@@ -41,9 +41,16 @@ func _fixtures() -> void:
 	var when := Time.get_datetime_string_from_unix_time(int(Time.get_unix_time_from_system()))
 	for id: String in [FIRST, SECOND, OLDER]:
 		var head := {"type": "chat", "id": id, "title": id, "updated": when + "+00:00"}
-		var user := {"type": "user", "text": "Hello from " + id}
+		var entries := PackedStringArray([
+			JSON.stringify(head), JSON.stringify({"type": "user", "text": "Hello from " + id})
+		])
+		if id == FIRST:
+			entries.append(JSON.stringify({"type": "turn", "outcome": "done"}))
+		elif id == SECOND:
+			entries.append(JSON.stringify({"type": "turn", "outcome": "stopped"}))
+		# OLDER deliberately has no outcome: it must remain usable in Other.
 		var file := FileAccess.open(_folder().path_join(id + ".jsonl"), FileAccess.WRITE)
-		file.store_string(JSON.stringify(head) + "\n" + JSON.stringify(user) + "\n")
+		file.store_string("\n".join(entries) + "\n")
 		file.close()
 
 
@@ -51,6 +58,8 @@ func _fixtures() -> void:
 func _click(sessions: Node, chat_id: String) -> void:
 	sessions.call("open_list")
 	var page: Control = sessions.get("page")
+	page.call("set_filter", "all")
+	page.call("set_search", "")
 	var row: Node = page.call("row_for", chat_id)
 	_check(row != null, "The list has a row for " + chat_id)
 	if row != null:
@@ -94,8 +103,16 @@ func _run() -> void:
 	_check(sessions.get("shown_id") == OLDER, "Idle, the chat opens")
 	sessions.call("continue_chat")
 
-	# Journeyman works in one chat: a click on another chat opens it.
-	_click(sessions, FIRST)
+	# Journeyman works in one chat: a click on another chat opens it, including through a filter.
+	sessions.call("open_list")
+	var filtered: Control = sessions.get("page")
+	filtered.call("set_filter", "done")
+	_check(filtered.call("row_for", FIRST) != null, "Done filter keeps the completed chat")
+	_check(filtered.call("row_for", OLDER) == null, "Done filter hides the unknown-state chat")
+	var filtered_row: Node = filtered.call("row_for", FIRST)
+	(filtered_row.get("_open") as Button).pressed.emit()
+	_opened_or_told(dock, sessions, FIRST, "Filtered click")
+	_check(sessions.get("shown_id") == FIRST, "The filtered chat opens normally")
 	sessions.call("continue_chat")
 	dock.call("_on_submit", "Make a level")
 	dock.call("set_chat_busy", true)

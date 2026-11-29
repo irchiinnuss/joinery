@@ -29,6 +29,13 @@ func _check(condition: bool, message: String) -> void:
 		_failed = true
 
 
+static func _has_replay(targets: Array) -> bool:
+	for target: Variant in targets:
+		if target is Dictionary and target.get("kind") == "Replay":
+			return true
+	return false
+
+
 func _button(node: Node, text: String) -> Button:
 	for found: Node in node.find_children("", "Button", true, false):
 		if (found as Button).text == text and (found as Button).is_visible_in_tree():
@@ -70,6 +77,16 @@ func _run() -> void:
 
 	# Idle: Send sends; there is nothing to run alongside.
 	var prompt: TextEdit = composer.get("prompt")
+	var replay := {
+		"id": "replay:test-run:12",
+		"label": "Replay · frame 12",
+		"kind": "Replay",
+		"replay": "test-run",
+		"frame": "12",
+		"resource": "res://main.tscn",
+	}
+	var replay_targets: Array[Dictionary] = [replay]
+	composer.call("set_targets", replay_targets)
 	prompt.text = "Make a lamp"
 	prompt.text_changed.emit()
 	_check(not alongside.visible, "Idle: no Run alongside")
@@ -77,10 +94,24 @@ func _run() -> void:
 	prompt.text_changed.emit()
 	_check(alongside.visible, "While Journeyman works, Run alongside is offered")
 	_check(str(header.call("agents_text")).is_empty(), "One agent: the header stays quiet")
+
+	backend.set("_connected", false)
+	tasks.call("run_alongside", "Make a lamp")
+	_check(_sent(job, "task_start").is_empty(), "A rejected alongside task sends nothing")
+	_check(
+		prompt.text == "Make a lamp" and _has_replay(composer.call("target_snapshot")),
+		"A rejected alongside task keeps its text and replay"
+	)
+	backend.set("_connected", true)
 	alongside.pressed.emit()
 	var started := _sent(job, "task_start")
 	_check(str(started.get("text", "")) == "Make a lamp", "Run alongside starts a task")
+	_check(_has_replay(started.get("targets", [])), "The accepted task receives its replay")
 	_check(prompt.text.is_empty(), "The message left the composer")
+	_check(
+		not _has_replay(composer.call("target_snapshot")),
+		"An accepted alongside task consumes its replay"
+	)
 
 	# The host reports the task: a card with its title, apps and step.
 	(

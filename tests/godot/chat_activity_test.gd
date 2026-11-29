@@ -297,7 +297,15 @@ func _review_opens(dock: Control) -> void:
 	dock.call("set_chat_busy", true)
 	dock.call("show_file_review", "Creak", "", [], [], "tx-1")
 	_check(opened[0] == 1, "Nothing to press: the review opens by itself, once: %d" % opened[0])
+	var card: Control = (dock.get("_transcript") as Object).call("current_card")
+	var row: Control = card.review_row()
+	_check(row.call("status_text") == "Draft", "A ready change is labelled Draft")
+	_check(
+		row.get("handoff_line").visible and not row.get("_detail").visible,
+		"A small ready change settles to one line"
+	)
 	dock.call("hide_edit_review", "Change accepted", "success")
+	_check(not row.visible, "The launchpad leaves after the decision")
 	dock.call("set_chat_busy", false)
 
 	var prompt: TextEdit = dock.get("_prompt")
@@ -310,6 +318,12 @@ func _review_opens(dock: Control) -> void:
 	dock.call("show_file_review", "Paint", "", [], [], "tx-2")
 	_check(opened[0] == 1, "While the user types, the review waits")
 	_check(bool(opener.call("waiting")), "…and opens later")
+	card = (dock.get("_transcript") as Object).call("current_card")
+	row = card.review_row()
+	_check(
+		row.get("handoff_line").visible and not row.get("_decision").visible,
+		"Waiting to open does not bring duplicate sidebar decisions back"
+	)
 	prompt.text = "Then make the handle brass."
 	await create_timer(0.1).timeout
 	_check(opened[0] == 1, "Still typing: still waiting")

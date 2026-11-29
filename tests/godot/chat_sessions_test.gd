@@ -4,6 +4,7 @@ extends SceneTree
 ## Continue, New chat, renaming, and the chat id each prompt carries to the chat host.
 
 const DOCK_PATH := "res://addons/joinery/journeyman_dock.gd"
+const SESSIONS := preload("res://addons/joinery/chat_sessions.gd")
 const LATEST := "20261110-090000-aaaaaa"
 const OLDER := "20261101-090000-bbbbbb"
 const ACCEPTED := "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
@@ -80,6 +81,75 @@ func _fixtures() -> void:
 			{"type": "turn", "outcome": "done", "total_ms": 3000},
 		],
 		3 * 86400
+	)
+
+
+## Session state comes from saved turn/change/task entries and the current transaction report.
+## Missing, failed and unfinished records stay Other instead of being guessed into Done.
+func _state_derivation() -> void:
+	var review := [
+		{"type": "user", "text": "Widen the door"},
+		{"type": "change", "transaction_id": ACCEPTED, "state": "review"},
+		{"type": "turn", "outcome": "done"},
+	]
+	_check(SESSIONS.saved_state(review, {}) == SESSIONS.NEEDS_REVIEW, "A waiting change needs review")
+	_check(
+		SESSIONS.saved_state(review, {"transactions": [{"id": ACCEPTED, "state": "accepted"}]})
+		== SESSIONS.DONE,
+		"The transaction report corrects a stale saved review"
+	)
+	_check(
+		SESSIONS.saved_state(review, {"transactions": []}) == SESSIONS.DONE,
+		"A change gone from the report no longer blocks the completed turn"
+	)
+	_check(
+		SESSIONS.saved_state([
+			{"type": "user", "text": "Stop here"}, {"type": "turn", "outcome": "stopped"}
+		], {}) == SESSIONS.STOPPED,
+		"A stopped turn is Stopped"
+	)
+	_check(
+		SESSIONS.saved_state([
+			{"type": "user", "text": "Cancel"}, {"type": "turn", "outcome": "cancelled"}
+		], {}) == SESSIONS.STOPPED,
+		"Cancelled is the same Stopped group"
+	)
+	_check(
+		SESSIONS.saved_state([
+			{"type": "user", "text": "Stop both"},
+			{"type": "task", "task_id": "task-2", "state": "stopped"},
+			{"type": "turn", "outcome": "stopped"},
+		], {}) == SESSIONS.STOPPED,
+		"A stopped parallel task does not hide a stopped turn"
+	)
+	_check(
+		SESSIONS.saved_state([
+			{"type": "user", "text": "Try"}, {"type": "turn", "outcome": "failed"}
+		], {}) == SESSIONS.OTHER,
+		"Failed has no requested group and stays Other"
+	)
+	_check(
+		SESSIONS.saved_state([
+			{"type": "user", "text": "Unfinished"},
+		], {}) == SESSIONS.OTHER,
+		"A turn without an outcome is Other"
+	)
+	_check(SESSIONS.saved_state([], {}) == SESSIONS.OTHER, "No state metadata is Other")
+	_check(
+		SESSIONS.saved_state([
+			{"type": "user", "text": "Parallel change"},
+			{"type": "task", "task_id": "task-1", "state": "in_review"},
+			{"type": "turn", "outcome": "done"},
+		], {}) == SESSIONS.NEEDS_REVIEW,
+		"A parallel task waiting for review also needs review"
+	)
+	_check(
+		SESSIONS.saved_state([
+			{"type": "user", "text": "Still staging"},
+			{"type": "change", "transaction_id": PRUNED, "state": "staging"},
+			{"type": "turn", "outcome": "done"},
+		], {}) == SESSIONS.OTHER,
+		"Staging is not mislabeled as ready for review or Done"
 	)
 
 
@@ -212,6 +282,7 @@ func _run() -> void:
 	_check(store.when(1000, 1000 + 7200) == "2 h ago", "Hours ago")
 	_check(store.when(1000, 1000 + 3 * 86400) == "3 days ago", "Days ago")
 	_check(store.call("read", "../etc").is_empty(), "Chat ids are file names only")
+	_state_derivation()
 	_fixtures()
 	var listed: Array = store.call("list")
 	_check(listed.size() == 2 and listed[0]["id"] == LATEST, "Most recent first: %s" % [listed])
@@ -291,13 +362,26 @@ func _run() -> void:
 		"The open chat is highlighted, no 'Open' word"
 	)
 	_check(older_row.get("caption").text == "3d", older_row.get("caption").text)
+	_check(page.call("group_rows", "done").size() == 2, "Completed chats share the Done group")
+	_check(
+		page.call("group_header", "done").accessibility_name == "Done, 2 chats",
+		"The group header speaks its visible count"
+	)
 	var told: String = older_row.get("_open").accessibility_description
-	_check(told == "Claude · 3 days ago", "Who answered is told: " + told)
+	_check(told == "Claude · 3 days ago · Done", "Who, when and state are told: " + told)
+	_check(
+		older_row.get("_open").accessibility_name == "Open chat: Harbour lamps (Done)",
+		"The row's accessible name includes its state"
+	)
 	var filled := 0
 	for button: Node in page.find_children("*", "Button", true, false):
 		filled += int((button as Button).theme_type_variation == "JoineryPrimaryButton")
 	_check(filled == 0, "New chat is an icon, not a filled button")
-	_check(calls.size() == 1 and calls[0].begins_with("transactions list"), "%s" % [calls])
+	_check(
+		calls.size() == 2 and calls[0].begins_with("transactions list")
+		and calls[1].begins_with("transactions list"),
+		"Opening the list refreshes current transaction state: %s" % [calls]
+	)
 	var renamed: Array[String] = []
 	page.connect(
 		"rename_requested", func(id: String, title: String) -> void: renamed.append(id + title)

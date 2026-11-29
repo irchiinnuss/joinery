@@ -108,8 +108,8 @@ static func shots(suite: Variant, light: bool, width: int, beside: Control) -> v
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("res://door.gd"))
 
 
-## A sound made in SuperCollider waits for review: the card's calm note names it with its tool,
-## and offers Preview and Ask to fix; Ask to fix asks about that asset.
+## A sound made in SuperCollider waits for review: the card is only a handoff to the panel,
+## which owns Ask for changes and attaches the first changed asset.
 static func preview_note(suite: Variant, light: bool, width: int, chat: Control) -> void:
 	var review: Object = chat.get("_review")
 	var asked: Array[String] = []
@@ -129,14 +129,13 @@ static func preview_note(suite: Variant, light: bool, width: int, chat: Control)
 	)
 	var card: Control = chat.get("_transcript").call("current_card")
 	var row: Control = card.call("review_row")
-	suite._check(
-		row.call("note_text") == "Engine sound in SuperCollider",
-		"The note names the asset and its tool: %s" % row.call("note_text")
-	)
+	suite._check(row.call("panel_available"), "The card hands off to the Review panel")
+	suite._check(not row.call("decidable"), "The panel owns the decision, not the card")
+	suite._check(row.call("note_text").is_empty(), "No duplicate note on the card")
 	await suite._shot("review-note", light, width, chat)
-	(row.find_child("Asktofix", true, false) as Button).pressed.emit()
+	review.call("ask_to_fix", "")
 	suite._check(
-		asked == ["audio/engine_sound.scd"], "Ask to fix asks about that asset: %s" % [asked]
+		asked == ["audio/engine_sound.wav"], "The panel asks about the first changed asset: %s" % [asked]
 	)
 	review.disconnect("revise_requested", ask)
 

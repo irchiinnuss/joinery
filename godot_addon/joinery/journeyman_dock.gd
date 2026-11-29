@@ -1,4 +1,4 @@
-# gdlint: disable=max-public-methods
+# gdlint: disable=max-public-methods, max-file-lines
 @tool
 extends PanelContainer
 ## Journeyman, the sidebar chat. Top to bottom: the header (the connection banner and one setup
@@ -105,6 +105,8 @@ var _matches: Array[String]:
 var _slash: SLASH_SCRIPT
 var _review: Control
 var _review_pending := false
+## The diff behind the pending review, used only for the labelled context forecast.
+var _pending_diff := ""
 var _details_open := false
 var _busy := false
 var _agent_name := "Journeyman"
@@ -146,13 +148,14 @@ func _ready() -> void:
 	_header = HEADER_SCRIPT.new()
 	_header.reconnect_pressed.connect(func() -> void: reconnect_requested.emit())
 	_header.connect_pressed.connect(func() -> void: connect_requested.emit())
+	_header.review_chip_pressed.connect(_reveal_review)
 	_header.notice.check_requested.connect(func() -> void: run_command("/tools"))
 	_header.notice.setup_requested.connect(func() -> void: setup_requested.emit())
 	_content.add_child(_header)
 	_transcript = make_transcript()
 	_content.add_child(_transcript)
 	_footer = FOOTER_SCRIPT.new()
-	_footer.review_requested.connect(func() -> void: review_requested.emit())
+	_footer.review_requested.connect(_reveal_review)
 	_composer = COMPOSER_SCRIPT.new()
 	_composer.set_status(_footer)
 	_composer.submitted.connect(_on_submit)
@@ -305,7 +308,23 @@ func _on_sent() -> void:
 ## Token reports feed the header's ring and the current turn's quiet cost line.
 func _on_usage(event: Dictionary) -> void:
 	_header.usage.show_usage(event)
+	_sync_forecast()
 	_turn().note_usage(event)
+
+
+## The forecast is an estimate from the pending diff, never a provider count.
+func _sync_forecast() -> void:
+	if _pending_diff.is_empty():
+		_header.usage.clear_forecast()
+		return
+	var reported: Dictionary = _header.usage.usage
+	var window := int(reported.get("context_window", 0))
+	var used := int(reported.get("context_used", 0))
+	if window <= 0:
+		_header.usage.clear_forecast()
+		return
+	var estimate := int(_header.usage.call("estimate_from_diff", _pending_diff))
+	_header.usage.set_forecast(maxi(0, window - used - estimate), "this change's diff")
 
 
 func _on_notice(text: String, kind: String) -> void:
@@ -407,16 +426,21 @@ func _on_submit(text: String) -> void:
 	if entry.is_empty():
 		return
 	var own: bool = _chats.turns.busy_in(_transcript)
-	if (own or _occupied()) and _transcript.queue.waits(entry):
-		if own or not _chats.turns.send_typed(_transcript, entry, target_snapshot()):
-			_enqueue(entry)
+	var occupied := own or _occupied()
+	var targets := target_snapshot()
+	if occupied and _transcript.queue.waits(entry):
+		if own or not _chats.turns.send_typed(_transcript, entry, targets):
+			if not _enqueue(entry, targets):
+				return
+		_composer.consume_context()
 		return
 	_command_popup.close()
 	_prompt.clear()
 	if entry.begins_with("/") and not SLASH_SCRIPT.is_prompt(entry):
 		run_command(entry)
 		return
-	_start_request(entry, target_snapshot())
+	_start_request(entry, targets)
+	_composer.consume_context()
 
 
 func _start_request(entry: String, targets: Array) -> void:
@@ -440,14 +464,15 @@ func _occupied() -> bool:
 # --- Queue -------------------------------------------------------------------------------------
 
 
-func _enqueue(entry: String) -> void:
+func _enqueue(entry: String, targets: Array) -> bool:
 	_command_popup.close()
 	var other := _parked() and not _chats.turns.busy_in(_transcript)
 	_transcript.queue.heading.text = OTHER_WAIT if other else "Queued"
-	if not _transcript.queue.push(entry, target_snapshot()):
+	if not _transcript.queue.push(entry, targets):
 		show_status("The queue is full. Remove a message or wait for a reply.", 4.0)
-		return
+		return false
 	_prompt.clear()
+	return true
 
 
 ## Edit: the message and its targets go back into the message box; a draft there stays.
@@ -696,7 +721,7 @@ func apply_preferences(prefs: Dictionary) -> void:
 
 func on_selection_changed() -> void:
 	if Engine.is_editor_hint():
-		_set_targets(CHIP_SCRIPT.from_selection())
+		_set_targets(_composer.with_replay(CHIP_SCRIPT.from_selection()))
 
 
 func set_resource_target(path: String, type: String = "Resource", source: String = "") -> void:
@@ -893,7 +918,7 @@ func take_review_panel() -> Control:
 
 func show_edit_review(summary: String, count := 0) -> void:
 	_review_call("show_scene_review", [summary, count])
-	_open_review([])
+	_open_review([], count)
 	_arrive()
 
 
@@ -901,8 +926,10 @@ func show_file_review(
 	summary: String, text_diff: String, media: Array = [], changes: Array = [], transaction_id := ""
 ) -> void:
 	_review_call("show_file_review", [summary, text_diff, media, changes])
+	_pending_diff = text_diff
+	_sync_forecast()
 	_review_call("set_details_open", [_details_open])
-	_open_review(media)
+	_open_review(media, media.size())
 	var card := _card()
 	if card != null and not transaction_id.is_empty():
 		card.transaction_id = transaction_id
@@ -922,8 +949,11 @@ func _arrive() -> void:
 func hide_edit_review(message: String = "", kind := "info") -> void:
 	var was_pending := _review_pending
 	_review_pending = false
+	_pending_diff = ""
+	_sync_forecast()
 	_opener.cancel()
 	var decided := WORDS.decision_kind(message, kind)
+	_header.settle_review_chip(decided)
 	if decided == "rejected":
 		message = DISCARDED
 	if decided in ["success", "rejected"] and was_pending and _review.has_method("show_result"):
@@ -946,27 +976,54 @@ func set_review_applying(on: bool) -> void:
 	_review_call("set_applying", [on])
 
 
-## The decision failed: the panel shows why and takes the decision again.
+## The decision failed: the panel shows why and takes the decision again. Without a panel, the
+## card keeps the reason beside its restored fallback.
 func show_review_error(text: String) -> void:
-	_review_call("show_error", [text])
+	var panel_shown := false
+	if (
+		is_instance_valid(_review)
+		and _review.has_method("request_show")
+		and _review.has_method("show_error")
+	):
+		_review.call("show_error", text)
+		panel_shown = true
 	var card := _card()
 	if card != null:
 		card.roll_back()
+		if not panel_shown:
+			card.show_error(text)
 
 
-func _open_review(media: Array) -> void:
+func _open_review(media: Array, count := 0) -> void:
 	_review_pending = true
+	_header.show_review_chip(maxi(1, count))
 	var card := _card()
 	if card != null:
 		card.set_ready(media, _review)
+		var row: Object = card.review_row()
+		# A missing Review panel still leaves a usable decision path through the dock.
+		if not row.is_connected("accept_requested", _on_accept):
+			row.connect("accept_requested", _on_accept)
+		if not row.is_connected("reject_requested", _on_reject):
+			row.connect("reject_requested", _on_reject)
 		# Deferred: an outcome hides the row before the card's state says it was decided.
-		card.review_row().visibility_changed.connect(
-			_sync, CONNECT_REFERENCE_COUNTED | CONNECT_DEFERRED
-		)
+		row.visibility_changed.connect(_sync, CONNECT_REFERENCE_COUNTED | CONNECT_DEFERRED)
 	_command_popup.close()
 	_sync()
 	# The review opens by itself, once the user isn't typing.
 	_opener.request(review_requested.emit)
+
+
+## An explicit handoff opens the bottom panel and gives it the keys. Automatic opening uses
+## [signal review_requested] directly so it never takes focus from someone typing.
+func _reveal_review() -> void:
+	review_requested.emit()
+	_focus_review.call_deferred()
+
+
+func _focus_review() -> void:
+	if is_instance_valid(_review) and _review.is_visible_in_tree():
+		_review.grab_focus()
 
 
 func _on_accept() -> void:
@@ -993,7 +1050,7 @@ func _make_review() -> Control:
 	var links := {
 		"accept_pressed": _on_accept,
 		"reject_pressed": _on_reject,
-		"show_requested": func() -> void: review_requested.emit(),
+		"show_requested": _reveal_review,
 		"part_picked": set_part_target,
 	}
 	for signal_name: String in links:

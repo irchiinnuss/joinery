@@ -1,18 +1,19 @@
 @tool
 extends ScrollContainer
 ## The Chats page, shown in place of the conversation like Settings: every saved chat of this
-## project, most recent first, under quiet date captions ("Today", "Earlier"), in the chat's
-## centred column. New chat is the compose icon beside the title (not a filled button: this
-## view has no accent action). A row is one line: the chat's title (its first request until
-## renamed) on one line, ellipsized, and on the right when it was last active ("now", "3h",
-## "Nov 4") in faint tabular figures. Every row has the same height and padding in every
+## project, grouped by Needs review, Working, Done, Stopped and a quiet Other for incomplete
+## state. Each group counts its visible chats and keeps them most recent first. Search and
+## lightweight state chips narrow the list without hiding how a chat is grouped. New chat is
+## the compose icon beside the title (not a filled button: this view has no accent action).
+## A row is one line: the chat's title on one line, ellipsized, and its last-active time at the
+## trailing edge in faint tabular figures. Every row has the same height and padding in every
 ## state: the open chat is a background highlight, and the pencil shows in the time's place on
-## the row pointed at. Who answered is told to screen readers, and only a cut title has a
-## tooltip (its full text), so no tooltip covers the next row needlessly; an agent mark leads
-## the row only when the chats use different agents. Choosing a row opens that chat. The
+## the row pointed at. State, provider and time are told to screen readers; only a cut title has
+## a tooltip, so no tooltip covers the next row needlessly. Choosing a row opens that chat. The
 ## pencil (or a double click, or F2) renames it in place: Enter or leaving the field saves, Esc
-## cancels. The chat Journeyman is working in, open or not, shows a small accent dot in the
-## time's place ([method set_working]).
+## cancels. A live working dot stays in the time's place ([method set_activity]). A triage strip
+## above the rows counts review/done chats and prints its keys: J/K move, A accepts into Done, S
+## skips or unskips. Decisions last for this page's session, are announced by name, and undo.
 
 signal closed
 signal chosen(chat_id: String)
@@ -27,13 +28,63 @@ const STORE := preload("chat_store.gd")
 const AGENT_ICON := preload("agent_icon.gd")
 const _SELF := preload("chats_page.gd")
 const MONTHS := ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+const NEEDS_REVIEW := "needs_review"
+const WORKING := "working"
+const DONE := "done"
+const STOPPED := "stopped"
+const OTHER := "other"
+const GROUPS := [NEEDS_REVIEW, WORKING, DONE, STOPPED, OTHER]
+const STATE_NAMES := {
+	"all": "All",
+	"needs_review": "Needs review",
+	"working": "Working",
+	"done": "Done",
+	"stopped": "Stopped",
+	"other": "Other",
+}
+const STATE_ROLES := {
+	"all": "accent",
+	"needs_review": "danger",
+	"working": "accent",
+	"done": "success",
+	"stopped": "text_muted",
+	"other": "text_faint",
+}
+const TRIAGE_KEYS := "J/K move · A accept · S skip"
+const SKIPPED_TEXT := "Skipped"
 
 var _body: VBoxContainer
 var _list: VBoxContainer
 var _empty: Label
+var _no_matches: Label
 var _new: Button
-## chat id -> its row (a ChatRow).
+var _search: LineEdit
+var _filters: HFlowContainer
+var _filter_buttons: Dictionary = {}
+var _filter_group: ButtonGroup
+var _filter := "all"
+var _query := ""
+var _chats: Array[Dictionary] = []
+var _states: Dictionary = {}
+var _busy := PackedStringArray()
+var _reviewing := PackedStringArray()
+var _current := ""
+var _now := -1
+var _providers := false
+## chat id -> its visible row (a ChatRow); group/header key -> its visible rows/header.
 var _rows: Dictionary = {}
+var _groups: Dictionary = {}
+var _headers: Dictionary = {}
+var _triage: PanelContainer
+var _triage_counts: Label
+var _status: Label
+var _undo: Button
+## Triage decisions live for this page's session: id -> accepted/skipped. They never rewrite a
+## chat's saved metadata; a later state refresh keeps them until the page is rebuilt.
+var _accepted: Dictionary = {}
+var _skipped: Dictionary = {}
+var _selected := ""
+var _last: Dictionary = {}
 
 
 func _ready() -> void:
@@ -66,6 +117,46 @@ func _ready() -> void:
 	_new.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_new.pressed.connect(func() -> void: new_chat_requested.emit())
 	row.add_child(_new)
+	_search = LineEdit.new()
+	_search.name = "ChatSearch"
+	_search.accessibility_name = "Search chats"
+	_search.placeholder_text = "Search chats"
+	_search.clear_button_enabled = true
+	_search.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_search.text_changed.connect(_on_search)
+	UI.bind_height(_search, "md", false)
+	_body.add_child(_search)
+	_filters = HFlowContainer.new()
+	_filters.name = "ChatFilters"
+	_filters.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	STYLE.on_theme_overrides(
+		_filters,
+		func() -> void:
+			var gap := UI_THEME.space(_filters, 2)
+			_filters.add_theme_constant_override("h_separation", gap)
+			_filters.add_theme_constant_override("v_separation", gap)
+	)
+	_body.add_child(_filters)
+	_build_triage()
+	_filter_group = ButtonGroup.new()
+	for state: String in ["all"] + GROUPS:
+		var button := Button.new()
+		button.text = str(STATE_NAMES[state])
+		button.theme_type_variation = "JoineryActionChip"
+		button.toggle_mode = true
+		button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		button.accessibility_name = _filter_description(state)
+		button.tooltip_text = _filter_description(state)
+		button.set_pressed_no_signal(state == "all")
+		button.button_group = _filter_group
+		UI.bind_height(button, "sm", false)
+		UI_MOTION.press_feedback(button)
+		STYLE.on_theme(button, _filter_fill.bind(button, state))
+		button.toggled.connect(_filter_fill.bind(button, state))
+		button.pressed.connect(_choose_filter.bind(state))
+		_filter_buttons[state] = button
+		_filters.add_child(button)
+		_filter_fill(button, state)
 	_list = VBoxContainer.new()
 	_list.theme_type_variation = "JoineryFlush"
 	_body.add_child(_list)
@@ -76,51 +167,198 @@ func _ready() -> void:
 	inset.theme_type_variation = "JoineryInset"
 	inset.add_child(_empty)
 	_body.add_child(inset)
+	_no_matches = UI.label("", "JoineryCaption", true)
+	var no_matches_inset := MarginContainer.new()
+	no_matches_inset.theme_type_variation = "JoineryInset"
+	no_matches_inset.add_child(_no_matches)
+	no_matches_inset.hide()
+	_body.add_child(no_matches_inset)
 	STYLE.page_edges(self, _body)
 
 
-## Show [param chats] (chat_store.gd's list); [param current] is the open chat's id and
-## [param working] the one Journeyman works in ("" for none), or every chat at work (an Array
-## of ids: chats running beside it, chat_turns.gd). [param now] fixes the clock for tests (-1:
-## the real time).
+## The triage strip: a focusable card that carries the visible counts, the keys, the last
+## announcement and an Undo for the last decision. Focus is its own visible state, so the keys
+## have a home on the page without taking one from a row.
+func _build_triage() -> void:
+	_triage = PanelContainer.new()
+	_triage.name = "ChatTriage"
+	_triage.theme_type_variation = "JoineryCard"
+	_triage.focus_mode = Control.FOCUS_ALL
+	_triage.focus_entered.connect(_triage_focus.bind(true))
+	_triage.focus_exited.connect(_triage_focus.bind(false))
+	_triage.gui_input.connect(_triage_click)
+	var stack := VBoxContainer.new()
+	stack.theme_type_variation = "JoineryTight"
+	_triage.add_child(stack)
+	var counts_row := HBoxContainer.new()
+	counts_row.theme_type_variation = "JoineryRowTight"
+	stack.add_child(counts_row)
+	_triage_counts = UI.label("", "JoineryCaption")
+	_triage_counts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	counts_row.add_child(_triage_counts)
+	_undo = Button.new()
+	_undo.theme_type_variation = "JoineryQuietButton"
+	_undo.text = "Undo"
+	_undo.tooltip_text = "Reverse the last triage decision"
+	_undo.accessibility_name = "Undo the last triage decision"
+	UI.bind_height(_undo, "sm", false)
+	_undo.pressed.connect(_undo_triage)
+	_undo.hide()
+	counts_row.add_child(_undo)
+	stack.add_child(UI.label(TRIAGE_KEYS, "JoineryFaint"))
+	_status = UI.label("", "JoineryCaption", true)
+	stack.add_child(_status)
+	_body.add_child(_triage)
+	_update_strip()
+
+
+func _triage_focus(on: bool) -> void:
+	_triage.theme_type_variation = "JoineryCardSelected" if on else "JoineryCard"
+
+
+func _triage_click(event: InputEvent) -> void:
+	var click := event as InputEventMouseButton
+	if click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT:
+		_triage.grab_focus()
+
+
+## The counts follow the same filter/search as the group headers; the spoken name carries the
+## keys and the latest decision so a screen reader hears what changed without leaving the strip.
+func _update_strip() -> void:
+	var review_count: int = _groups.get(NEEDS_REVIEW, []).size()
+	var done_count: int = _groups.get(DONE, []).size()
+	_triage_counts.text = "Needs review %d · Done %d" % [review_count, done_count]
+	var spoken := "Chat triage: %d need review, %d done. %s. %s"
+	_triage.accessibility_name = spoken % [review_count, done_count, TRIAGE_KEYS, _status.text]
+	_undo.visible = not _last.is_empty()
+
+
+func _say(message: String) -> void:
+	_status.text = message
+	_status.accessibility_name = message
+	_update_strip()
+
+
+## Show [param chats] (chat_store.gd's list, each with a derived [param state]); [param current]
+## is the open chat's id. [param working] is one id or an Array of ids at work; [param reviewing]
+## is the same for chats with a change waiting. [param now] fixes the clock for tests (-1: real
+## time). Search and the chosen filter survive live state refreshes.
 func show_chats(
-	chats: Array[Dictionary], current: String, now := -1, working: Variant = ""
+	chats: Array[Dictionary], current: String, now := -1, working: Variant = "",
+	reviewing: Variant = ""
 ) -> void:
-	var busy := _ids(working)
+	_chats = chats.duplicate()
+	_current = current
+	_now = now if now >= 0 else int(Time.get_unix_time_from_system())
+	_busy = _ids(working)
+	_reviewing = _ids(reviewing)
+	_states.clear()
+	var providers := {}
+	for chat: Dictionary in _chats:
+		_states[str(chat["id"])] = _state_key(str(chat.get("state", "")))
+		providers[str(chat.get("provider", ""))] = true
+	_providers = providers.size() > 1
+	_rebuild(true)
+
+
+## Rebuild only the rows: the search field and filter buttons keep focus and their state.
+func _rebuild(animate: bool) -> void:
 	for child: Node in _list.get_children():
 		_list.remove_child(child)
 		child.queue_free()
 	_rows.clear()
-	_empty.get_parent().visible = chats.is_empty()
+	_groups.clear()
+	_headers.clear()
+	_empty.get_parent().visible = _chats.is_empty()
+	var ordered: Array[Dictionary] = _chats.duplicate()
+	ordered.sort_custom(_recent)
+	var query := _query.strip_edges().to_lower()
+	var visible := 0
+	for chat: Dictionary in ordered:
+		var id := str(chat["id"])
+		var state := _effective_state(id)
+		if _filter != "all" and state != _filter:
+			continue
+		if not query.is_empty() and not _matches(chat, query):
+			continue
+		if not _groups.has(state):
+			_groups[state] = []
+		_groups[state].append(chat)
+		visible += 1
 	var rows: Array = []
-	var providers := {}
-	for chat: Dictionary in chats:
-		providers[str(chat.get("provider", ""))] = true
-	var clock := now if now >= 0 else int(Time.get_unix_time_from_system())
-	var group := ""
-	for chat: Dictionary in chats:
-		var day := "Today" if _day(int(chat.get("updated", 0))) == _day(clock) else "Earlier"
-		if day != group:
-			group = day
-			var caption := UI.label(day, "JoineryCaption")
-			caption.name = day
-			_list.add_child(_header(caption, _list.get_child_count() > 0))
-		var row := ChatRow.new(chat, chat["id"] == current, clock, providers.size() > 1)
-		row.set_working(busy.has(str(chat["id"])))
-		row.pressed.connect(func() -> void: chosen.emit(str(chat["id"])))
-		row.title_changed.connect(
-			func(title: String) -> void: rename_requested.emit(str(chat["id"]), title)
+	for state: String in GROUPS:
+		var members: Array = _groups.get(state, [])
+		if members.is_empty():
+			continue
+		var header := _header(state, members.size(), _list.get_child_count() > 0)
+		_headers[state] = header
+		_list.add_child(header)
+		for chat: Dictionary in members:
+			var id := str(chat["id"])
+			var row := ChatRow.new(chat, id == _current, _now, _providers, state)
+			row.set_working(_busy.has(id))
+			row.set_skipped(_skipped.has(id))
+			row.pressed.connect(func() -> void: chosen.emit(id))
+			row.focused.connect(func() -> void: _selected = id)
+			row.title_changed.connect(
+				func(title: String) -> void: rename_requested.emit(id, title)
+			)
+			_list.add_child(row)
+			_rows[id] = row
+			rows.append(row)
+	_update_strip()
+	_no_matches.get_parent().visible = not _chats.is_empty() and visible == 0
+	if _no_matches.get_parent().visible:
+		_no_matches.text = (
+			"No chats match this filter." if query.is_empty()
+			else "No chats match “%s”." % _query.strip_edges()
 		)
-		_list.add_child(row)
-		_rows[str(chat["id"])] = row
-		rows.append(row)
-	UI_MOTION.stagger(rows)
+	if animate:
+		UI_MOTION.stagger(rows)
 
 
-## A date caption with SPACE.5 above it (none above the first) and SPACE.2 below, inset by
-## SPACE.2 like the rows' text, so captions and titles share one left edge.
-func _header(caption: Label, gap: bool) -> MarginContainer:
+func _effective_state(chat_id: String) -> String:
+	var state := str(_states.get(chat_id, OTHER))
+	# A decision made from the list wins over a waiting change until it is undone.
+	if _accepted.has(chat_id) and (state == NEEDS_REVIEW or _reviewing.has(chat_id)):
+		return DONE
+	# A waiting decision stays findable even while a follow-up runs. Otherwise live work is
+	# more current than the last saved outcome; incomplete records never become Working.
+	if state == NEEDS_REVIEW or _reviewing.has(chat_id):
+		return NEEDS_REVIEW
+	if _busy.has(chat_id):
+		return WORKING
+	return state
+
+
+func _matches(chat: Dictionary, query: String) -> bool:
+	var provider := STORE.provider_name(str(chat.get("provider", "")))
+	return str(chat.get("title", "")).to_lower().contains(query) or provider.to_lower().contains(query)
+
+
+static func _recent(a: Dictionary, b: Dictionary) -> bool:
+	var left := int(a.get("updated", 0))
+	var right := int(b.get("updated", 0))
+	return left > right if left != right else str(a.get("id", "")) < str(b.get("id", ""))
+
+
+static func _state_key(value: String) -> String:
+	var state := value.to_lower().replace(" ", "_")
+	if state == "review":
+		return NEEDS_REVIEW
+	if state == "cancelled":
+		return STOPPED
+	return state if state in GROUPS else OTHER
+
+
+## A state header: coloured text with its visible count in tabular figures. The accessible name
+## says both in words; Other is deliberately faint rather than alarming.
+func _header(state: String, count: int, gap: bool) -> MarginContainer:
 	var holder := MarginContainer.new()
+	holder.name = state
+	holder.accessibility_name = "%s, %d %s" % [
+		STATE_NAMES[state], count, "chat" if count == 1 else "chats"
+	]
 	STYLE.on_theme_overrides(
 		holder,
 		func() -> void:
@@ -129,13 +367,235 @@ func _header(caption: Label, gap: bool) -> MarginContainer:
 			holder.add_theme_constant_override("margin_bottom", UI_THEME.space(holder, 2))
 			holder.add_theme_constant_override("margin_left", UI_THEME.space(holder, 2))
 	)
-	holder.add_child(caption)
+	var row := HBoxContainer.new()
+	row.theme_type_variation = "JoineryRowTight"
+	holder.add_child(row)
+	var caption := UI.label(str(STATE_NAMES[state]), "JoinerySection")
+	caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	STYLE.on_theme_overrides(
+		caption, func() -> void: caption.add_theme_color_override(
+			"font_color", _role_color(caption, state)
+		)
+	)
+	row.add_child(caption)
+	var number := UI.label(str(count), "JoineryNumeric")
+	number.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	number.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	STYLE.on_theme_overrides(number, func() -> void: number.add_theme_font_override(
+		"font", UI_THEME.numeric_font(number)
+	))
+	row.add_child(number)
 	return holder
 
 
-## The calendar day of [param unix] (UTC), for the date captions.
-static func _day(unix: int) -> int:
-	return floori(unix / 86400.0)
+## The state colour is read from the live theme whenever it changes.
+static func _role_color(caption: Label, state: String) -> Color:
+	return UI_THEME.color(caption, str(STATE_ROLES[state]))
+
+
+static func _filter_description(state: String) -> String:
+	var descriptions := {
+		"all": "Show all chats",
+		"needs_review": "Show chats needing review",
+		"working": "Show working chats",
+		"done": "Show completed chats",
+		"stopped": "Show stopped chats",
+	}
+	return str(descriptions.get(state, "Show chats"))
+
+
+func _choose_filter(state: String) -> void:
+	set_filter(state)
+
+
+func _on_search(text: String) -> void:
+	_query = text
+	_rebuild(false)
+
+
+## Choose a state chip ("all" or one of [constant GROUPS]) without emitting a row selection.
+func set_filter(state: String) -> void:
+	var key := "all" if state == "all" else _state_key(state)
+	if key != "all" and key not in GROUPS:
+		key = "all"
+	_filter = key
+	for each: String in _filter_buttons:
+		var button: Button = _filter_buttons[each]
+		button.set_pressed_no_signal(each == key)
+		_filter_fill(button, each)
+	_rebuild(false)
+
+
+## Set the search text, preserving the chosen state filter.
+func set_search(text: String) -> void:
+	_query = text
+	if _search.text != text:
+		_search.text = text
+	_rebuild(false)
+
+
+# --- Triage keys ------------------------------------------------------------------------------
+
+
+## J/K/A/S act only with the focus on this page and not in a field. Escape and Backspace keep
+## their own meanings; no other modifier or key is taken.
+func _input(event: InputEvent) -> void:
+	var key := event as InputEventKey
+	if key == null or not key.pressed or key.echo:
+		return
+	if key.ctrl_pressed or key.alt_pressed or key.meta_pressed or key.shift_pressed:
+		return
+	if not _has_focus_inside() or not _on_key(key.keycode):
+		return
+	get_viewport().set_input_as_handled()
+
+
+func _on_key(code: Key) -> bool:
+	match code:
+		KEY_J:
+			_step(1)
+		KEY_K:
+			_step(-1)
+		KEY_A:
+			_accept_selected()
+		KEY_S:
+			_skip_selected()
+		_:
+			return false
+	return true
+
+
+## True when the focus is on the page (a row or the strip), not in any text field, and no modal
+## window has taken over. A modal dialog moves the focus itself, but the extra check keeps a
+## stray A/S from acting while one is open.
+func _has_focus_inside() -> bool:
+	if not is_visible_in_tree():
+		return false
+	var focused := get_viewport().gui_get_focus_owner()
+	if focused == null or not (focused == self or is_ancestor_of(focused)):
+		return false
+	if focused is LineEdit or focused is TextEdit:
+		return false
+	return not _modal_open()
+
+
+func _modal_open() -> bool:
+	var tree := get_tree()
+	if tree == null:
+		return false
+	for node: Node in tree.root.find_children("*", "Window", true, false):
+		var window := node as Window
+		if window != tree.root and window.visible and window.is_exclusive():
+			return true
+	return false
+
+
+func _step(delta: int) -> void:
+	var ids := _row_ids()
+	if ids.is_empty():
+		_say("No chats to move through.")
+		return
+	var index := ids.find(_selected)
+	if index < 0:
+		index = 0 if delta > 0 else ids.size() - 1
+	else:
+		index = wrapi(index + delta, 0, ids.size())
+	_selected = ids[index]
+	var row: ChatRow = _rows[_selected]
+	row.get("_open").grab_focus.call_deferred()
+	_say("%s, %s" % [_title(_selected), str(STATE_NAMES[_effective_state(_selected)])])
+
+
+func _row_ids() -> PackedStringArray:
+	var ids := PackedStringArray()
+	for child: Node in _list.get_children():
+		if child is ChatRow:
+			ids.append((child as ChatRow).chat_id)
+	return ids
+
+
+func _accept_selected() -> void:
+	var id := _selected
+	if id.is_empty() or not _rows.has(id) and not _accepted.has(id):
+		_say("Select a chat with J or K first.")
+		return
+	var state := _effective_state(id)
+	if state == DONE and _accepted.has(id):
+		_accepted.erase(id)
+		_last.clear()
+		_after_triage(id)
+		_say("Returned %s to Needs review." % _title(id))
+		return
+	if state != NEEDS_REVIEW:
+		var why := "%s is %s; only a Needs review chat can be accepted."
+		_say(why % [_title(id), str(STATE_NAMES[state])])
+		return
+	_accepted[id] = true
+	_last = {"action": "accept", "id": id}
+	_after_triage(id)
+	_say("Accepted %s; moved to Done." % _title(id))
+
+
+func _skip_selected() -> void:
+	var id := _selected
+	if id.is_empty() or not _rows.has(id):
+		_say("Select a chat with J or K first.")
+		return
+	var state := _effective_state(id)
+	if state != NEEDS_REVIEW:
+		var why := "%s is %s; only a Needs review chat can be skipped."
+		_say(why % [_title(id), str(STATE_NAMES[state])])
+		return
+	if _skipped.has(id):
+		_skipped.erase(id)
+		_last.clear()
+		_say("Unskipped %s." % _title(id))
+	else:
+		_skipped[id] = true
+		_last = {"action": "skip", "id": id}
+		_say("Skipped %s; press S again to unskip." % _title(id))
+	var row: ChatRow = _rows[id]
+	row.set_skipped(_skipped.has(id))
+	row.get("_open").grab_focus.call_deferred()
+	_update_strip()
+
+
+## Rebuild after a group change, then keep the decision's row (or its nearest neighbour) selected.
+func _after_triage(id: String) -> void:
+	var before := _row_ids()
+	var index := before.find(id)
+	_rebuild(false)
+	var after := _row_ids()
+	if _rows.has(id):
+		_selected = id
+	elif not after.is_empty():
+		_selected = after[clampi(index, 0, after.size() - 1)]
+	else:
+		_selected = ""
+	if _rows.has(_selected):
+		var row: ChatRow = _rows[_selected]
+		row.get("_open").grab_focus.call_deferred()
+
+
+func _undo_triage() -> void:
+	var action := str(_last.get("action", ""))
+	var id := str(_last.get("id", ""))
+	if action.is_empty():
+		return
+	if action == "accept":
+		_accepted.erase(id)
+	else:
+		_skipped.erase(id)
+	_last.clear()
+	_after_triage(id)
+	_say("Undid %s of %s." % [action, _title(id)])
+
+
+func _title(chat_id: String) -> String:
+	for chat: Dictionary in _chats:
+		if str(chat["id"]) == chat_id:
+			return str(chat.get("title", ""))
+	return ""
 
 
 ## When a chat was last active, short: "now", "5m", "3h", "4d", then "Nov 4" (and the year
@@ -157,17 +617,72 @@ static func short_when(unix: int, now: int) -> String:
 	return label
 
 
-## The row of [param chat_id], or null.
+## The visible row of [param chat_id], or null when a filter/search hides it.
 func row_for(chat_id: String) -> ChatRow:
 	return _rows.get(chat_id)
 
 
-## Mark [param chat_id] as the chat Journeyman works in ("" marks none), or every chat in an
-## Array of ids.
+## The visible rows in [param state], most recent first.
+func group_rows(state: String) -> Array:
+	return _groups.get(_state_key(state), [])
+
+
+## The visible header for [param state], or null when that group is empty.
+func group_header(state: String) -> Control:
+	return _headers.get(_state_key(state))
+
+
+## Mark one id or an Array of ids as working, preserving any live review set.
 func set_working(chat_id: Variant) -> void:
-	var busy := _ids(chat_id)
-	for id: String in _rows:
-		_rows[id].set_working(busy.has(id))
+	_busy = _ids(chat_id)
+	_rebuild(false)
+
+
+## Live work and review can change a group without reopening the page or losing search/filter.
+func set_activity(working: Variant, reviewing: Variant) -> void:
+	_busy = _ids(working)
+	_reviewing = _ids(reviewing)
+	_rebuild(false)
+
+
+func _filter_fill(button: Button, state: String) -> void:
+	if button.has_meta("_joinery_restyling"):
+		return
+	button.set_meta("_joinery_restyling", true)
+	var selected := button.button_pressed
+	var ink := UI_THEME.color(button, str(STATE_ROLES[state]))
+	button.add_theme_font_size_override("font_size", UI_THEME.font_size(button, "caption"))
+	for name: String in [
+		"font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color",
+		"font_focus_color", "icon_normal_color", "icon_hover_color", "icon_pressed_color",
+		"icon_focus_color"
+	]:
+		button.add_theme_color_override(name, ink)
+	for name: String in ["normal", "hover", "pressed", "hover_pressed"]:
+		button.remove_theme_stylebox_override(name)
+		var source := button.get_theme_stylebox(name, button.theme_type_variation)
+		if source == null:
+			continue
+		var box := source.duplicate() as StyleBoxFlat
+		if box == null:
+			continue
+		var accent := UI_THEME.color(button, "accent")
+		if selected:
+			box.bg_color = UI_THEME.color(button, "accent_tint")
+			if name.begins_with("hover"):
+				box.bg_color = box.bg_color.lerp(accent, 0.08)
+			box.border_color = accent
+		else:
+			box.bg_color = (
+				UI_THEME.color(button, "surface_raised") if name.begins_with("hover")
+				else Color.TRANSPARENT
+			)
+			box.border_color = UI_THEME.color(button, "border_subtle")
+		box.set_border_width_all(1)
+		box.content_margin_left = UI_THEME.space(button, 2)
+		box.content_margin_right = UI_THEME.space(button, 2)
+		button.add_theme_stylebox_override(name, box)
+	button.remove_meta("_joinery_restyling")
 
 
 ## The ids in [param value]: one id ("" for none) or an Array of them.
@@ -201,14 +716,23 @@ class ChatRow:
 
 	signal pressed
 	signal title_changed(title: String)
+	signal focused
 
 	var title: Label
 	## When it was last active ("now", "3d", "Nov 4").
 	var caption: Label
+	## The chat this row belongs to, for keyboard triage.
+	var chat_id := ""
+	## A skipped Needs review chat says so in words, never by colour alone.
+	var skipped_label: Label
 	## True for the open chat: its row is highlighted.
 	var current := false
 	## True while Journeyman works in this chat: a dot stands in the time's place.
 	var working := false
+	var state := _SELF.OTHER
+	var _state_name := str(_SELF.STATE_NAMES[_SELF.OTHER])
+	var _who := ""
+	var _when := ""
 	var _dot: Control
 	var _open: Button
 	var _field: LineEdit
@@ -218,20 +742,23 @@ class ChatRow:
 	var _slot: MarginContainer
 	var _pointed := false
 
-	func _init(chat: Dictionary, is_current: bool, now: int, marked := false) -> void:
+	func _init(
+		chat: Dictionary, is_current: bool, now: int, marked := false, chat_state := "other"
+	) -> void:
 		theme_type_variation = "JoineryRowTight"
+		chat_id = str(chat.get("id", ""))
 		current = is_current
 		_open = UI.row_button("", "")
 		_open.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_open.accessibility_name = "Open chat: " + str(chat.get("title", ""))
 		_open.pressed.connect(func() -> void: pressed.emit())
+		_open.focus_entered.connect(focused.emit)
 		_open.gui_input.connect(_on_open_input)
 		var provider := str(chat.get("provider", ""))
-		var who := STORE.provider_name(provider) if not provider.is_empty() else ""
-		var when := STORE.when(int(chat.get("updated", 0)), now)
-		# Who and when are told to screen readers, not in a tooltip over the next row; the only
-		# tooltip is a cut title's full text (_tip).
-		_open.accessibility_description = " · ".join(_parts(who, when))
+		_who = STORE.provider_name(provider) if not provider.is_empty() else ""
+		_when = STORE.when(int(chat.get("updated", 0)), now)
+		# State, who and when are told to screen readers, not in a tooltip over the next row;
+		# the only tooltip is a cut title's full text (_tip).
 		add_child(_open)
 		STYLE.on_theme_overrides(_open, _fills)
 		var inset := MarginContainer.new()
@@ -251,6 +778,7 @@ class ChatRow:
 		title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		title.resized.connect(_tip)
 		lines.add_child(title)
+		set_state(chat_state)
 		_field = LineEdit.new()
 		_field.accessibility_name = "Chat name"
 		_field.max_length = 80
@@ -285,6 +813,12 @@ class ChatRow:
 		_rename.pressed.connect(begin_rename)
 		_slot.add_child(_rename)
 		STYLE.on_theme_overrides(_rename, _small_pencil)
+		skipped_label = UI.label(_SELF.SKIPPED_TEXT, "JoineryDangerCaption")
+		skipped_label.accessibility_name = _SELF.SKIPPED_TEXT
+		skipped_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		skipped_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		skipped_label.hide()
+		lines.add_child(skipped_label)
 		STYLE.on_theme_overrides(
 			inset,
 			func() -> void:
@@ -352,13 +886,34 @@ class ChatRow:
 		)
 		return mark
 
+	## The group state is spoken as well as shown by its header; colour is never the only cue.
+	func set_state(value: String) -> void:
+		state = _SELF._state_key(value)
+		_state_name = str(_SELF.STATE_NAMES[state])
+		_open.accessibility_name = "Open chat: %s (%s)" % [title.text, _state_name]
+		_describe()
+
+	func _describe() -> void:
+		var parts := _parts(_who, _when)
+		parts.append(_state_name)
+		if working and _state_name != "Working":
+			parts.append("Working")
+		if skipped_label != null and skipped_label.visible:
+			parts.append(_SELF.SKIPPED_TEXT)
+		_open.accessibility_description = " · ".join(parts)
+
+	## Skipped: a visible word beside the state, and the same word for screen readers. Pressing
+	## S again clears it; the row stays in Needs review either way.
+	func set_skipped(on: bool) -> void:
+		skipped_label.visible = on
+		_describe()
+
 	## Working: the accent dot in the time's place, and screen readers hear it.
 	func set_working(on: bool) -> void:
 		working = on
 		_dot.visible = on
 		caption.visible = not on
-		var told := _open.accessibility_description.trim_suffix(" · Working")
-		_open.accessibility_description = told + (" · Working" if on else "")
+		_describe()
 		_dot.tooltip_text = "Journeyman is working in this chat" if on else ""
 
 	## Pointed at: the pencil fades in over the time, in the same slot; otherwise the time.
@@ -426,6 +981,8 @@ class ChatRow:
 		_end_rename()
 		if not text.is_empty() and text != title.text:
 			title.text = text
+			_open.accessibility_name = "Open chat: %s (%s)" % [title.text, _state_name]
+			_rename.accessibility_name = "Rename chat: " + title.text
 			_tip()
 			title_changed.emit(text)
 

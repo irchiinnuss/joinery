@@ -43,6 +43,54 @@ static func aligned(suite: Variant, chat: Control, header: Rect2) -> void:
 	tasks.minimum_size_changed.emit()
 
 
+## The Chats page grouped by review state, and the Needs review filter. States are given
+## directly so the capture does not depend on saved JSONL fixtures. ("chats-grouped",
+## "chats-filtered".)
+static func grouped(suite: Variant, light: bool, width: int, chat: Control) -> void:
+	var now := int(Time.get_unix_time_from_system())
+	var rows: Array[Dictionary] = [
+		{
+			"id": "r1", "title": "Widen the harbour door", "provider": "codex",
+			"state": "needs_review", "updated": now - 180,
+		},
+		{
+			"id": "r2", "title": "Lamp flicker in the wind", "provider": "claude",
+			"state": "needs_review", "updated": now - 3600,
+		},
+		{
+			"id": "w1", "title": "Rope coils for the pier", "provider": "gemini",
+			"state": "working", "updated": now - 90,
+		},
+		{
+			"id": "d1", "title": "Chart the weather station", "provider": "codex",
+			"state": "done", "updated": now - 86_400,
+		},
+		{
+			"id": "d2", "title": "Repair the jetty boards", "provider": "codex",
+			"state": "done", "updated": now - 172_800,
+		},
+		{
+			"id": "s1", "title": "Stopped compass experiment", "provider": "claude",
+			"state": "stopped", "updated": now - 3 * 86_400,
+		},
+	]
+	var sessions: Node = chat.get("_chats")
+	sessions.call("open_list")
+	var page: Node = sessions.get("page")
+	page.call("show_chats", rows, "r1", now, ["w1"], ["r1", "r2"])
+	await suite._frames(3)
+	await suite._shot("chats-grouped", light, width, chat)
+	page.call("set_filter", "needs_review")
+	await suite._frames(3)
+	await suite._shot("chats-filtered", light, width, chat)
+	var triage: Control = page.get("_triage")
+	if triage != null:
+		triage.grab_focus()
+		await suite._frames(2)
+		await suite._shot("chats-triage", light, width, chat)
+	page.call("set_filter", "all")
+
+
 static func working(suite: Variant, light: bool, width: int, chat: Control) -> void:
 	var sessions: Node = chat.get("_chats")
 	sessions.call("_show", LATEST, false)

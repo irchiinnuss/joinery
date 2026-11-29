@@ -19,7 +19,8 @@ extends Node
 ## New chat and opening another chat work while Journeyman is working. The chat it works in
 ## keeps running out of sight: its conversation view is kept as it is and goes on taking the
 ## replies, steps and change ([member _kept]); its change still opens for review. The Chats
-## page marks it with a dot, and opening it again brings back that same view, live, with Stop.
+## page groups it by its real state, and opening it again brings back that same view, live,
+## with Stop.
 ##
 ## A message sent from another chat meanwhile starts at once as that chat's own turn, beside
 ## the first, while the project has an agent free ([agents] parallel, ADR 0036): the host runs
@@ -48,6 +49,14 @@ const REFUSALS := preload("sidebar_refusals.gd")
 const PERSONA := "Journeyman"
 const DISCARDED := "Change discarded"
 const QUEUED := "Send or remove this chat's queued message first."
+## Session groups on the Chats page. These are derived, never written into chat metadata:
+## a review comes from change/task entries or the transaction report, Working from live turns,
+## and Done/Stopped from the latest saved turn outcome. Anything incomplete stays Other.
+const NEEDS_REVIEW := "needs_review"
+const WORKING := "working"
+const DONE := "done"
+const STOPPED := "stopped"
+const OTHER := "other"
 ## A kept view's change cards ([member _changes]) while it is out of sight.
 const CHANGES_META := "joinery_changes"
 ## Decision line for each state `joinery transactions list` reports: [kind, text].
@@ -226,10 +235,122 @@ func restore_latest() -> void:
 		_show(str(saved[0]["id"]), false)
 
 
-## The Chats page, with this project's chats; the one Journeyman works in has a dot.
+## The Chats page, grouped by review state. Saved entries give an immediate answer; the
+## transaction report then corrects stale change decisions without making the user wait.
 func open_list() -> void:
-	page.show_chats(STORE.list(project), _current_id, -1, working_ids())
+	page.show_chats(_saved_chats(), _current_id, -1, working_ids(), review_ids())
 	page.set_open(true)
+	_refresh_list_states()
+
+
+## The saved chats with a derived [constant NEEDS_REVIEW], [constant DONE], [constant STOPPED]
+## or [constant OTHER] state. The chat header has no state field and a listing reads only that
+## header, so the entries are the honest source for completed and stopped turns.
+func _saved_chats() -> Array[Dictionary]:
+	var chats := STORE.list(project)
+	for chat: Dictionary in chats:
+		var data := STORE.read(str(chat["id"]), project)
+		chat["state"] = saved_state(data.get("entries", []), _report)
+	return chats
+
+
+## One saved chat's state from its entries and, when available, the current transaction report.
+## A review still waiting wins over an old turn outcome. A live turn is applied by chats_page.gd.
+## Failed, mixed or unfinished records are Other: the four requested groups must not guess.
+static func saved_state(entries: Array, report: Dictionary) -> String:
+	var changes: Dictionary = {}
+	var tasks: Dictionary = {}
+	var outcome := ""
+	var has_turn := false
+	var open_turn := false
+	var unsettled := false
+	var mixed := false
+	for entry: Variant in entries:
+		if not entry is Dictionary:
+			continue
+		match str(entry.get("type", "")):
+			"user":
+				outcome = ""
+				has_turn = false
+				open_turn = true
+			"turn":
+				outcome = str(entry.get("outcome", ""))
+				has_turn = true
+				open_turn = false
+			"change":
+				var id := str(entry.get("transaction_id", ""))
+				if not id.is_empty():
+					changes[id] = str(entry.get("state", ""))
+			"task":
+				var id := str(entry.get("task_id", ""))
+				if not id.is_empty():
+					tasks[id] = {
+						"state": str(entry.get("state", "")),
+						"transaction_id": str(entry.get("transaction_id", "")),
+					}
+	for id: String in changes:
+		var state := str(changes[id])
+		var reported := _reported_state(id, report)
+		if not reported.is_empty():
+			state = reported
+		if state == "review":
+			return NEEDS_REVIEW
+		if state in ["new", "staging", "committing"]:
+			unsettled = true
+	for task: Dictionary in tasks.values():
+		var state := str(task.get("state", ""))
+		var transaction := str(task.get("transaction_id", ""))
+		var reported := _reported_state(transaction, report)
+		if reported == "review":
+			return NEEDS_REVIEW
+		if not reported.is_empty() and state == "in_review":
+			state = reported
+		if state == "in_review":
+			return NEEDS_REVIEW
+		if state in ["failed", "stopped"]:
+			mixed = true
+		elif not state in ["accepted", "discarded", "done"]:
+			# Started or unknown task data cannot be called a clean Done.
+			unsettled = true
+	if open_turn or not has_turn or outcome.is_empty():
+		return OTHER
+	if outcome in ["stopped", "cancelled"]:
+		return STOPPED
+	if unsettled or mixed:
+		return OTHER
+	if outcome == "done":
+		return DONE
+	return OTHER
+
+
+## A transaction's current state, "" when no report is available, or "gone" when a fetched
+## report no longer lists it. This matches show_states() rather than trusting a stale chat line.
+static func _reported_state(transaction_id: String, report: Dictionary) -> String:
+	var entries: Variant = report.get("transactions")
+	if transaction_id.is_empty() or not entries is Array:
+		return ""
+	for entry: Variant in entries:
+		if entry is Dictionary and str(entry.get("id", "")) == transaction_id:
+			return str(entry.get("state", ""))
+	return "gone"
+
+
+func _refresh_list_states() -> void:
+	_start(
+		"states",
+		_cli(["transactions", "list", "--project", _project()]),
+		func(result: Dictionary) -> void:
+			if int(result.get("code", 1)) != 0:
+				return
+			var parsed: Variant = SLASH.parse_json(str(result.get("output", "")))
+			if parsed is Dictionary:
+				show_states(parsed)
+	)
+
+
+func _refresh_open_list() -> void:
+	if page.visible:
+		page.show_chats(_saved_chats(), _current_id, -1, working_ids(), review_ids())
 
 
 ## Open [param chat_id]: the open chat as it is, any other read-only with Continue. A chat
@@ -290,8 +411,7 @@ func rename(chat_id: String, title: String) -> void:
 		func(result: Dictionary) -> void:
 			if int(result.get("code", 1)) != 0:
 				dock.call("show_status", "Couldn't rename the chat.", 4.0)
-				if page.visible:
-					page.show_chats(STORE.list(project), _current_id)
+				_refresh_open_list()
 	)
 
 
@@ -504,6 +624,7 @@ func show_states(report: Dictionary) -> void:
 		if bool(entry.get("unplayed", false)) and is_instance_valid(_changes[id][0]):
 			# Accepted and nobody has played since: the card says so under its line.
 			_changes[id][0].call("show_unplayed", {"ids": [id]})
+	_refresh_open_list()
 
 
 # --- Helpers -----------------------------------------------------------------------------------
@@ -599,10 +720,32 @@ func working_ids() -> PackedStringArray:
 	return ids
 
 
-## The dots on the Chats page follow the work.
+## Chats with a change waiting now, in the shown transcript or one kept out of sight. A held
+## parallel turn with no working turn is in review; a ready card on either view says the same.
+func review_ids() -> PackedStringArray:
+	var ids := PackedStringArray()
+	var views: Dictionary = _kept.duplicate()
+	if not viewing and not _current_id.is_empty():
+		views[_current_id] = _transcript
+	for id: String in views:
+		if str(id).is_empty() or not is_instance_valid(views[id]):
+			continue
+		var view: Control = views[id]
+		var waiting := turns != null and turns.holds(view) and not turns.busy_in(view)
+		if not waiting:
+			for card: Variant in view.get("_cards"):
+				if is_instance_valid(card) and bool(card.call("awaiting_decision")):
+					waiting = true
+					break
+		if waiting and not ids.has(id):
+			ids.append(id)
+	return ids
+
+
+## The groups and dots on the Chats page follow live work and review.
 func _mark_working() -> void:
 	if page.visible:
-		page.set_working(working_ids())
+		page.set_activity(working_ids(), review_ids())
 
 
 ## A message from a new chat ([param view]) started there and the host named the chat.
