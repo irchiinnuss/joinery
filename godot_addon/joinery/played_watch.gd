@@ -12,6 +12,8 @@ extends Node
 ##
 ## On stock Godot without the game core nothing reports a play, and the stamps simply stay.
 
+signal moment_captured(moment: Dictionary)
+
 const SELF_PATH := "res://addons/joinery/played_watch.gd"
 const COMMAND := preload("command_job.gd")
 const GROUP := &"joinery_unplayed"
@@ -24,11 +26,15 @@ const MESSAGE := "joinery:played"
 class Listener:
 	extends EditorDebuggerPlugin
 	signal played(started: float, seconds: float)
+	signal moment_captured(moment: Dictionary)
 
 	func _has_capture(prefix: String) -> bool:
 		return prefix == PREFIX
 
 	func _capture(message: String, data: Array, _session_id: int) -> bool:
+		if message == "joinery:moment" and not data.is_empty() and data[0] is Dictionary:
+			moment_captured.emit(data[0])
+			return true
 		if message != MESSAGE or data.size() < 2:
 			return false
 		played.emit(float(data[0]), float(data[1]))
@@ -54,6 +60,7 @@ static func install(plugin: EditorPlugin) -> Node:
 	plugin.add_child(watch)
 	var listener := Listener.new()
 	listener.played.connect(watch.record)
+	listener.moment_captured.connect(watch.moment_captured.emit)
 	watch.set("_listener", listener)
 	plugin.add_debugger_plugin(listener)
 	plugin.tree_exiting.connect(

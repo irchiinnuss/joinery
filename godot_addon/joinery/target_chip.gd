@@ -13,6 +13,7 @@ const KIND_ICONS := {
 	"Image": "image",
 	"Audio": "audio",
 	"Scene": "scene",
+	"Replay": "play",
 	"Material": "material",
 	"Animation": "animation",
 }
@@ -103,12 +104,13 @@ static func build(
 	_host: Control, target: Dictionary, opened: Callable, removed: Callable
 ) -> PanelContainer:
 	var is_part := not str(target.get("part_kind", "")).is_empty()
+	var is_replay := str(target.get("kind", "")) == "Replay"
 	# A scene node leads with its own name: the scene's name first made every node of one
 	# scene read the same once trimmed. The whole path is in the tooltip.
 	var trail := crumbs(target)
 	var full := " › ".join(trail)
-	var text := str(target.get("label", "")) if is_part else full
-	if not is_part and trail.size() > 1:
+	var text := str(target.get("label", "")) if is_part or is_replay else full
+	if not is_part and not is_replay and trail.size() > 1:
 		text = trail[-1]
 	var chip := UI.chip(text, "", true)
 	chip.label.tooltip_text = ""
@@ -125,7 +127,11 @@ static func build(
 		if is_part
 		else (path.trim_prefix("res://") + "\n" + opens if not path.is_empty() else full)
 	)
-	if not is_part and full != text and path.is_empty():
+	if is_replay:
+		chip.tooltip_text = text if path.is_empty() else text + "\n" + path.trim_prefix("res://")
+		if target.has("capture"):
+			chip.tooltip_text += "\nCapture ID " + str(target["capture"])
+	elif not is_part and full != text and path.is_empty():
 		chip.tooltip_text = full
 	chip.accessibility_name = text
 	chip.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
@@ -140,7 +146,8 @@ static func build(
 		var row := chip.get_child(0)
 		row.add_child(picture)
 		row.move_child(picture, 0)
-		_request_thumbnail(chip, picture, path)
+		if not is_replay:
+			_request_thumbnail(chip, picture, path)
 	chip.gui_input.connect(
 		func(event: InputEvent) -> void:
 			var click := event as InputEventMouseButton

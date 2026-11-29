@@ -65,6 +65,7 @@ signal tour_requested
 ## "/idle [now|clear]": the runs waiting for when you're away (sidebar_idle.gd).
 signal idle_requested(action: String)
 ## "/remember <text>": a line for JOURNEYMAN.md, as a reviewed change (sidebar_memory.gd).
+signal keep_replay_requested(id: String)
 signal remember_requested(text: String)
 ## "/mix <words>": a change to the buses or the music mix, as a reviewed change (sidebar_mix.gd).
 signal mix_requested(words: String)
@@ -77,8 +78,8 @@ const REPLAY_RECORD := preload("replay_record.gd")
 const SCENE_FINDER := preload("scene_finder.gd")
 const PLAYTESTER := preload("playtester_setting.gd")
 const RECORDING := (
-	"Recording this play to user://joinery_replays/. "
-	+ "Keep it as a test with: joinery replay add <file>"
+	"Recording this play. To save a test, capture the behavior you want to keep with F8 "
+	+ "or the pause menu, then choose Save as replay test in the Journeyman draft."
 )
 ## Everyday commands first; descriptions stay at 32 characters or fewer.
 const COMMANDS := {
@@ -104,6 +105,9 @@ const COMMANDS := {
 	"/help": ["List commands", "ui"],
 	"/tour": ["Show the first-project tour", "ui"],
 	"/idle": ["Runs waiting till you're away", "ui"],
+	"/play-tools": ["Capture, record and tune play", "ui"],
+	"/tune": ["Compare 2D platformer controls", "ui"],
+	"/keep-replay": ["Save a captured replay as a test", "ui"],
 	"/remember": ["Remember a rule for this project", "ui"],
 	"/tools": ["Check what your apps need", "cli"],
 	"/doctor": ["Check installed apps", "cli"],
@@ -111,7 +115,7 @@ const COMMANDS := {
 	"/rebuild": ["Verify assets can be rebuilt", "cli"],
 	"/agents": ["Accounts Journeyman can use", "cli"],
 	"/models": ["Refresh the model list", "ui"],
-	"/record": ["Record a play as a replay test", "ui"],
+	"/record": ["Start a recorded playthrough", "ui"],
 	"/debug": ["Debug the last error", "debug"],
 }
 
@@ -235,6 +239,8 @@ func run(entry: String) -> bool:
 			tour_requested.emit()
 		elif command == "/idle":
 			idle_requested.emit(" ".join(arguments(entry)).strip_edges().to_lower())
+		elif command == "/keep-replay":
+			keep_replay_requested.emit(" ".join(arguments(entry)).strip_edges())
 		elif command == "/remember":
 			remember_requested.emit(" ".join(arguments(entry)).strip_edges())
 		elif command == "/mix":
@@ -244,9 +250,7 @@ func run(entry: String) -> bool:
 		elif command == "/open":
 			finder.call("open", " ".join(arguments(entry)))
 		elif command == "/record":
-			if is_inside_tree() and Engine.is_editor_hint():
-				REPLAY_RECORD.record_play(get_tree())
-			finished.emit(command, RECORDING, "success")
+			_record_gameplay()
 		else:
 			requested.emit(command)
 		return true
@@ -266,6 +270,15 @@ func run(entry: String) -> bool:
 		return true
 	started.emit(command)
 	return true
+
+
+func _record_gameplay() -> void:
+	if is_inside_tree() and Engine.is_editor_hint():
+		if EditorInterface.is_playing_scene():
+			finished.emit("/record", "Stop the current play, then start Record gameplay.", "info")
+			return
+		REPLAY_RECORD.record_play(get_tree())
+	finished.emit("/record", RECORDING, "success")
 
 
 ## Make it match from outside the sidebar (the Review tab's art bible row).

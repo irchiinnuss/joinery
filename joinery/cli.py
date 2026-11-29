@@ -1613,6 +1613,31 @@ def _parser() -> argparse.ArgumentParser:
     )
     bible.add_argument("--yes", action="store_true", help="accept the upgrade")
     bible.add_argument("--json", action="store_true")
+    approve = commands.add_parser(
+        "approve",
+        help="record your approval for one generative call Rule Zero stopped",
+    )
+    approve.add_argument(
+        "what",
+        choices=["generation"],
+        help="what to approve (only 'generation' exists)",
+    )
+    approve.add_argument(
+        "target",
+        help="the target the stop named: a blocked host, denied package, or server/tool",
+    )
+    approve.add_argument(
+        "--by",
+        required=True,
+        metavar="YOUR_NAME",
+        help="who approves; only the user can run this, agents never approve",
+    )
+    approve.add_argument(
+        "--project",
+        type=Path,
+        default=Path.cwd(),
+        help="the project the stop belongs to (default: this directory)",
+    )
     brief_cmd = commands.add_parser(
         "brief", help="write a project's game brief from the setup answers"
     )
@@ -1967,6 +1992,19 @@ def main(argv: list[str] | None = None) -> int:
             print(
                 json.dumps({"approved": True, "project": str(args.project.resolve())})
             )
+            return 0
+        except (OSError, ValueError) as exc:
+            print(json.dumps({"error": str(exc)}))
+            return 1
+
+    if args.command == "approve":
+        from joinery import generative_approval
+
+        try:
+            grant = generative_approval.approve(
+                args.project.resolve(), args.target, args.by
+            )
+            print(json.dumps({"approved": True, **grant}))
             return 0
         except (OSError, ValueError) as exc:
             print(json.dumps({"error": str(exc)}))

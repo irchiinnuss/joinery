@@ -41,6 +41,7 @@ signal alongside(text: String)
 signal variants(text: String)
 ## A target chip was pressed: open [param path] where it is made.
 signal target_opened(path: String)
+signal capture_action_requested(id: String, recorded: bool)
 ## Something to tell the user in the status footer ("Share my view" failed, the limit…).
 signal notice(text: String)
 
@@ -62,6 +63,7 @@ var chips: HFlowContainer
 ## Holds [member chips] without passing their width up: a long name ends in an ellipsis inside
 ## the gutter instead of widening the sidebar.
 var chip_area: Control
+var capture_action: Button
 var attachments: ATTACHMENT_ROW
 var prompt: TextEdit
 var options: MenuButton
@@ -119,6 +121,11 @@ func _init() -> void:
 	chips.hide()
 	chips.minimum_size_changed.connect(_fit_chips)
 	chip_area.add_child(chips)
+	capture_action = UI.quiet_link("")
+	capture_action.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	capture_action.hide()
+	capture_action.pressed.connect(_on_capture_action)
+	body.add_child(capture_action)
 	prompt = INPUT_SCRIPT.new()
 	prompt.accessibility_name = "Message to Journeyman"
 	prompt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -341,9 +348,6 @@ func _on_enter(text: String) -> void:
 	if _locked or _connection != "connected":
 		return
 	submitted.emit(text)
-	# The dock took the message (sent or queued) when it cleared the field; its images went too.
-	if prompt.text.is_empty() and attachments.count() > 0:
-		attachments.clear()
 
 
 ## Add a screenshot of the editor viewport the user is looking at to the next message.
@@ -602,6 +606,26 @@ func target_snapshot() -> Array[Dictionary]:
 	return snapshot
 
 
+## A task accepted this draft: its images and replay evidence leave the composer. Scene targets
+## stay selected for the next message. Local slash commands do not call this.
+func consume_context() -> void:
+	attachments.clear()
+	var remaining: Array[Dictionary] = []
+	for target: Dictionary in _targets:
+		if target.get("kind") != "Replay":
+			remaining.append(target)
+	if remaining.size() != _targets.size():
+		set_targets(remaining)
+
+
+func with_replay(selected: Array[Dictionary]) -> Array[Dictionary]:
+	for target: Dictionary in _targets:
+		if target.get("kind") == "Replay":
+			selected.push_front(target)
+			break
+	return selected
+
+
 ## Show [param targets] as chips. Images among them replace the attached ones (a queued message
 ## put back); a list without images (a new selection) leaves the attached images alone.
 func set_targets(targets: Array[Dictionary]) -> void:
@@ -652,7 +676,29 @@ func _remove_target(id: String) -> void:
 	_targets = remaining
 
 
+func _capture_target() -> Dictionary:
+	for target: Dictionary in _targets:
+		if not str(target.get("capture", "")).is_empty():
+			return target
+	return {}
+
+
+func _on_capture_action() -> void:
+	var target := _capture_target()
+	if not target.is_empty():
+		capture_action_requested.emit(target["capture"], target.get("recorded") == "true")
+
+
 func _sync_chips() -> void:
+	var target := _capture_target()
+	var recorded: bool = target.get("recorded") == "true"
+	capture_action.visible = not target.is_empty()
+	capture_action.text = "Save as replay test" if recorded else "How to record a replay test"
+	capture_action.accessibility_name = capture_action.text
+	capture_action.tooltip_text = (
+		"Verify this recording and send it to Review" if recorded
+		else "Open Play & Test to start a recording you can save as a test"
+	)
 	chips.visible = not _targets.is_empty()
 	chip_area.visible = chips.visible
 	_fit_chips()

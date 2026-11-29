@@ -50,17 +50,38 @@ class Report:
     @property
     def replay(self) -> Path | None:
         name = str(self.data.get("replay", "") or "")
-        path = self.folder / name if name else None
-        return path if path is not None and path.is_file() else None
+        if not name or Path(name).name != name:
+            return None
+        try:
+            path = (self.folder / name).resolve(strict=True)
+            return (
+                path
+                if path.parent == self.folder.resolve() and path.is_file()
+                else None
+            )
+        except (OSError, RuntimeError):
+            return None
 
     def log(self) -> str:
         try:
-            return (self.folder / "log.txt").read_text(encoding="utf-8", errors="replace")
-        except OSError:
+            path = (self.folder / "log.txt").resolve()
+            if path.parent != self.folder.resolve():
+                return ""
+            return path.read_text(encoding="utf-8", errors="replace")
+        except (OSError, RuntimeError):
             return ""
 
     def summary(self) -> dict[str, Any]:
-        keys = ("created", "game", "game_version", "joinery", "build", "os", "seed", "scene")
+        keys = (
+            "created",
+            "game",
+            "game_version",
+            "joinery",
+            "build",
+            "os",
+            "seed",
+            "scene",
+        )
         return {
             "id": self.id,
             "folder": str(self.folder),
@@ -91,18 +112,28 @@ def user_data_dir(project: Path) -> Path | None:
         base = Path(os.environ.get("XDG_DATA_HOME", str(home / ".local" / "share")))
     if custom:
         return base / folder_name
-    godot = "godot" if not (sys.platform == "darwin" or sys.platform.startswith("win")) else "Godot"
+    godot = (
+        "godot"
+        if not (sys.platform == "darwin" or sys.platform.startswith("win"))
+        else "Godot"
+    )
     return base / godot / "app_userdata" / folder_name
 
 
 def _settings(project: Path) -> dict[str, Any]:
     """The ``[application]`` values the user folder depends on."""
     try:
-        config = GodotConfig.parse((project / "project.godot").read_text(encoding="utf-8"))
+        config = GodotConfig.parse(
+            (project / "project.godot").read_text(encoding="utf-8")
+        )
     except (OSError, ValueError):
         return {}
     found: dict[str, Any] = {}
-    for key in ("config/name", "config/use_custom_user_dir", "config/custom_user_dir_name"):
+    for key in (
+        "config/name",
+        "config/use_custom_user_dir",
+        "config/custom_user_dir_name",
+    ):
         raw = config.get("application", key)
         if raw is None:
             continue
@@ -151,7 +182,9 @@ def list_reports(project: Path, extra: list[Path] | None = None) -> list[Report]
             except ValueError:
                 continue
             seen.setdefault(report.id, report)
-    return sorted(seen.values(), key=lambda r: str(r.data.get("created", r.id)), reverse=True)
+    return sorted(
+        seen.values(), key=lambda r: str(r.data.get("created", r.id)), reverse=True
+    )
 
 
 def find(project: Path, report_id: str, extra: list[Path] | None = None) -> Report:
@@ -168,7 +201,9 @@ def find(project: Path, report_id: str, extra: list[Path] | None = None) -> Repo
         raise ValueError(
             f"There's no bug report {report_id}. `joinery reports list` shows what there is."
         )
-    raise ValueError(f"{report_id} matches {len(matches)} reports; give more of the id.")
+    raise ValueError(
+        f"{report_id} matches {len(matches)} reports; give more of the id."
+    )
 
 
 def import_report(project: Path, source: Path) -> Report:
@@ -199,7 +234,9 @@ def debug_text(report: Report) -> dict[str, str]:
         f"Game {report.data.get('game', '')} {report.data.get('game_version', '')}".rstrip(),
         f"Joinery {report.data.get('joinery', '')}, engine {report.data.get('build', '')}",
         "Seed {}, scene {}, frame {}".format(
-            report.data.get("seed", ""), report.data.get("scene", ""), report.data.get("frame", "")
+            report.data.get("seed", ""),
+            report.data.get("scene", ""),
+            report.data.get("frame", ""),
         ),
     ]
     if report.replay is not None:
@@ -230,7 +267,9 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
     open_cmd.add_argument("--project", type=Path, required=True)
     open_cmd.add_argument("--dir", type=Path, action="append", help="look here too")
     open_cmd.add_argument("--json", action="store_true")
-    import_cmd = actions.add_parser("import", help="copy a player's report into the project")
+    import_cmd = actions.add_parser(
+        "import", help="copy a player's report into the project"
+    )
     import_cmd.add_argument("folder", type=Path)
     import_cmd.add_argument("--project", type=Path, required=True)
 
@@ -267,7 +306,9 @@ def main(args: argparse.Namespace) -> int:
         f"Game {summary['game']} {summary['game_version']} · Joinery {summary['joinery']} "
         f"· {summary['build']}"
     )
-    print(f"Seed {summary['seed']} · scene {summary['scene']} · frame {summary['frame']}")
+    print(
+        f"Seed {summary['seed']} · scene {summary['scene']} · frame {summary['frame']}"
+    )
     print(f"Replay: {summary['replay'] or 'none (this build did not record)'}")
     print(f"Folder: {report.folder}")
     log = report.log().strip().splitlines()
