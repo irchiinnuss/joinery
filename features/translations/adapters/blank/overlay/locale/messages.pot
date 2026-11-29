@@ -53,19 +53,11 @@ msgid "Accessibility"
 msgstr ""
 
 #: res://core/replays/bug_reports.gd
-msgid "Report a bug"
+msgid "Attach to draft"
 msgstr ""
 
 #: res://core/replays/bug_reports.gd
-msgid "What went wrong? The report stays on this computer."
-msgstr ""
-
-#: res://core/replays/bug_reports.gd
-msgid "Save report"
-msgstr ""
-
-#: res://core/replays/bug_reports.gd
-msgid "Bug report saved"
+msgid "Attached to your Journeyman draft"
 msgstr ""
 
 #: res://core/replays/bug_reports.gd
