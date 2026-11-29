@@ -11,10 +11,19 @@ extends Node
 ## is touched. Drag an asset onto a header, or a category's header onto another. Categories
 ## are saved in design/asset_categories.toml (asset_categories.gd) so they travel with the
 ## project.
+##
+## Inside each kind's group, assets sort themselves into sub-groups with no work from the user:
+## first by the folders they sit in under art/ or audio/ (kits/, sfx/footsteps/), then by the
+## first word of their name when two or more share it (Backdrop: bush a, tree b), each folding
+## on its own and remembered like the groups. Rows show the asset's kind tag (plant, tool, …)
+## and the user's own tags as chips; the row menu's Edit tags… types them in place, saved in
+## design/asset_tags.toml (asset_tags.gd). The search matches tags too, and tag:plant keeps
+## only assets with that tag.
 
 signal changed
 
 const CATEGORIES_SCRIPT := preload("asset_categories.gd")
+const TAGS_SCRIPT := preload("asset_tags.gd")
 const SECTION_SCRIPT := preload("asset_list_section.gd")
 const WORDING := preload("asset_wording.gd")
 const UI_COMPONENTS := preload("ui_components.gd")
@@ -28,12 +37,22 @@ const RENAME := 10
 const UP := 11
 const DOWN := 12
 const DELETE := 13
+const TAGS := 14
+## Automatic tags that say what an asset is (joinery/asset_tags.py); shown as a chip on its row.
+const KIND_TAGS := ["character", "cosmetic", "plant", "critter", "tool", "decor", "prop"]
+## Folder names read better in capitals.
+const ACRONYMS := {"sfx": "SFX", "vfx": "VFX", "ui": "UI", "fx": "FX", "hud": "HUD"}
 
 ## Folded keys outside the editor (tests), as the editor's metadata would keep them.
 static var _folded_here := PackedStringArray()
 
 ## The categories as last read or written.
 var model: CATEGORIES_SCRIPT
+## The user's own tags as last read or written.
+var tag_model: TAGS_SCRIPT
+## Types an asset's own tags in place (Edit tags…): a field under the row.
+var tag_editor: PopupPanel
+var tag_field: LineEdit
 ## Above the list: [member hint], then [member new_button]. The workspace places it.
 var bar: VBoxContainer
 ## How grouping works, shown while there are no categories.
@@ -43,6 +62,7 @@ var new_button: Button
 var _list: Control
 var _kind_of: Callable
 var _titles: Dictionary
+var _tag_path := ""
 ## Section keys folded by the user ("kind:model", "category:Yard props").
 var _folded := PackedStringArray()
 ## Folded only for the search being typed; forgotten when it is cleared.
@@ -59,7 +79,11 @@ var _menu_key := ""
 ## Group [param list]'s rows; [param kind_of] gives an asset's kind, a key of [param titles]
 ## (kind → group title, in order).
 func setup(
-	list: Control, kind_of: Callable, titles: Dictionary, file := CATEGORIES_SCRIPT.PATH
+	list: Control,
+	kind_of: Callable,
+	titles: Dictionary,
+	file := CATEGORIES_SCRIPT.PATH,
+	tags_file := TAGS_SCRIPT.PATH
 ) -> void:
 	name = "AssetGroups"
 	_list = list
@@ -67,6 +91,8 @@ func setup(
 	_titles = titles
 	model = CATEGORIES_SCRIPT.new(file)
 	model.reload_if_changed()
+	tag_model = TAGS_SCRIPT.new(tags_file)
+	tag_model.reload_if_changed()
 	_folded = _load_folded()
 	list.set("drag_rows", true)
 	list.set("row_menus", true)
@@ -86,6 +112,8 @@ func setup(
 	_move_menu.index_pressed.connect(_on_move)
 	_menu.add_child(_move_menu)
 	list.add_child(_menu)
+	_build_tag_editor()
+	list.add_child(tag_editor)
 	_build_bar()
 
 
@@ -109,9 +137,126 @@ func _build_bar() -> void:
 	bar.add_child(new_button)
 
 
-## Read the file again if it changed on disk; true when the groups need filling again.
+func _build_tag_editor() -> void:
+	tag_editor = PopupPanel.new()
+	tag_editor.name = "TagEditor"
+	var column := VBoxContainer.new()
+	column.theme_type_variation = "JoineryTight"
+	tag_editor.add_child(column)
+	var words := UI_COMPONENTS.label("Tags, separated by commas", "JoineryCaption")
+	words.name = "Caption"
+	column.add_child(words)
+	tag_field = LineEdit.new()
+	tag_field.name = "Field"
+	tag_field.accessibility_name = "Tags, separated by commas"
+	tag_field.placeholder_text = "hero, night"
+	tag_field.custom_minimum_size.x = 240.0
+	tag_field.text_submitted.connect(func(_typed: String) -> void: save_tags())
+	column.add_child(tag_field)
+
+
+## Read the files again if they changed on disk; true when the groups need filling again.
 func reload_if_changed() -> bool:
-	return model.reload_if_changed()
+	var categories := model.reload_if_changed()
+	var tags := tag_model.reload_if_changed()
+	return categories or tags
+
+
+## Every tag of [param asset]: Joinery's own (kind, folders, family, app), then the user's.
+func tags_for(asset: Dictionary) -> PackedStringArray:
+	var found := PackedStringArray()
+	for tag: Variant in asset.get("tags", []):
+		if not found.has(str(tag)):
+			found.append(str(tag))
+	for tag: String in tag_model.tags_of(str(asset.get("path", ""))):
+		if not found.has(tag):
+			found.append(tag)
+	return found
+
+
+## Whether [param asset] passes [param query]: every tag:word names one of its tags, and the
+## rest of the words are in its name ([param title] gives it), a part's name, or start a tag.
+func matches(asset: Dictionary, query: String, title: Callable) -> bool:
+	var tags := tags_for(asset)
+	var words := PackedStringArray()
+	for word: String in query.to_lower().split(" ", false):
+		if word.begins_with("tag:"):
+			var wanted := word.trim_prefix("tag:")
+			if not wanted.is_empty() and not tags.has(wanted):
+				return false
+		else:
+			words.append(word)
+	var rest := " ".join(words)
+	if rest.is_empty() or rest in str(title.call(str(asset["path"]))).to_lower():
+		return true
+	for part: Variant in asset.get("parts", []):
+		if rest in str(title.call(str(part))).to_lower():
+			return true
+	for tag: String in tags:
+		if tag.begins_with(rest):
+			return true
+	return false
+
+
+## The sub-groups of one group's [param members] under [param key]: {rows, groups}, where rows
+## sit in the group itself and each of groups is {title, key, plan} (a plan like this one).
+## Assets go by the folders they sit in ([code]folder[/code] from the index, one level per
+## folder), then by a family ([code]family[/code]) two or more of the rest share, unless that
+## family would be every asset there. A level with one folder and nothing else is skipped.
+static func plan(members: Array[Dictionary], key: String, level := 0) -> Dictionary:
+	var rows: Array[Dictionary] = []
+	var folders: Dictionary = {}
+	for asset: Dictionary in members:
+		var folder: Array = asset.get("folder", [])
+		if folder.size() > level:
+			var name := str(folder[level])
+			if not folders.has(name):
+				folders[name] = [] as Array[Dictionary]
+			(folders[name] as Array[Dictionary]).append(asset)
+		else:
+			rows.append(asset)
+	var groups: Array[Dictionary] = []
+	for name: String in folders:
+		var inner := "%s/%s" % [key, name]
+		var inside: Dictionary = plan(folders[name], inner, level + 1)
+		groups.append({"title": folder_title(name), "key": inner, "plan": inside})
+	var counts: Dictionary = {}
+	for asset: Dictionary in rows:
+		var family := str(asset.get("family", ""))
+		if not family.is_empty():
+			counts[family] = int(counts.get(family, 0)) + 1
+	var loose: Array[Dictionary] = []
+	var families: Dictionary = {}
+	for asset: Dictionary in rows:
+		var family := str(asset.get("family", ""))
+		var shared := int(counts.get(family, 0))
+		if family.is_empty() or shared < 2 or shared == members.size():
+			loose.append(asset)
+			continue
+		if not families.has(family):
+			families[family] = [] as Array[Dictionary]
+		(families[family] as Array[Dictionary]).append(asset)
+	for family: String in families:
+		var inner := "%s/~%s" % [key, family]
+		var together: Dictionary = {"rows": families[family], "groups": [] as Array[Dictionary]}
+		groups.append({"title": folder_title(family), "key": inner, "plan": together})
+	# A family never holds every asset there, so a lone group here is a folder.
+	if loose.is_empty() and groups.size() == 1:
+		return groups[0]["plan"]
+	groups.sort_custom(
+		func(left: Dictionary, right: Dictionary) -> bool:
+			return str(left["title"]).naturalnocasecmp_to(str(right["title"])) < 0
+	)
+	loose.sort_custom(_by_title)
+	return {"rows": loose, "groups": groups}
+
+
+## "kits" → "Kits", "sfx" → "SFX", "night_props" → "Night props".
+static func folder_title(name: String) -> String:
+	if ACRONYMS.has(name.to_lower()):
+		return str(ACRONYMS[name.to_lower()])
+	var spaced := name.replace("_", " ").replace("-", " ").strip_edges()
+	return spaced.left(1).to_upper() + spaced.substr(1)
 
 
 ## Fill the list with [param found] (the assets that pass the filters) in groups and return
@@ -119,7 +264,7 @@ func reload_if_changed() -> bool:
 ## [param filtered]: some assets are hidden (empty groups are left out). [param known] is
 ## every asset by path, so the file drops ones that are gone the next time it is written.
 func fill(
-	found: Array[Dictionary], searching: bool, filtered: bool, known: Dictionary
+	found: Array[Dictionary], searching: bool, filtered: bool, known: Dictionary, selected := ""
 ) -> Array[Dictionary]:
 	_known = known
 	hint.get_parent().visible = model.categories.is_empty() and not filtered
@@ -155,10 +300,37 @@ func fill(
 		var open := not (_search_folded if searching else _folded).has(key)
 		_list.call("add_section", group[1], key, open, EMPTY_TEXT if mine else "", mine)
 		var members: Array[Dictionary] = group[2]
-		members.sort_custom(_by_title)
-		for asset: Dictionary in members:
-			_add_row(asset, labels)
+		if mine:
+			members.sort_custom(_by_title)
+			for asset: Dictionary in members:
+				_add_row(asset, labels)
+		else:
+			_add_plan(plan(members, key), labels, selected)
 	return _rows
+
+
+## Rows of [param node] (a [method plan]), then each sub-group folding on its own. One holding
+## [param selected] opens so the chosen asset shows.
+func _add_plan(node: Dictionary, labels: Dictionary, selected: String, level := 1) -> void:
+	for asset: Dictionary in node["rows"]:
+		_add_row(asset, labels)
+	for group: Dictionary in node["groups"]:
+		var key := str(group["key"])
+		var open := not (_search_folded if _searching else _folded).has(key)
+		if not selected.is_empty() and _holds(group["plan"], selected):
+			open = true
+		_list.call("add_section", group["title"], key, open, "", false, level)
+		_add_plan(group["plan"], labels, selected, level + 1)
+
+
+static func _holds(node: Dictionary, path: String) -> bool:
+	for asset: Dictionary in node["rows"]:
+		if str(asset["path"]) == path or (asset.get("parts", []) as Array).has(path):
+			return true
+	for group: Dictionary in node["groups"]:
+		if _holds(group["plan"], path):
+			return true
+	return false
 
 
 func _add_row(asset: Dictionary, labels: Dictionary) -> void:
@@ -167,11 +339,61 @@ func _add_row(asset: Dictionary, labels: Dictionary) -> void:
 	var label := WORDING.file_title(path)
 	if int(labels.get(label, 0)) > 1:
 		label += " · " + path.get_extension().to_lower()
-	var index: int = _list.call("add_item", label, kind if kind != "other" else "")
+	var icon := kind if kind != "other" else ""
+	var index: int = _list.call("add_item", label, icon, chips_for(asset))
 	var waiting := not str(asset.get("pending", "")).is_empty()
-	_list.call("set_item_tooltip", index, path + (" · " + WORDING.WAITING if waiting else ""))
+	var tags := tags_for(asset)
+	var tip := path + (" · " + WORDING.WAITING if waiting else "")
+	if not tags.is_empty():
+		tip += "\nTags: " + ", ".join(tags)
+	_list.call("set_item_tooltip", index, tip)
 	_list.call("set_item_status", index, "working" if waiting else "")
 	_rows.append(asset)
+
+
+## The chips on [param asset]'s row: its kind tag, then the user's own tags.
+func chips_for(asset: Dictionary) -> PackedStringArray:
+	var chips := PackedStringArray()
+	for tag: Variant in asset.get("tags", []):
+		if KIND_TAGS.has(str(tag)):
+			chips.append(str(tag))
+			break
+	for tag: String in tag_model.tags_of(str(asset.get("path", ""))):
+		if not chips.has(tag):
+			chips.append(tag)
+	return chips
+
+
+## Type asset [param path]'s own tags in a field under its row (or at [param at]).
+func edit_tags(path: String, at := Vector2(-1, -1)) -> void:
+	_tag_path = path
+	tag_field.text = ", ".join(tag_model.tags_of(path))
+	tag_editor.reset_size()
+	if at.x < 0.0:
+		var index := _rows.find_custom(func(row: Dictionary) -> bool: return row["path"] == path)
+		var rows: Array = _list.get("_rows")
+		at = (
+			SECTION_SCRIPT.below(rows[index])
+			if index >= 0 and index < rows.size()
+			else Vector2.ZERO
+		)
+	tag_editor.position = Vector2i(at)
+	tag_editor.popup()
+	tag_field.grab_focus()
+	tag_field.select_all()
+
+
+## Keep the typed tags on the asset being edited, write the file and fill the list again.
+func save_tags() -> void:
+	if _tag_path.is_empty():
+		return
+	tag_model.assign(_tag_path, TAGS_SCRIPT.split(tag_field.text))
+	_tag_path = ""
+	tag_editor.hide()
+	var error: Error = tag_model.save(_known)
+	if error != OK:
+		push_warning("Couldn't save asset tags: %s" % error_string(error))
+	changed.emit()
 
 
 static func _by_title(left: Dictionary, right: Dictionary) -> bool:
@@ -344,6 +566,8 @@ func _on_item_menu(index: int, at: Vector2) -> void:
 	_menu.add_item("New category…", NEW)
 	if not current.is_empty():
 		_menu.add_item("Remove from category", REMOVE)
+	_menu.add_separator()
+	_menu.add_item("Edit tags…", TAGS)
 	_popup(at)
 
 
@@ -386,6 +610,8 @@ func _on_menu(id: int) -> void:
 			shift(category, 1)
 		DELETE:
 			ask_delete(category)
+		TAGS:
+			edit_tags(path)
 
 
 func _on_move(index: int) -> void:

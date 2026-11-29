@@ -5,6 +5,7 @@ Pass test file names to run only those (``run_widget_tests.py chatup_test.gd``).
 
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 import sys
@@ -43,6 +44,10 @@ CASES = {
     "review_stacked_test.gd": "review stacked: ok",
     "asset_workspace_test.gd": "asset workspace: ok",
     "asset_groups_test.gd": "asset groups: ok",
+    "asset_subgroups_test.gd": "asset subgroups: ok",
+    # A big listing (or JOINERY_ASSET_PERF_JSON, a saved `joinery workspace` output) fills
+    # the list without long frames.
+    "asset_perf_test.gd": "assets perf: ok",
     "kits_panel_test.gd": "kits panel: ok",
     "animation_browser_test.gd": "animation browser: ok",
     "review_clip_test.gd": "review clip: ok",
@@ -58,6 +63,7 @@ CASES = {
     "chats_page_test.gd": "chats page: ok",
     "chat_switch_test.gd": "chat switch: ok",
     "trail_links_test.gd": "trail links: ok",
+    "live_preview_test.gd": "live preview: ok",
     "skipped_steps_test.gd": "skipped steps: ok",
     "chat_rewind_test.gd": "chat rewind: ok",
     "composer_recall_test.gd": "composer recall: ok",
@@ -174,6 +180,9 @@ def _run(selected: list[str], temporary: Path) -> int:
     cases = {case: CASES[case] for case in selected} if selected else CASES
     env = isolated_environment(temporary, ROOT, temporary / "captures")
     env["JOINERY_TEST_PYTHON"] = sys.executable
+    for name in ("JOINERY_ASSET_PERF_JSON", "JOINERY_ASSET_PERF_BUDGET_MS"):
+        if value := os.environ.get(name):
+            env[name] = value
     project = _project(temporary / "project")
     audio = project / "audio/sfx/door_creak.wav"
     audio.parent.mkdir(parents=True)

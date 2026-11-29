@@ -109,6 +109,8 @@ func _visible_ways(workspace: WORKSPACE, groups: Node) -> void:
 	menu.hide()
 	var mower := _row(workspace, "art/sources/push_mower.blend")
 	var row: Button = workspace._assets._rows[mower]
+	_check(row.more == null, "⋯ is made when the row is first pointed at")
+	row.mouse_entered.emit()
 	_check(
 		row.more != null and row.more.tooltip_text == "More for Push mower", row.more.tooltip_text
 	)
@@ -218,7 +220,8 @@ func _run() -> void:
 	_check(menu.get_item_text(0) == "Move to category", "Menu leads with Move to category")
 	_check(menu.is_item_disabled(0), "No category to move to yet")
 	_check(menu.get_item_text(1) == "New category…", "New category…")
-	_check(menu.item_count == 2, "No Remove while in no category")
+	_check(menu.get_item_index(groups.REMOVE) < 0, "No Remove while in no category")
+	_check(menu.get_item_text(menu.item_count - 1) == "Edit tags…", "Edit tags… last")
 	menu.hide()
 	menu.id_pressed.emit(groups.NEW)
 	await process_frame
@@ -264,7 +267,7 @@ func _run() -> void:
 	)
 	_check(text == expected, "The file:\n" + text)
 	workspace._assets.item_menu_requested.emit(_row(workspace, can), Vector2.ZERO)
-	_check(menu.get_item_text(menu.item_count - 1) == "Remove from category", "Remove offered")
+	_check(menu.get_item_index(groups.REMOVE) >= 0, "Remove offered")
 	menu.hide()
 	menu.id_pressed.emit(groups.REMOVE)
 	_check(groups.model.category_of(can) == "", "Taken out")

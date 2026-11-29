@@ -268,5 +268,54 @@ def test_cli_inspects_once_then_caches(
 def test_cli_explains_an_asset_with_no_parts(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    (tmp_path / "art").mkdir()
+    (tmp_path / "art/door.png").write_bytes(b"png")
     assert parts.main(["parts", "art/door.png", "--project", str(tmp_path)]) == 1
     assert "Only models made in Blender" in capsys.readouterr().err
+
+
+def test_a_path_that_is_not_in_the_project_says_so(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    asset = "art/sources/cigarette_hand.blend"
+    assert parts.main(["parts", asset, "--project", str(tmp_path)]) == 1
+    error = capsys.readouterr().err
+    assert f"{asset} isn't in this project." in error
+    assert "recorded source" not in error
+
+
+def test_a_model_waiting_for_review_lists_its_parts_from_the_stage(
+    tmp_path: Path,
+    inspection: dict[str, Any],
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The asset list shows a change's new model before it is accepted; so do its parts."""
+    from joinery.transactions import FileTransaction
+
+    (tmp_path / "project.godot").write_text("config_version=5\n")
+    tx = FileTransaction(tmp_path)
+    tx.begin("Model a hammer")
+    tx.note_tool("blender")
+    write_recipe(tx.stage)
+    (tx.stage / "art/models").mkdir()
+    (tx.stage / "art/models/hammer.glb").write_bytes(b"glTF")
+    tx.review()
+    seen: list[Path] = []
+
+    async def inspect(project: Path, tool: str, source: str) -> dict[str, Any]:
+        seen.append(project)
+        return inspection
+
+    monkeypatch.setattr("joinery.authoring.inspect_document", inspect)
+    for asset in (SOURCE, "res://art/models/hammer.glb"):
+        assert parts.main(["parts", asset, "--project", str(tmp_path), "--json"]) == 0
+        data = json.loads(capsys.readouterr().out)
+        assert data["source"] == SOURCE and data["resource"] == RESOURCE
+        assert data["counts"]["texture"] == 5
+    assert seen == [tx.stage.resolve()], "Read once, from the change's stage"
+    assert not (tmp_path / SOURCE).exists(), "Nothing is written into the project tree"
+    assert not (tx.stage / parts.CACHE_DIR).exists(), "The stage's diff stays clean"
+    tx.reject()
+    assert parts.main(["parts", SOURCE, "--project", str(tmp_path)]) == 1
+    assert "isn't in this project" in capsys.readouterr().err

@@ -7,7 +7,9 @@ extends VBoxContainer
 ## [member movable]) other headers can be dropped on it, and the header lights up while they
 ## would land. The title can be typed in place (F2 on a movable header), and a question can be
 ## asked in place under the header ([method ask]). Up and Down move through headers and rows,
-## Left folds and Right opens.
+## Left folds and Right opens. A section can hold sub-sections ([member depth] above 0): their
+## header is quieter and indented, they fold on their own, and a drop on them lands on the
+## outermost section ([member drop_key]).
 
 const UI_COMPONENTS := preload("ui_components.gd")
 const UI_THEME := preload("ui_theme.gd")
@@ -17,6 +19,13 @@ const ROW_DRAG := "joinery_asset_row"
 const SECTION_DRAG := "joinery_asset_section"
 
 var key := ""
+## Where rows and headers dropped on this section land: its own key, or for a sub-section the
+## key of the section it sits in.
+var drop_key := ""
+## 0 for a section of the list, 1 for a sub-section in it, and so on.
+var depth := 0
+## The section this one sits in, or null.
+var parent_section: VBoxContainer
 ## A header that can be dragged onto another (a user's own category).
 var movable := false
 var open := true
@@ -36,13 +45,18 @@ var question: Control
 var drop_lit := false
 var _list: Control
 var _text := ""
+var _row_total := 0
 
 
 ## Build the section for [param list] titled [param text]; see asset_list.add_section.
-func setup(list: Control, text: String, id: String, empty_text: String, menu := false) -> void:
+func setup(
+	list: Control, text: String, id: String, empty_text: String, menu := false, level := 0
+) -> void:
 	_list = list
 	_text = text
 	key = id
+	drop_key = id
+	depth = level
 	set_process(false)
 	theme_type_variation = "JoineryTight"
 	header = Button.new()
@@ -55,8 +69,8 @@ func setup(list: Control, text: String, id: String, empty_text: String, menu := 
 	header.gui_input.connect(_header_input)
 	header.set_drag_forwarding(
 		_drag_header,
-		func(_at: Vector2, data: Variant) -> bool: return list.call("_hover_drop", data, key),
-		func(_at: Vector2, data: Variant) -> void: list.call("drop", data, key)
+		func(_at: Vector2, data: Variant) -> bool: return list.call("_hover_drop", data, drop_key),
+		func(_at: Vector2, data: Variant) -> void: list.call("drop", data, drop_key)
 	)
 	header.theme_changed.connect(_light)
 	add_child(header)
@@ -69,7 +83,7 @@ func setup(list: Control, text: String, id: String, empty_text: String, menu := 
 	line.theme_type_variation = "JoineryRow"
 	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	inset.add_child(line)
-	title = UI_COMPONENTS.label(text, "JoinerySection")
+	title = UI_COMPONENTS.label(text, "JoinerySection" if level == 0 else "JoineryCaption")
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -107,6 +121,11 @@ func setup(list: Control, text: String, id: String, empty_text: String, menu := 
 		var tall := maxf(inset.get_combined_minimum_size().y, UI_THEME.control_h(header, "sm"))
 		header.custom_minimum_size.y = tall
 		chevron.self_modulate = header.get_theme_color("text_muted", "Joinery")
+		if depth > 0:
+			# A sub-section's title starts where its rows' icons do.
+			inset.remove_theme_constant_override("margin_left")
+			var side := inset.get_theme_constant("margin_left")
+			inset.add_theme_constant_override("margin_left", side + depth * indent(header))
 	inset.minimum_size_changed.connect(fit)
 	header.theme_changed.connect(fit)
 	body = VBoxContainer.new()
@@ -128,9 +147,22 @@ func setup(list: Control, text: String, id: String, empty_text: String, menu := 
 	update_count()
 
 
-## Rows in this section (the empty line excluded).
+## How far each level of sub-sections is indented.
+static func indent(context: Control) -> int:
+	return UI_THEME.icon_px(context, "sm")
+
+
+## Rows in this section and its sub-sections (the empty line excluded).
 func row_count() -> int:
-	return body.get_child_count() - (1 if empty != null else 0)
+	return _row_total
+
+
+## [param added] rows went into this section or one of its sub-sections.
+func counted(added: int) -> void:
+	_row_total += added
+	update_count()
+	if parent_section != null:
+		parent_section.call("counted", added)
 
 
 ## The count shows while folded; the empty line only while open with no rows.

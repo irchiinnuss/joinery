@@ -1136,6 +1136,38 @@ with a summary; the agent starts fresh."
 `joinery chats list|show|rename|delete --project <game>` reads and manages the
 same files from the command line.
 
+### Finding assets
+
+The Assets list groups assets by kind (Models, Sounds, Images, …), after any
+categories of your own (**New category**, then drag assets onto it; saved in
+`design/asset_categories.toml`). Each kind's group sorts itself into
+sub-groups with no work from you: first by the folders the sources sit in
+under `art/` or `audio/` (`kits/`, `sfx/footsteps/`), then by the first word
+of the name when two or more assets share it, so variants sit together
+(**Backdrop**: bush a, bush b, tree a; **Beard**: full, goatee, stubble). Every
+group and sub-group folds from its header, shows a count while folded, and
+stays as you left it in this project; choosing an asset opens the sub-group it
+is in. Up and Down walk headers and rows, Left folds and Right opens.
+
+Joinery tags each asset from what the project already says: what it is
+(character, cosmetic, plant, critter, tool, decor or prop, from its name or
+its recipe's note), its folders, its family and the app that made it. A row
+shows what it is as a chip. To add your own tags, choose **Edit tags…** in the
+row's ⋯ menu (or right-click, the Menu key, Shift+F10) and type them separated
+by commas; they show as chips too and are saved in `design/asset_tags.toml`,
+plain TOML that travels with the project through git. The search matches
+names, part names and tags; `tag:plant` keeps only assets with that tag, and
+can be combined with words (`tag:plant bush`).
+
+A big project's list opens at once with the listing from last time while a
+fresh one is made; it is read off the main thread and its rows fill in a few
+per frame, so the editor never waits for it. A chosen model or sound loads in
+the background behind a short "Loading…".
+
+Every asset in the list resolves to its real source. A model a change waiting
+for review adds lists its parts from that change's copy until you accept or
+reject it; a path that isn't in the project says so.
+
 ### Picking a part of a model
 
 In the Assets view, a model's parts list shows its objects, materials and

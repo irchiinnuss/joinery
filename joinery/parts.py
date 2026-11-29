@@ -634,9 +634,11 @@ def _animation_parts(
 # --- resolving an asset to its source --------------------------------------
 
 
-def owner_of(project: Path, asset: str) -> tuple[str, str, str]:
-    """(tool, native source, game resource) for an asset or its source document."""
-    relative = asset.removeprefix("res://").split("#", 1)[0].split("::", 1)[0]
+def _relative(asset: str) -> str:
+    return asset.removeprefix("res://").split("#", 1)[0].split("::", 1)[0]
+
+
+def _recorded_owner(project: Path, relative: str) -> tuple[str, str, str] | None:
     for path in recipe_paths(project):
         recipe = load_recipe(path)
         members = (*recipe.outputs, *recipe.sources)
@@ -652,10 +654,53 @@ def owner_of(project: Path, asset: str) -> tuple[str, str, str]:
         resources = [p for p in recipe.outputs if Path(p).suffix in {".glb", ".gltf"}]
         resource = resources[0] if resources else sources[0]
         return module.parts_provider, sources[0], "res://" + resource
+    return None
+
+
+def _pending_stages(project: Path, relative: str) -> list[Path]:
+    """Stages of changes waiting for review that add or replace ``relative``, newest first.
+
+    The asset list shows such files before they are accepted; their recipe and
+    source document exist only in the change's stage until then.
+    """
+    from joinery.transactions import transactions_in
+
+    found: list[Path] = []
+    for tx in reversed(transactions_in(project, "review")):
+        if any(
+            change.get("path") == relative and change.get("after")
+            for change in tx.changes
+        ) and (tx.stage / relative).is_file():
+            found.append(tx.stage)
+    return found
+
+
+def locate(project: Path, asset: str) -> tuple[Path, str, str, str]:
+    """(root, tool, native source, game resource) for an asset or its source document.
+
+    ``root`` is the project, or the stage of the change waiting for review that
+    makes the asset when it is not accepted yet.
+    """
+    relative = _relative(asset)
+    owner = _recorded_owner(project, relative)
+    if owner is not None:
+        return (project, *owner)
+    for stage in _pending_stages(project, relative):
+        owner = _recorded_owner(stage, relative)
+        if owner is not None:
+            return (stage, *owner)
+    if not (project / relative).exists():
+        raise ValueError(f"{relative} isn't in this project.")
     raise ValueError(
         f"{relative} has no recorded source document that lists parts. "
         "Only models made in Blender list their parts so far."
     )
+
+
+def owner_of(project: Path, asset: str) -> tuple[str, str, str]:
+    """(tool, native source, game resource) for an asset or its source document."""
+    _root, tool, source, resource = locate(project, asset)
+    return tool, source, resource
 
 
 def _sha256(path: Path) -> str:
@@ -697,8 +742,8 @@ def _shape_keys(project: Path, tool: str, source: str) -> ExportShapeKeys | None
 
 def cached_report(project: Path, asset: str) -> PartsReport | None:
     """The cached report for an asset's current source, if there is one."""
-    tool, source, resource = owner_of(project, asset)
-    path = project / source
+    root, tool, source, resource = locate(project, asset)
+    path = root / source
     if not path.is_file():
         return None
     cached = cache_path(project, _sha256(path))
@@ -711,14 +756,18 @@ def cached_report(project: Path, asset: str) -> PartsReport | None:
         source,
         resource,
         data["sha256"],
-        _shape_keys(project, tool, source),
+        _shape_keys(root, tool, source),
     )
 
 
 async def report(project: Path, asset: str, *, refresh: bool = False) -> PartsReport:
-    """Parts of an asset, from the cache or a read-only inspection in the worker."""
-    tool, source, resource = owner_of(project, asset)
-    path = project / source
+    """Parts of an asset, from the cache or a read-only inspection in the worker.
+
+    An asset a change waiting for review makes is read from that change's stage
+    (read-only); the cache stays in the project, keyed by the document's digest.
+    """
+    root, tool, source, resource = locate(project, asset)
+    path = root / source
     if not path.is_file():
         raise ValueError(f"The source document {source} is missing.")
     digest = _sha256(path)
@@ -731,15 +780,15 @@ async def report(project: Path, asset: str, *, refresh: bool = False) -> PartsRe
             source,
             resource,
             digest,
-            _shape_keys(project, tool, source),
+            _shape_keys(root, tool, source),
         )
     from joinery.authoring import inspect_document
 
-    inspection = await inspect_document(project, tool, source)
+    inspection = await inspect_document(root, tool, source)
     cached.parent.mkdir(parents=True, exist_ok=True)
     cached.write_text(json.dumps({"sha256": digest, "inspection": inspection}))
     return build_report(
-        inspection, tool, source, resource, digest, _shape_keys(project, tool, source)
+        inspection, tool, source, resource, digest, _shape_keys(root, tool, source)
     )
 
 

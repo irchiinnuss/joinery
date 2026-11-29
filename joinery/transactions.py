@@ -23,6 +23,7 @@ import errno
 import hashlib
 import json
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -328,6 +329,16 @@ def atomic_json(path: Path, data: dict[str, Any]) -> None:
 
 
 def _safe(path: str) -> None:
+    # Plain relative paths (nearly all) pass without building a Path: journals of big
+    # projects list tens of thousands.
+    if (
+        path.strip("./")
+        and not path.startswith("/")
+        and "\\" not in path
+        and ":" not in path
+        and ".." not in path.split("/")
+    ):
+        return
     parts = Path(path).parts
     if Path(path).is_absolute() or ".." in parts or not parts:
         raise ValueError("Unsafe journal path.")
@@ -1430,6 +1441,40 @@ def list_transactions(project: Path) -> list[FileTransaction]:
             found.append(FileTransaction.load(project, journal.parent.name))
         except (OSError, ValueError, KeyError, TypeError, json.JSONDecodeError):
             continue
+    return sorted(found, key=lambda tx: _when(tx))
+
+
+_STATE = re.compile(rb'"state"\s*:\s*"([a-z_]+)"')
+
+
+def peek_state(journal: Path) -> str:
+    """A journal's state from its first bytes, without reading it all ("" when unsure).
+
+    Journals keep a hash of every project file, so reading each in full to find the few
+    waiting for review is what made listing them slow.
+    """
+    try:
+        with journal.open("rb") as handle:
+            found = _STATE.search(handle.read(2048))
+    except OSError:
+        return ""
+    return found.group(1).decode() if found else ""
+
+
+def transactions_in(project: Path, state: str) -> list[FileTransaction]:
+    """The readable transactions of a project in ``state``, oldest first."""
+    project = project.resolve()
+    found = []
+    for journal in sorted((project / TRANSACTIONS).glob("*/journal.json")):
+        peeked = peek_state(journal)
+        if peeked and peeked != state:
+            continue
+        try:
+            tx = FileTransaction.load(project, journal.parent.name)
+        except (OSError, ValueError, KeyError, TypeError, json.JSONDecodeError):
+            continue
+        if tx.state == state:
+            found.append(tx)
     return sorted(found, key=lambda tx: _when(tx))
 
 

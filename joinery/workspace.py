@@ -3,15 +3,16 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import tomllib
 from collections.abc import Mapping
 from dataclasses import asdict, dataclass, field
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 from pydantic import TypeAdapter
 
-from joinery import kits, readiness, references
+from joinery import asset_tags, kits, readiness, references
 from joinery.catalog import load_catalog, load_project_tools, selection_ids
 from joinery.desktop import TOOLS, launch, launcher, overrides, project_file
 from joinery.lockfile import (
@@ -24,7 +25,7 @@ from joinery.lockfile import (
     entry_matches,
 )
 from joinery.recipe import IMAGE_SUFFIXES, Recipe, load_recipe, recipe_paths
-from joinery.transactions import DIRECTORY, TRANSACTIONS, list_transactions
+from joinery.transactions import DIRECTORY, TRANSACTIONS, transactions_in
 
 #: What an asset is, for grouping in the workspace: by file type first.
 KIND_SUFFIXES: dict[str, frozenset[str]] = {
@@ -57,6 +58,102 @@ MAP_NAMES = frozenset(
 )
 
 
+class Confined:
+    """``desktop.project_file`` for many paths of one project, without resolving each.
+
+    Resolving every path is what made listing a big project slow; a folder's answer is
+    the same for every file in it, so each folder is resolved once and each file only
+    when it is itself a link. Absolute paths and ``..`` are refused outright.
+    """
+
+    def __init__(self, project: Path) -> None:
+        self.root = project.resolve()
+        self._folders: dict[str, bool] = {}
+        self._files: dict[str, Path] = {}
+
+    def __call__(self, relative: str) -> Path:
+        known = self._files.get(relative)
+        if known is not None:
+            return known
+        pure = PurePosixPath(relative)
+        if pure.is_absolute() or Path(relative).is_absolute() or ".." in pure.parts:
+            raise ValueError(f"path is outside the project: {relative}")
+        folder = pure.parent.as_posix()
+        inside = self._folders.get(folder)
+        if inside is None:
+            inside = (self.root / folder).resolve().is_relative_to(self.root)
+            self._folders[folder] = inside
+        path = self.root / relative
+        if not inside or (
+            path.is_symlink() and not path.resolve().is_relative_to(self.root)
+        ):
+            raise ValueError(f"path is outside the project: {relative}")
+        self._files[relative] = path
+        return path
+
+
+class HashCache:
+    """Whether each asset still matches its lock entry, remembered by size and time.
+
+    The Assets view rebuilds its listing whenever the project changes; hashing every
+    asset each time took seconds on a big project. A file whose size and modification
+    time are unchanged keeps its last answer. This is the view's in-sync hint only:
+    the lockfile gate (``joinery check``) still compares bytes.
+    """
+
+    PATH = ".joinery/cache/asset_matches.json"
+
+    def __init__(self, project: Path) -> None:
+        self.file = project / self.PATH
+        self._seen: dict[str, list[Any]] = {}
+        self._old: dict[str, list[Any]] = {}
+        try:
+            raw = json.loads(self.file.read_text())
+            if isinstance(raw, dict):
+                self._old = raw
+        except (OSError, ValueError):
+            pass
+
+    def matches(self, relative: str, path: Path, entry: AssetEntry) -> bool:
+        stat = path.stat()
+        key = [stat.st_mtime_ns, stat.st_size, entry.sha256, entry.signature]
+        old = self._old.get(relative)
+        if old is not None and old[:4] == key:
+            result = bool(old[4])
+        else:
+            result = entry_matches(path, entry)
+        self._seen[relative] = [*key, result]
+        return result
+
+    def save(self) -> None:
+        if self._seen == self._old:
+            return
+        try:
+            self.file.parent.mkdir(parents=True, exist_ok=True)
+            temporary = self.file.with_suffix(".tmp")
+            temporary.write_text(json.dumps(self._seen))
+            temporary.replace(self.file)
+        except OSError:
+            pass
+
+
+#: The last listing the Assets view was sent, so it can show it at once next time while
+#: a fresh one is made.
+LISTING = ".joinery/cache/workspace.json"
+
+
+def remember_listing(project: Path, listing: str) -> None:
+    """Keep ``listing`` (the workspace command's JSON) for the next editor start."""
+    path = project / LISTING
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        temporary = path.with_suffix(".tmp")
+        temporary.write_text(listing)
+        temporary.replace(path)
+    except OSError:
+        pass
+
+
 def watch_stamp(project: Path) -> str:
     """Cheap change detection for automatic refresh; never a provenance check."""
     paths = asset_files(project) | {"joinery.toml", "joinery.lock"}
@@ -77,9 +174,10 @@ def watch_stamp(project: Path) -> str:
         except (ValueError, OSError):
             pass
     digest = hashlib.sha256()
+    confined = Confined(project)
     for relative in sorted(paths):
         try:
-            stat = project_file(project, relative).stat()
+            stat = confined(relative).stat()
             state = f"{relative}:{stat.st_mtime_ns}:{stat.st_size}"
         except (ValueError, OSError):
             state = f"{relative}:missing"
@@ -120,6 +218,12 @@ class Asset:
     staged: str = ""
     #: For a model made from a parametric kit: the kit, its values and its seed.
     kit: dict[str, Any] = field(default_factory=dict)
+    #: The folders it sits in under art/ or audio/ (and sources/), for sub-groups.
+    folder: list[str] = field(default_factory=list)
+    #: The first word of its name when another top-level asset shares it ("beard").
+    family: str = ""
+    #: Automatic tags (asset_tags.auto_tags): kind, folders, family, app.
+    tags: list[str] = field(default_factory=list)
 
 
 #: Model files a scene can load; ones outside art/ are still listed when a scene uses them.
@@ -170,16 +274,16 @@ def _pending(
     found: dict[str, tuple[str, str]] = {}
     recipes: dict[str, Recipe] = {}
     stages: dict[str, Path] = {}
-    for tx in list_transactions(project):
-        if tx.state != "review":
-            continue
+    for tx in transactions_in(project, "review"):
         tool = next((t for t in tx.tools if t not in {"godot", "joinery"}), "")
         for change in tx.changes:
             path = change["path"]
             if change["after"] in {"", DIRECTORY}:
                 continue
             if _is_asset(path):
-                found[path] = (tx.id, tool)
+                # A stage cleaned up behind the journal's back leaves nothing to show.
+                if (tx.stage / path).is_file():
+                    found[path] = (tx.id, tool)
             elif path.startswith("recipes/") and path.endswith(".toml"):
                 try:
                     recipes[path] = load_recipe(tx.stage / path)
@@ -264,6 +368,22 @@ def _fold(
             )
 
 
+def _tag(assets: list[Asset], recipes: Mapping[str, Recipe]) -> None:
+    """Folders, families and automatic tags, for grouping and searching the list."""
+    shared = asset_tags.families(a.path for a in assets if not a.part_of)
+    for asset in assets:
+        recipe = recipes.get(asset.recipe)
+        asset.folder = asset_tags.folder(asset.path)
+        asset.family = shared.get(asset.path, "")
+        asset.tags = asset_tags.auto_tags(
+            asset.path,
+            tool=asset.tool,
+            note=recipe.note if recipe else "",
+            family=asset.family,
+            asset_kind=asset.kind,
+        )
+
+
 def _readiness(entry: Mapping[str, Any] | None) -> dict[str, Any]:
     """The readiness fields of a tool row, or none when nothing is known yet."""
     if entry is None or "status" not in entry:
@@ -327,9 +447,19 @@ def index(project: Path) -> dict[str, Any]:
         except ValueError as exc:
             programs[tool] = (False, str(exc))
     assets: list[Asset] = []
+    project_file = Confined(project)
+    hashes = HashCache(project)
+    suffixes: dict[str, str] = {}
+
+    def suffix(relative: str) -> str:
+        found = suffixes.get(relative)
+        if found is None:
+            found = suffixes[relative] = PurePosixPath(relative).suffix.lower()
+        return found
+
     for rel in sorted(paths):
         try:
-            path = project_file(project, rel)
+            path = project_file(rel)
         except ValueError as exc:
             issues.append(str(exc))
             continue
@@ -353,7 +483,8 @@ def index(project: Path) -> dict[str, Any]:
         if not path.is_file():
             asset.integrity = "missing"
         elif entry:
-            asset.integrity = "in sync" if entry_matches(path, entry) else "changed"
+            matched = hashes.matches(rel, path, entry)
+            asset.integrity = "in sync" if matched else "changed"
         if recipe_rel and recipe is None:
             asset.verification = "Recipe missing or unreadable"
         elif recipe:
@@ -362,7 +493,7 @@ def index(project: Path) -> dict[str, Any]:
                 if preview == rel or Path(preview).suffix.lower() not in IMAGE_SUFFIXES:
                     continue
                 try:
-                    if project_file(project, preview).is_file():
+                    if project_file(preview).is_file():
                         asset.previews.append(preview)
                 except ValueError as exc:
                     issues.append(str(exc))
@@ -379,7 +510,7 @@ def index(project: Path) -> dict[str, Any]:
                     candidates = [recipe.script]
             for source in candidates:
                 try:
-                    project_file(project, source)
+                    project_file(source)
                     asset.sources.append(source)
                 except ValueError as exc:
                     issues.append(str(exc))
@@ -391,15 +522,13 @@ def index(project: Path) -> dict[str, Any]:
                 if override and override.extensions
                 else (spec.extensions if spec else ())
             )
-            native_file = spec is not None and path.suffix.lower() in spec.native
+            native_file = spec is not None and suffix(rel) in spec.native
             options = (
                 [*asset.sources, rel]
                 if candidate == tool and not native_file
                 else [rel, *asset.sources]
             )
-            target = next(
-                (p for p in options if Path(p).suffix.lower() in extensions), None
-            )
+            target = next((p for p in options if suffix(p) in extensions), None)
             if target is None and candidate == tool and override:
                 target = next(iter(asset.sources), rel)
             if target is None:
@@ -407,7 +536,7 @@ def index(project: Path) -> dict[str, Any]:
             available, reason = programs[candidate]
             if candidate in desktop_only and candidate != tool and not available:
                 continue
-            exists = project_file(project, target).is_file()
+            exists = project_file(target).is_file()
             asset.open_options.append(
                 OpenOption(
                     candidate,
@@ -419,6 +548,7 @@ def index(project: Path) -> dict[str, Any]:
             )
         asset.open_options.sort(key=lambda option: (option.tool != tool, option.name))
         assets.append(asset)
+    hashes.save()
     _fold(assets, {**pending_recipes, **recipes}, domains)
     made_by_kit = kits.kit_records(
         project,
@@ -430,6 +560,7 @@ def index(project: Path) -> dict[str, Any]:
     )
     for asset in assets:
         asset.kit = made_by_kit.get(asset.path, {})
+    _tag(assets, {**pending_recipes, **recipes})
     # Readiness comes from the last report only: this index is rebuilt every few
     # seconds, and asking Docker each time would stall the workspace.
     known = readiness.cached_tools()

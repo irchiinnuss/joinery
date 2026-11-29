@@ -27,6 +27,8 @@ const UI_COMPONENTS := preload("res://addons/joinery/ui_components.gd")
 const UI_MOTION := preload("res://addons/joinery/ui_motion.gd")
 const WORDING := preload("res://addons/joinery/asset_wording.gd")
 const GROUPS_SCRIPT := preload("res://addons/joinery/asset_groups.gd")
+const LISTING_SCRIPT := preload("res://addons/joinery/asset_listing.gd")
+const VIEWS := preload("res://addons/joinery/asset_preview_views.gd")
 ## Section titles in list order; "other" collects files of no known kind.
 const SECTIONS := {
 	"model": "Models",
@@ -44,6 +46,8 @@ const TEXTS := ["scd", "sc", "gd", "ptex"]
 const BROWSER_EM := 16.0
 ## Seconds between automatic refreshes while visible, and how long "Opened in …" stays.
 const REFRESH_SECONDS := 2.0
+## The last listing the workspace command made (joinery/workspace.py LISTING).
+const LISTING_CACHE := ".joinery/cache/workspace.json"
 const OPENED_SECONDS := 2.0
 ## Under this many ems wide, "Ask Journeyman to change this model" reads "Ask Journeyman".
 const SHORT_ASK_EM := 40.0
@@ -105,6 +109,10 @@ var _opening := ""
 var _opened := ""
 var _opened_until := 0
 var _loaded_once := false
+## Reads listings off the main thread (asset_listing.gd); the first may be the cached one.
+var _listing_reader := LISTING_SCRIPT.new()
+## A model or sound loading in the background for the preview ("" for none).
+var _loading_preview := ""
 ## The app the preview's "isn't installed" block names; the header does not repeat it.
 var _explained_app := ""
 
@@ -124,6 +132,8 @@ func _ready() -> void:
 	add_child(_audio)
 	_on_theme_rebuilt()
 	_update_list_state()
+	# The last listing shows at once while the workspace command makes a fresh one.
+	_listing_reader.receive_file(ProjectSettings.globalize_path("res://").path_join(LISTING_CACHE))
 
 
 func _build_browser(split: HSplitContainer) -> void:
@@ -152,6 +162,7 @@ func _build_browser(split: HSplitContainer) -> void:
 	_search = LineEdit.new()
 	_search.placeholder_text = "Find an asset"
 	_search.accessibility_name = "Find an asset"
+	_search.tooltip_text = "Find by name or tag; tag:plant shows only assets tagged plant"
 	_search.clear_button_enabled = true
 	_search.text_changed.connect(func(_text: String) -> void: _filter())
 	UI_COMPONENTS.bind_height(_search, "md", false)
@@ -174,6 +185,7 @@ func _build_browser(split: HSplitContainer) -> void:
 	_error_box.add_child(retry)
 	_listing.add_child(_error_box)
 	_assets = LIST_SCRIPT.new()
+	_assets.batch_rows = true
 	_assets.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_assets.item_selected.connect(_select)
 	_listing.add_child(_assets)
@@ -318,9 +330,12 @@ func _exit_tree() -> void:
 	if _command_job != null:
 		_command_job.cancel()
 		_command_job = null
+	_listing_reader.finish()
 
 
 func _process(delta: float) -> void:
+	_take_parsed()
+	_take_preview()
 	if not _pending_scene_preview.is_empty() and ResourceLoader.exists(_pending_scene_preview):
 		var path := _pending_scene_preview
 		_pending_scene_preview = ""
@@ -351,17 +366,39 @@ func _process(delta: float) -> void:
 		_load_error = reason if not reason.is_empty() else "The workspace command failed."
 		_update_list_state()
 		return
-	var payload: Variant = PARTS_SCRIPT.parse_json(str(result["output"]))
+	receive_listing(str(result["output"]))
+
+
+## Take the workspace command's output (its JSON) and show it, read off the main thread.
+func receive_listing(output: String) -> void:
+	_listing_reader.receive(output)
+
+
+func _take_parsed() -> void:
+	var read := _listing_reader.poll()
+	var payload: Variant = read.get("payload")
+	# Nothing read yet, or a cached listing that can't be read: the command's comes next.
+	if read.is_empty() or (read["cached"] and not payload is Dictionary):
+		return
 	if not payload is Dictionary:
 		_load_error = "The workspace command did not return asset data."
 		_update_list_state()
 		return
 	_load_error = ""
-	_stamp = str(payload.get("stamp", ""))
-	if not bool(payload.get("unchanged", false)) and (payload != _data or _preview_import_changed):
+	# A cached listing's stamp is never trusted: the next command makes a full listing.
+	if not read["cached"]:
+		_stamp = str(payload.get("stamp", ""))
+	var fresh := bool(read["changed"]) or _preview_import_changed
+	if fresh and not bool(payload.get("unchanged", false)):
+		_listing_reader.shown(int(read["digest"]))
 		_apply_data(payload)
 		_preview_import_changed = false
 	_update_list_state()
+
+
+## Whether the last listing is read and all its rows are built.
+func is_listing_ready() -> bool:
+	return not _data.is_empty() and not _listing_reader.busy() and not _assets.filling
 
 
 func invalidate() -> void:
@@ -554,15 +591,6 @@ static func _kind_name(kind: String) -> String:
 	return "File" if kind == "other" else str(SECTIONS[kind]).trim_suffix("s")
 
 
-func _matches_search(asset: Dictionary, query: String) -> bool:
-	if query.is_empty() or query in _display_name(str(asset["path"])).to_lower():
-		return true
-	for part: Variant in asset.get("parts", []):
-		if query in _display_name(str(part)).to_lower():
-			return true
-	return false
-
-
 func _filter(animate := false) -> void:
 	_assets.clear()
 	var tool := _tool_id()
@@ -570,9 +598,12 @@ func _filter(animate := false) -> void:
 	var query := _search.text.strip_edges().to_lower()
 	var shown: Array[Dictionary] = []
 	for asset: Dictionary in _top_level():
-		if _matches_tool(asset, tool) and _matches_search(asset, query):
+		var matched := query.is_empty() or _groups.matches(asset, query, _display_name)
+		if matched and _matches_tool(asset, tool):
 			shown.append(asset)
-	_rows = _groups.fill(shown, not query.is_empty(), not (query + tool).is_empty(), _by_path)
+	_rows = _groups.fill(
+		shown, not query.is_empty(), not (query + tool).is_empty(), _by_path, _selected_path
+	)
 	if animate:
 		_assets.stagger()
 	var found := _rows.find_custom(_holds_selection)
@@ -856,34 +887,56 @@ func _show_preview(path: String, reimported: bool = false) -> void:
 		# New in a change waiting for review: its image shows from the change's own copy.
 		var staged := PARTS_SCRIPT.load_image("res://" + str(_current.get("staged", "")))
 		if staged != null and str(_current.get("pending", "")) != "":
-			_show_image(staged)
+			_preview.add_child(VIEWS.image(staged))
 		else:
-			_note(WORDING.pending_note(_current))
+			_preview.add_child(VIEWS.note(WORDING.pending_note(_current)))
 		return
 	path = _preview_path(path)
 	var extension := path.get_extension().to_lower()
 	var image := PARTS_SCRIPT.load_image(path)
 	if image != null:
-		_show_image(image)
+		_preview.add_child(VIEWS.image(image))
 		return
-	if extension in SOUNDS and ResourceLoader.exists(path):
-		var stream := ResourceLoader.load(path, "", cache_mode) as AudioStream
-		if stream != null:
-			_show_audio(stream)
+	if (extension in SOUNDS or extension in MODELS) and ResourceLoader.exists(path):
+		# Loaded on a thread: a big model never holds the editor while it is chosen.
+		var loaded := VIEWS.start_load(path, cache_mode)
+		if loaded != null:
+			_show_loaded(path, loaded)
 			return
-	if extension in MODELS and ResourceLoader.exists(path):
-		var scene := ResourceLoader.load(path, "", cache_mode) as PackedScene
-		if scene != null:
-			_show_scene(scene)
-			return
+		_loading_preview = path
+		_preview.add_child(VIEWS.note("Loading…", true))
+		return
 	if extension in TEXTS and FileAccess.file_exists(path):
-		_show_source(FileAccess.get_file_as_string(path))
+		_preview.add_child(VIEWS.source(FileAccess.get_file_as_string(path)))
 		return
 	if extension in ["glb", "gltf"] and not ResourceLoader.exists(path):
 		_pending_scene_preview = path
-		_note("Importing model…", true)
+		_preview.add_child(VIEWS.note("Importing model…", true))
 		return
 	_show_no_preview(extension)
+
+
+## Show the model or sound loaded for the preview once it is ready.
+func _take_preview() -> void:
+	var taken := VIEWS.take_load(_loading_preview)
+	if taken.is_empty():
+		return
+	var path := _loading_preview
+	var loaded: Resource = taken[0]
+	_loading_preview = ""
+	# Something else chosen meanwhile has its own preview on the way.
+	if _preview_path("res://" + _selected_path) == path:
+		_clear_preview()
+		_show_loaded(path, loaded)
+
+
+func _show_loaded(path: String, loaded: Resource) -> void:
+	if loaded is AudioStream:
+		_show_audio(loaded as AudioStream)
+	elif loaded is PackedScene:
+		_show_scene(loaded as PackedScene)
+	else:
+		_show_no_preview(path.get_extension().to_lower())
 
 
 ## The preview's empty state for a file it can't show: how to see it, or, when the app that
@@ -919,48 +972,9 @@ func _empty_state(title: String, line: String, action: Button = null) -> void:
 	_preview.add_child(UI_COMPONENTS.empty_state(icon, title, line, action))
 
 
-func _note(text: String, busy := false) -> void:
-	var row := HBoxContainer.new()
-	row.theme_type_variation = "JoineryRow"
-	if busy:
-		var indicator: INDICATOR_SCRIPT = INDICATOR_SCRIPT.new()
-		indicator.running = true
-		row.add_child(indicator)
-	row.add_child(UI_COMPONENTS.label(text, "JoineryCaption", true))
-	_preview.add_child(row)
-
-
 func _preview_path(path: String) -> String:
-	var extension := path.get_extension().to_lower()
-	var native := extension in MODELS
-	if native and ResourceLoader.exists(path):
-		return path
-	if not native and extension in IMAGES + SOUNDS + TEXTS + ["kra", "ora"]:
-		return path
-	for relative: String in _current.get("previews", []):
-		var preview := "res://" + relative
-		if FileAccess.file_exists(preview):
-			return preview
-	return path
-
-
-func _show_image(image: Image) -> void:
-	var view := TextureRect.new()
-	view.texture = ImageTexture.create_from_image(image)
-	view.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	view.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	view.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_preview.add_child(view)
-
-
-func _show_source(text: String) -> void:
-	var code := CodeEdit.new()
-	code.editable = false
-	code.text = text
-	code.gutters_draw_line_numbers = false
-	code.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	code.accessibility_name = "Source"
-	_preview.add_child(code)
+	var shown := IMAGES + SOUNDS + TEXTS + ["kra", "ora"]
+	return VIEWS.preview_path(path, _current.get("previews", []), MODELS, shown)
 
 
 func _show_audio(stream: AudioStream) -> void:

@@ -103,7 +103,7 @@ from joinery.transactions import (
 )
 from joinery.vcs import ensure_lfs
 from joinery.wiring import unwireable, write_agent_wiring, write_memory_stubs
-from joinery.workspace import index, open_asset, watch_stamp
+from joinery.workspace import index, open_asset, remember_listing, watch_stamp
 
 #: `joinery mcp status` states that mean a server cannot work yet.
 MCP_FAILURES = frozenset({"error", "not-installed", "runtime-missing"})
@@ -2091,10 +2091,12 @@ def main(argv: list[str] | None = None) -> int:
         try:
             if args.command == "workspace":
                 stamp = watch_stamp(args.project)
-                data = (
-                    {"unchanged": True} if args.since == stamp else index(args.project)
-                )
-                print(json.dumps({**data, "stamp": stamp}))
+                if args.since == stamp:
+                    print(json.dumps({"unchanged": True, "stamp": stamp}))
+                else:
+                    listing = json.dumps({**index(args.project), "stamp": stamp})
+                    remember_listing(args.project, listing)
+                    print(listing)
             else:
                 argv_out = open_asset(
                     args.project, args.asset, args.tool, dry_run=args.dry_run
