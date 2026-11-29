@@ -185,7 +185,7 @@ def test_generative_attempt_blocks_loudly_without_json_stop(
     assert "Rule Zero" in err and "diffusers" in err
 
 
-@pytest.mark.parametrize("agent", ["claude", "codex", "gemini", "opencode"])
+@pytest.mark.parametrize("agent", ["claude", "codex", "gemini", "opencode", "antigravity"])
 def test_a_generative_stop_names_the_users_approval_in_every_agent(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], agent: str
 ) -> None:

@@ -9,7 +9,7 @@ starts one with ``start_task``. Tasks can't start tasks. Variants of one request
 the project allows is taken.
 
 Nothing here knows which provider runs: the same scheduler serves Codex, Claude
-Code, Gemini CLI and opencode, and every task's provider runs the same policy hook
+Code, Gemini CLI, opencode and Antigravity CLI, and every task's provider runs the same policy hook
 as the chat's own, reporting a Rule Zero stop to the task's gateway endpoint.
 
 A *chat task* is the user's own request in another chat, sent while a turn is at

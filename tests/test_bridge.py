@@ -36,7 +36,7 @@ def test_adapters_exist_for_all_agents() -> None:
 
 
 def test_supported_transports_are_implemented() -> None:
-    assert ready_agents() == ["claude", "codex", "gemini", "opencode"]
+    assert ready_agents() == ["claude", "codex", "gemini", "opencode", "antigravity"]
 
 
 def test_unconnected_transport_cannot_send() -> None:

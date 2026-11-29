@@ -8,8 +8,8 @@ items, long texts their first and last lines, and each cut says how much is
 left out. The full result is kept under ``.joinery/results/`` and the summary
 carries its reference; ``details(ref, path, offset)`` pages through it.
 
-The same for every agent (Claude Code, Codex, Gemini CLI, opencode): it is the
-gateway's answer, not a provider feature. Nothing here reads or changes what a
+The same for every agent (Claude Code, Codex, Gemini CLI, opencode, Antigravity CLI):
+it is the gateway's answer, not a provider feature. Nothing here reads or changes what a
 tool did, only how much of its answer reaches the agent at once.
 """
 

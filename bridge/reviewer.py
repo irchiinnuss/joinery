@@ -1,7 +1,7 @@
 """The reviewer and debugger agents: read-only turns behind their own gateway endpoint.
 
 Each runs as one bounded turn of the chat's provider (the same for Codex, Claude
-Code, Gemini CLI and opencode) with its role (``joinery.roles``) set on both the
+Code, Gemini CLI, opencode and Antigravity CLI) with its role (``joinery.roles``) set on both the
 provider's policy hook and the gateway endpoint, so it can only read, and report
 through its own tool. The turn controller and the task scheduler call them; they
 never decide anything themselves.

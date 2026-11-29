@@ -43,7 +43,7 @@ Kinds of "done when" item and how each is checked:
 - ``look``: nothing checks it automatically; the user looks. Always Inconclusive.
 
 Nothing here knows which provider runs the agent: the tool, the checks and the events are
-the same for Codex, Claude Code, Gemini CLI and opencode.
+the same for Codex, Claude Code, Gemini CLI, opencode and Antigravity CLI.
 """
 
 from __future__ import annotations

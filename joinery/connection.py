@@ -29,28 +29,33 @@ KEY_VARS = {
     "codex": ("OPENAI_API_KEY",),
     "gemini": ("GEMINI_API_KEY", "GOOGLE_API_KEY"),
     "opencode": ("OPENAI_API_KEY", "ANTHROPIC_API_KEY", "GEMINI_API_KEY"),
+    "antigravity": ("GEMINI_API_KEY",),
 }
 LOGIN_ARGS = {
     "claude": ("auth", "login"),
     "codex": ("login",),
     "gemini": (),
     "opencode": (),  # Provider selection happens inside its /connect flow.
+    "antigravity": (),  # `agy` on its own asks the user to sign in.
 }
 INSTALL_URLS = {
     "claude": "https://code.claude.com/docs/en/setup",
     "codex": "https://developers.openai.com/codex/cli",
     "gemini": "https://geminicli.com/docs/get-started/installation/",
     "opencode": "https://opencode.ai/docs/",
+    "antigravity": "https://antigravity.google/docs/getting-started?tab=cli",
 }
 
 
-def _probe(argv: list[str]) -> tuple[int, str]:
+def _probe(argv: list[str], timeout: float = 5) -> tuple[int, str]:
     try:
         result = subprocess.run(
             launch_argv(argv[0], argv[1:]),
+            # A status command must never wait for an answer typed into it.
+            stdin=subprocess.DEVNULL,
             capture_output=True,
             text=True,
-            timeout=5,
+            timeout=timeout,
             check=False,
         )
     except (OSError, ValueError, subprocess.TimeoutExpired):
@@ -62,7 +67,7 @@ def _probe(argv: list[str]) -> tuple[int, str]:
 def status(agent_id: str) -> dict[str, Any]:
     agent = get(agent_id)
     support = usability(agent_id)
-    executable = shutil.which(agent_id)
+    executable = shutil.which(agent.program)
     key_set = any(os.environ.get(name) for name in KEY_VARS[agent_id])
     connected = False
     method = ""
@@ -115,11 +120,20 @@ def status(agent_id: str) -> dict[str, Any]:
                 and not re.search(r"\b0 credentials\b", plain)
             )
         method = "Saved provider sign-in"
+    elif executable and agent_id == "antigravity":
+        # `agy models` exits 0 with the account's models when signed in, and 1 with
+        # "Please sign in" when not. It lists models; it makes no model call. Its
+        # sign-in is a Google account, or an API key its own settings point at.
+        code, _text = _probe([executable, "models"], timeout=15)
+        connected = code == 0
+        method = "Saved sign-in"
     if (
         support["supported"]
         and executable
         and key_set
-        and agent_id != "codex"
+        # Codex saves its key with its own login; Antigravity CLI ignores the
+        # variable unless its settings choose the gemini model provider.
+        and agent_id not in {"codex", "antigravity"}
         and not connected
     ):
         connected, method = True, "API key configured"
@@ -159,7 +173,7 @@ def status(agent_id: str) -> dict[str, Any]:
 # --- Readiness wording and the test-message check ----------------------------
 
 #: Short names for status lines ("Claude: signed in (Claude account)").
-SHORT_NAMES = {"claude": "Claude", "codex": "Codex"}
+SHORT_NAMES = {"claude": "Claude", "codex": "Codex", "antigravity": "Antigravity"}
 #: What a verification asks. Tiny, and it needs no tools.
 VERIFY_PROMPT = (
     "Joinery connection check. Reply with the single word OK and nothing else. "
@@ -449,7 +463,7 @@ def all_statuses() -> dict[str, Any]:
 
 def login(agent_id: str) -> dict[str, Any]:
     require_supported(agent_id)
-    executable = shutil.which(agent_id)
+    executable = shutil.which(get(agent_id).program)
     if executable is None:
         raise ValueError("Install this agent's CLI first.")
     argv = launch_argv(executable, list(LOGIN_ARGS[agent_id]))
@@ -509,7 +523,7 @@ def login(agent_id: str) -> dict[str, Any]:
 
 def use_key(agent_id: str) -> dict[str, Any]:
     require_supported(agent_id)
-    executable = shutil.which(agent_id)
+    executable = shutil.which(get(agent_id).program)
     key = next(
         (os.environ[name] for name in KEY_VARS[agent_id] if os.environ.get(name)), ""
     )

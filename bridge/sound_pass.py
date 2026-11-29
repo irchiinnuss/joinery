@@ -7,8 +7,8 @@ once as ``[agents] parallel`` leaves free beside the chat's own request; apps st
 take turns per worker. Each change is checked, read by the reviewer and decided by
 the user in the Review tab; nothing is accepted here.
 
-Beside the tasks, the chat's own provider (Codex, Claude Code, Gemini CLI or
-opencode) runs in the read-only ``sound-designer`` role (`joinery.roles`): it calls
+Beside the tasks, the chat's own provider (Codex, Claude Code, Gemini CLI, opencode
+or Antigravity CLI) runs in the read-only ``sound-designer`` role (`joinery.roles`): it calls
 ``sound_audit`` and writes a short report of the level's sound, what was missing and
 what is being made. The tasks never wait for it: if the agent fails, the sounds are
 still made and the card still has the audit's facts.

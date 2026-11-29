@@ -24,11 +24,18 @@ from joinery import (
     tool_refresh,
     worker_platform,
 )
+from joinery.agents import get as get_agent
 from joinery.catalog import ROOT, load_catalog, load_project_tools, selection_ids
 from joinery.platform_support import bash_script_argv, editor_running
 from joinery.server_install import install
 from joinery.transactions import FileTransaction, atomic_json
-from joinery.wiring import _args, _command_str, _opencode_plugin, runs_gate_for
+from joinery.wiring import (
+    _args,
+    _command_str,
+    _opencode_plugin,
+    hook_groups,
+    runs_gate_for,
+)
 from joinery.worker_platform import GODOT_WORKER, NATIVE_CAPABLE, build_platform
 
 #: Each worker built for a tool that has one, after the shared images.
@@ -452,7 +459,12 @@ def update_addon(project: Path) -> dict[str, str]:
 
 
 #: The agents' settings files whose Joinery gate an add-on update refreshes.
-_GATE_FILES = (".claude/settings.json", ".codex/hooks.json", ".gemini/settings.json")
+_GATE_FILES = (
+    ".claude/settings.json",
+    ".codex/hooks.json",
+    ".gemini/settings.json",
+    ".agents/hooks.json",
+)
 #: The Timeline entry an add-on update makes.
 ADDON_COMMIT = "Update Joinery add-on to {version}"
 
@@ -561,18 +573,17 @@ def enable_plugin(project: Path) -> bool:
 
 def refresh_managed_gates(project: Path) -> None:
     """Migrate only Joinery-owned commands, preserving unrelated user settings."""
-    for agent, filename, event in [
-        ("claude", ".claude/settings.json", "PreToolUse"),
-        ("codex", ".codex/hooks.json", "PreToolUse"),
-        ("gemini", ".gemini/settings.json", "BeforeTool"),
-    ]:
-        path = project / filename
+    for agent in ("claude", "codex", "gemini", "antigravity"):
+        path = project / get_agent(agent).config_path
         if not path.is_file():
             continue
         data = json.loads(path.read_text())
         changed = False
-        for group in data.get("hooks", {}).get(event, []):
-            for hook in group.get("hooks", []):
+        for group in hook_groups(get_agent(agent), data):
+            hooks = group.get("hooks")
+            for hook in hooks if isinstance(hooks, list) else []:
+                if not isinstance(hook, dict):
+                    continue
                 command = str(hook.get("command", ""))
                 arguments = hook.get("args", [])
                 legacy = command == "uv" and arguments == _args(str(ROOT), agent)

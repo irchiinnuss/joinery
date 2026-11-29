@@ -3,7 +3,8 @@
 Every staged change lives in its own folder under ``.joinery/transactions/``. The
 gateway's tools already read a change through its stage and refuse any other change's
 folder (ADR 0041); this is the same rule for the provider's native tools, judged by
-the shared policy hook for Codex, Claude Code, Gemini CLI and opencode alike.
+the shared policy hook for Codex, Claude Code, Gemini CLI, opencode and Antigravity
+CLI alike.
 
 Joinery starts each provider session with ``JOINERY_STAGE`` set: the id of the one
 staged change it may read (the change under review, for a reviewer), or ``none``.

@@ -9,8 +9,8 @@ three things this module pins down:
 2. the name of the "before a tool runs" event and how tool names are spelled,
 3. how the hook learns the project directory.
 
-One policy brain (`joinery.hook`), four mouths (`.claude`, `.codex`, `.gemini`,
-opencode plugin). The gate is defense-in-depth per agent; the real guarantee is
+One policy brain (`joinery.hook`), five mouths (`.claude`, `.codex`, `.gemini`,
+opencode plugin, `.agents`). The gate is defense-in-depth per agent; the real guarantee is
 the offline sandbox worker plus the CI asset/deps gates, which no agent can
 bypass. See docs/adr/0006-agent-agnostic-enforcement.md.
 """
@@ -27,7 +27,11 @@ from pydantic import BaseModel, ConfigDict
 #   "dunder"  -> mcp__<server>__<tool>   (Claude Code, Codex)
 #   "single"  -> mcp_<server>_<tool>     (Gemini CLI)
 #   "fields"  -> tool name + separate server field (opencode plugin)
-McpNaming = Literal["dunder", "single", "fields"]
+#   "call"    -> mcp_<server>_<tool> once the server has loaded, and before that
+#                its own call_mcp_tool {ServerName, ToolName, Arguments}
+#                (Antigravity CLI). joinery.hook.canonical_payload reads both as
+#                the MCP call they make.
+McpNaming = Literal["dunder", "single", "fields", "call"]
 
 # Where a hook command reads the project directory from, in priority order.
 #   env var name is tried first, then the stdin "cwd" field, then git root, ROOT.
@@ -69,6 +73,8 @@ class Agent(BaseModel):
 
     id: str
     name: str
+    # The command that runs this agent, when it isn't the id ("agy").
+    executable: str = ""
     # Config file, relative to the project root, that carries the hook wiring.
     config_path: str
     config_format: Literal["json", "toml", "js"]
@@ -91,14 +97,24 @@ class Agent(BaseModel):
     # Honest, documented limits of this agent's gate. Shown to the user.
     gate_limits: tuple[str, ...] = ()
     # The instructions file this agent reads from the project root on its own
-    # (Claude Code: CLAUDE.md; Codex and opencode: AGENTS.md; Gemini CLI:
-    # GEMINI.md). Joinery writes a stub there pointing at JOURNEYMAN.md (ADR 0077).
+    # (Claude Code: CLAUDE.md; Codex, opencode and Antigravity CLI: AGENTS.md;
+    # Gemini CLI: GEMINI.md). Joinery writes a stub there pointing at JOURNEYMAN.md
+    # (ADR 0077).
     memory_file: str = "AGENTS.md"
     # How a judged read-only shell search is let through (see AllowMode).
     allow_mode: AllowMode = "none"
     # Variables this agent sets in the shell its commands run in, so a Joinery
     # command can tell it was run by the agent rather than typed by the user.
     shell_env: tuple[str, ...] = ()
+    # Whether Joinery may pick this agent's model by family name for a quick or a
+    # thorough turn (bridge.models.route). False keeps the model the agent offers
+    # as its default and varies only the reasoning effort.
+    model_family_hints: bool = True
+
+    @property
+    def program(self) -> str:
+        """The command to look up on PATH and run."""
+        return self.executable or self.id
 
 
 CLAUDE = Agent(
@@ -192,7 +208,51 @@ OPENCODE = Agent(
     ),
 )
 
-AGENTS: tuple[Agent, ...] = (CLAUDE, CODEX, GEMINI, OPENCODE)
+ANTIGRAVITY = Agent(
+    id="antigravity",
+    name="Antigravity CLI",
+    executable="agy",
+    config_path=".agents/hooks.json",
+    config_format="json",
+    pre_tool_event="PreToolUse",
+    mcp_naming="call",
+    shell_tool="run_command",
+    fetch_tool="read_url_content",
+    project_dir_env="",  # Uses the stdin "cwd" field.
+    stop_mode="exit",
+    hook_output="decision",
+    blocking_hook=True,
+    memory_file="AGENTS.md",
+    shell_env=("ANTIGRAVITY_AGENT",),
+    model_family_hints=False,
+    gate_limits=(
+        (
+            "Its PreToolUse hook has no stop field: a Rule Zero hit is refused as a "
+            "deny that says so. Inside a Joinery chat the hook also ends the turn "
+            "(policy_stop); in Antigravity CLI on its own the turn goes on."
+        ),
+        (
+            "--dangerously-skip-permissions turns its hooks off. Joinery never "
+            "passes it; a session started with it by hand is bounded only by the "
+            "offline sandbox and the CI asset gate."
+        ),
+        (
+            "search_web stays allowed: it reads the web and creates no asset. "
+            "read_url_content is judged by the host denylist like any fetch."
+        ),
+        (
+            "The read budget doesn't apply to its read_file and view_file: how they "
+            "read part of a file isn't verified, so a big read is not redirected."
+        ),
+        (
+            "The project's .agents/hooks.json may hold other named hooks. Joinery "
+            "keeps them and checks its own is there and on; how the agent combines "
+            "several hooks' decisions isn't verified."
+        ),
+    ),
+)
+
+AGENTS: tuple[Agent, ...] = (CLAUDE, CODEX, GEMINI, OPENCODE, ANTIGRAVITY)
 _BY_ID = {a.id: a for a in AGENTS}
 
 

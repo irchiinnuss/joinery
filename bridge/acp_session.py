@@ -1,4 +1,5 @@
-"""Gemini/OpenCode ACP v1 sessions over supervised, bidirectional JSON-RPC."""
+"""Gemini CLI, opencode and Antigravity CLI ACP v1 sessions over supervised,
+bidirectional JSON-RPC."""
 
 from __future__ import annotations
 
@@ -6,6 +7,7 @@ import asyncio
 import contextlib
 import json
 import os
+import re
 from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import Any
@@ -33,7 +35,7 @@ from bridge.provider_process import (
 )
 from joinery.api_profiles import list_public, runtime
 from joinery.chat_attachments import encoded
-from joinery.hook import shell_search
+from joinery.hook import shell_search, without_summary
 from joinery.mcp_runtime import PolicyStop, validate_arguments
 from joinery.platform_support import launch_argv
 from joinery.roles import ROLE_ENV, ShellPlace
@@ -45,14 +47,29 @@ def _count(source: dict[str, Any], key: str) -> int:
     return value if isinstance(value, int) and value > 0 else 0
 
 
+#: The registry's server name, and Antigravity CLI's title for a call to one of its
+#: tools once the server has loaded ("Run mcp_joinery-registry_todo_step").
+_REGISTRY = "joinery-registry"
+_REGISTRY_TITLE = re.compile(r"Run mcp_joinery-registry_(\w+)")
+
+
 def acp_trail(calls: trail.Calls, update: dict[str, Any]) -> Trail:
-    """An ACP agent's tool call (Gemini CLI, opencode) as a line of the work trail:
-    from its kind, the files it names and its raw input, its own title otherwise."""
+    """An ACP agent's tool call (Gemini CLI, opencode, Antigravity CLI) as a line of
+    the work trail: from its kind, the files it names and its raw input, its own
+    title otherwise."""
     identifier = str(update.get("toolCallId", ""))
     title = str(update.get("title", "") or "")
     kind = str(update.get("kind", "") or "")
     raw = update.get("rawInput")
-    args: dict[str, Any] = raw if isinstance(raw, dict) else {}
+    args: dict[str, Any] = without_summary(raw) if isinstance(raw, dict) else {}
+    server, tool = args.get("ServerName"), args.get("ToolName")
+    if isinstance(server, str) and server and isinstance(tool, str) and tool:
+        # Antigravity CLI's call_mcp_tool: the MCP call it makes.
+        inner = without_summary(args.get("Arguments"))
+        name = tool if server == _REGISTRY else f"mcp__{server}__{tool}"
+        return calls.start(identifier, name, inner)
+    if registry := _REGISTRY_TITLE.fullmatch(title):
+        return calls.start(identifier, registry.group(1), args)
     places = [p for p in update.get("locations") or [] if isinstance(p, dict)]
     path = str(places[0].get("path", "")) if places else ""
     diffs = [
@@ -81,9 +98,8 @@ def acp_trail(calls: trail.Calls, update: dict[str, Any]) -> Trail:
     if kind == "search" and args:
         return calls.start(identifier, "grep", args)
     if kind == "execute":
-        return calls.start(
-            identifier, "shell", {"command": args.get("command") or title}
-        )
+        command = args.get("command") or args.get("CommandLine") or title
+        return calls.start(identifier, "shell", {"command": command})
     if kind == "fetch" and args:
         return calls.start(identifier, "web_fetch", args)
     return calls.start_line(identifier, title or "Working")
@@ -132,12 +148,24 @@ class ACPUsage:
         return self._event() if self.input or self.output else None
 
 
+#: Antigravity CLI's flag that approves every tool call and runs no hooks: the gate
+#: would be gone, so it is never passed.
+SKIP_PERMISSIONS = "--dangerously-skip-permissions"
+
+
 def acp_args(agent: str, executable: str, extra: list[str]) -> list[str]:
     """The provider's ACP command; opencode 2.x rejects --standalone in `acp`."""
     if agent == "gemini":
         return [executable, *extra, "--acp"]
     if agent == "opencode":
         return [executable, *extra, "acp"]
+    if agent == "antigravity":
+        if SKIP_PERMISSIONS in extra:
+            raise ValueError(
+                f"{SKIP_PERMISSIONS} turns Antigravity CLI's hooks off; Joinery's "
+                "gate needs them."
+            )
+        return [executable, *extra, "acp", "--disable-telemetry"]
     return [executable, *extra, "--standalone", "acp"]
 
 
@@ -149,7 +177,7 @@ class ACPSession:
             return None
         folder = ""
         if isinstance(raw, dict):
-            folder = str(raw.get("cwd") or raw.get("workdir") or "")
+            folder = str(raw.get("cwd") or raw.get("workdir") or raw.get("Cwd") or "")
         cwd = Path(folder) if folder else self.project
         return ShellPlace(
             cwd if cwd.is_absolute() else self.project / cwd, self.project
@@ -513,11 +541,19 @@ class ACPSession:
         allowed = False
         try:
             raw = call.get("rawInput", {})
-            validate_arguments(raw)
+            # Antigravity CLI's summary of the call is no argument of it.
+            validate_arguments(
+                {k: v for k, v in raw.items() if k != "toolSummary"}
+                if isinstance(raw, dict)
+                else raw
+            )
             title = str(call.get("title", "")).replace("_", "-")
+            # Antigravity CLI's call_mcp_tool names the server only in its input.
+            server = raw.get("ServerName") if isinstance(raw, dict) else ""
             allowed = (
                 call.get("kind") in {"read", "search"}
                 or "joinery-registry" in title
+                or server == _REGISTRY
                 or (
                     call.get("kind") == "execute"
                     and shell_search(raw, self._shell_place(raw))

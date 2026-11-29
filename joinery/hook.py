@@ -172,7 +172,7 @@ def _resolve_project_dir(cwd: str) -> Path:
     return start if cwd else ROOT
 
 
-def _without_summary(value: object) -> dict[str, Any]:
+def without_summary(value: object) -> dict[str, Any]:
     """A tool's arguments as a dict, without Antigravity CLI's ``toolSummary``. A
     JSON object sent as text is read; anything else is no arguments."""
     if isinstance(value, str) and value.strip():
@@ -198,7 +198,7 @@ def canonical_payload(raw: dict[str, Any]) -> dict[str, Any]:
     if not isinstance(call, Mapping) or "tool_name" in raw or "tool" in raw:
         return raw
     name = str(call.get("name") or "")
-    values = _without_summary(call.get("args"))
+    values = without_summary(call.get("args"))
     payload = {k: v for k, v in raw.items() if k != "toolCall"}
     if raw.get("hookEventName"):
         payload["hook_event_name"] = str(raw["hookEventName"])
@@ -208,7 +208,7 @@ def canonical_payload(raw: dict[str, Any]) -> dict[str, Any]:
         # The dunder spelling keeps an empty server empty, so it is refused.
         payload["tool_name"] = f"mcp__{server}__{tool}"
         payload["mcp_server"] = server
-        payload["tool_input"] = _without_summary(values.get("Arguments"))
+        payload["tool_input"] = without_summary(values.get("Arguments"))
     else:
         payload["tool_name"] = name
         payload["tool_input"] = values
@@ -561,7 +561,8 @@ def _allow(event_name: str) -> dict[str, Any]:
 def registry_probe(agent_id: str, project: Path) -> dict[str, Any]:
     """A harmless joinery-registry call as ``agent_id`` hands it to its hook: Claude
     Code names the server as an object, Codex may spell it with ``_``, Gemini CLI
-    prefixes ``mcp_``, and opencode's plugin sends the server beside the tool."""
+    prefixes ``mcp_``, opencode's plugin sends the server beside the tool, and
+    Antigravity CLI sends a ``toolCall`` with a summary among its arguments."""
     cwd = str(project)
     if agent_id == "claude":
         return {
@@ -584,6 +585,17 @@ def registry_probe(agent_id: str, project: Path) -> dict[str, Any]:
             "tool_name": "mcp_joinery-registry_discover_tools",
             "tool_input": {},
             "cwd": cwd,
+        }
+    if agent_id == "antigravity":
+        return {
+            "hookEventName": "PreToolUse",
+            "cwd": cwd,
+            "workspacePaths": [cwd],
+            "toolCall": {
+                "id": "probe",
+                "name": "mcp_joinery-registry_discover_tools",
+                "args": {"toolSummary": "List the project's tools"},
+            },
         }
     return {
         "tool": "joinery-registry_discover_tools",

@@ -112,7 +112,8 @@ def create_project(
     """Scaffold a project. Refuses a non-empty folder so nothing is overwritten.
 
     The creation-only gate is wired for every supported agent (Claude Code,
-    Codex, Gemini CLI, opencode), so Rule Zero holds whichever one the user runs.
+    Codex, Gemini CLI, opencode, Antigravity CLI), so Rule Zero holds whichever one
+    the user runs.
     With `blueprint`, the project starts as that playable greybox game with the
     chosen features, its game brief and the art bible draft with the
     blueprint's preset; without, it stays an empty Godot project.

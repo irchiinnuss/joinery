@@ -146,6 +146,11 @@ def test_opencode_acp_command_has_no_unsupported_standalone_flag() -> None:
     assert acp_args("opencode", "/bin/opencode", []) == ["/bin/opencode", "acp"]
     assert "--standalone" not in acp_args("opencode", "/bin/opencode", ["--flag"])
     assert acp_args("gemini", "/bin/gemini", []) == ["/bin/gemini", "--acp"]
+    assert acp_args("antigravity", "/bin/agy", []) == [
+        "/bin/agy",
+        "acp",
+        "--disable-telemetry",
+    ]
 
 
 def test_acp_reader_skips_cli_banner_before_the_protocol_frame() -> None:
@@ -206,7 +211,7 @@ def test_acp_allows_submit_for_review(agent: str, title: str) -> None:
     assert written[0]["result"]["outcome"] == {"outcome": "selected", "optionId": "yes"}
 
 
-@pytest.mark.parametrize("agent", ["claude", "gemini", "opencode"])
+@pytest.mark.parametrize("agent", ["claude", "gemini", "opencode", "antigravity"])
 def test_windows_requires_supported_backend_before_auth_or_hook_checks(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, agent: str
 ) -> None:

@@ -109,6 +109,33 @@ AUTH: dict[str, AgentAuth] = {
             notes="opencode is model-agnostic; the key belongs to whichever provider you choose.",
         ),
     ),
+    "antigravity": AgentAuth(
+        agent_id="antigravity",
+        subscription=AuthPath(
+            kind="subscription",
+            how="run `agy` in a terminal and sign in with your Google account",
+            get_at="https://antigravity.google/docs/install?tab=cli",
+            notes=(
+                "A personal Google account signs in with Google OAuth; Gemini "
+                "Enterprise and pay-as-you-go use a Google Cloud project. agy keeps "
+                "the sign-in in the system keyring; /logout signs out "
+                "(checked with agy 1.5.17 on 29 Nov 2026)."
+            ),
+        ),
+        api_key=AuthPath(
+            kind="api-key",
+            how=(
+                'set "modelProvider": "gemini" in ~/.gemini/antigravity-cli/'
+                "settings.json and export GEMINI_API_KEY before launching agy"
+            ),
+            key_var="GEMINI_API_KEY",
+            get_at="https://aistudio.google.com/apikey",
+            notes=(
+                "The variable alone does nothing, and agy reads no .env file. "
+                "Metered Google AI billing."
+            ),
+        ),
+    ),
 }
 
 

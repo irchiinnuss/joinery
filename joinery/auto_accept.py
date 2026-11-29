@@ -23,7 +23,8 @@ waits too ("differs from your request"); what it only guessed is shown with the
 kept change.
 
 The rule lives here and is applied by the turn (``joinery.turn``), so every agent
-(Claude Code, Codex, Gemini CLI, opencode) and every parallel task is judged the
+(Claude Code, Codex, Gemini CLI, opencode, Antigravity CLI) and every parallel task
+is judged the
 same way. The accept itself is the user's own Accept path, so the commit, the
 Timeline entry, history and lock entries are the same; undoing it is the same
 Revert any accepted change has.

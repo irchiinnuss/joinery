@@ -5,8 +5,8 @@ Prompts, guides and refusals name joinery-registry tools plainly (``todo_step``,
 server's tools its own way. Under Claude Code ``todo_step`` is
 ``mcp__joinery-registry__todo_step`` and a bare call fails with "No such tool
 available". :func:`callable_names` writes every registry tool named in a text in
-the agent's own form, so the same text holds for Claude Code, Codex, Gemini CLI and
-opencode alike (ADR 0006).
+the agent's own form, so the same text holds for Claude Code, Codex, Gemini CLI,
+opencode and Antigravity CLI alike (ADR 0006).
 """
 
 from __future__ import annotations
@@ -25,8 +25,8 @@ def registry_prefix(agent_id: str) -> str:
 
     Claude Code: ``mcp__joinery-registry__``. Codex keeps only letters, digits and
     ``_`` in a server's name: ``mcp__joinery_registry__``. Gemini CLI:
-    ``mcp_joinery-registry_``. opencode: ``joinery-registry_``. An agent Joinery
-    doesn't know gets no prefix."""
+    ``mcp_joinery-registry_``, as does Antigravity CLI once the server has loaded.
+    opencode: ``joinery-registry_``. An agent Joinery doesn't know gets no prefix."""
     try:
         naming = get(agent_id).mcp_naming
     except KeyError:
@@ -34,7 +34,7 @@ def registry_prefix(agent_id: str) -> str:
     if naming == "dunder":
         server = REGISTRY.replace("-", "_") if agent_id == "codex" else REGISTRY
         return f"mcp__{server}__"
-    if naming == "single":
+    if naming in {"single", "call"}:
         return f"mcp_{REGISTRY}_"
     return f"{REGISTRY}_"
 

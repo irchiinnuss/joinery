@@ -6,7 +6,7 @@ the bot"), or ``[agents] playtest_after_change = true``, which the user turned o
 Agents never start one on their own: the gateway's ``playtest`` method refuses the lead
 and tasks unless the user's request that started their turn asks for a playtest
 (:func:`asks`), and the policy hook refuses ``joinery playtest`` in an agent's shell, so
-the same holds for Codex, Claude Code, Gemini CLI and opencode.
+the same holds for Codex, Claude Code, Gemini CLI, opencode and Antigravity CLI.
 
 ``[agents] playtester = false`` turns the playtester off for the project: ``/playtest``
 and its card are hidden, the ``playtest`` tool refuses every caller, and the "done when"

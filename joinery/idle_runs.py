@@ -77,6 +77,12 @@ BATCH_SUPPORT: dict[str, dict[str, str]] = {
         "how": "assumed",
         "note": "opencode streams through its providers' chat APIs; no batch mode.",
     },
+    "antigravity": {
+        "batch": "no",
+        "how": "verified",
+        "note": "Antigravity CLI 1.5.17 has no batch mode: neither `agy --help` nor "
+        "`agy acp --help` lists one.",
+    },
 }
 
 

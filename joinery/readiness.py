@@ -2,8 +2,8 @@
 
 Every front end reads this: `joinery status`, `joinery doctor`, the addon's
 setup step and `/tools`, and the gateway's `discover_tools`. It lives in the
-shared core, so Claude Code, Codex, Gemini CLI and opencode all see the same
-answer for the same project.
+shared core, so Claude Code, Codex, Gemini CLI, opencode and Antigravity CLI all
+see the same answer for the same project.
 
 Each tool module (`joinery.tools`) declares its checks as data. This module
 runs them in tiers, cheapest first:

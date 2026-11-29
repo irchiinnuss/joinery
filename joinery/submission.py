@@ -70,6 +70,7 @@ PROTECTED = {
     ".codex",
     ".gemini",
     ".opencode",
+    ".agents",
 }
 #: Asset files wherever they land in the project: a change to one needs an
 #: approved art bible and passes the provenance gate, like art/ and audio/.

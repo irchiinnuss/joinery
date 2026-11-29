@@ -67,10 +67,17 @@ def test_off_peak_hours_wrap_past_midnight() -> None:
 def test_no_agent_cli_reaches_a_batch_api_and_each_finding_says_how_it_was_found() -> (
     None
 ):
-    assert set(idle_runs.BATCH_SUPPORT) == {"claude", "codex", "gemini", "opencode"}
+    assert set(idle_runs.BATCH_SUPPORT) == {
+        "claude",
+        "codex",
+        "gemini",
+        "opencode",
+        "antigravity",
+    }
     assert {row["batch"] for row in idle_runs.BATCH_SUPPORT.values()} == {"no"}
     assert idle_runs.BATCH_SUPPORT["claude"]["how"] == "verified"
     assert idle_runs.BATCH_SUPPORT["gemini"]["how"] == "assumed"
+    assert idle_runs.BATCH_SUPPORT["antigravity"]["how"] == "verified"
 
 
 # --- The queue -----------------------------------------------------------------------
