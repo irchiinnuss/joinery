@@ -661,8 +661,8 @@ def main(agent_id: str | None = None) -> int:
             stop_mode = agent.stop_mode
             event_name = agent.pre_tool_event
             # The refusal names Joinery's tools as this agent calls them; the
-            # verdict itself is unchanged.
-            said = Verdict(verdict.severity, callable_names(verdict.reason, agent_id))
+            # verdict itself, and the target a stop names, are unchanged.
+            said = replace(verdict, reason=callable_names(verdict.reason, agent_id))
         event_name = str(raw.get("hook_event_name") or event_name)
         return _emit(said, stop_mode, event_name)
     except Exception as exc:  # noqa: BLE001 - a broken policy check must block, not pass.
