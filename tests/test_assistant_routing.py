@@ -82,8 +82,8 @@ AGY_CHOICES = [
 
 def test_without_family_hints_automatic_keeps_the_agents_default_model():
     # By family name a thorough turn would take the orchestrator ("pro"), and a
-    # quick one the first id holding "mini", which every "gemini" id does:
-    # Antigravity CLI keeps the model it offers as its default instead.
+    # quick one Flash: Antigravity CLI keeps the model it offers as its default
+    # instead.
     thorough = Selection(mode="thorough")
     assert route(thorough, "hello", AGY_CHOICES)[0].id == "gemini-pro-orchestrator-neon"
     for text in ("hello", "implement a door that opens and closes"):
@@ -433,3 +433,14 @@ def test_acp_api_profile_filters_other_configured_provider_models():
         ]
     )
     assert [choice.id for choice in session.model_choices] == ["joinery/verified-model"]
+
+
+def test_a_quick_turn_finds_mini_as_a_word_never_inside_gemini():
+    # "gemini" holds "mini": a fast turn must take Flash, not the first Gemini id.
+    choice, _effort, mode = route(Selection(mode="fast"), "hello", AGY_CHOICES)
+    assert (choice.id, mode) == ("gemini-3.8-flash-high", "fast")
+    minis = [
+        ModelChoice(id="gpt-big", name="Big", is_default=True),
+        ModelChoice(id="gpt-6-mini", name="Mini"),
+    ]
+    assert route(Selection(mode="fast"), "hello", minis)[0].id == "gpt-6-mini"

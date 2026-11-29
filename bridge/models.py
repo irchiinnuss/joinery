@@ -95,7 +95,12 @@ def route(
             (
                 c
                 for c in choices
-                if re.search(r"luna|mini|flash|haiku|small", c.id, re.IGNORECASE)
+                # "mini" as a word: every "gemini" id holds it.
+                if re.search(
+                    r"luna|(?<![a-z])mini(?![a-z])|flash|haiku|small",
+                    c.id,
+                    re.IGNORECASE,
+                )
             ),
             default,
         )
