@@ -45,6 +45,34 @@ def engine_binary() -> Path:
     )
 
 
+APP_NAME = "joinery-app"
+
+
+def app_binary() -> Path | None:
+    """The Joinery desktop app (the Tauri shell), or None when none is built.
+
+    ``JOINERY_APP_BIN`` first, then the copy a release bundle carries (beside the
+    editor in ``Joinery.app/Contents/MacOS``, or in ``bin/``), then a local
+    ``rs/target`` release build of the app crate (a debug build loads its pages
+    from the Vite dev server, so it is never picked).
+    """
+    name = APP_NAME + (".exe" if os.name == "nt" else "")
+    override = os.environ.get("JOINERY_APP_BIN")
+    if override and Path(override).is_file():
+        return Path(override).resolve()
+    candidates = [ROOT / "bin" / name]
+    if ROOT.parent.name == "Resources" and ROOT.parent.parent.name == "Contents":
+        candidates.insert(0, ROOT.parent.parent / "MacOS" / name)
+    candidates += [
+        ROOT / "rs/target" / profile / name
+        for profile in ("release-app", "release")
+    ]
+    for path in candidates:
+        if path.is_file() and os.access(path, os.X_OK):
+            return path
+    return None
+
+
 def binary_target(binary: Path) -> str:
     """Read executable headers so a release cannot silently mislabel its target."""
     with binary.open("rb") as source:
@@ -249,11 +277,28 @@ def _icon(name: str) -> Path:
     return path
 
 
-def _launcher(binary: str, *, macos: bool = False) -> bytes:
+def _launcher(binary: str, *, macos: bool = False, app: bool = False) -> bytes:
+    """The POSIX launcher: no arguments (or a project path) opens the desktop app;
+    ``--editor`` and any other option go to the Godot editor, as before 1.0."""
     root = '"$launcher_dir/../Resources/joinery"' if macos else '"$launcher_dir"'
     executable = (
         '"$launcher_dir/Godot"' if macos else '"$JOINERY_HOME/bin/' + binary + '"'
     )
+    desktop_app = (
+        '"$launcher_dir/' + APP_NAME + '"'
+        if macos
+        else '"$JOINERY_HOME/bin/' + APP_NAME + '"'
+    )
+    if app:
+        dispatch = (
+            'case "${1:-}" in\n'
+            '  --editor) if [ "$#" -eq 1 ]; then set -- --project-manager; fi ;;\n'
+            "  -*) ;;\n"
+            "  *) exec " + desktop_app + ' "$@" ;;\n'
+            "esac\n"
+        )
+    else:
+        dispatch = 'if [ "$#" -eq 0 ]; then set -- --project-manager; fi\n'
     return (
         "#!/bin/sh\nset -eu\n"
         'launcher_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)\n'
@@ -276,9 +321,56 @@ def _launcher(binary: str, *, macos: bool = False) -> bytes:
             else '  printf "%s\\n" "Joinery needs uv. Install it from astral.sh/uv, then reopen Joinery." >&2\n'
         )
         + "  exit 1\nfi\n"
-        'if [ "$#" -eq 0 ]; then set -- --project-manager; fi\n'
-        "exec " + executable + ' "$@"\n'
+        + dispatch
+        + "exec " + executable + ' "$@"\n'
     ).encode()
+
+
+def _windows_launcher(binary: str, *, app: bool = False) -> bytes:
+    """Joinery.cmd: the same choice as the POSIX launcher."""
+    editor = '"%~dp0bin\\' + binary + '"'
+    lines = [
+        "@echo off",
+        "setlocal",
+        'set "JOINERY_HOME=%~dp0"',
+        'set "UV_NO_DEV=1"',
+        'set "UV_PROJECT_ENVIRONMENT=%LOCALAPPDATA%\\Joinery\\python-' + __version__ + '"',
+        "where uv >nul 2>nul",
+        "if errorlevel 1 (",
+        " echo Joinery needs uv. Install it from astral.sh/uv, then reopen Joinery.",
+        " pause",
+        " exit /b 1",
+        ")",
+    ]
+    if app:
+        desktop_app = '"%~dp0bin\\' + APP_NAME + '.exe"'
+        lines += [
+            'set "first=%~1"',
+            'if "%first%"=="--editor" (',
+            ' if "%~2"=="" (',
+            "  " + editor + " --project-manager",
+            " ) else (",
+            "  " + editor + " %*",
+            " )",
+            " exit /b",
+            ")",
+            'if "%first:~0,1%"=="-" (',
+            " " + editor + " %*",
+            " exit /b",
+            ")",
+            # The app is a GUI program: start it and let this window close.
+            'start "" ' + desktop_app + " %*",
+            "exit /b",
+        ]
+    else:
+        lines += [
+            'if "%~1"=="" (',
+            " " + editor + " --project-manager",
+            ") else (",
+            " " + editor + " %*",
+            ")",
+        ]
+    return ("\r\n".join(lines) + "\r\n").encode()
 
 
 def package(
@@ -288,11 +380,14 @@ def package(
     target: str = "",
     binary: Path | None = None,
     notifier: Path | None = None,
+    app: Path | None = None,
 ) -> dict[str, Any]:
     """Package on the target host; its binary must execute and identify itself.
 
     ``notifier`` is a built JoineryNotifier.app (``joinery notifier build``) that a
-    macOS desktop bundle carries in ``Contents/Helpers``.
+    macOS desktop bundle carries in ``Contents/Helpers``. ``app`` is the built
+    desktop app (``npm run build:app`` in app/): the launcher opens it, and the
+    editor stays one ``--editor`` away.
     """
     output = output.resolve()
     binary = (binary or engine_binary()).resolve()
@@ -301,6 +396,14 @@ def package(
         raise ValueError(f"Requested {target}, but the executable is {actual_target}.")
     if notifier is not None and not (desktop and actual_target.startswith("macos-")):
         raise ValueError("The notifier goes only into a macOS desktop bundle.")
+    if app is not None:
+        app = app.resolve()
+        if not desktop:
+            raise ValueError("The desktop app goes only into a desktop bundle.")
+        if binary_target(app) != actual_target:
+            raise ValueError(
+                f"The desktop app is {binary_target(app)}, but the editor is {actual_target}."
+            )
     version = subprocess.run(
         [str(binary), "--version"], capture_output=True, text=True, check=True
     ).stdout.strip()
@@ -316,6 +419,13 @@ def package(
         for name, path in _source_files().items()
     }
     entries[executable_name] = _Entry(binary, True)
+    if app is not None:
+        app_name = APP_NAME + (".exe" if actual_target.startswith("windows-") else "")
+        entries[
+            "Joinery.app/Contents/MacOS/" + app_name
+            if actual_target.startswith("macos-")
+            else root + "bin/" + app_name
+        ] = _Entry(app, True)
     if actual_target.startswith("windows-"):
         console = binary.with_name(binary.stem + ".console.exe")
         if console.is_file():
@@ -326,7 +436,7 @@ def package(
             entries[root + "licenses/" + notice.name] = _Entry(notice)
     if desktop and actual_target.startswith("macos-"):
         entries["Joinery.app/Contents/MacOS/Joinery"] = _Entry(
-            _launcher(binary.name, macos=True), True
+            _launcher(binary.name, macos=True, app=app is not None), True
         )
         entries["Joinery.app/Contents/Resources/Joinery.icns"] = _Entry(
             _icon("joinery.icns")
@@ -342,20 +452,15 @@ def package(
             plistlib.dumps(bundle_info("Joinery", "org.joinery.editor"))
         )
     elif desktop and actual_target.startswith("windows-"):
-        launcher = (
-            '@echo off\r\nsetlocal\r\nset "JOINERY_HOME=%~dp0"\r\nset "UV_NO_DEV=1"\r\nset "UV_PROJECT_ENVIRONMENT=%LOCALAPPDATA%\\Joinery\\python-'
-            + __version__
-            + '"\r\nwhere uv >nul 2>nul\r\nif errorlevel 1 (\r\n echo Joinery needs uv. Install it from astral.sh/uv, then reopen Joinery.\r\n pause\r\n exit /b 1\r\n)\r\nif "%~1"=="" (\r\n "%~dp0bin\\'
-            + binary.name
-            + '" --project-manager\r\n) else (\r\n "%~dp0bin\\'
-            + binary.name
-            + '" %*\r\n)\r\n'
+        entries[root + "Joinery.cmd"] = _Entry(
+            _windows_launcher(binary.name, app=app is not None)
         )
-        entries[root + "Joinery.cmd"] = _Entry(launcher.encode())
         # The editor executable carries the icon itself; this copy is for shortcuts.
         entries[root + "Joinery.ico"] = _Entry(_icon("joinery.ico"))
     elif desktop:
-        entries[root + "Joinery"] = _Entry(_launcher(binary.name), True)
+        entries[root + "Joinery"] = _Entry(
+            _launcher(binary.name, app=app is not None), True
+        )
         # The freedesktop layout, ready to copy under ~/.local.
         entries[root + "share/applications/joinery.desktop"] = _Entry(
             _icon("joinery.desktop")
@@ -375,6 +480,10 @@ def package(
         "addon": addon_version(),
         "files": manifest,
     }
+    if app is not None:
+        metadata["app"] = next(
+            name for name in manifest if Path(name).stem == APP_NAME
+        )
     entries[root + "manifest.json"] = _Entry(
         json.dumps(metadata, sort_keys=True, indent=2).encode()
     )
@@ -389,6 +498,7 @@ def package(
         "joinery": __version__,
         "target": actual_target,
         "engine": version,
+        "app": app is not None,
         "files": len(manifest),
     }
 
@@ -469,13 +579,26 @@ def wrapped_editor(binary: Path) -> Path:
         return binary
 
 
-def launch(project: Path | None) -> dict[str, Any]:
-    binary = engine_binary()
+def launch(project: Path | None, *, editor: bool = False) -> dict[str, Any]:
+    """Open Joinery: the desktop app, or with ``editor`` (or no app built) the
+    Godot-first launch, the project manager or the project's editor."""
+    desktop_app = None if editor else app_binary()
     env = dict(os.environ, JOINERY_HOME=str(ROOT))
     if project is not None:
         from joinery.bootstrap import update_addon
 
         update_addon(project.resolve())
+    if desktop_app is not None:
+        child = subprocess.Popen(
+            [str(desktop_app), *([str(project.resolve())] if project else [])],
+            env=env,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            start_new_session=True,
+        )
+        return {"started": True, "pid": child.pid, "mode": "app"}
+    binary = engine_binary()
+    if project is not None:
         args = [str(binary), "--editor", "--path", str(project.resolve())]
     else:
         args = [str(binary), "--project-manager"]

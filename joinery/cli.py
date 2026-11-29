@@ -1141,6 +1141,11 @@ def _parser() -> argparse.ArgumentParser:
         type=Path,
         help="a built JoineryNotifier.app for the macOS bundle's Contents/Helpers",
     )
+    package_cmd.add_argument(
+        "--app",
+        type=Path,
+        help="the built Joinery desktop app, which the bundle's launcher opens",
+    )
     notifier_cmd = commands.add_parser(
         "notifier",
         help="build or try the macOS helper that shows notifications as Joinery",
@@ -1169,9 +1174,15 @@ def _parser() -> argparse.ArgumentParser:
     notifier_send.add_argument("--app", type=Path, help="a JoineryNotifier.app")
     launch_cmd = commands.add_parser(
         "launch",
-        help="start Joinery from its project manager, or safely update and open a closed project",
+        help="open the Joinery app (or, with --editor, the Godot project manager), "
+        "or safely update and open a closed project",
     )
     launch_cmd.add_argument("--project", type=Path)
+    launch_cmd.add_argument(
+        "--editor",
+        action="store_true",
+        help="open the Godot editor first, as Joinery did before 1.0",
+    )
     diagnostics = commands.add_parser(
         "diagnostics",
         help="show matching build, addon, provider and transaction status without secrets",
@@ -1900,9 +1911,10 @@ def main(argv: list[str] | None = None) -> int:
                     target=args.target,
                     binary=args.binary,
                     notifier=args.notifier,
+                    app=args.app,
                 )
                 if args.command == "package"
-                else launch(args.project)
+                else launch(args.project, editor=args.editor)
             )
             print(json.dumps(artifact))
             return 0

@@ -17,14 +17,16 @@ Joinery does not use image, 3D, music or voice generators. Every asset is made
 in a real tool, kept as an editable source file, and has a recipe that rebuilds
 it. Games made with Joinery are plain Godot projects and open in stock Godot.
 
-What changed in this version, and what is still missing:
-[0.8.3 release notes](docs/releases/0.8.3.md). Earlier:
+From 1.0.0 Joinery opens as a desktop app for chat, review and assets, with the
+Godot editor in its own window beside it. What changed in this version, and what
+is still missing: [1.0.0 release notes](docs/releases/1.0.0.md). Earlier:
 [0.6.0](docs/releases/0.6.0.md), [0.6.1](docs/releases/0.6.1.md),
 [0.6.2](docs/releases/0.6.2.md), [0.7.0](docs/releases/0.7.0.md),
 [0.7.1](docs/releases/0.7.1.md), [0.7.2](docs/releases/0.7.2.md),
 [0.7.3](docs/releases/0.7.3.md), [0.7.4](docs/releases/0.7.4.md),
-[0.8.0](docs/releases/0.8.0.md), [0.8.1](docs/releases/0.8.1.md) and
-[0.8.2](docs/releases/0.8.2.md).
+[0.8.0](docs/releases/0.8.0.md), [0.8.1](docs/releases/0.8.1.md),
+[0.8.2](docs/releases/0.8.2.md) and [0.8.3](docs/releases/0.8.3.md) (0.8.x was
+tagged but never published).
 
 ## How a change works
 
@@ -136,7 +138,7 @@ From a source checkout, build the patched editor first:
 | `joinery transactions list\|accept\|reject\|revert --project P` | Decide, undo or recover changes |
 | `joinery history usage\|compact --project P` | Space kept for reverting changes, and freeing it |
 | `joinery rebuild --project P` | Rebuild every asset from its recipe and compare |
-| `joinery launch [--project P]` | Open the editor |
+| `joinery launch [--project P] [--editor]` | Open the Joinery app, or with `--editor` the Godot editor first |
 
 The [editor guide](docs/editor-guide.md) has every option.
 

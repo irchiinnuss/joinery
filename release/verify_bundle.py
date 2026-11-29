@@ -8,8 +8,10 @@ import json
 import os
 import plistlib
 import shutil
+import signal
 import stat
 import subprocess
+import sys
 import tarfile
 import tempfile
 import zipfile
@@ -37,7 +39,54 @@ def extract(archive: Path, destination: Path) -> None:
             package.extractall(destination, filter="data")
 
 
-def verify(archive: Path) -> dict[str, object]:
+APP_START_SECONDS = 20
+
+
+def start_app(app: Path, env: dict[str, str], cwd: Path) -> str:
+    """Prove the desktop app runs here: ``--version`` when it answers one, else
+    a window that is still up after APP_START_SECONDS (then closed).
+
+    Either way an app that cannot load its libraries, its webview or its
+    embedded pages exits at once and fails the check.
+    """
+    process = subprocess.Popen(
+        [str(app), "--version"],
+        cwd=cwd,
+        env=env,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        # Its own group, so the joinery processes it starts close with it and
+        # leave nothing open in the extraction folder.
+        start_new_session=sys.platform != "win32",
+        creationflags=getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0),
+    )
+    try:
+        stdout, stderr = process.communicate(timeout=APP_START_SECONDS)
+    except subprocess.TimeoutExpired:
+        if sys.platform == "win32":
+            subprocess.run(
+                ["taskkill", "/T", "/F", "/PID", str(process.pid)],
+                check=False,
+                capture_output=True,
+            )
+        else:
+            os.killpg(process.pid, signal.SIGKILL)
+        process.communicate()
+        return "started"
+    if process.returncode == 0 and __version__ in stdout:
+        return "version " + stdout.strip()
+    raise RuntimeError(
+        f"The desktop app exited with {process.returncode} instead of starting:\n"
+        + stdout[-2000:]
+        + stderr[-2000:]
+    )
+
+
+def verify(
+    archive: Path, *, require_app: bool = False, start: bool = False
+) -> dict[str, object]:
     with tempfile.TemporaryDirectory(prefix="joinery clean bundle ") as temporary:
         root = Path(temporary).resolve()
         extract(archive, root)
@@ -89,6 +138,18 @@ def verify(archive: Path) -> dict[str, object]:
             )
             launcher = runtime / ("Joinery.cmd" if os.name == "nt" else "Joinery")
         assert binary_target(binary) == manifest["target"]
+        app = root / manifest["app"] if "app" in manifest else None
+        if app is None and require_app:
+            raise ValueError("The bundle has no desktop app.")
+        if app is not None:
+            assert app.is_file() and os.access(app, os.X_OK), manifest["app"]
+            assert binary_target(app) == manifest["target"]
+            if "Joinery.app" in runtime.parts:
+                assert app.parent == binary.parent, "the app sits beside the editor"
+            else:
+                assert app.parent == runtime / "bin", "the app sits in bin/"
+            if launcher.is_file():
+                assert app.name in launcher.read_text(encoding="utf-8")
         env = {
             key: value
             for key, value in os.environ.items()
@@ -177,6 +238,11 @@ def verify(archive: Path) -> dict[str, object]:
                 timeout=30,
             )
             assert manifest["engine"] in result.stdout
+        app_start = "not run"
+        if app is not None and start:
+            app_env = dict(env, JOINERY_HOME=str(runtime))
+            app_env["JOINERY_APP_CACHE"] = str(root / "app-cache")
+            app_start = start_app(app, app_env, root)
         assert not (runtime / ".venv").exists()
         return {
             "archive": str(archive),
@@ -184,16 +250,31 @@ def verify(archive: Path) -> dict[str, object]:
             "files": len(manifest["files"]),
             "clean_install": "passed",
             "native_version": manifest["engine"],
+            "app": manifest.get("app", "none"),
+            "app_start": app_start,
         }
 
 
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("archive", type=Path)
+    parser.add_argument(
+        "--require-app",
+        action="store_true",
+        help="fail when the desktop app is missing",
+    )
+    parser.add_argument(
+        "--start-app",
+        action="store_true",
+        help="start the bundled desktop app (opens a window; CI only, never locally)",
+    )
     args = parser.parse_args()
     if shutil.which("uv") is None:
         raise ValueError("Install uv to exercise the extracted runtime.")
-    print(json.dumps(verify(args.archive.resolve()), indent=2))
+    result = verify(
+        args.archive.resolve(), require_app=args.require_app, start=args.start_app
+    )
+    print(json.dumps(result, indent=2))
 
 
 if __name__ == "__main__":

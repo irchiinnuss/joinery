@@ -37,11 +37,11 @@ def test_signing_runs_only_for_a_tag(job: str) -> None:
 
 def test_platform_signing_waits_for_its_accounts() -> None:
     assert "if: needs.signing.outputs.macos == 'true'" in _job("macos-sign")
-    assert "if: needs.signing.outputs.windows != 'none'" in _job("windows-sign")
+    # This release line ships macOS and Linux only: no Windows signing job.
+    assert "windows-sign" not in RELEASE
     # A skipped platform job still publishes; a failed one never does.
     publish = _job("publish")
     assert "needs.macos-sign.result != 'failure'" in publish
-    assert "needs.windows-sign.result != 'failure'" in publish
 
 
 def test_every_archive_is_signed_and_checked_by_the_updater_code() -> None:
@@ -49,7 +49,7 @@ def test_every_archive_is_signed_and_checked_by_the_updater_code() -> None:
     assert "id-token: write" in publish and "attestations: write" in publish
     assert "uv run --frozen sigstore sign out/release/Joinery-*.zip" in publish
     assert 'uv run --frozen joinery verify "$archive"' in publish
-    assert "-name '*.sigstore.json' | wc -l)\" -eq 3" in publish
+    assert "-name '*.sigstore.json' | wc -l)\" -eq 2" in publish
     assert "actions/attest-build-provenance@" in publish
     # Signing happens after the digests are checked and before publishing.
     assert publish.index("sha256sum --check") < publish.index("sigstore sign")

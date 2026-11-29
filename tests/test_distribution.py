@@ -347,7 +347,7 @@ def test_launch_runs_the_wrapper_but_keeps_the_real_binary_as_argv0(
         return Child()
 
     monkeypatch.setattr(distribution.subprocess, "Popen", popen)
-    assert distribution.launch(None) == {
+    assert distribution.launch(None, editor=True) == {
         "started": True,
         "pid": 4321,
         "mode": "project-manager",
@@ -356,3 +356,147 @@ def test_launch_runs_the_wrapper_but_keeps_the_real_binary_as_argv0(
     assert args == [str(binary), "--project-manager"]
     assert kwargs["executable"] == str(wrapper)
     assert kwargs["start_new_session"] is True
+
+
+def test_launch_opens_the_desktop_app_unless_the_editor_is_asked_for(
+    source: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    app = executable(tmp_path / "joinery-app", "macos-arm64")
+    binary = executable(tmp_path / "godot.macos.editor.arm64", "macos-arm64")
+    monkeypatch.setattr(distribution, "app_binary", lambda: app)
+    monkeypatch.setattr(distribution, "engine_binary", lambda: binary)
+    monkeypatch.setattr(distribution, "wrapped_editor", lambda path: path)
+    calls: list[list[str]] = []
+
+    class Child:
+        pid = 99
+
+    def popen(args: list[str], **kwargs: object) -> Child:
+        calls.append(args)
+        assert kwargs["env"]["JOINERY_HOME"] == str(source)  # type: ignore[index]
+        return Child()
+
+    monkeypatch.setattr(distribution.subprocess, "Popen", popen)
+    assert distribution.launch(None)["mode"] == "app"
+    assert calls[-1] == [str(app)]
+    assert distribution.launch(None, editor=True)["mode"] == "project-manager"
+    assert calls[-1] == [str(binary), "--project-manager"]
+    # Without a built app, the plain launch is the Godot-first one.
+    monkeypatch.setattr(distribution, "app_binary", lambda: None)
+    assert distribution.launch(None)["mode"] == "project-manager"
+
+
+def test_app_binary_prefers_the_bundled_copy(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("JOINERY_APP_BIN", raising=False)
+    root = tmp_path / "Joinery.app/Contents/Resources/joinery"
+    root.mkdir(parents=True)
+    monkeypatch.setattr(distribution, "ROOT", root)
+    assert distribution.app_binary() is None
+    name = "joinery-app" + (".exe" if os.name == "nt" else "")
+    (tmp_path / "Joinery.app/Contents/MacOS").mkdir()
+    bundled = executable(tmp_path / "Joinery.app/Contents/MacOS" / name, "macos-arm64")
+    assert distribution.app_binary() == bundled
+    override = executable(tmp_path / "elsewhere", "macos-arm64")
+    monkeypatch.setenv("JOINERY_APP_BIN", str(override))
+    assert distribution.app_binary() == override.resolve()
+
+
+def test_macos_bundle_carries_the_app_beside_the_editor(
+    source: Path, tmp_path: Path
+) -> None:
+    binary = executable(source / "engine", "macos-arm64")
+    app = executable(tmp_path / "joinery-app", "macos-arm64")
+    output = tmp_path / "Joinery.zip"
+    result = distribution.package(output, desktop=True, binary=binary, app=app)
+    assert result["app"] is True
+    with zipfile.ZipFile(output) as archive:
+        member = "Joinery.app/Contents/MacOS/joinery-app"
+        assert archive.read(member) == app.read_bytes()
+        assert archive.getinfo(member).external_attr >> 16 & 0o111
+        manifest = json.loads(
+            archive.read("Joinery.app/Contents/Resources/joinery/manifest.json")
+        )
+        assert manifest["app"] == member
+        assert member in manifest["files"]
+        launcher = archive.read("Joinery.app/Contents/MacOS/Joinery").decode()
+        assert '"$launcher_dir/joinery-app"' in launcher
+        assert "--editor" in launcher
+
+
+def test_the_app_must_match_the_editor_and_needs_a_desktop_bundle(
+    source: Path, tmp_path: Path
+) -> None:
+    binary = executable(source / "godot.linuxbsd.editor.x86_64", "linux-x86_64")
+    wrong = executable(tmp_path / "joinery-app", "macos-arm64")
+    with pytest.raises(ValueError, match="desktop app is macos-arm64"):
+        distribution.package(tmp_path / "a.tar.gz", desktop=True, binary=binary, app=wrong)
+    right = executable(tmp_path / "joinery-app-linux", "linux-x86_64")
+    with pytest.raises(ValueError, match="only into a desktop bundle"):
+        distribution.package(tmp_path / "b.tar.gz", binary=binary, app=right)
+
+
+def test_windows_bundle_launcher_opens_the_app(source: Path, tmp_path: Path) -> None:
+    binary = executable(source / "godot.windows.editor.x86_64.exe", "windows-x86_64")
+    app = executable(tmp_path / "joinery-app.exe", "windows-x86_64")
+    output = tmp_path / "windows.zip"
+    distribution.package(output, desktop=True, binary=binary, app=app)
+    with zipfile.ZipFile(output) as archive:
+        assert "joinery/bin/joinery-app.exe" in archive.namelist()
+        launcher = archive.read("joinery/Joinery.cmd").decode()
+    assert 'start "" "%~dp0bin\\joinery-app.exe" %*' in launcher
+    assert '"%first%"=="--editor"' in launcher
+    assert "--project-manager" in launcher
+
+
+@pytest.mark.skipif(os.name == "nt", reason="runs the POSIX launcher with sh")
+def test_posix_launcher_sends_options_to_the_editor_and_the_rest_to_the_app(
+    source: Path, tmp_path: Path
+) -> None:
+    binary = executable(source / "godot.linuxbsd.editor.x86_64", "linux-x86_64")
+    app = executable(tmp_path / "joinery-app", "linux-x86_64")
+    output = tmp_path / "linux.tar.gz"
+    distribution.package(output, desktop=True, binary=binary, app=app)
+    unpacked = tmp_path / "unpacked"
+    with tarfile.open(output) as archive:
+        archive.extractall(unpacked, filter="data")
+    home = unpacked / "joinery"
+    for name, label in (("bin/" + binary.name, "editor"), ("bin/joinery-app", "app")):
+        stub = home / name
+        stub.write_text(f'#!/bin/sh\necho {label} "$@"\n')
+        stub.chmod(0o755)
+    fake_uv = tmp_path / "tools/uv"
+    fake_uv.parent.mkdir()
+    fake_uv.write_text("#!/bin/sh\n")
+    fake_uv.chmod(0o755)
+    env = {"PATH": f"{fake_uv.parent}:/usr/bin:/bin", "HOME": str(tmp_path)}
+
+    def run(*args: str) -> str:
+        # The fixture stands in for subprocess.run (the editor's --version).
+        child = subprocess.Popen(
+            ["sh", str(home / "Joinery"), *args],
+            env=env, stdout=subprocess.PIPE, text=True,
+        )  # fmt: skip
+        stdout, _ = child.communicate(timeout=30)
+        assert child.returncode == 0
+        return stdout.strip()
+
+    assert run() == "app"
+    assert run("/games/harbour") == "app /games/harbour"
+    assert run("--editor") == "editor --project-manager"
+    assert run("--editor", "--path", "/games/harbour") == (
+        "editor --editor --path /games/harbour"
+    )
+    assert run("--version") == "editor --version"
+
+
+def test_app_versions_match_the_package() -> None:
+    from joinery.catalog import ROOT
+    from release import app_version
+
+    if not (ROOT / "app/package.json").is_file():
+        pytest.skip("a release bundle carries the built app, not its sources")
+    version = app_version.tag_version(__version__)
+    assert app_version.mismatches(version) == []
+    assert app_version.tag_version("1.0.0a2") == "1.0.0-alpha.2"

@@ -1263,8 +1263,9 @@ uv sync --frozen
 uv run joinery new /path/to/game --name "My Game" --tools godot,blender
 uv run joinery bootstrap --project /path/to/game
 uv run joinery mcp status --project /path/to/game --probe
-uv run joinery launch                     # start at agent connection/project manager
-uv run joinery launch --project /path/to/game  # update and open a closed project
+uv run joinery launch                     # open the Joinery app (agent connection, projects)
+uv run joinery launch --project /path/to/game  # update and open a closed project in the app
+uv run joinery launch --editor            # the Godot project manager first, as before 1.0
 ```
 
 Run commands from the extracted runtime/source folder. For an existing project,
