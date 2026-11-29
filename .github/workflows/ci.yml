@@ -27,6 +27,10 @@ on:
         description: Build and exercise the three native editors
         type: boolean
         default: false
+      remote_ui:
+        description: Drive the Remote phone page on emulated phones (headless Chrome)
+        type: boolean
+        default: false
   workflow_call:
     inputs:
       native:
@@ -78,6 +82,29 @@ jobs:
         with:
           name: gitleaks-report
           path: out/gitleaks.json
+          if-no-files-found: ignore
+
+  remote-ui:
+    # The phone page on emulated phones, light and dark, with and without reduced
+    # motion (tests/remote_ui). Only when asked: it is minutes, not seconds.
+    if: github.event_name == 'workflow_dispatch' && inputs.remote_ui
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+      - run: uv sync --frozen --python 3.12
+      - run: uv run python tests/remote_ui/run.py --full --out out/remote-ui
+      - name: Keep the screenshots and results
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: remote-ui
+          path: out/remote-ui
           if-no-files-found: ignore
 
   checks:

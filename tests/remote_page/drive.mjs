@@ -115,6 +115,10 @@ async function main() {
   check(await evaluate(`!!document.querySelector(".diff .add")`), "The changed lines show");
   await shot("change");
   await evaluate(`[...document.querySelectorAll(".change button")].find((b) => b.textContent === "Accept").click()`);
+  // Accept asks once, in a sheet, before anything is kept.
+  check(await until(`[...document.querySelectorAll("dialog[open] button")].some((b) => b.textContent === "Accept")`), "Accept asks before it keeps the change");
+  check(await evaluate(`!!document.querySelector(".change")`), "Nothing is kept before the answer");
+  await evaluate(`[...document.querySelectorAll("dialog[open] button")].find((b) => b.textContent === "Accept").click()`);
   check(await until(`!document.querySelector(".change")`), "Accept settles the card");
   await evaluate(`[...document.querySelectorAll(".todo button")].find((b) => b.textContent === "Go").click()`);
   check(await until(`!document.querySelector(".todo")`), "Go starts the to-do");
