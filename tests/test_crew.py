@@ -1441,6 +1441,9 @@ class HostTest:
             async def start(self) -> None:
                 return None
 
+            def start_turn(self) -> dict[str, Any]:
+                return {}
+
             async def close(self) -> None:
                 if not self.worker:
                     await self.gateway.close()
