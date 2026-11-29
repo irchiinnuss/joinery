@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -31,6 +32,58 @@ def test_provider_process_cannot_write_project(tmp_path: Path) -> None:
     )
     assert result.returncode != 0
     assert "original" in result.stdout
+    assert target.read_text() == "original"
+
+
+def test_bubblewrap_boundary_keeps_devices_and_the_project_read_only(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from bridge import provider_process
+
+    monkeypatch.setattr(sys, "platform", "linux")
+    monkeypatch.setattr(
+        provider_process.shutil, "which", lambda _name: "/usr/bin/bwrap"
+    )
+    argv = readonly_command(["agy", "acp"], tmp_path)
+    project = str(tmp_path.resolve())
+    devices = argv.index("--dev-bind")
+    assert argv[devices : devices + 3] == ["--dev-bind", "/dev", "/dev"]
+    # Device access comes back after the whole-root bind and before the project's
+    # read-only bind, which therefore stays the last word on the project.
+    assert argv.index("--bind") < devices < argv.index("--ro-bind")
+    ro = argv.index("--ro-bind")
+    assert argv[ro : ro + 3] == ["--ro-bind", project, project]
+    assert argv[-3:] == ["--", "agy", "acp"]
+
+
+def _bubblewrap_runs() -> bool:
+    bwrap = shutil.which("bwrap")
+    if not sys.platform.startswith("linux") or bwrap is None:
+        return False
+    probe = subprocess.run(
+        [bwrap, "--bind", "/", "/", "--", "true"], capture_output=True, check=False
+    )
+    return probe.returncode == 0
+
+
+@pytest.mark.skipif(not _bubblewrap_runs(), reason="needs a working bubblewrap")
+def test_provider_shell_gets_a_terminal_but_cannot_write_the_project(
+    tmp_path: Path,
+) -> None:
+    target = tmp_path / "untouched.txt"
+    target.write_text("original")
+    code = (
+        "import os, pathlib; leader, follower = os.openpty(); print('terminal'); "
+        f"pathlib.Path({str(target)!r}).write_text('changed')"
+    )
+    result = subprocess.run(
+        readonly_command([sys.executable, "-c", code], tmp_path),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert "terminal" in result.stdout, result.stderr
+    assert result.returncode != 0 and "Read-only file system" in result.stderr
     assert target.read_text() == "original"
 
 

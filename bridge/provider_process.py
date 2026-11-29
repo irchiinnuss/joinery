@@ -306,6 +306,14 @@ def readonly_command(argv: list[str], project: Path) -> list[str]:
             "--bind",
             "/",
             "/",
+            # bwrap mounts a --bind without device access, so /dev/ptmx can't be
+            # opened and a provider's shell gets no terminal (Antigravity CLI's
+            # run_command fails with "failed to create PTY"). The host's /dev comes
+            # back as it is outside the boundary; it is not a sandbox from the
+            # machine, only from the project's files, which stay read-only below.
+            "--dev-bind",
+            "/dev",
+            "/dev",
             "--ro-bind",
             str(project.resolve()),
             str(project.resolve()),
