@@ -284,9 +284,10 @@ func _wizard(create: Button) -> void:
 		return
 	_check(dialog.title == "New project", "The wizard window is titled in sentence case")
 	var stepper := dialog.find_child("JoineryStepper", true, false) as Control
+	# The count is a visible caption beside the title; the dots repeat it as a tooltip.
 	_check(
-		stepper != null and stepper.accessibility_name == "Step 1 of 3",
-		"Step 1 says where it is, in its stepper"
+		stepper != null and _label_text(dialog, "Step 1 of 3") != null,
+		"Step 1 says where it is, beside its stepper"
 	)
 	_check(_label_text(dialog, STEP_TITLES[0]) != null, "Step 1 asks what you are making")
 	_check(not dialog.get_ok_button().is_visible_in_tree(), "The wizard brings its own footer")
