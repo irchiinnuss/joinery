@@ -70,6 +70,67 @@ def test_a_routine_step_runs_at_medium_at_most():
     assert route(quick, "wire the door", CHOICES)[1] == "high"
 
 
+#: Antigravity CLI's catalog (agy 1.5.17 `agy models`), in its own order.
+AGY_CHOICES = [
+    ModelChoice(id="gemini-4-neon-high", name="Gemini 4 Neon (High)", is_default=True),
+    ModelChoice(id="gemini-4-argon-high", name="Gemini 4 Argon (High)"),
+    ModelChoice(id="gemini-pro-orchestrator-neon", name="Gemini Pro Orchestrator Neon"),
+    ModelChoice(id="gemini-3.8-flash-high", name="Gemini 3.8 Flash (High)"),
+    ModelChoice(id="claude-opus-5-5-high", name="Claude Opus 5.5 (High)"),
+]
+
+
+def test_without_family_hints_automatic_keeps_the_agents_default_model():
+    # By family name a thorough turn would take the orchestrator ("pro"), and a
+    # quick one the first id holding "mini", which every "gemini" id does:
+    # Antigravity CLI keeps the model it offers as its default instead.
+    thorough = Selection(mode="thorough")
+    assert route(thorough, "hello", AGY_CHOICES)[0].id == "gemini-pro-orchestrator-neon"
+    for text in ("hello", "implement a door that opens and closes"):
+        for mode in ("auto", "fast", "thorough"):
+            choice, _effort, _mode = route(
+                Selection(mode=mode), text, AGY_CHOICES, family_hints=False
+            )
+            assert choice.id == "gemini-4-neon-high", (text, mode)
+    # The user's own choice still wins.
+    chosen = Selection(model="gemini-3.8-flash-high")
+    assert (
+        route(chosen, "hello", AGY_CHOICES, family_hints=False)[0].id
+        == "gemini-3.8-flash-high"
+    )
+
+
+def test_the_bridge_routes_antigravity_by_its_default_model(monkeypatch):
+    bridge = Bridge("antigravity")
+    bridge.model_choices = AGY_CHOICES
+    sent = []
+
+    class Ready:
+        ready = True
+
+        async def run(self, message):
+            sent.append(message)
+            yield Done(ok=True)
+
+    monkeypatch.setattr(bridge, "_adapter", Ready())
+
+    async def run():
+        return [
+            event
+            async for event in bridge.send(
+                Prompt(
+                    text="implement a door that opens",
+                    project_dir="/fixture",
+                    selection=Selection(),
+                )
+            )
+        ]
+
+    events = asyncio.run(run())
+    assert sent[0].model == "gemini-4-neon-high"
+    assert next(e for e in events if e.kind == "execution").model == "gemini-4-neon-high"
+
+
 def test_unsupported_effort_never_silently_switches():
     with pytest.raises(ValueError):
         route(Selection(model="available-luna", effort="ultra"), "hello", CHOICES)

@@ -119,7 +119,10 @@ class Bridge:
                     level="warn",
                 )
             model, effort, mode = route(
-                message.selection, message.text, self.model_choices
+                message.selection,
+                message.text,
+                self.model_choices,
+                family_hints=self.agent.model_family_hints,
             )
             message = message.model_copy(update={"model": model.id, "effort": effort})
             yield Execution(model=model.id, name=model.name, effort=effort, mode=mode)

@@ -44,13 +44,19 @@ def unavailable(selection: Selection, choices: list[ModelChoice]) -> bool:
 
 
 def route(
-    selection: Selection, text: str, choices: list[ModelChoice]
+    selection: Selection,
+    text: str,
+    choices: list[ModelChoice],
+    *,
+    family_hints: bool = True,
 ) -> tuple[ModelChoice, str, str]:
     """Never invent a model or effort absent from the connected provider catalog.
 
     Auto only treats short, single-purpose edits/questions as fast. Ambiguous
     requests retain the provider default; creative and multi-step work is thorough.
     Model family hints rank *discovered* choices, never establish entitlement.
+    ``family_hints=False`` (``Agent.model_family_hints``) keeps the provider's
+    default model for every mode and varies only the effort.
     """
     default = next((c for c in choices if c.is_default), None)
     default = default or (
@@ -82,7 +88,9 @@ def route(
         # Automatic. The caller says so once (see `unavailable`).
         selection = selection.model_copy(update={"model": "", "effort": ""})
     model = explicit or default
-    if explicit is None and mode == "fast":
+    if not family_hints:
+        pass  # The provider's default model; the mode still sets the effort.
+    elif explicit is None and mode == "fast":
         model = next(
             (
                 c

@@ -33,6 +33,7 @@ from bridge.provider_process import (
     require_provider,
     stop_process,
 )
+from joinery.agents import get
 from joinery.api_profiles import list_public, runtime
 from joinery.chat_attachments import encoded
 from joinery.hook import shell_search, without_summary
@@ -619,6 +620,7 @@ class ACPSession:
                 prompt.selection.model_copy(update={"model": prompt.model}),
                 prompt.text,
                 self.model_choices,
+                family_hints=get(self.agent).model_family_hints,
             )
             thought = self.config("thought_level")
             if thought and effort:
