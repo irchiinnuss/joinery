@@ -21,7 +21,19 @@ func _run() -> void:
 	# An unrelated automatic catalog refresh would replace that preview midway.
 	workspace.set_process(false)
 	workspace.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	# Sounds load on a thread; the workspace takes the result once it is ready and the
+	# clip is still the one chosen.
+	workspace._selected_path = "audio/sfx/door_creak.wav"
 	workspace._show_preview("res://audio/sfx/door_creak.wav")
+	for _frame in 600:
+		if workspace._audio_panel != null:
+			break
+		workspace._take_preview()
+		await process_frame
+	_check(workspace._audio_panel != null, "The sound preview must load")
+	if workspace._audio_panel == null:
+		quit(1)
+		return
 	var panel: VBoxContainer = workspace._audio_panel
 	var player: AudioStreamPlayer = workspace._audio
 	_check(panel.player == player, "The workspace preview must share the workspace player")
