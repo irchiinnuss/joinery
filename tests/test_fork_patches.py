@@ -213,6 +213,23 @@ def test_the_new_project_wizard_patch_is_in_the_series() -> None:
     assert "not intended for upstream" in text
 
 
+def test_wizard_keeps_consequences_steps_and_reference_errors_visible() -> None:
+    """The quieter wizard still shows choices and leaves errors time to recover."""
+    wizard = next(p for p in patches() if p.name.startswith("0037-"))
+    text = wizard.read_text()
+    # One visible consequence line, with the full explanation in the tooltip.
+    assert 'vformat(TTR("Adds: %s"), adds_text)' in text
+    assert "_joinery_caption(visible)" in text
+    # The step count is visible text, not only an accessibility name.
+    assert 'const String step_count = vformat(TTR("Step %d of %d"), p_step + 1, total);' in text
+    assert "joinery_step_count->set_text(step_count);" in text
+    # Reference failures persist, keep their recovery detail and can be dismissed.
+    assert "joinery_ref_error_timer" not in text
+    assert "joinery_ref_error->set_tooltip_text(p_detail);" in text
+    assert "joinery_ref_error_dismiss->set_visible(show);" in text
+    assert "void ProjectDialog::_joinery_dismiss_ref_problem()" in text
+
+
 def _upstream() -> dict[str, str]:
     values: dict[str, str] = {}
     for line in (ROOT / "godot_patches" / "UPSTREAM").read_text().splitlines():

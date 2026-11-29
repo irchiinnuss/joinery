@@ -6,14 +6,14 @@ MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
 Content-Transfer-Encoding: 8bit
 
-Joinery-only, not for upstream. Every step: a three-dot stepper beside the title replaces "Step N of 3", and the footer's summary shows only on the step that creates, collapsed to "73 files · MIT · downloads GodotSteam ›" (pressed, it reads in full). Step 1: the starting points come first, as 16:9 pictures with their names (the pitch is the tooltip); the folder is one line, shortened in the middle, with a Change… link; the pitch's reason is its tooltip. Step 2: each feature is its name, a one-line caption from the CLI and its switch, with the summary and what it adds in the tooltip; Steam asks only for its app ID ("Add later") and, with online play, a Steam/Direct segmented control. Step 3 is "The look", marked Optional: one drop zone that becomes a three-column grid of pictures with what to take from each typed under it, five palette swatches (chosen, or picked from the pictures) that answer the palette question as hex values, and a refusal that names the file and fades after four seconds. The reference and document files, notes and answers written to the project keep their format.
+Joinery-only, not for upstream. Every step: a visible "Step N of 3" caption and three-dot stepper beside the title, and the footer's summary shows only on the step that creates, collapsed to "73 files · MIT · downloads GodotSteam ›" (pressed, it reads in full). Step 1: the starting points come first, as 16:9 pictures with their names (the pitch is the tooltip); the folder is one line, shortened in the middle, with a Change… link; the pitch's reason is its tooltip. Step 2: each feature is its name, one visible single-line "Adds: ..." consequence when present (otherwise its short caption), and its switch, with the full summary in the tooltip; Steam asks only for its app ID ("Add later") and, with online play, a Steam/Direct segmented control. Step 3 is "The look", marked Optional: one drop zone that becomes a three-column grid of pictures with what to take from each typed under it, five palette swatches (chosen, or picked from the pictures) that answer the palette question as hex values, and a refusal that names the file, keeps its recovery detail in a tooltip and stays until a successful drop or explicit dismissal. The reference and document files, notes and answers written to the project keep their format.
 ---
- editor/project_manager/project_dialog.cpp | 805 ++++++++++++++++------
- editor/project_manager/project_dialog.h   |  40 +-
- 2 files changed, 643 insertions(+), 202 deletions(-)
+ editor/project_manager/project_dialog.cpp |  833 ++++++++++++++++++++++-------
+ editor/project_manager/project_dialog.h   |   43 +
+ 2 files changed, 672 insertions(+), 204 deletions(-)
 
 diff --git a/editor/project_manager/project_dialog.cpp b/editor/project_manager/project_dialog.cpp
-index b3d8245..4ea822a 100644
+index b3d8245..c498669 100644
 --- a/editor/project_manager/project_dialog.cpp
 +++ b/editor/project_manager/project_dialog.cpp
 @@ -55,14 +55,17 @@
@@ -79,16 +79,17 @@ index b3d8245..4ea822a 100644
  	_joinery_update_summary();
  	// The stretch spacer only pushes stock controls down; the wizard ends
  	// where its content does. The version-control row is always git here, so
-@@ -1072,6 +1095,8 @@ void ProjectDialog::_joinery_show_step(int p_step) {
+@@ -1072,6 +1095,9 @@ void ProjectDialog::_joinery_show_step(int p_step) {
  
  	const int total = _joinery_total_steps();
  	const bool last = p_step >= total - 1;
++	joinery_step_count->set_visible(!creating);
 +	joinery_stepper->set_visible(!creating);
 +	joinery_stepper->queue_redraw();
  	if (creating) {
  		const bool stopped = joinery_create_failed >= 0 && !joinery_create_running;
  		// The header keeps its shape on every page: the caption line names
-@@ -1079,22 +1104,22 @@ void ProjectDialog::_joinery_show_step(int p_step) {
+@@ -1079,22 +1105,23 @@ void ProjectDialog::_joinery_show_step(int p_step) {
  		joinery_step_label->show();
  		joinery_step_label->set_text(project_name->get_text().strip_edges());
  		joinery_intro->hide();
@@ -102,10 +103,11 @@ index b3d8245..4ea822a 100644
 -		joinery_step_label->show();
 -		joinery_step_label->set_text(vformat(TTR("Step %d of %d"), p_step + 1, total));
 -		joinery_title->set_text(TTR(titles[CLAMP(p_step, 0, 2)]));
-+		// Where you are is the stepper's dots; its words are for screen readers.
++		// The count is visible and accessible; the dots are its quiet progress cue.
 +		joinery_step_label->hide();
-+		joinery_stepper->set_accessibility_name(vformat(TTR("Step %d of %d"), p_step + 1, total));
-+		joinery_stepper->set_tooltip_text(joinery_stepper->get_accessibility_name());
++		const String step_count = vformat(TTR("Step %d of %d"), p_step + 1, total);
++		joinery_step_count->set_text(step_count);
++		joinery_stepper->set_tooltip_text(step_count);
 +		joinery_title->set_text(p_step == JOINERY_PAGE_LOOK ? TTR("The look") : TTR(titles[CLAMP(p_step, 0, 2)]));
 +		joinery_title_note->set_visible(p_step == JOINERY_PAGE_LOOK);
  		String intro;
@@ -120,7 +122,7 @@ index b3d8245..4ea822a 100644
  		}
  		joinery_intro->set_text(intro);
  		joinery_intro->set_tooltip_text(intro);
-@@ -1123,6 +1148,32 @@ void ProjectDialog::_joinery_show_step(int p_step) {
+@@ -1123,6 +1150,32 @@ void ProjectDialog::_joinery_show_step(int p_step) {
  	joinery_scroll->set_v_scroll(0);
  }
  
@@ -153,7 +155,7 @@ index b3d8245..4ea822a 100644
  void ProjectDialog::_joinery_next_pressed() {
  	if (joinery_page == JOINERY_PAGE_CREATING) {
  		if (joinery_create_warned) {
-@@ -1166,7 +1217,7 @@ void ProjectDialog::_joinery_update_folder_label() {
+@@ -1166,7 +1219,7 @@ void ProjectDialog::_joinery_update_folder_label() {
  		path = "~" + path.substr(home.length());
  	}
  #endif
@@ -162,7 +164,7 @@ index b3d8245..4ea822a 100644
  	const String ellipsis = String::utf8("…");
  	String shown = path;
  	float width = joinery_folder_label->get_size().x;
-@@ -1177,15 +1228,15 @@ void ProjectDialog::_joinery_update_folder_label() {
+@@ -1177,15 +1230,15 @@ void ProjectDialog::_joinery_update_folder_label() {
  	const Ref<Font> font = joinery_folder_label->get_theme_font(SceneStringName(font));
  	const int font_size = joinery_folder_label->get_theme_font_size(SceneStringName(font_size));
  	if (width > 0 && font.is_valid()) {
@@ -185,7 +187,7 @@ index b3d8245..4ea822a 100644
  	joinery_folder_label->set_tooltip_text(full);
  }
  
-@@ -1785,7 +1836,7 @@ void ProjectDialog::_joinery_build_catalog(const Array &p_tools) {
+@@ -1785,7 +1838,7 @@ void ProjectDialog::_joinery_build_catalog(const Array &p_tools) {
  }
  
  void ProjectDialog::_joinery_clear_questions() {
@@ -194,7 +196,7 @@ index b3d8245..4ea822a 100644
  		while (list->get_child_count() > 0) {
  			Node *child = list->get_child(0);
  			list->remove_child(child);
-@@ -1794,6 +1845,7 @@ void ProjectDialog::_joinery_clear_questions() {
+@@ -1794,6 +1847,7 @@ void ProjectDialog::_joinery_clear_questions() {
  	}
  	joinery_bible_inputs.clear();
  	joinery_bible_keys.clear();
@@ -202,7 +204,7 @@ index b3d8245..4ea822a 100644
  	joinery_brief_inputs.clear();
  	joinery_brief_keys.clear();
  	joinery_brief_filled.clear();
-@@ -1846,20 +1898,18 @@ Control *ProjectDialog::_joinery_add_question(VBoxContainer *p_parent, const Dic
+@@ -1846,20 +1900,18 @@ Control *ProjectDialog::_joinery_add_question(VBoxContainer *p_parent, const Dic
  }
  
  // The art direction questions from `joinery bible --questions`. References
@@ -230,7 +232,7 @@ index b3d8245..4ea822a 100644
  	for (int p = 0; p < p_pages.size(); p++) {
  		const Dictionary page = p_pages[p];
  		const Array questions = page.get("questions", Array());
-@@ -1867,7 +1917,6 @@ void ProjectDialog::_joinery_build_questions(const Array &p_pages) {
+@@ -1867,7 +1919,6 @@ void ProjectDialog::_joinery_build_questions(const Array &p_pages) {
  			const Dictionary question = questions[i];
  			const String key = question.get("key", "");
  			if (key == "references") {
@@ -238,7 +240,7 @@ index b3d8245..4ea822a 100644
  				continue;
  			}
  			String label_text = question.get("label", "");
-@@ -1875,32 +1924,19 @@ void ProjectDialog::_joinery_build_questions(const Array &p_pages) {
+@@ -1875,32 +1926,19 @@ void ProjectDialog::_joinery_build_questions(const Array &p_pages) {
  			if (key == "vision" && label_text.ends_with("?")) {
  				label_text = TTR("Feel");
  			}
@@ -281,7 +283,7 @@ index b3d8245..4ea822a 100644
  }
  
  // The game brief's questions from `joinery brief --questions`: the pitch and
-@@ -1949,51 +1985,66 @@ static bool _joinery_is_document(const String &p_path) {
+@@ -1949,51 +1987,75 @@ static bool _joinery_is_document(const String &p_path) {
  }
  
  void ProjectDialog::_joinery_build_imports(VBoxContainer *p_brief_section) {
@@ -375,23 +377,32 @@ index b3d8245..4ea822a 100644
  	joinery_ref_add->connect(SceneStringName(pressed), callable_mp(this, &ProjectDialog::_joinery_browse_references));
 +	joinery_ref_add->connect(SceneStringName(draw), callable_mp(this, &ProjectDialog::_joinery_draw_drop_zone));
 +	joinery_ref_rows->add_child(joinery_ref_add);
++	// A refusal stays until the next successful drop or an explicit dismissal,
++	// so the user can read it and recover without racing a timer.
++	HBoxContainer *error_row = memnew(HBoxContainer);
++	error_row->add_theme_constant_override(SNAME("separation"), _joinery_space(1));
++	error_row->hide();
++	joinery_references_box->add_child(error_row);
 +	joinery_ref_error = memnew(Label);
 +	joinery_ref_error->set_theme_type_variation(SNAME("JoineryError"));
 +	joinery_ref_error->set_autowrap_mode(TextServer::AUTOWRAP_WORD_SMART);
 +	joinery_ref_error->set_auto_translate_mode(AUTO_TRANSLATE_MODE_DISABLED);
 +	joinery_ref_error->set_accessibility_live(AccessibilityServerEnums::LIVE_POLITE);
-+	joinery_ref_error->hide();
-+	joinery_references_box->add_child(joinery_ref_error);
-+	// A refusal says its piece and goes: it is about the drop, not the page.
-+	joinery_ref_error_timer = memnew(Timer);
-+	joinery_ref_error_timer->set_one_shot(true);
-+	joinery_ref_error_timer->set_wait_time(4.0);
-+	joinery_ref_error_timer->connect(SNAME("timeout"), callable_mp((CanvasItem *)joinery_ref_error, &CanvasItem::hide));
-+	add_child(joinery_ref_error_timer);
++	joinery_ref_error->set_h_size_flags(Control::SIZE_EXPAND_FILL);
++	error_row->add_child(joinery_ref_error);
++	joinery_ref_error_dismiss = memnew(Button);
++	joinery_ref_error_dismiss->set_theme_type_variation(SNAME("JoineryTextButton"));
++	joinery_ref_error_dismiss->set_text(TTR("Dismiss"));
++	joinery_ref_error_dismiss->set_tooltip_text(TTR("Dismiss this message"));
++	joinery_ref_error_dismiss->set_accessibility_name(TTR("Dismiss reference image error"));
++	joinery_ref_error_dismiss->set_h_size_flags(Control::SIZE_SHRINK_END);
++	joinery_ref_error_dismiss->set_v_size_flags(Control::SIZE_SHRINK_CENTER);
++	joinery_ref_error_dismiss->connect(SceneStringName(pressed), callable_mp(this, &ProjectDialog::_joinery_dismiss_ref_problem));
++	error_row->add_child(joinery_ref_error_dismiss);
  
  	joinery_ref_dialog = memnew(EditorFileDialog);
  	joinery_ref_dialog->set_access(EditorFileDialog::ACCESS_FILESYSTEM);
-@@ -2009,6 +2060,215 @@ void ProjectDialog::_joinery_build_imports(VBoxContainer *p_brief_section) {
+@@ -2009,6 +2071,215 @@ void ProjectDialog::_joinery_build_imports(VBoxContainer *p_brief_section) {
  	joinery_doc_dialog->add_filter("*.md,*.markdown,*.txt,*.pdf", TTR("Markdown, text or PDF"));
  	joinery_doc_dialog->connect("files_selected", callable_mp(this, &ProjectDialog::_joinery_add_documents));
  	add_child(joinery_doc_dialog);
@@ -607,7 +618,7 @@ index b3d8245..4ea822a 100644
  }
  
  void ProjectDialog::_joinery_browse_references() {
-@@ -2032,6 +2292,20 @@ static Button *_joinery_remove_button(const String &p_name, int p_side) {
+@@ -2032,6 +2303,20 @@ static Button *_joinery_remove_button(const String &p_name, int p_side) {
  	return remove;
  }
  
@@ -628,7 +639,7 @@ index b3d8245..4ea822a 100644
  static Label *_joinery_file_name(const String &p_name) {
  	Label *name = memnew(Label);
  	name->set_theme_type_variation(SNAME("JoineryLabel"));
-@@ -2046,76 +2320,123 @@ static Label *_joinery_file_name(const String &p_name) {
+@@ -2046,76 +2331,128 @@ static Label *_joinery_file_name(const String &p_name) {
  
  void ProjectDialog::_joinery_add_references(const PackedStringArray &p_paths) {
  	String problem;
@@ -766,24 +777,29 @@ index b3d8245..4ea822a 100644
  	_joinery_update_import_buttons();
  }
  
-+// A refusal in a few words on the zone's edge, the rest in its tooltip, gone
-+// after four seconds.
++// A refusal in a few words on the zone's edge, with its recovery detail in
++// the tooltip. It stays until a successful drop or the user dismisses it.
 +void ProjectDialog::_joinery_show_ref_problem(const String &p_problem, const String &p_detail) {
++	const bool show = !p_problem.is_empty();
 +	joinery_ref_error->set_text(p_problem);
 +	joinery_ref_error->set_tooltip_text(p_detail);
 +	joinery_ref_error->set_mouse_filter(Control::MOUSE_FILTER_PASS);
-+	joinery_ref_error->set_visible(!p_problem.is_empty());
-+	if (p_problem.is_empty()) {
-+		joinery_ref_error_timer->stop();
-+	} else {
-+		joinery_ref_error_timer->start();
++	joinery_ref_error->set_visible(show);
++	joinery_ref_error_dismiss->set_visible(show);
++	Object::cast_to<Control>(joinery_ref_error->get_parent())->set_visible(show);
++}
++
++void ProjectDialog::_joinery_dismiss_ref_problem() {
++	_joinery_show_ref_problem(String(), String());
++	if (!joinery_ref_add->is_disabled()) {
++		joinery_ref_add->grab_focus();
 +	}
 +}
 +
  void ProjectDialog::_joinery_add_documents(const PackedStringArray &p_paths) {
  	String problem;
  	for (const String &raw : p_paths) {
-@@ -2166,7 +2487,8 @@ void ProjectDialog::_joinery_remove_reference(const String &p_path) {
+@@ -2166,7 +2503,8 @@ void ProjectDialog::_joinery_remove_reference(const String &p_path) {
  	joinery_ref_paths.remove_at(index);
  	joinery_ref_notes.remove_at(index);
  	joinery_ref_row_nodes.remove_at(index);
@@ -793,7 +809,7 @@ index b3d8245..4ea822a 100644
  	_joinery_update_import_buttons();
  	joinery_ref_add->grab_focus();
  }
-@@ -2187,10 +2509,21 @@ void ProjectDialog::_joinery_remove_document(const String &p_path) {
+@@ -2187,10 +2525,21 @@ void ProjectDialog::_joinery_remove_document(const String &p_path) {
  void ProjectDialog::_joinery_update_import_buttons() {
  	joinery_ref_add->set_disabled(joinery_ref_paths.size() >= JOINERY_MAX_REFERENCES);
  	joinery_doc_add->set_disabled(joinery_doc_paths.size() >= JOINERY_MAX_DOCUMENTS);
@@ -818,14 +834,15 @@ index b3d8245..4ea822a 100644
  }
  
  void ProjectDialog::_joinery_clear_imports() {
-@@ -2203,10 +2536,15 @@ void ProjectDialog::_joinery_clear_imports() {
+@@ -2203,10 +2552,15 @@ void ProjectDialog::_joinery_clear_imports() {
  	joinery_ref_paths.clear();
  	joinery_ref_notes.clear();
  	joinery_ref_row_nodes.clear();
 +	joinery_ref_images.clear();
  	joinery_doc_paths.clear();
  	joinery_doc_row_nodes.clear();
- 	joinery_ref_error->hide();
+-	joinery_ref_error->hide();
++	_joinery_show_ref_problem(String(), String());
  	joinery_doc_error->hide();
 +	for (int i = 0; i < JOINERY_SWATCHES; i++) {
 +		joinery_palette_set[i] = false;
@@ -834,7 +851,7 @@ index b3d8245..4ea822a 100644
  	_joinery_update_import_buttons();
  }
  
-@@ -2233,8 +2571,7 @@ bool ProjectDialog::joinery_take_dropped_files(const PackedStringArray &p_files)
+@@ -2233,8 +2587,7 @@ bool ProjectDialog::joinery_take_dropped_files(const PackedStringArray &p_files)
  		_joinery_add_documents(documents);
  	}
  	if (!other.is_empty()) {
@@ -844,7 +861,7 @@ index b3d8245..4ea822a 100644
  	}
  	return true;
  }
-@@ -2309,9 +2646,14 @@ void ProjectDialog::_joinery_build_cards() {
+@@ -2309,9 +2662,14 @@ void ProjectDialog::_joinery_build_cards() {
  		VBoxContainer *content = memnew(VBoxContainer);
  		content->add_theme_constant_override("separation", _joinery_space(2));
  		pad->add_child(content);
@@ -861,7 +878,7 @@ index b3d8245..4ea822a 100644
  		VBoxContainer *words = memnew(VBoxContainer);
  		words->add_theme_constant_override("separation", _joinery_space(1) / 2);
  		content->add_child(words);
-@@ -2325,11 +2667,6 @@ void ProjectDialog::_joinery_build_cards() {
+@@ -2325,11 +2683,6 @@ void ProjectDialog::_joinery_build_cards() {
  		title->set_text_overrun_behavior(TextServer::OVERRUN_TRIM_ELLIPSIS);
  		title->set_clip_text(true);
  		words->add_child(title);
@@ -873,7 +890,7 @@ index b3d8245..4ea822a 100644
  		_joinery_ignore_mouse(pad);
  		joinery_cards.push_back(hit);
  	}
-@@ -2630,6 +2967,7 @@ void ProjectDialog::_joinery_build_features() {
+@@ -2630,6 +2983,7 @@ void ProjectDialog::_joinery_build_features() {
  	joinery_connect_box = nullptr;
  	joinery_connect_steam = nullptr;
  	joinery_connect_direct = nullptr;
@@ -881,23 +898,27 @@ index b3d8245..4ea822a 100644
  
  	const int control_height = _joinery_control_h(2.5);
  	const Array features = _joinery_blueprint_features();
-@@ -2654,18 +2992,26 @@ void ProjectDialog::_joinery_build_features() {
+@@ -2654,18 +3008,29 @@ void ProjectDialog::_joinery_build_features() {
  		toggle->set_disabled(!available);
  		row->add_child(toggle);
  
-+		// One line under the name; the whole summary and what the feature adds
-+		// to the project are the row's tooltip.
++		// One visible consequence line, never a second paragraph: "Adds: …"
++		// when the feature has it, otherwise the CLI's short caption. The full
++		// summary and consequence stay in the row's tooltip.
  		const String summary = feature.get("summary", "");
+-		if (!summary.is_empty()) {
+-			Label *blurb = _joinery_caption(summary);
 +		const String caption = feature.get("caption", "");
 +		const String adds_text = _joinery_adds_text(feature.get("adds", Variant()));
++		const String adds_line = adds_text.is_empty() ? String() : vformat(TTR("Adds: %s"), adds_text);
 +		String tip = summary;
-+		if (!adds_text.is_empty()) {
-+			tip += (tip.is_empty() ? String() : String("\n")) + vformat(TTR("Adds: %s"), adds_text);
++		if (!adds_line.is_empty()) {
++			tip += (tip.is_empty() ? String() : String("\n")) + adds_line;
 +		}
 +		toggle->set_tooltip_text(tip);
- 		if (!summary.is_empty()) {
--			Label *blurb = _joinery_caption(summary);
-+			Label *blurb = _joinery_caption(caption.is_empty() ? summary : caption);
++		const String visible = adds_line.is_empty() ? (caption.is_empty() ? summary : caption) : adds_line;
++		if (!visible.is_empty()) {
++			Label *blurb = _joinery_caption(visible);
  			blurb->set_auto_translate_mode(AUTO_TRANSLATE_MODE_DISABLED);
 +			blurb->set_autowrap_mode(TextServer::AUTOWRAP_OFF);
 +			blurb->set_text_overrun_behavior(TextServer::OVERRUN_TRIM_ELLIPSIS);
@@ -915,7 +936,7 @@ index b3d8245..4ea822a 100644
  		// Why a switch can't be used, or why Joinery just changed it.
  		Label *note = _joinery_caption(available ? String() : reason);
  		note->set_auto_translate_mode(AUTO_TRANSLATE_MODE_DISABLED);
-@@ -2682,14 +3028,15 @@ void ProjectDialog::_joinery_build_features() {
+@@ -2682,14 +3047,15 @@ void ProjectDialog::_joinery_build_features() {
  			steam_frame->add_child(joinery_steam_box);
  			Label *id_label = memnew(Label);
  			id_label->set_theme_type_variation(SNAME("JoineryLabel"));
@@ -933,7 +954,7 @@ index b3d8245..4ea822a 100644
  			joinery_steam_app_id->set_accessibility_name(TTR("Steam app ID"));
  			joinery_steam_app_id->set_virtual_keyboard_type(LineEdit::KEYBOARD_TYPE_NUMBER);
  			joinery_steam_app_id->connect(SceneStringName(text_changed), callable_mp(this, &ProjectDialog::_joinery_steam_id_changed));
-@@ -2703,8 +3050,6 @@ void ProjectDialog::_joinery_build_features() {
+@@ -2703,8 +3069,6 @@ void ProjectDialog::_joinery_build_features() {
  			joinery_steam_error->set_accessibility_live(AccessibilityServerEnums::LIVE_POLITE);
  			joinery_steam_error->hide();
  			joinery_steam_box->add_child(joinery_steam_error);
@@ -942,7 +963,7 @@ index b3d8245..4ea822a 100644
  
  			joinery_connect_box = memnew(VBoxContainer);
  			joinery_connect_box->add_theme_constant_override("separation", _joinery_space(1));
-@@ -2714,23 +3059,31 @@ void ProjectDialog::_joinery_build_features() {
+@@ -2714,23 +3078,31 @@ void ProjectDialog::_joinery_build_features() {
  			joinery_steam_box->add_child(connect_frame);
  			Label *connect_label = memnew(Label);
  			connect_label->set_theme_type_variation(SNAME("JoineryLabel"));
@@ -986,7 +1007,7 @@ index b3d8245..4ea822a 100644
  		}
  
  		joinery_feature_switches.push_back(toggle);
-@@ -2825,6 +3178,36 @@ void ProjectDialog::_joinery_feature_toggled(bool p_on, int p_row) {
+@@ -2825,6 +3197,36 @@ void ProjectDialog::_joinery_feature_toggled(bool p_on, int p_row) {
  	_update_ok_button();
  }
  
@@ -1023,7 +1044,7 @@ index b3d8245..4ea822a 100644
  void ProjectDialog::_joinery_update_steam() {
  	if (!joinery_steam_box) {
  		return;
-@@ -2977,9 +3360,20 @@ void ProjectDialog::_joinery_update_summary() {
+@@ -2977,9 +3379,20 @@ void ProjectDialog::_joinery_update_summary() {
  		what = vformat(TTR("Starts from %s"), String(blueprint.get("name", "")));
  	}
  	const String licence_text = vformat(licences.size() == 1 ? TTR("Licence: %s") : TTR("Licences: %s"), String(", ").join(licences));
@@ -1047,12 +1068,12 @@ index b3d8245..4ea822a 100644
  }
  
  // Brief and art direction.
-@@ -4420,6 +4814,30 @@ ProjectDialog::ProjectDialog() {
+@@ -4420,6 +4833,35 @@ ProjectDialog::ProjectDialog() {
  	joinery_title->set_theme_type_variation(SNAME("JoineryTitle"));
  	joinery_title->set_auto_translate_mode(AUTO_TRANSLATE_MODE_DISABLED);
  	titles->add_child(joinery_title);
-+	// Joinery: the title shares its row with a three-dot stepper (where you
-+	// are, without words) and, on the optional step, the caption "Optional".
++	// Joinery: the title shares its row with a visible step count and a
++	// three-dot progress cue, plus "Optional" on the optional step.
 +	{
 +		HBoxContainer *title_row = memnew(HBoxContainer);
 +		title_row->add_theme_constant_override(SNAME("separation"), _joinery_space(3));
@@ -1067,10 +1088,15 @@ index b3d8245..4ea822a 100644
 +		Control *title_spacer = memnew(Control);
 +		title_spacer->set_h_size_flags(Control::SIZE_EXPAND_FILL);
 +		title_row->add_child(title_spacer);
++		joinery_step_count = _joinery_caption(String());
++		joinery_step_count->set_autowrap_mode(TextServer::AUTOWRAP_OFF);
++		joinery_step_count->set_h_size_flags(Control::SIZE_SHRINK_BEGIN);
++		joinery_step_count->set_v_size_flags(Control::SIZE_SHRINK_CENTER);
++		joinery_step_count->set_focus_mode(Control::FOCUS_ACCESSIBILITY);
++		title_row->add_child(joinery_step_count);
 +		joinery_stepper = memnew(Control);
 +		joinery_stepper->set_name("JoineryStepper");
 +		joinery_stepper->set_v_size_flags(Control::SIZE_SHRINK_CENTER);
-+		joinery_stepper->set_focus_mode(Control::FOCUS_ACCESSIBILITY);
 +		joinery_stepper->set_mouse_filter(Control::MOUSE_FILTER_PASS);
 +		joinery_stepper->connect(SceneStringName(draw), callable_mp(this, &ProjectDialog::_joinery_draw_stepper));
 +		title_row->add_child(joinery_stepper);
@@ -1078,7 +1104,7 @@ index b3d8245..4ea822a 100644
  	joinery_intro = memnew(Label);
  	joinery_intro->set_theme_type_variation(SNAME("JoineryMuted"));
  	// One line that never asks the window to grow: a wrapping label outside
-@@ -4607,7 +5025,7 @@ ProjectDialog::ProjectDialog() {
+@@ -4607,7 +5049,7 @@ ProjectDialog::ProjectDialog() {
  	joinery_folder_row->hide();
  	project_path_container->add_child(joinery_folder_row);
  	joinery_folder_label = memnew(Label);
@@ -1087,7 +1113,7 @@ index b3d8245..4ea822a 100644
  	joinery_folder_label->set_h_size_flags(Control::SIZE_EXPAND_FILL);
  	joinery_folder_label->set_v_size_flags(Control::SIZE_SHRINK_CENTER);
  	// Shortened by hand from the start, so it must not force a width.
-@@ -4619,7 +5037,7 @@ ProjectDialog::ProjectDialog() {
+@@ -4619,7 +5061,7 @@ ProjectDialog::ProjectDialog() {
  	joinery_folder_row->add_child(joinery_folder_label);
  	joinery_folder_change = memnew(Button);
  	joinery_folder_change->set_text(String::utf8("Change…"));
@@ -1096,7 +1122,7 @@ index b3d8245..4ea822a 100644
  	joinery_folder_change->set_accessibility_name(TTRC("Change the folder"));
  	joinery_folder_change->connect(SceneStringName(pressed), callable_mp(this, &ProjectDialog::_browse_project_path));
  	joinery_folder_row->add_child(joinery_folder_change);
-@@ -4675,25 +5093,22 @@ ProjectDialog::ProjectDialog() {
+@@ -4675,25 +5117,22 @@ ProjectDialog::ProjectDialog() {
  	vb->add_child(joinery_pitch_box);
  	{
  		Label *pitch_label = memnew(Label);
@@ -1129,7 +1155,7 @@ index b3d8245..4ea822a 100644
  
  	// Renderer selection.
  	renderer_container = memnew(VBoxContainer);
-@@ -4983,13 +5398,7 @@ ProjectDialog::ProjectDialog() {
+@@ -4983,13 +5422,7 @@ ProjectDialog::ProjectDialog() {
  	}
  	joinery_history_picker->select(0);
  	joinery_history_box->add_child(joinery_history_picker);
@@ -1144,7 +1170,7 @@ index b3d8245..4ea822a 100644
  
  	// Joinery: step 3, the optional brief and art direction on one page, in
  	// sections: Game brief, Look and sound, References, Starting rules.
-@@ -5012,10 +5421,13 @@ ProjectDialog::ProjectDialog() {
+@@ -5012,10 +5445,13 @@ ProjectDialog::ProjectDialog() {
  	joinery_look_fields = memnew(VBoxContainer);
  	joinery_look_fields->add_theme_constant_override(SNAME("separation"), _joinery_space(5));
  	section(TTRC("Look and sound"))->add_child(joinery_look_fields);
@@ -1160,7 +1186,7 @@ index b3d8245..4ea822a 100644
  	_joinery_build_imports(brief_section);
  	joinery_preset_box = section(TTRC("Starting rules"));
  	joinery_preset_picker = memnew(OptionButton);
-@@ -5023,13 +5435,7 @@ ProjectDialog::ProjectDialog() {
+@@ -5023,13 +5459,7 @@ ProjectDialog::ProjectDialog() {
  	joinery_preset_picker->set_h_size_flags(Control::SIZE_EXPAND_FILL);
  	joinery_preset_picker->set_accessibility_name(TTRC("Starting rules"));
  	joinery_preset_box->add_child(joinery_preset_picker);
@@ -1175,7 +1201,7 @@ index b3d8245..4ea822a 100644
  
  	// Joinery: "Setting up your project…", one row per step with its state.
  	joinery_creating = memnew(VBoxContainer);
-@@ -5164,15 +5570,18 @@ ProjectDialog::ProjectDialog() {
+@@ -5164,15 +5594,18 @@ ProjectDialog::ProjectDialog() {
  	// What Create will do, on the steps that decide it: in the footer row,
  	// ending beside Back and the primary action it describes, so it never
  	// reads as a caption of the page's last field.
@@ -1199,7 +1225,7 @@ index b3d8245..4ea822a 100644
  	joinery_footer->add_child(joinery_summary);
  	joinery_back = memnew(Button);
 diff --git a/editor/project_manager/project_dialog.h b/editor/project_manager/project_dialog.h
-index 1af621e..ec9ec26 100644
+index 1af621e..b7eee41 100644
 --- a/editor/project_manager/project_dialog.h
 +++ b/editor/project_manager/project_dialog.h
 @@ -30,6 +30,7 @@
@@ -1219,18 +1245,20 @@ index 1af621e..ec9ec26 100644
  class EditorFileDialog;
  class FileAccess;
  class GridContainer;
-@@ -129,6 +132,10 @@ private:
+@@ -129,6 +132,12 @@ private:
  	Control *joinery_footer_rule = nullptr;
  	Label *joinery_step_label = nullptr;
  	Label *joinery_title = nullptr;
-+	// Beside the title: "Optional" on the optional step, and the step dots.
++	// Beside the title: "Optional" on the optional step, and the visible step
++	// count with its three-dot progress cue.
 +	Label *joinery_title_note = nullptr;
++	Label *joinery_step_count = nullptr;
 +	Control *joinery_stepper = nullptr;
 +	void _joinery_draw_stepper();
  	// One sentence under the title, outside the scrolling page, so the title
  	// stays with what it introduces.
  	Label *joinery_intro = nullptr;
-@@ -191,8 +198,10 @@ private:
+@@ -191,8 +200,10 @@ private:
  	LineEdit *joinery_steam_app_id = nullptr;
  	Label *joinery_steam_error = nullptr;
  	VBoxContainer *joinery_connect_box = nullptr;
@@ -1243,7 +1271,7 @@ index 1af621e..ec9ec26 100644
  	Ref<ButtonGroup> joinery_connect_group;
  	// Step 2, apps: one summary line ("Godot, Blender…", "3 ready · …") with
  	// Change… opening the grouped rows below.
-@@ -204,7 +213,7 @@ private:
+@@ -204,7 +215,7 @@ private:
  	Label *joinery_docker_text = nullptr;
  	Button *joinery_check_again = nullptr;
  	// Files, licences and network use, above the footer on the last two steps.
@@ -1252,7 +1280,7 @@ index 1af621e..ec9ec26 100644
  
  	// Step 2: one row per app, grouped Engine / 3D / 2D / Audio. How Joinery
  	// connects to each app sits under one collapsed Advanced disclosure.
-@@ -247,12 +256,35 @@ private:
+@@ -247,12 +258,36 @@ private:
  	// with Add… or dropped on the window; each image has a one-line note.
  	// `joinery game apply` copies them in (setup_imports.py), from a file
  	// beside the project, so no path or note goes through a shell.
@@ -1260,13 +1288,14 @@ index 1af621e..ec9ec26 100644
 +	GridContainer *joinery_ref_rows = nullptr;
  	Button *joinery_ref_add = nullptr;
  	Label *joinery_ref_error = nullptr;
++	Button *joinery_ref_error_dismiss = nullptr;
  	Vector<String> joinery_ref_paths;
  	Vector<LineEdit *> joinery_ref_notes;
  	Vector<Control *> joinery_ref_row_nodes;
 +	Vector<Ref<Image>> joinery_ref_images;
-+	Timer *joinery_ref_error_timer = nullptr;
 +	void _joinery_draw_drop_zone();
 +	void _joinery_show_ref_problem(const String &p_problem, const String &p_detail);
++	void _joinery_dismiss_ref_problem();
 +	// The palette: five swatches that answer the art direction's palette
 +	// question with hex values, through its hidden field.
 +	static const int JOINERY_SWATCHES = 5;

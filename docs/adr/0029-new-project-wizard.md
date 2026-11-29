@@ -8,6 +8,9 @@ with the same CLI that `joinery new` uses.
 
 ## The steps
 
+Each step shows a visible "Step N of 3" caption beside its three-dot progress
+indicator.
+
 1. **What are you making?** Name, the folder ("Saved in … Change…") and the
    optional "Your game in one sentence" with the caption "Journeyman reads
    this before every request" come first, so the Name field is never hidden
@@ -25,8 +28,10 @@ with the same CLI that `joinery new` uses.
    disabled and shows its `reason`. Switching one on turns on what it
    `requires`. Switching one off turns off what needed it, and a `conflicts`
    clash turns the other switch off. Every row Joinery changed says why in one
-   line. Each row has an "Adds: …" caption from `adds` (file count, autoloads,
-   settings).
+   line. Each row keeps one visible, single-line caption: "Adds: …" from
+   `adds` (file count, autoloads, settings) when present, otherwise the CLI's
+   short `caption` or `summary`. The full summary and consequence stay in the
+   row's tooltip; the visible line ellipsizes rather than wrapping.
    With Steam on, the row asks for the Steam app ID inline (digits only, at
    most 10 and at most 4294967295, the largest Steam app ID; a bigger number
    shows "Too big for a Steam app ID."). An empty field is fine and the ID can
