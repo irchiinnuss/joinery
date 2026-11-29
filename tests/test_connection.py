@@ -155,6 +155,7 @@ def test_gemini_saved_signin_is_only_detected_from_credentials(
 def test_opencode_saved_account_is_detected_from_json_without_leaking_it(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    monkeypatch.setattr(connection.sys, "platform", "linux")
     monkeypatch.setattr(connection.shutil, "which", lambda _: "/bin/opencode")
     probe = Mock(
         return_value=(
@@ -187,6 +188,7 @@ def test_opencode_saved_account_is_detected_from_json_without_leaking_it(
 def test_opencode_plain_account_listing_is_still_detected(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    monkeypatch.setattr(connection.sys, "platform", "linux")
     monkeypatch.setattr(connection.shutil, "which", lambda _: "/bin/opencode")
     monkeypatch.setattr(
         connection, "_probe", Mock(return_value=(0, "OpenCode  Default  stored"))
@@ -197,6 +199,7 @@ def test_opencode_plain_account_listing_is_still_detected(
 def test_opencode_without_accounts_is_not_connected(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    monkeypatch.setattr(connection.sys, "platform", "linux")
     monkeypatch.setattr(connection.shutil, "which", lambda _: "/bin/opencode")
     monkeypatch.setattr(
         connection, "_probe", Mock(return_value=(0, "[]"))

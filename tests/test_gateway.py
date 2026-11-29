@@ -513,6 +513,9 @@ def test_an_identical_failed_call_tells_the_agent_to_stop_repeating_it(
     connection = Connection()
     monkeypatch.setattr(gateway, "connection", AsyncMock(return_value=connection))
     monkeypatch.setattr("joinery.gateway.MCPConnection", lambda *_a, **_k: connection)
+    # The successful call stages a change; its Godot import needs Docker, which is
+    # beside the point here (and absent on some CI runners).
+    monkeypatch.setattr(gateway, "import_stage", AsyncMock(return_value=None))
 
     def said(result: CallToolResult) -> str:
         return " ".join(

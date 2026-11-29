@@ -78,7 +78,8 @@ func _check_wording() -> void:
 	_check(line == "57.8 MB · starts · nothing to report.", "One line per build: " + line)
 	_check(TAB.result_line({"ok": false, "error": "No templates."}) == "No templates.", "Errors")
 	# A build result from JSON can carry "true" as text: Godot's bool() throws on it.
-	_check(TAB.result_line({"ok": "true", "size": 2048, "boot": {"ran": "true", "ok": "false"}}) == "2 KB · didn't start", "String flags")
+	var flags := {"ok": "true", "size": 2048, "boot": {"ran": "true", "ok": "false"}}
+	_check(TAB.result_line(flags) == "2 KB · didn't start", "String flags")
 	_check(TAB.result_line({"ok": "false", "error": "Not signed."}) == "Not signed.", "String failure")
 	var plain := TAB._plain("<!-- note -->\n\n# Moss\n\n| A | B |\n|---|---|\n| Jump | Space |")
 	_check(plain == "Moss\n\nA · B\nJump · Space", "The page preview drops markup: " + plain)
