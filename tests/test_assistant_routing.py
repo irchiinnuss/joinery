@@ -562,3 +562,42 @@ def test_a_quick_turn_finds_mini_as_a_word_never_inside_gemini():
     ]
     assert route(Selection(mode="fast"), "hello", minis)[0].id == "gpt-6-mini"
 
+
+def test_acp_automatic_effort_returns_to_the_agents_own_level(monkeypatch):
+    # Antigravity CLI keeps the last level set for the whole session, so its current
+    # value stops being its own choice once Joinery sets one. Automatic goes back to
+    # the level the agent had before, never stays on an explicit Extra high.
+    levels = ("low", "medium", "high", "xhigh")
+    session = ACPSession("antigravity")
+    session.session_id = "existing"
+    session.load_config(acp_config("quick", "medium", levels))
+    calls = []
+
+    async def request(method, params, *args):
+        calls.append((method, params))
+        if method == "session/set_config_option":
+            return {"configOptions": acp_config("quick", params["value"], levels)}
+        return {"stopReason": "end_turn"}
+
+    monkeypatch.setattr(session, "request", request)
+
+    async def turn(selection):
+        prompt = Prompt(
+            text="make the lamp a little brighter",
+            project_dir="/fixture",
+            model="quick",
+            selection=selection,
+        )
+        return [event async for event in session.send(prompt)]
+
+    async def both():
+        return await turn(Selection(model="quick", effort="xhigh")), await turn(
+            Selection(model="quick")
+        )
+
+    first, second = asyncio.run(both())
+    assert next(e for e in first if e.kind == "execution").effort == "xhigh"
+    assert session.model_choices[0].efforts == levels
+    assert next(e for e in second if e.kind == "execution").effort == "medium"
+    values = [p["value"] for m, p in calls if m == "session/set_config_option"]
+    assert values == ["xhigh", "medium"]

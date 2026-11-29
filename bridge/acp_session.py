@@ -203,6 +203,11 @@ class ACPSession:
         self.current_model = ""
         self.profile_model = ""
         self.config_options: list[dict[str, Any]] = []
+        #: Each model's own thought level, seen before Joinery set one in this session:
+        #: the agent keeps the last level set for the whole session (Antigravity CLI
+        #: does), so its current value stops being its own choice after that.
+        self.thought_defaults: dict[str, str] = {}
+        self.thought_chosen = False
         #: The agent takes image content blocks (ACP promptCapabilities.image); without it
         #: attached images are listed by path in the prompt text.
         self.image_input = False
@@ -322,6 +327,7 @@ class ACPSession:
             )
             for m in models.get("availableModels", [])
         ]
+        self.thought_defaults, self.thought_chosen = {}, False
         self.load_config(session.get("configOptions", []))
         self.usage = ACPUsage(self.current_model)
 
@@ -414,13 +420,17 @@ class ACPSession:
                 for value in self.values(model)
             ]
         if thought:
+            # The current model's levels: the agent lists no other model's.
+            levels = tuple(value["id"] for value in self.values(thought))
+            current = str(thought.get("currentValue") or "")
+            if not self.thought_chosen:
+                self.thought_defaults.setdefault(self.current_model, current)
+            first = next(iter(self.thought_defaults.values()), current)
+            default = self.thought_defaults.get(self.current_model) or (
+                first if first in levels else current
+            )
             self.model_choices = [
-                choice.model_copy(
-                    update={
-                        "efforts": tuple(value["id"] for value in self.values(thought)),
-                        "default_effort": str(thought.get("currentValue") or ""),
-                    }
-                )
+                choice.model_copy(update={"efforts": levels, "default_effort": default})
                 for choice in self.model_choices
             ]
         if self.profile_model:
@@ -624,6 +634,8 @@ class ACPSession:
             )
             thought = self.config("thought_level")
             if thought and effort:
+                if thought.get("currentValue") != effort:
+                    self.thought_chosen = True
                 await self.set_config(thought, effort)
             self.usage.model = choice.id
             yield Models(models=self.model_choices)
