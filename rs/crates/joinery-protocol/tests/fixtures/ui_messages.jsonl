@@ -1,0 +1,5 @@
+{"kind": "prompt", "text": "Make the door red", "targets": [], "project_dir": "/p", "target_context": [], "editor_context": {}, "selection": {"mode": "auto", "model": "", "effort": "", "effort_cap": ""}, "model": "", "effort": "", "attachments": [], "primer": "", "rules": ""}
+{"kind": "prompt", "text": "x", "targets": ["@Door"], "project_dir": "/p", "target_context": [{"id": "@Door"}], "editor_context": {"scene": "res://main.tscn"}, "selection": {"mode": "fast", "model": "haiku", "effort": "low", "effort_cap": ""}, "model": "haiku", "effort": "low", "attachments": ["/p/.joinery/attachments/a.png"], "primer": "Earlier...", "rules": "Rules"}
+{"kind": "decision", "transaction_id": "tx9", "accept": true}
+{"kind": "decision", "transaction_id": "tx9", "accept": false}
+{"kind": "cancel"}

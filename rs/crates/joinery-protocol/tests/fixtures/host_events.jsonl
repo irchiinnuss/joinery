@@ -1,0 +1,25 @@
+{"kind": "step", "text": "Model the crate", "tool": "", "status": "planned"}
+{"kind": "step", "text": "Bake", "tool": "blender", "status": "running"}
+{"kind": "tool_activity", "server": "blender", "tool": "add_mesh", "allowed": true, "reason": "", "call_id": ""}
+{"kind": "tool_activity", "server": "web", "tool": "fetch", "allowed": false, "reason": "Stopped", "call_id": "c1"}
+{"kind": "trail", "id": "", "text": "Reading res://main.tscn", "state": "running", "note": "tool", "file": "", "added": 0, "removed": 0, "picture": "", "path": ""}
+{"kind": "trail", "id": "t1", "text": "Edited player.gd", "state": "done", "note": "tool", "file": "player.gd", "added": 4, "removed": 1, "picture": "/tmp/x.png", "path": "res://player.gd"}
+{"kind": "trail", "id": "", "text": "Thinking about the door", "state": "skipped", "note": "thought", "file": "", "added": 0, "removed": 0, "picture": "", "path": ""}
+{"kind": "asset_progress", "call": "c2", "tool": "blender", "app": "", "step": "", "index": 0, "image": "/tmp/f0.png", "source": "", "transaction_id": ""}
+{"kind": "asset_progress", "call": "c2", "tool": "blender", "app": "Blender", "step": "bevel", "index": 3, "image": "/tmp/f3.png", "source": "art/crate.blend", "transaction_id": "tx9"}
+{"kind": "preview", "transaction_id": "tx9", "before": "/b.png", "after": "/a.png", "media": "image"}
+{"kind": "preview", "transaction_id": "tx9", "before": "/b.ogg", "after": "/a.ogg", "media": "audio"}
+{"kind": "message", "text": "Done \u2014 see the crate.", "level": "info", "details": ""}
+{"kind": "message", "text": "Can't do that", "level": "refuse", "details": "stderr: \u00fcn\u00efcode \u2713"}
+{"kind": "message_delta", "text": "Hel", "new_message": false}
+{"kind": "message_delta", "text": "lo\nworld", "new_message": true}
+{"kind": "editor_action", "request_id": "r1", "payload": {"op": "move", "node": "Door", "to": [1.0, 0, -2], "deep": {"a": null}}, "context": {"scene": "res://main.tscn"}, "targets": ["@Door"], "owner": "", "staged": {}}
+{"kind": "editor_action", "request_id": "r2", "payload": {}, "context": {}, "targets": [], "owner": "task-1", "staged": {"res://m.glb": "/stage/m.glb"}}
+{"kind": "execution", "model": "opus", "name": "Opus", "effort": "", "mode": "thorough"}
+{"kind": "execution", "model": "haiku", "name": "Haiku", "effort": "low", "mode": "fast"}
+{"kind": "models", "models": []}
+{"kind": "models", "models": [{"id": "opus", "name": "Opus", "efforts": ["low", "high"], "default_effort": "high", "is_default": true}, {"id": "haiku", "name": "Haiku", "efforts": [], "default_effort": "", "is_default": false}]}
+{"kind": "usage", "model": "", "context_used": 0, "context_window": 0, "input_tokens": 0, "output_tokens": 0, "cached_tokens": 0}
+{"kind": "usage", "model": "opus", "context_used": 1200, "context_window": 200000, "input_tokens": 5000, "output_tokens": 300, "cached_tokens": 4000}
+{"kind": "done", "ok": true}
+{"kind": "done", "ok": false}
