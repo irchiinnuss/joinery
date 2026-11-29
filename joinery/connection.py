@@ -112,6 +112,7 @@ def status(agent_id: str) -> dict[str, Any]:
                 code == 0
                 and ("stored" in plain or "credential" in plain)
                 and "no credentials" not in plain
+                and not re.search(r"\b0 credentials\b", plain)
             )
         method = "Saved provider sign-in"
     if (
