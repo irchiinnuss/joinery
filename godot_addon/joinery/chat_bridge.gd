@@ -104,7 +104,11 @@ const REFUSALS := preload("sidebar_refusals.gd")
 ## Lines of a stopped chat host's error output kept for "Copy details".
 const TAIL_LINES := 20
 const AGENT_NAMES := {
-	"claude": "Claude Code", "codex": "Codex CLI", "gemini": "Gemini CLI", "opencode": "opencode"
+	"claude": "Claude Code",
+	"codex": "Codex CLI",
+	"gemini": "Gemini CLI",
+	"opencode": "opencode",
+	"antigravity": "Antigravity CLI",
 }
 var context_provider: Callable
 ## Captures the editor's viewport for the agent's view_editor tool; returns editor_view.gd's

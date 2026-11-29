@@ -113,12 +113,29 @@ JOINERY = {
 }
 #: Tool names (any provider's) by what they do.
 READS = frozenset(
-    {"read", "read_file", "view", "read_many_files", "notebookread", "open_file"}
+    {
+        "read",
+        "read_file",
+        "view",
+        "view_file",
+        "read_many_files",
+        "notebookread",
+        "open_file",
+    }
 )
 SEARCHES = frozenset(
-    {"grep", "search", "search_file_content", "search_files", "codebase_search"}
+    {
+        "grep",
+        "grep_search",
+        "search",
+        "search_file_content",
+        "search_files",
+        "codebase_search",
+    }
 )
-LISTS = frozenset({"glob", "ls", "list_directory", "list_dir", "list_files", "find"})
+LISTS = frozenset(
+    {"glob", "ls", "list_directory", "list_dir", "list_files", "find", "find_by_name"}
+)
 EDITS = frozenset(
     {
         "edit",
@@ -126,18 +143,28 @@ EDITS = frozenset(
         "replace",
         "str_replace",
         "edit_file",
+        "replace_file_content",
+        "multi_replace_file_content",
         "notebookedit",
         "patch",
     }
 )
-WRITES = frozenset({"write", "write_file", "create_file"})
+WRITES = frozenset({"write", "write_file", "write_to_file", "create_file"})
 SHELLS = frozenset(
-    {"bash", "shell", "run_shell_command", "exec_command", "local_shell", "execute"}
+    {
+        "bash",
+        "shell",
+        "run_shell_command",
+        "run_command",
+        "exec_command",
+        "local_shell",
+        "execute",
+    }
 )
-FETCHES = frozenset({"webfetch", "web_fetch", "fetch"})
-WEB_SEARCHES = frozenset({"websearch", "web_search", "google_web_search"})
+FETCHES = frozenset({"webfetch", "web_fetch", "fetch", "read_url_content"})
+WEB_SEARCHES = frozenset({"websearch", "web_search", "google_web_search", "search_web"})
 PLANS = frozenset({"todowrite", "update_plan", "write_todos", "todoread"})
-HELPERS = frozenset({"task", "agent"})
+HELPERS = frozenset({"task", "agent", "invoke_subagent"})
 #: Pictures the editor can show as a thumbnail.
 PICTURES = (".png", ".jpg", ".jpeg", ".webp")
 _PICTURE = re.compile(
@@ -447,9 +474,11 @@ def describe(name: str, arguments: object = None) -> str:
     if key in WRITES:
         return short(f"Writing {file_name(path)}" if path else "Writing a file")
     if key in SHELLS:
-        return command_line(args.get("command") or args.get("cmd") or "")
+        return command_line(
+            args.get("command") or args.get("cmd") or args.get("CommandLine") or ""
+        )
     if key in FETCHES:
-        url = str(args.get("url") or args.get("prompt") or "")
+        url = str(args.get("url") or args.get("Url") or args.get("prompt") or "")
         host = re.sub(r"^\w+://", "", url).split("/", 1)[0]
         return short(f"Reading {host}" if host else "Reading a web page")
     if key in WEB_SEARCHES:
@@ -458,7 +487,7 @@ def describe(name: str, arguments: object = None) -> str:
     if key in PLANS:
         return "Updating the plan"
     if key in HELPERS:
-        what = args.get("description") or args.get("prompt") or ""
+        what = args.get("description") or args.get("prompt") or args.get("Prompt") or ""
         return short(f"Asking a helper: {what}" if what else "Asking a helper")
     return short(words(bare).capitalize() or "Working")
 
@@ -611,6 +640,7 @@ def _path(args: dict[str, Any]) -> str:
         "notebook_path",
         "target_file",
         "file",
+        "Path",
     ):
         value = args.get(key)
         if isinstance(value, str) and value:

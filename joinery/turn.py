@@ -1,7 +1,7 @@
 """One agent's turn, owned by Joinery rather than by the provider.
 
-Every provider (Codex, Claude Code, Gemini CLI, opencode) runs its own model
-loop, but the turn around it is the same: the agent works on one staged change,
+Every provider (Codex, Claude Code, Gemini CLI, opencode, Antigravity CLI) runs its
+own model loop, but the turn around it is the same: the agent works on one staged change,
 hands it over with ``submit_for_review``, Joinery checks it, and the user
 decides. The states here are that lifecycle; nothing in this module knows which
 provider is running.

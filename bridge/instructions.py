@@ -1,7 +1,7 @@
 """What every agent is told about the game it works on.
 
-One text for every agent (Codex, Claude Code, Gemini CLI, opencode), so the
-game brief, the game setup and the art direction steer them all the same way,
+One text for every agent (Codex, Claude Code, Gemini CLI, opencode, Antigravity CLI),
+so the game brief, the game setup and the art direction steer them all the same way,
 and every agent writes those documents in the same plain, concrete way.
 
 Every text here is fixed: nothing that changes from turn to turn (a time, a

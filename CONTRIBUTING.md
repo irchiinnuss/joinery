@@ -65,7 +65,8 @@ stock Godot. Details: [godot_patches/README.md](godot_patches/README.md).
 - Add or update tests for behaviour you change.
 - Record a design decision as an ADR in `docs/adr/NNNN-title.md`.
 - Enforcement changes go in the shared core so every supported agent (Claude
-  Code, Codex, Gemini CLI, opencode) is covered, never one agent only.
+  Code, Codex, Gemini CLI, opencode, Antigravity CLI) is covered, never one
+  agent only.
 
 ## Licence
 

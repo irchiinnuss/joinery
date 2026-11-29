@@ -706,7 +706,9 @@ def register(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) ->
 def add_arguments(parser: argparse.ArgumentParser) -> None:
     """The options ``run`` and ``command run`` share."""
     parser.add_argument("--project", type=Path, required=True)
-    parser.add_argument("--agent", default="", help="claude, codex, gemini, opencode")
+    parser.add_argument(
+        "--agent", default="", help="claude, codex, gemini, opencode, antigravity"
+    )
     parser.add_argument("--model", default="")
     parser.add_argument("--effort", default="")
     parser.add_argument(
@@ -797,7 +799,8 @@ def pin_from(args: argparse.Namespace, project: Path) -> Pin:
     agent = args.agent or default_agent(project)
     if not agent:
         raise ValueError(
-            "Choose the agent with --agent (claude, codex, gemini, opencode)."
+            "Choose the agent with --agent "
+            "(claude, codex, gemini, opencode, antigravity)."
         )
     return Pin(agent=agent, model=args.model, effort=args.effort)
 

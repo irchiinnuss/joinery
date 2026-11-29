@@ -8,8 +8,8 @@ line, the chat's last few turns, what the last turn left when it stopped, the
 changes waiting for review, what changed since the chat's last turn, and the
 latest Timeline entries. The agent reads anything else it needs from the project.
 
-The same for every agent (Claude Code, Codex, Gemini CLI, opencode): it is text in
-the first prompt, built from Joinery's own records. Nothing here changes the project.
+The same for every agent (Claude Code, Codex, Gemini CLI, opencode, Antigravity CLI):
+it is text in the first prompt, built from Joinery's own records. Nothing here changes the project.
 """
 
 from __future__ import annotations

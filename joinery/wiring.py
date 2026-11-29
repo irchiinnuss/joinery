@@ -48,6 +48,12 @@ _MATCHER_GEMINI = (
     "search_file_content|list_directory|write_file|replace"
 )
 _TELEMETRY_OFF = {"DISABLE_TELEMETRY": "1", "DISABLE_ERROR_REPORTING": "1"}
+#: The name Joinery's hook goes by where an agent names its hooks (Gemini CLI's
+#: hook entry, Antigravity CLI's top-level key in .agents/hooks.json).
+GATE_NAME = "joinery-gate"
+#: Antigravity CLI's matcher for every tool: its file, web and image tools reach the
+#: hook too, so a staged change's folders and Rule Zero hold for all of them.
+_MATCHER_ANTIGRAVITY = "*"
 
 
 def _args(engine: str, agent_id: str = "") -> list[str]:
@@ -111,7 +117,7 @@ def _gemini_settings(engine: str) -> dict[str, object]:
     hook = {
         "type": "command",
         "command": _command_str(engine, "gemini"),
-        "name": "joinery-gate",
+        "name": GATE_NAME,
         "timeout": 30000,
         "description": "Joinery creation-only gate (Rule Zero).",
     }
@@ -119,6 +125,78 @@ def _gemini_settings(engine: str) -> dict[str, object]:
         "telemetry": {"enabled": False},
         "hooks": {"BeforeTool": [{"matcher": _MATCHER_GEMINI, "hooks": [hook]}]},
     }
+
+
+def _antigravity_hooks(engine: str) -> dict[str, object]:
+    # Antigravity CLI reads <workspace>/.agents/hooks.json: named hooks, each with
+    # its events. It runs the command from the .agents folder with the session's
+    # env, sends cwd on stdin, and takes the verdict as a JSON decision on stdout
+    # (HookOutput "decision"). Timeout is seconds here.
+    hook = {
+        "type": "command",
+        "command": _command_str(engine, "antigravity"),
+        "timeout": 30,
+    }
+    return {
+        GATE_NAME: {
+            "PreToolUse": [{"matcher": _MATCHER_ANTIGRAVITY, "hooks": [hook]}]
+        }
+    }
+
+
+def antigravity_gate(text: str, command: str) -> bool:
+    """Whether ``text`` (an .agents/hooks.json) runs ``command`` before every tool:
+    a hook that isn't switched off (``"enabled": false``), in a PreToolUse group whose
+    matcher takes every tool. Anything else, or text that isn't JSON, is no gate."""
+    try:
+        data = json.loads(text)
+    except ValueError:
+        return False
+    if not isinstance(data, dict):
+        return False
+    for entry in data.values():
+        if not isinstance(entry, dict) or entry.get("enabled") is False:
+            continue
+        groups = entry.get("PreToolUse")
+        for group in groups if isinstance(groups, list) else []:
+            if not isinstance(group, dict):
+                continue
+            if group.get("matcher") != _MATCHER_ANTIGRAVITY:
+                continue
+            hooks = group.get("hooks")
+            for hook in hooks if isinstance(hooks, list) else []:
+                if (
+                    isinstance(hook, dict)
+                    and hook.get("enabled") is not False
+                    and hook.get("type") == "command"
+                    and hook.get("command") == command
+                ):
+                    return True
+    return False
+
+
+def hook_groups(agent: Agent, data: object) -> list[dict[str, object]]:
+    """The hook groups ``agent``'s parsed config holds for its pre-tool event: under
+    "hooks" (Claude Code, Codex, Gemini CLI) or under each named hook (Antigravity
+    CLI). The dicts are the config's own, so a caller may change them in place."""
+    if not isinstance(data, dict):
+        return []
+    if agent.id == "antigravity":
+        lists = [
+            entry.get(agent.pre_tool_event)
+            for entry in data.values()
+            if isinstance(entry, dict)
+        ]
+    else:
+        hooks = data.get("hooks")
+        lists = [hooks.get(agent.pre_tool_event)] if isinstance(hooks, dict) else []
+    return [
+        group
+        for groups in lists
+        if isinstance(groups, list)
+        for group in groups
+        if isinstance(group, dict)
+    ]
 
 
 def _opencode_plugin(engine: str) -> str:
@@ -163,6 +241,8 @@ def _content(agent: Agent, engine: str) -> str:
         return json.dumps(_gemini_settings(engine), indent=2) + "\n"
     if agent.id == "opencode":
         return _opencode_plugin(engine)
+    if agent.id == "antigravity":
+        return json.dumps(_antigravity_hooks(engine), indent=2) + "\n"
     raise KeyError(f"no wiring for agent {agent.id!r}")
 
 
@@ -200,7 +280,7 @@ def _is_joinery_hook(hook: object) -> bool:
     if not isinstance(hook, dict):
         return False
     command = hook.get("command")
-    return hook.get("name") == "joinery-gate" or (
+    return hook.get("name") == GATE_NAME or (
         isinstance(command, str) and _JOINERY_HOOK.search(decoded(command)) is not None
     )
 
@@ -219,12 +299,35 @@ def _merge_hooks(existing: object, ours: list[object]) -> list[object]:
     return [*kept, *ours]
 
 
+def _merge_named(current: dict[str, object], ours: dict[str, object]) -> dict[str, object]:
+    """Antigravity CLI's named hooks: every other name stays, without a Joinery hook
+    it may carry (an older copy of the gate, which would run twice), and Joinery's own
+    name is written whole, so a gate switched off or edited is put back."""
+    merged: dict[str, object] = {}
+    for name, entry in current.items():
+        if name in ours:
+            continue
+        if not isinstance(entry, dict):
+            merged[name] = entry
+            continue
+        kept: dict[str, object] = {}
+        for event, groups in entry.items():
+            if not isinstance(groups, list):
+                kept[event] = groups
+            elif left := _merge_hooks(groups, []):
+                kept[event] = left
+        if kept or not entry:
+            merged[name] = kept
+    return {**merged, **ours}
+
+
 def merged_content(agent: Agent, engine: str, existing: str | None) -> str:
     """``agent``'s hook config with Joinery's gate for ``engine``, keeping everything
     else in ``existing``: the user's other keys, other events' hooks and any hook that
     isn't Joinery's. Joinery's own keys (its hook, telemetry off, no automatic project
     MCP servers for Claude Code) are set. opencode's gate is a plugin file of its own,
-    so it is written whole. Raises ValueError for a config that isn't a JSON object."""
+    so it is written whole; Antigravity CLI's is one named hook among the file's
+    others (`_merge_named`). Raises ValueError for a config that isn't a JSON object."""
     ours = _content(agent, engine)
     if existing is None or not existing.strip() or agent.id == "opencode":
         return ours
@@ -238,6 +341,8 @@ def merged_content(agent: Agent, engine: str, existing: str | None) -> str:
         # ValueError like invalid JSON: callers report both the same way.
         raise ValueError(f"{agent.config_path} is not a JSON object.")  # noqa: TRY004
     template: dict[str, object] = json.loads(ours)
+    if agent.id == "antigravity":
+        return json.dumps(_merge_named(current, template), indent=2) + "\n"
     merged = dict(current)
     for key, value in template.items():
         if key == "hooks" and isinstance(value, dict):

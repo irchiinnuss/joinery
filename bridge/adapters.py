@@ -210,11 +210,17 @@ class OpencodeAdapter(_SessionAdapter):
         super().__init__("opencode", ACPSession("opencode"))
 
 
+class AntigravityAdapter(_SessionAdapter):
+    def __init__(self) -> None:
+        super().__init__("antigravity", ACPSession("antigravity"))
+
+
 _ADAPTERS: dict[str, type[AgentAdapter]] = {
     "claude": ClaudeAdapter,
     "codex": CodexAdapter,
     "gemini": GeminiAdapter,
     "opencode": OpencodeAdapter,
+    "antigravity": AntigravityAdapter,
 }
 
 

@@ -80,6 +80,11 @@ AUTH: dict[str, AgentAuth] = {
             kind="subscription",
             how="run `gemini` and sign in with a Google account for Gemini Code Assist",
             get_at="https://codeassist.google/",
+            notes=(
+                "Google no longer serves Gemini Code Assist for individuals to Gemini "
+                "CLI: with a personal Google account, use Antigravity CLI. An API key "
+                "still works here."
+            ),
         ),
         api_key=AuthPath(
             kind="api-key",
@@ -107,6 +112,33 @@ AUTH: dict[str, AgentAuth] = {
             key_var="(per provider, e.g. ANTHROPIC_API_KEY / OPENAI_API_KEY)",
             get_at="https://opencode.ai/docs/providers",
             notes="opencode is model-agnostic; the key belongs to whichever provider you choose.",
+        ),
+    ),
+    "antigravity": AgentAuth(
+        agent_id="antigravity",
+        subscription=AuthPath(
+            kind="subscription",
+            how="run `agy` in a terminal and sign in with your Google account",
+            get_at="https://antigravity.google/docs/install?tab=cli",
+            notes=(
+                "A personal Google account signs in with Google OAuth; Gemini "
+                "Enterprise and pay-as-you-go use a Google Cloud project. agy keeps "
+                "the sign-in in the system keyring; /logout signs out "
+                "(checked with agy 1.5.17 on 29 Nov 2026)."
+            ),
+        ),
+        api_key=AuthPath(
+            kind="api-key",
+            how=(
+                'set "modelProvider": "gemini" in ~/.gemini/antigravity-cli/'
+                "settings.json and export GEMINI_API_KEY before launching agy"
+            ),
+            key_var="GEMINI_API_KEY",
+            get_at="https://aistudio.google.com/apikey",
+            notes=(
+                "The variable alone does nothing, and agy reads no .env file. "
+                "Metered Google AI billing."
+            ),
         ),
     ),
 }

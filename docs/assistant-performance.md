@@ -13,9 +13,11 @@ creative/debugging work and long requests use a stronger available model with
 high supported reasoning. Ambiguous requests retain the provider default.
 Family-name hints rank models from the returned list; they are not entitlement
 checks or measured speed rankings. Fast/Thorough force the corresponding routing
-preference. An explicit model or effort overrides automatic selection. There is
-no silent retry with a different model if an explicit preference is unavailable.
-Stale preferences are shown as unavailable and can be reset to Automatic.
+preference. An explicit model or effort overrides automatic selection (an
+explicit effort still yields to a routine to-do step's Medium cap). When an
+explicit model or effort is unavailable, that reply uses Automatic and the chat
+says so once; nothing is retried. Stale preferences are shown as unavailable and
+can be reset to Automatic (ADR 0098).
 Type `/models` to refresh the provider's model list without replacing the
 conversation thread.
 

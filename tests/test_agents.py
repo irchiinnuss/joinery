@@ -185,6 +185,19 @@ def test_generative_attempt_blocks_loudly_without_json_stop(
     assert "Rule Zero" in err and "diffusers" in err
 
 
+@pytest.mark.parametrize("agent", ["claude", "codex", "gemini", "opencode", "antigravity"])
+def test_a_generative_stop_names_the_users_approval_in_every_agent(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], agent: str
+) -> None:
+    # The stop's target survives the agent's own tool spelling: the refusal names
+    # the one approval that releases it, never "this stop has no approval".
+    event = {"tool_name": "mcp__meshy__text_to_3d", "tool_input": {}}
+    _code, out, err = run_with_agent(monkeypatch, capsys, event, agent)
+    said = out + err
+    assert "joinery approve generation meshy --by <name>" in said
+    assert "no approval" not in said
+
+
 def test_not_enabled_only_denies_the_call(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:

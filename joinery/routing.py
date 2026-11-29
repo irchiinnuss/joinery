@@ -1,6 +1,7 @@
 """Which model reads what: a light model for light work, the strong one for the rest.
 
-The same for every provider (Codex, Claude Code, Gemini CLI, opencode). Two
+The same for every provider (Codex, Claude Code, Gemini CLI, opencode, Antigravity
+CLI). Two
 settings in ``[agents]`` of joinery.toml:
 
 * ``light_model``: a cheaper, faster model for light work. Either one name for
@@ -43,8 +44,8 @@ Tier = Literal["light", "main"]
 #: How one review is routed.
 Route = Literal["skip", "light", "main"]
 MODEL_CHARS = 120
-#: ``light_model`` keys: the four providers' agent ids.
-PROVIDER_IDS = ("claude", "codex", "gemini", "opencode")
+#: ``light_model`` keys: each provider's agent id.
+PROVIDER_IDS = ("claude", "codex", "gemini", "opencode", "antigravity")
 
 
 @dataclass(frozen=True)

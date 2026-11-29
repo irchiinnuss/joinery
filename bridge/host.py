@@ -13,7 +13,14 @@ from pathlib import Path
 from typing import Any
 
 from bridge.adapters import AgentAdapter, adapter_for
-from bridge.models import ModelChoice, route, unavailable
+from bridge.models import (
+    EFFORT_NAMES,
+    ModelChoice,
+    Selection,
+    effort_unavailable,
+    route,
+    unavailable,
+)
 from bridge.protocol import (
     AgentEvent,
     Execution,
@@ -48,6 +55,8 @@ class Bridge:
         self.model_choices: list[ModelChoice] = []
         #: Chosen models this agent doesn't offer, already explained to the user.
         self._unavailable_said: set[str] = set()
+        #: Chosen efforts a model doesn't offer, already explained: (model, effort).
+        self._effort_said: set[tuple[str, str]] = set()
         if role:
             # The role's own transport: read-only roles get the specialists' one.
             self.role = spec(role).role
@@ -106,6 +115,9 @@ class Bridge:
             raise NotImplementedError(
                 f"the {self.agent.name} adapter is not implemented yet"
             )
+        #: The model this turn runs, until the effort it was asked for is judged.
+        routed: ModelChoice | None = None
+        selection = Selection()
         if isinstance(message, Prompt):
             chosen = message.selection.model
             if (
@@ -119,11 +131,40 @@ class Bridge:
                     level="warn",
                 )
             model, effort, mode = route(
-                message.selection, message.text, self.model_choices
+                message.selection,
+                message.text,
+                self.model_choices,
+                family_hints=self.agent.model_family_hints,
             )
+            routed, selection = model, message.selection
             message = message.model_copy(update={"model": model.id, "effort": effort})
             yield Execution(model=model.id, name=model.name, effort=effort, mode=mode)
         async for event in self._adapter.run(message):
             if isinstance(event, Models):
                 self.model_choices = event.models
+            elif isinstance(event, Execution) and routed is not None:
+                # The agent routed again after switching models (ACP lists only the
+                # current model's levels): judge the effort by that model.
+                routed = next(
+                    (c for c in self.model_choices if c.id == event.model), routed
+                )
+            elif routed is not None:
+                if note := self._effort_note(selection, routed):
+                    yield note
+                routed = None
             yield event
+
+    def _effort_note(self, selection: Selection, model: ModelChoice) -> Message | None:
+        """Say once per model that the chosen effort isn't offered (`route` used
+        Automatic for the turn); None when it is, or was said already."""
+        key = (model.id, selection.effort)
+        if not effort_unavailable(selection, model) or key in self._effort_said:
+            return None
+        self._effort_said.add(key)
+        who = model.name if model.id else self.agent.name
+        effort = EFFORT_NAMES.get(selection.effort, selection.effort)
+        return Message(
+            text=f"{who} doesn't offer {effort} effort, so replies use Automatic. "
+            "Choose another effort in the reply options.",
+            level="warn",
+        )

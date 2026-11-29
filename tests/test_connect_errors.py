@@ -135,3 +135,25 @@ def test_repair_writes_the_one_agents_gate(
     assert code == 0 and "gemini" in out["message"]
     assert (project / ".gemini/settings.json").is_file()
     assert not (project / ".claude").exists()
+
+
+#: Google's answer to Gemini CLI signed in with a personal Google account.
+RETIRED = (
+    "This client is no longer supported for Gemini Code Assist for individuals. "
+    "To keep using Gemini, migrate to the Antigravity suite."
+)
+
+
+def test_gemini_clis_retired_sign_in_points_to_antigravity_cli() -> None:
+    assert reason_of(RuntimeError(RETIRED)) == "signed_out"
+    found = event("gemini", "Gemini CLI", RuntimeError(RETIRED))
+    assert found["reason"] == "signed_out"
+    assert "Antigravity CLI" in found["message"] and "API key" in found["message"]
+    assert found["details"] == RETIRED  # Google's own words, for Copy details.
+    # The same when the words reach only the provider's stderr.
+    gone = event("gemini", "Gemini CLI", ProviderGone("Gemini CLI stopped.", RETIRED))
+    assert gone["reason"] == "signed_out"
+    assert "Antigravity CLI" in gone["message"] and gone["details"] == RETIRED
+    # Any other stop stays what it was.
+    other = event("gemini", "Gemini CLI", ProviderGone("Gemini CLI stopped.", "panic"))
+    assert other["reason"] == "crashed" and other["message"] == "Gemini CLI stopped."

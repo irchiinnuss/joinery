@@ -15,7 +15,7 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import Any, Literal
 
-from joinery.connection import _AUTH, _QUOTA, INSTALL_URLS
+from joinery.connection import _AUTH, _QUOTA, INSTALL_URLS, RETIRED, RETIRED_FIX
 from joinery.hook import self_check
 
 Reason = Literal[
@@ -87,8 +87,18 @@ def tail(text: str, lines: int = TAIL_LINES, secrets: Iterable[str] = ()) -> str
     return kept.text(secrets)
 
 
+def _retired(exc: BaseException) -> bool:
+    """Whether ``exc`` (its words or the provider's last ones) is Google refusing a
+    personal Google sign-in in Gemini CLI."""
+    details = getattr(exc, "details", "")
+    return RETIRED.search(f"{exc}\n{details if isinstance(details, str) else ''}") is not None
+
+
 def reason_of(exc: BaseException) -> Reason:
-    """The reason a connection failed: the one raised, else read from its words."""
+    """The reason a connection failed: the one raised, else read from its words. A
+    retired Gemini CLI sign-in is signed out, whatever stopped the provider."""
+    if _retired(exc):
+        return "signed_out"
     reason = getattr(exc, "reason", None)
     if isinstance(reason, str) and reason:
         return reason  # type: ignore[return-value]
@@ -127,12 +137,21 @@ def check_policy(agent_id: str, project: Path) -> None:
 def event(agent_id: str, name: str, exc: BaseException) -> dict[str, Any]:
     """The connection error event for ``exc``."""
     reason = reason_of(exc)
+    message = str(exc) or f"{name} stopped."
+    details = getattr(exc, "details", "")
+    if _retired(exc):
+        # The fix is another agent: Sign in opens the list it is chosen from.
+        message = (
+            f"Google no longer lets {name} sign in with a personal Google account. "
+            + RETIRED_FIX
+        )
+        details = details if isinstance(details, str) and details else str(exc)
     found: dict[str, Any] = {
         "kind": "connection",
         "state": "error",
         "agent": agent_id,
         "name": name,
-        "message": str(exc) or f"{name} stopped.",
+        "message": message,
         "reason": reason,
     }
     url = getattr(exc, "url", "") or (
@@ -142,7 +161,6 @@ def event(agent_id: str, name: str, exc: BaseException) -> dict[str, Any]:
     )
     if url:
         found["url"] = url
-    details = getattr(exc, "details", "")
     if isinstance(details, str) and details:
         found["details"] = redact(details)
     return found

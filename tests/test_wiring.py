@@ -79,14 +79,19 @@ def test_every_agent_runs_joinery_hook(tmp_path: Path) -> None:
 
 
 def test_all_supported_agents_are_wireable() -> None:
-    # The four agents we support must all have a blocking gate; if one did not,
+    # The agents we support must all have a blocking gate; if one did not,
     # fail-closed would skip it, and that must be a conscious change.
     assert unwireable() == []
 
 
 def test_generated_configs_are_valid_json(tmp_path: Path) -> None:
     write_agent_wiring(tmp_path)
-    for name in (".claude/settings.json", ".codex/hooks.json", ".gemini/settings.json"):
+    for name in (
+        ".claude/settings.json",
+        ".codex/hooks.json",
+        ".gemini/settings.json",
+        ".agents/hooks.json",
+    ):
         json.loads((tmp_path / name).read_text())
 
 

@@ -32,6 +32,7 @@ const AGENTS := {
 	"codex": "Codex",
 	"gemini": "Gemini",
 	"opencode": "opencode",
+	"antigravity": "Antigravity",
 }
 const HINT := "Select something, then say what to change."
 ## The agent row last pressed, read once by the editor plugin as the agent to sign in to.

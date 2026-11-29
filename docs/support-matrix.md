@@ -58,7 +58,7 @@ staged project files remain writable by their owner, and keep tool homes/caches
 inside disposable containers. Root Linux invocations are refused.
 
 Native Windows permits Codex sessions through Codex's built-in read-only sandbox.
-Claude, Gemini and opencode sessions are explicitly refused on Windows: their
+Claude, Gemini, opencode and Antigravity sessions are explicitly refused on Windows: their
 read-only host project boundary is not implemented. This also applies to API
 profiles using the opencode backend. On macOS those providers require
 `sandbox-exec`; Linux requires bubblewrap (`bwrap`). Missing isolation is a startup
@@ -147,6 +147,7 @@ texture files that no recipe made.
 | Codex | Signed-in persistent app-server session; real three-turn native source/export/Godot workflow passes with 23 RPC calls and zero tool failures/retries |
 | Claude Code | Stream-JSON transport covered; live account check reached a provider quota error, so a complete native authoring workflow is not claimed |
 | Gemini CLI, opencode | ACP protocol fixture coverage; CLIs unavailable for a real signed-in workflow in the local audit |
+| Antigravity CLI | ACP and hook payload fixture coverage; a signed-in Linux check (agy 1.5.17) through the editor's chat bridge ran a registry tool call, and the shared gate denied a server the project did not enable and an agent's `joinery approve`. A complete native authoring workflow is not claimed |
 | Additional API models | Explicit endpoint/model/key profiles supported through Codex Responses or opencode OpenAI-compatible transport; individual endpoints/models are not all certified |
 
 `joinery connect verify --agent <id>` sends one tiny, tool-free message through

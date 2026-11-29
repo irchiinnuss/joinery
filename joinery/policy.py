@@ -303,6 +303,27 @@ def user_only_violation(command: str) -> Verdict | None:
     return Verdict(Severity.DENY, _MESSAGES[hits[0]]) if hits else None
 
 
+#: Coding agents' own built-in tools that run a generative model, each with the
+#: target its stop names (``agent/tool``). Nothing is disabled: every call is judged
+#: and stops the turn as a Rule Zero hit, and only the user's approval of exactly
+#: that target releases it (joinery.generative_approval), as for a generative MCP
+#: tool. Antigravity CLI's generate_image runs Google's image model.
+NATIVE_GENERATIVE: dict[str, str] = {"generate_image": "antigravity/generate_image"}
+
+
+def native_violation(native: str) -> Verdict | None:
+    """The verdict on a call of an agent's own tool named ``native``: a stop when
+    the tool runs a generative model built into the agent, else None."""
+    target = NATIVE_GENERATIVE.get(native.strip().lower())
+    if target is None:
+        return None
+    return Verdict(
+        Severity.STOP,
+        f"{native} runs a generative model built into the agent (Rule Zero)",
+        target,
+    )
+
+
 def url_violation(url: str, denylist: Denylist) -> Verdict | None:
     host = (urlparse(url).hostname or "").lower()
     for denied in denylist.hosts:

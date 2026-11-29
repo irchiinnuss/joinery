@@ -23,6 +23,7 @@ const AGENT_NAMES := {
 	"codex": "Codex",
 	"gemini": "Gemini",
 	"opencode": "opencode",
+	"antigravity": "Antigravity",
 }
 ## Width of the content column in logical pixels (times the UI unit).
 const COLUMN_W := 480

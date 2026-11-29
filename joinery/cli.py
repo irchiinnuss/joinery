@@ -1476,7 +1476,7 @@ def _parser() -> argparse.ArgumentParser:
     reviewer_cmd.add_argument(
         "--provider",
         default="",
-        choices=["", "claude", "codex", "gemini", "opencode"],
+        choices=["", "claude", "codex", "gemini", "opencode", "antigravity"],
         help="set --light-model for this provider only",
     )
     reviewer_cmd.add_argument("--json", action="store_true")

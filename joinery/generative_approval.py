@@ -21,6 +21,7 @@ from pathlib import Path
 from joinery.art_approval import owner
 from joinery.catalog import generative_tools, load_catalog
 from joinery.policy import (
+    NATIVE_GENERATIVE,
     Severity,
     Verdict,
     generative_names,
@@ -120,6 +121,8 @@ def _known(target: str) -> bool:
     not record an approval that never releases anything)."""
     denylist = load_denylist()
     if target in denylist.hosts or target in denylist.packages:
+        return True
+    if target in NATIVE_GENERATIVE.values():
         return True
     labels = {normalise(host.split(".", 1)[0]) for host in denylist.hosts}
     if target in labels:

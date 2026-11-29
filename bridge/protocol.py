@@ -1,7 +1,7 @@
 """The agent-neutral contract between the Journeyman sidebar and a coding agent.
 
 Joinery's sidebar must speak to whichever agent the user runs — Claude Code,
-Codex, Gemini CLI or opencode — without caring which. It does that by talking
+Codex, Gemini CLI, opencode or Antigravity CLI — without caring which. It does that by talking
 this one protocol to a `bridge.Bridge`; a per-agent adapter (`bridge.adapters`)
 translates to and from the agent's own interface. The messages here are the
 stable surface the sidebar codes against.

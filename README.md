@@ -70,10 +70,12 @@ them, or any other program, to a project as your own custom tool. The
 
 ## Agents
 
-Joinery works with Claude Code, Codex, Gemini CLI or opencode, through your own
-subscription or API key. Each agent signs in with its own login; API keys are
-kept in a private file outside your projects. The same rules and checks apply
-whichever agent you use.
+Joinery works with Claude Code, Codex, Gemini CLI, opencode or Antigravity CLI,
+through your own subscription or API key. Each agent signs in with its own
+login; API keys are kept in a private file outside your projects. The same rules
+and checks apply whichever agent you use. Gemini CLI no longer works with a
+personal Google account; Antigravity CLI signs in with the same account, and
+Gemini CLI still works with a Gemini API key.
 
 ## Quick start
 

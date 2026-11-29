@@ -253,9 +253,11 @@ func _check_model_row() -> void:
 	setting.call("refresh")
 	var picker: OptionButton = setting.get("model_picker")
 	_check(picker.item_count == 1 and picker.disabled, "No models yet: Automatic only")
+	var effort: OptionButton = setting.get("effort_picker")
+	_check(effort.item_count == 1 and effort.disabled, "No levels yet: effort Automatic only")
 	var models := [
-		{"id": "opus", "name": "Opus"},
-		{"id": "sonnet", "name": "Sonnet"},
+		{"id": "opus", "name": "Opus", "efforts": ["low", "medium", "high", "xhigh", "max"]},
+		{"id": "sonnet", "name": "Sonnet", "efforts": ["low", "medium", "high"]},
 		{"id": "haiku", "name": "Haiku"},
 	]
 	options.call("set_models", models)
@@ -266,6 +268,32 @@ func _check_model_row() -> void:
 	picker.item_selected.emit(2)
 	_check(chosen == ["sonnet"], "The row chooses the composer's model: %s" % [chosen])
 	_check(options.text == "Auto · Sonnet", "The closed picker names the model: " + options.text)
+	var efforts: Array[String] = []
+	for index: int in effort.item_count:
+		efforts.append(effort.get_item_text(index))
+	_check(
+		efforts == ["Automatic", "Low", "Medium", "High"] and not effort.disabled,
+		"The Effort row follows the chosen model: %s" % [efforts]
+	)
+	var levels: Array = []
+	options.connect("changed", func(value: Dictionary) -> void: levels.append(value["effort"]))
+	effort.select(3)
+	effort.item_selected.emit(3)
+	_check(levels == ["high"], "The row chooses the composer's effort: %s" % [levels])
+	_check(options.call("selection")["effort"] == "high", "The composer holds the row's effort")
+	options.call("choose_effort", "medium")
+	_check(effort.get_item_text(effort.selected) == "Medium", "The row mirrors the composer")
+	options.call("choose_model", "haiku")
+	_check(
+		(
+			effort.get_item_text(effort.item_count - 1) == "Unavailable: Medium"
+			and effort.is_item_disabled(effort.item_count - 1)
+			and effort.get_item_text(effort.selected) == "Unavailable: Medium"
+		),
+		"A model without the level shows it Unavailable"
+	)
+	options.call("choose_effort", "")
+	_check(effort.item_count == 1 and effort.disabled, "A model without levels: Automatic only")
 	var refreshes := [0]
 	dock.connect("models_refresh_requested", func() -> void: refreshes[0] += 1)
 	(setting.get("refresh_button") as Button).pressed.emit()

@@ -57,6 +57,7 @@ SKIP_DIRS = frozenset(
         ".codex",
         ".gemini",
         ".opencode",
+        ".agents",
         "build",
         "export",
     }

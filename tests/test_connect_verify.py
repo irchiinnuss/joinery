@@ -207,3 +207,19 @@ def test_chat_command_is_the_editor_bridge(tmp_path: Path) -> None:
         "--addon-protocol",
         "2",
     ]
+
+
+def test_a_retired_sign_in_says_to_switch_to_antigravity_cli(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    signed_in(monkeypatch)
+    text = (
+        "This client is no longer supported for Gemini Code Assist for individuals. "
+        "To keep using Gemini, migrate to the Antigravity suite."
+    )
+    report = connection.verify(
+        "gemini", tmp_path, turn=Recorder(TurnResult(True, True, False, text))
+    )
+    assert report["state"] == "auth"
+    assert "Antigravity CLI" in report["message"]
+    assert text not in json.dumps(report)

@@ -152,7 +152,7 @@ def test_existing_corrupt_profiles_are_not_overwritten() -> None:
 def test_local_provider_icons_are_imported_unchanged() -> None:
     folder = Path(__file__).parents[1] / "godot_addon/joinery/icons/providers"
     manifest = json.loads((folder / "sources.json").read_text())
-    assert len(manifest) == 4
+    assert len(manifest) == 5
     for entry in manifest:
         assert (
             hashlib.sha256((folder / entry["file"]).read_bytes()).hexdigest()

@@ -872,7 +872,7 @@ func _check_blocks() -> void:
 	_check(_texts(empty.get("start")).has("Door"), "The start names what is selected")
 	empty.call("set_connection", "none")
 	_check(_accents(empty) == 0, "Without an agent the agents are the choices, no extra button")
-	_check((empty.get("agent_rows") as Array).size() == 4, "One row per agent")
+	_check((empty.get("agent_rows") as Array).size() == 5, "One row per agent")
 	_check(not (empty.get("start") as Control).visible, "The examples step aside")
 	var long_name := "door_with_long_descriptive_name.glb"
 	var font := _host.get_theme_default_font()

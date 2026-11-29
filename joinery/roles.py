@@ -1,4 +1,5 @@
-"""Agent roles, the same for every provider (Codex, Claude Code, Gemini CLI, opencode).
+"""Agent roles, the same for every provider (Codex, Claude Code, Gemini CLI, opencode,
+Antigravity CLI).
 
 Every agent Joinery runs has one role:
 
@@ -759,6 +760,18 @@ _WRITERS = frozenset(
         "patch",
         "task",
         "agent",
+        # Antigravity CLI's file writers, and its tools that start or steer
+        # subagents, background tasks and scheduled runs.
+        "edit_file",
+        "write_to_file",
+        "replace_file_content",
+        "multi_replace_file_content",
+        "invoke_subagent",
+        "define_subagent",
+        "manage_subagents",
+        "manage_task",
+        "send_message",
+        "schedule",
     }
 )
 

@@ -157,15 +157,34 @@ func _run() -> void:
 		)
 		chat._options._on_model(1)
 		_check(_selection.get("model") == "fixture-sol", "Choosing a model reports it")
-		_check(_selection.get("effort") == "", "The mode decides the effort")
+		_check(_selection.get("effort") == "", "Effort starts Automatic: the mode decides")
 		var labels: Array[String] = []
 		var popup: PopupMenu = chat._options.get_popup()
 		for index: int in popup.item_count:
 			labels.append(popup.get_item_text(index))
-		_check(not labels.has("Effort"), "There is no Effort menu")
 		_check(labels.has("Model: GPT-6.1 Sol"), "The menu names the chosen model")
+		_check(
+			labels.find("Effort: Automatic") == labels.find("Model: GPT-6.1 Sol") + 1,
+			"The Effort submenu follows Model: %s" % [labels]
+		)
+		_check(
+			chat._options.effort_items() == ["Automatic", "Low", "Medium", "High"],
+			"Effort offers Automatic, then the model's levels: %s" % [chat._options.effort_items()]
+		)
+		chat._options.choose_effort("high")
+		_check(_selection.get("effort") == "high", "Choosing an effort reports it")
+		_check(chat._options.text == "Auto · GPT-6.1 Sol", "The closed picker leaves effort out")
+		_check(chat._options.tooltip_text.contains("Effort: High."), "The tooltip names the effort")
 		chat.restore_selection_options({"mode": "fast", "model": "fixture-sol", "effort": "ultra"})
-		_check(chat._options.selection()["effort"] == "", "A saved effort is dropped")
+		_check(chat._options.selection()["effort"] == "ultra", "A saved effort is kept")
+		_check(
+			chat._options.effort_items()[-1] == "Unavailable: Ultra",
+			"A saved effort the model lacks reads Unavailable"
+		)
+		chat._options.choose_effort("")
+		_check(chat._options.selection()["effort"] == "", "Automatic clears the effort")
+		chat.restore_selection_options({"mode": "fast", "model": "fixture-sol"})
+		_check(chat._options.selection()["effort"] == "", "A choice saved without effort loads")
 		_check(chat._options.text == "Fast · GPT-6.1 Sol", "The closed picker names mode and model")
 		_check(chat._options.tooltip_text.contains("GPT-6.1 Sol"), "The tooltip names the model")
 		chat._options._on_mode(2)
@@ -283,6 +302,10 @@ func _run() -> void:
 		chat.set_chat_busy(true)
 		chat.show_execution({"name": "GPT-6.1 Sol", "mode": "fast", "effort": "low"})
 		_check(card.state == "working", "The request resolves when the assistant starts")
+		_check(
+			chat._options.tooltip_text.contains("Last reply: GPT-6.1 Sol · Fast · Low"),
+			"The last reply names its effort: " + chat._options.tooltip_text
+		)
 		var before: String = chat._transcript.get_parsed_text()
 		chat.set_chat_state("working", "Opening assembly.blend in Blender")
 		chat.set_chat_state("working", "Exporting the model…")
@@ -463,6 +486,51 @@ func _run() -> void:
 			),
 			"Stale model preference must be visible"
 		)
+		var menu_labels := func() -> Array[String]:
+			var found: Array[String] = []
+			var options_popup: PopupMenu = chat._options.get_popup()
+			for index: int in options_popup.item_count:
+				found.append(options_popup.get_item_text(index))
+			return found
+		_check(
+			not menu_labels.call().any(func(label: String) -> bool: return label.begins_with("Effort")),
+			"No levels, no Effort submenu: %s" % [menu_labels.call()]
+		)
+		chat.restore_selection_options({"mode": "auto", "model": "", "effort": ""})
+		chat.set_model_options(
+			[
+				{
+					"id": "neon",
+					"name": "Neon",
+					"efforts": ["xhigh", "low", "high", "medium"],
+					"is_default": true
+				},
+				{"id": "argon", "name": "Argon", "efforts": ["low", "medium", "high"]},
+			]
+		)
+		_check(
+			chat._options.effort_items() == ["Automatic", "Low", "Medium", "High", "Extra high"],
+			"Automatic shows the default model's levels in order: %s" % [chat._options.effort_items()]
+		)
+		chat._options.choose_effort("xhigh")
+		_check(menu_labels.call().has("Effort: Extra high"), "The menu names the chosen effort")
+		# The provider's list changed (Argon is current now and lacks Extra high).
+		chat.set_model_options(
+			[
+				{"id": "neon", "name": "Neon", "efforts": ["low", "medium", "high"]},
+				{"id": "argon", "name": "Argon", "efforts": ["low", "medium", "high"]},
+			]
+		)
+		_check(
+			(
+				chat._options.selection()["effort"] == "xhigh"
+				and chat._options.effort_items()[-1] == "Unavailable: Extra high"
+				and chat._options.tooltip_text.contains("Effort: Extra high.")
+			),
+			"An effort the list lost reads Unavailable: %s" % [chat._options.effort_items()]
+		)
+		chat._options.choose_effort("")
+		chat.set_model_options([])
 		chat._transcript.add_message("Codex", "**Strong** and `code`, literal [color=red] markup")
 		await process_frame
 		await process_frame

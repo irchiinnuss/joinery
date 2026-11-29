@@ -26,7 +26,7 @@ from joinery.project_map import near_line
 from joinery.provider_support import WINDOWS_BOUNDARY_REASON, require_supported
 from joinery.roles import focused_replay_enabled
 from joinery.tool_names import callable_names, for_agent
-from joinery.wiring import _command_str
+from joinery.wiring import _command_str, antigravity_gate
 
 INSTRUCTIONS = (
     "You operate Joinery's current Godot project. Use the connected joinery-registry MCP gateway: "
@@ -233,7 +233,7 @@ def prompt_text(
 
 async def require_provider(agent: str, project: Path) -> str:
     require_supported(agent)
-    executable = shutil.which(agent)
+    executable = shutil.which(get(agent).program)
     if executable is None:
         raise ConnectError(
             f"{get(agent).name} is not installed on this computer.", "not_installed"
@@ -260,6 +260,8 @@ async def require_provider(agent: str, project: Path) -> str:
             )
         except (ValueError, TypeError, AttributeError):
             valid_gate = False
+    elif gate.is_file() and agent == "antigravity":
+        valid_gate = antigravity_gate(gate.read_text(), _command_str(str(ROOT), agent))
     elif gate.is_file() and agent == "opencode":
         text = gate.read_text()
         valid_gate = (
@@ -306,6 +308,14 @@ def readonly_command(argv: list[str], project: Path) -> list[str]:
             "--bind",
             "/",
             "/",
+            # bwrap mounts a --bind without device access, so /dev/ptmx can't be
+            # opened and a provider's shell gets no terminal (Antigravity CLI's
+            # run_command fails with "failed to create PTY"). The host's /dev comes
+            # back as it is outside the boundary; it is not a sandbox from the
+            # machine, only from the project's files, which stay read-only below.
+            "--dev-bind",
+            "/dev",
+            "/dev",
             "--ro-bind",
             str(project.resolve()),
             str(project.resolve()),

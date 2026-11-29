@@ -67,6 +67,7 @@ def test_new_project_wires_the_gate_for_every_agent(tmp_path: Path) -> None:
         ".codex/hooks.json",
         ".gemini/settings.json",
         ".opencode/plugin/joinery-gate.js",
+        ".agents/hooks.json",
     ):
         assert (project / path).is_file(), path
 
