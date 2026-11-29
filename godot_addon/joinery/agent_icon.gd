@@ -12,8 +12,9 @@ const FILES := {
 	"codex": "codex.svg",
 	"gemini": "gemini.svg",
 	"opencode": "opencode.svg",
+	"antigravity": "antigravity.svg",
 }
-const MONOCHROME := ["codex", "gemini", "opencode"]
+const MONOCHROME := ["codex", "gemini", "opencode", "antigravity"]
 ## Logical size of the mark inside its tile (the tile adds its own padding, 5 × unit a side).
 const MARK := 18
 

@@ -22,5 +22,11 @@
     "source": "drawn in-house for Joinery: an 'oc' monogram (two rectangles), no external artwork",
     "sha256": "67936fab56d92755e3816145e19e260a22fa1a7a9b2d1d2a2204c3e405bb0600",
     "origin": "in-house"
+  },
+  {
+    "file": "antigravity.svg",
+    "source": "drawn in-house for Joinery: an 'ag' monogram, no external artwork",
+    "sha256": "194adfc8c3dbb70fca9cd404ee1415656ba7f882ca76c94e56fc987ca4eb7c45",
+    "origin": "in-house"
   }
 ]

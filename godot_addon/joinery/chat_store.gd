@@ -11,7 +11,11 @@ const FOLDER := ".joinery/chats"
 const MONTHS := ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 ## Provider ids as the sidebar names them.
 const PROVIDERS := {
-	"codex": "Codex", "claude": "Claude", "gemini": "Gemini", "opencode": "opencode"
+	"codex": "Codex",
+	"claude": "Claude",
+	"gemini": "Gemini",
+	"opencode": "opencode",
+	"antigravity": "Antigravity",
 }
 ## The entry types a chat's state is derived from (chat_sessions.gd saved_state).
 const OUTLINE_TYPES := ["user", "turn", "change", "task"]

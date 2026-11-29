@@ -36,7 +36,9 @@ func _init() -> void:
 	# A link, not a button: the one filled action belongs to the first-run screen.
 	switch_button = UI.link("Connect")
 	switch_button.accessibility_name = "Switch agent"
-	switch_button.tooltip_text = "Connect Journeyman to Codex, Claude Code, Gemini CLI or opencode"
+	switch_button.tooltip_text = (
+		"Connect Journeyman to Codex, Claude Code, Gemini CLI, opencode or Antigravity CLI"
+	)
 	switch_button.pressed.connect(func() -> void: request("connect"))
 	row = UI.setting_row("No agent", switch_button)
 	row.title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

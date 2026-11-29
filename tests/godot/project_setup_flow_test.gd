@@ -126,7 +126,7 @@ func _run() -> void:
 	create.pressed.emit()
 	for window: Node in root.find_children("*", "ConfirmationDialog", true, false):
 		_check(not window.visible, "Create shortcut must wait for an agent connection")
-	for id: String in ["claude", "codex", "gemini", "opencode"]:
+	for id: String in ["claude", "codex", "gemini", "opencode", "antigravity"]:
 		_check(connect._buttons.has(id), "Offer agent: " + id)
 		if not connect._buttons.has(id):
 			continue
