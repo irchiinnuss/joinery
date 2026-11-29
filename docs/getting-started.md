@@ -81,6 +81,17 @@ Nothing in your project changes until you press Accept.
 Press **Play** at the top of the editor. Walk to the crate. To have a bot play
 it and report errors and places it couldn't reach, type `/playtest`.
 
+If you spot something wrong, open the pause menu and choose **Capture this
+moment** (or press **F8**). Add what you expected to happen, then attach the
+moment and send your Journeyman draft. To save a successful playthrough as a
+test, start with **Record gameplay** under **Joinery → Play & Test**, then
+choose **Save as replay test** next to the captured moment in your draft.
+
+For proposed gameplay changes, **Play preview** in Review opens a separate
+game window so you can try the change before deciding. In a 2D platformer,
+**Play & Test → Tune gameplay** compares movement and camera settings from
+the same starting level.
+
 ## 6. Share it
 
 Open the **Share** tab at the bottom. Pick the web and the desktops you want,

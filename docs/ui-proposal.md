@@ -1,6 +1,14 @@
 # Journeyman UI/UX proposal: make review the centre of the sidebar
 
-Status: proposal (2026-11-28). Not accepted. No code or assets were changed for this proposal.
+Status: proposal (2026-11-28). P2 accepted for implementation; P1, P3 and P4 are exploratory; P5/P7 remains undecided.
+
+## User feedback
+
+- **P1 — Explore.** Keep Journeyman from becoming another dense review surface. Combine the change card with the bottom Review panel instead of duplicating Accept/Discard and file controls in chat.
+- **P2 — Keep.** Implement the adaptive unified/split diff.
+- **P3 — Explore.** Try state-grouped sessions as a review queue.
+- **P4 — Explore.** Try the context ring, with an honest unreported state.
+- **P5 / P7 — Undecided.** Do not change the command-palette or keyboard-verb direction yet.
 
 ## Summary
 
@@ -163,3 +171,82 @@ The theme is **review, not chat**. The transcript stays, but the change card and
 - Should the command palette be global in the editor or strictly scoped to the focused sidebar? Scoping avoids Godot shortcut collisions but makes it less discoverable.
 - Which two-key chords are safe to claim without colliding with Godot's editor shortcuts?
 - Do the review verbs need a short opt-out for users who work entirely with the mouse?
+
+## Implementation status (2026-11-28)
+
+P2 is implemented as chosen: `review_diff.gd` now switches between unified and
+split by preview width, highlights replaced characters, folds unchanged context
+while keeping two lines around a change, and keeps the full diff in Details.
+P1 is implemented as a concise handoff: `sidebar_review_row.gd` shows a Draft
+tally, a small preview and one **Review changes** action; the panel owns Details,
+Ask for changes, variants and the decisions. P3 groups saved chats into Needs
+review / Working / Done / Stopped / Other with counts, filters and search. P4
+draws the ring's coloured segments only when a provider reports all four
+category counts and they add up to the used context; otherwise it shows one
+used/left arc and "not reported" rows. P5 and P7 are unchanged while undecided.
+
+A split-layout rendering bug found during the second visual pass was fixed in
+`review_diff.gd`: the split container now expands vertically so both readers
+paint their text. The editor harness checks the readers have real height.
+
+## Round-two feedback (2026-11-28)
+
+The user selected **Keep for R1, R2, R3 and R4**: collapse the handoff to one
+line, add diff density and visible line numbers, triage sessions from the list,
+and make the ring's reported/unreported switch visible with exact counts on
+demand. These are the next implementation set; a further design round follows.
+
+## Second interactive round
+
+`out/ui-proposals-round2/` takes those implementations as the baseline: each
+left panel is a real visual-suite capture, each right panel is a new interactive
+next pass. R1 collapses the handoff to one settled line, R2 adds diff density
+and keyboard modes, R3 tries single-key queue triage, and R4 makes the ring's
+reported/unreported switch visible with exact counts on demand. Run it with
+`python3 -m http.server 4174 --directory out/ui-proposals-round2`; the 23
+interaction checks in `test-interactions.mjs` cover every direction in both
+themes and widths. Feedback is saved locally and copyable as before.
+
+The four kept directions are now implemented: the handoff can settle to one line
+for a small change, the diff has hunk-derived line numbers and a density toggle,
+the Chats page has a scoped J/K/A/S triage strip with a text skip marker and
+Undo, and the ring has a Details/Plain switch that never invents data. Two
+visual-check issues found on the way were fixed: the collapsed handoff's title
+now uses single-line ellipsis with a full-text tooltip (no clipped text), and
+`chats_page.gd`'s group counts have explicit `int` types so Godot can compile
+them.
+
+A third interactive round (`out/ui-proposals-round3/`, port 4175) starts from
+those implementations: T1 a header review chip, T2 decide each hunk in place,
+T3 batch selection of sessions, T4 an optional forecast explicitly labelled an
+estimate. All 22 interaction checks pass.
+
+### Round-three feedback (2026-11-28)
+
+The user chose **Drop for T3** (no batch triage) and **Keep for T1, T2 and T4**:
+a header review chip, per-hunk accept/skip in the diff, and an optional forecast
+explicitly labelled an estimate. T3 stays a prototype only. After these are
+implemented, Joinery is relaunched for the user to inspect.
+
+### Round-three implementation (2026-11-28)
+
+T1 is implemented as a quiet `N to review ›` chip in the sidebar header
+(`sidebar_header.gd`): it appears only for a pending change, focuses the Review
+panel when pressed and settles to a past-tense outcome before leaving. No
+decision control is duplicated there.
+
+T2 is implemented in `review_diff.gd` and the new `review_hunk_bar.gd`: each
+hunk can be marked Accepted, Skipped or Undecided with buttons or scoped H/S,
+with a tally mirrored in the Review rail. Marks are advisory UI state — they
+never write files or bypass the panel's Accept/Discard — and reset with a new
+diff.
+
+T4 is implemented in `usage_meter.gd`: `set_forecast()` shows a compact figure
+under the ring with the full line in the tooltip and hover card, always labelled
+as an estimate from the change's diff and explicitly not a provider count. The
+dock computes it from the pending diff with a documented roughly-4-characters-
+per-token rule. The meter's minimum width never grows, so the dock still fits
+340 px.
+
+T3 was not implemented: the user dropped batch triage. The gallery prototype
+remains as a record only.

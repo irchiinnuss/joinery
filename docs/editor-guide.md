@@ -269,6 +269,58 @@ click. The choice is per project (`[agents] auto_accept = true` in
 it holds for every agent and every parallel task; a way among
 **Try other ways** is never kept on its own.
 
+Use **Play preview** in a scene or gameplay code review to try the proposed
+change before deciding.
+Joinery starts a separate game window from a temporary project with its own saves.
+Closing the game returns you to the same review. **Discard** restores the open
+scene and closes any running preview.
+
+For a feature that needs a specific input sequence, record the sequence with
+`/record` and keep it using `joinery replay add`. Journeyman can use the named
+recording as a done-when check. Review shows whether the staged game matched the
+recorded checkpoints and where it first differed. Use a recording that already
+demonstrates the intended behavior. Click **Inspect … at frame …** on a divergent
+checkpoint to see the expected and actual state, preceding inputs and nearby game
+logs. The dialog says whether it is comparing with the recording or with the
+original game on the same worker build.
+
+Choose **Draft a fix** in that dialog to attach the replay, frame and scene
+to the Journeyman draft. You can edit the draft before sending. If a review is
+still waiting for a decision, the request uses the normal queue. Journeyman can
+run just that replay against the saved game or its staged edits, then run the
+whole recording to verify a fix. The replay runs in an offline copy with
+isolated saves.
+
+Open **Joinery → Play & Test** or type `/play-tools` for recording and tuning.
+During an editor play, press **F8** or choose **Capture this moment** from the
+pause menu. Add what you expected, then choose **Attach to draft**. The game
+saves the scene, runtime state, recent inputs and log locally. You can edit
+the Journeyman draft before sending.
+
+To turn a successful playthrough into a test, start with **Record gameplay**
+(or `/record`) and choose **Save as replay test** beside the captured moment.
+Joinery verifies the fixed-rate recording before opening Review. Accept
+there to add the test under `tests/replays/`. The capture chip’s tooltip
+shows the ID you can use with `/keep-replay <capture-id>` later. Existing
+games need the updated addon and game core for capture.
+
+On the 2D platformer blueprint, choose **Tune gameplay** or type `/tune`.
+Adjust coyote time, jump speed or camera look-ahead. **Play original** and
+**Play tuned** run from the same starting level with isolated saves.
+**Measure** shows jump height, airtime, camera lead, ground travel and the
+effective coyote window. **Keep tuning** sends the settings to Review and
+**Remember these values** drafts a note for future work on the player
+controller. Add your reason for the decision before sending the note.
+
+For a jump, ask Journeyman to probe the frame. The current 2D platformer
+controller reports ground contact, the jump press, whether it accepted the
+jump, and vertical velocity. Review shows before and after samples when both
+were captured and the snapshots still match. **Play preview** lets you judge
+how the change feels. Short runs and controller samples require the updated
+game core. Custom character controllers can report jump presses and acceptance
+by returning `jump_pressed` and `jump_accepted` as booleans for the preceding
+physics step from `joinery_jump_sample()`.
+
 ### The Review tab
 
 **Review** is always the first tab of the bottom bar (in Godot's classic view
@@ -869,9 +921,11 @@ scene, so it joins the timeline when you save it. Switch it all off with
   and leaves your own settings alone), exports with Godot 4.7 and zips each
   build with a README and the licence notes into `share/builds/`. Each row
   shows the size, whether the build started and what the playtester found:
-  the build for your own computer is started once and played for 30 seconds;
-  the others are checked for size and contents. The web build has threads off
-  and uses the Compatibility renderer, as itch.io needs. The first build needs
+  the build for your own computer is started once and played for 30 seconds.
+  With Chromium and Node.js 22 or later, the Web build boots in the browser,
+  receives a keypress and must keep rendering. Other desktop targets are checked
+  for size and contents. The web build has threads off and uses the Compatibility
+  renderer, as itch.io needs. The first build needs
   Godot's export templates; if they aren't on your computer the page says how
   big they are and offers **Download and build**. Nothing downloads otherwise.
 - **Store media.** **Make media** plays a seeded run of the game and keeps 4
@@ -1498,14 +1552,16 @@ masked API key. It can also activate an environment key. Custom profiles use
 Codex (Responses API) or opencode (OpenAI-compatible API) and are saved outside
 projects in a private local file. Keys never enter subprocess arguments or logs.
 
-The new-project wizard has three steps in one fixed window, with three dots
-beside each title for where you are. **What are you making?** shows the
-starting points first, as pictures with their names, then the name, the folder
-as one line with **Change…**, and a one-sentence pitch (the renderer is under
-Advanced).
-**Features and apps** has a switch per feature: Steam asks for the Steam app ID
-inline (optional: digits only, or empty to add it later with `joinery steam`) and, with Online play on, how players
-connect (Steam or Direct IP). The apps sit behind one line with **Change…**;
+The new-project wizard has three steps in one fixed window. Each title has a
+visible "Step N of 3" count beside the three-dot progress indicator.
+**What are you making?** shows the name and folder first (the folder as one
+line with **Change…**), then the starting points as pictures with their names,
+then a one-sentence pitch (the renderer is under Advanced).
+**Features and apps** has a switch per feature with a one-line "Adds: …"
+consequence when the feature has one; hover for the full summary. Steam asks
+for the Steam app ID inline (optional: digits only, or empty to add it later
+with `joinery steam`) and, with Online play on, how players connect (Steam or
+Direct IP). The apps sit behind one line with **Change…**;
 preferred MCPs are on by default, and other candidates can be set up as custom
 tools with a command and arguments. The step ends with **Keep older
 versions**: the last 50 changes up to 2 GB (the default), the last 10 up to

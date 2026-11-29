@@ -54,6 +54,13 @@ func _check_states() -> void:
 	_check(not setting.switch_row.is_on(), "Off")
 	_check(setting.where.text.begins_with("Off."), "Off says devices stay paired")
 	_check(setting.pair_button.disabled, "Pairing waits for Remote to be on")
+	var expiry_row := setting.expiry.get_parent().get_parent() as Control
+	var expiry_title := expiry_row.get("title") as Label
+	_check(expiry_title.text == "Unpair after", "Compact Settings uses the short expiry label")
+	_check(
+		expiry_title.tooltip_text == "Unpair a device after this long unused",
+		"The full expiry wording stays in the tooltip"
+	)
 	_check(not setting.helper_row.visible, "Off, the helper switch waits too")
 	setting.apply_status(
 		{

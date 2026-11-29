@@ -64,8 +64,8 @@ const STEPS: Array[Dictionary] = [
 		"title": "Accept or Discard",
 		"body":
 		(
-			"Every change opens here as a before and after. Nothing in your project changes "
-			+ "until you press Accept; Discard leaves it as it was."
+			"Check the before and after here. For gameplay changes, use Play preview before "
+			+ "you Accept or Discard. Find capture and recording under Play & Test in the Joinery menu."
 		),
 	},
 	{

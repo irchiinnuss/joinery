@@ -125,7 +125,12 @@ func _init() -> void:
 	expiry.name = "Expiry"
 	expiry.tooltip_text = "A paired device is unpaired after this long unused"
 	expiry.item_selected.connect(_on_expiry)
-	add_child(UI.setting_row("Unpair a device after", expiry))
+	var expiry_row := UI.setting_row("Unpair after", expiry)
+	expiry_row.title.tooltip_text = "Unpair a device after this long unused"
+	expiry_row.title.accessibility_name = "Unpair a device after this long unused"
+	expiry_row.tooltip_text = expiry_row.title.tooltip_text
+	expiry.accessibility_name = expiry_row.title.accessibility_name
+	add_child(expiry_row)
 	expiry_note = UI.label("", "JoineryFaint", true)
 	expiry_note.name = "ExpiryNote"
 	add_child(_inset(expiry_note))

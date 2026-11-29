@@ -86,6 +86,7 @@ func _run() -> void:
 	await _panels(base, dock)
 	await load(get_script().resource_path.get_base_dir().path_join("visual_tour.gd")).tour(self)
 	await _dialogs()
+	await load(get_script().resource_path.get_base_dir().path_join("visual_gameplay.gd")).screens(self)
 	var workspace: Control = _plugin.get("_workspace")
 	workspace.call("_clear_preview")
 	dock.hide_edit_review()
@@ -116,9 +117,7 @@ func _converse(dock: Control) -> void:
 	var card: Control = transcript.call("current_card")
 	if card != null:
 		card.call("set_sent")
-	dock.show_agent_message(
-		"I widened **Door** by 20% in Blender and darkened the `Wood` material."
-	)
+	dock.show_agent_message("I widened **Door** by 20% in Blender and darkened the `Wood` material.")
 	dock.show_timing({"outcome": "done", "total_ms": 12000, "first_response_ms": 250})
 	dock.set_resource_target("res://art/props/door.blend", "PackedScene")
 
@@ -318,6 +317,7 @@ func _glance_reviews(
 	)
 	panel.call("show_glance", {"checks": {"ran": ["references", "Godot import", "tests"]}})
 	await _shot("review-text", [panel, dock])
+	await load("res://addons/visual_check/visual_diff.gd").states(self, panel, dock)
 	await _review.done_when(self, panel, dock)
 	dock.hide_edit_review()
 	await _frames()

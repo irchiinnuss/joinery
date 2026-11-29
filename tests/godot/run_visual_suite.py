@@ -58,6 +58,10 @@ SIDEBAR_STATES = (
     "attachments",
     "image-sent",
     "usage",
+    "usage-unreported",
+    "usage-segmented",
+    "usage-plain",
+    "usage-forecast",
     "commands",
     "sending",
     "working",
@@ -108,6 +112,8 @@ SIDEBAR_STATES = (
     "variants-picked",
     "sound-pass",
     "review-waiting",
+    "review-handoff-focus",
+    "review-handoff-expanded",
     "review-waiting-big",
     "review-note",
     "departures",
@@ -137,6 +143,9 @@ SIDEBAR_STATES = (
     "chat-restored",
     "chats",
     "chats-rename",
+    "chats-grouped",
+    "chats-filtered",
+    "chats-triage",
     "chat-earlier",
     "rewind-ask",
     "rewound",
@@ -193,6 +202,9 @@ EDITOR_SCREENS = (
     "review-audio-before",
     "review-music",
     "review-text",
+    "review-text-split",
+    "review-text-folded",
+    "review-text-dense",
     "review-done-when",
     "review-scene",
     "review-files",
@@ -236,6 +248,9 @@ EDITOR_SCREENS = (
     "tour-narrow",
     "setup",
     "art-review",
+    "tune-gameplay",
+    "play-test-help",
+    "replay-checkpoint",
 )
 # The window sizes visual_layouts_test.gd lays the editor out at, in logical pixels.
 LAYOUT_SIZES = ((1024, 600), (1280, 720), (1366, 768), (1920, 1080))
@@ -520,6 +535,8 @@ def editor(theme: str, capture: Path, logs: Path) -> Harness:
         "visual_team.gd",
         "visual_panels.gd",
         "visual_assets.gd",
+        "visual_gameplay.gd",
+        "visual_diff.gd",
     ]
     testbed_editor(
         harness,
@@ -603,6 +620,15 @@ def testbed_editor(
         )
         (project / "visual.tscn").write_text(FIXTURE_SCENE)
         blockout_fixture(project / "blockout_fixture")
+        player = project / "game/player/player.gd"
+        player.parent.mkdir(parents=True, exist_ok=True)
+        player.write_text(
+            "extends CharacterBody2D\n\n"
+            "@export var coyote_time: float = 0.105\n"
+            "@export var jump_velocity: float = 300.0\n"
+            "@export var look_ahead: float = 36.0\n",
+            encoding="utf-8",
+        )
         # The Mixer's buses as the game core sets them up, and a track to mix.
         layout = mixer.to_tres(mixer.standard_layout())
         (project / "default_bus_layout.tres").write_text(layout)

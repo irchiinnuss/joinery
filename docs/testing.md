@@ -134,17 +134,21 @@ Screens:
   art direction), the Steam app ID errors (letters, and too big), a failed
   creation step with Try again,
   and creation in progress.
-- `sidebar-*`, at 480 and 1000 px: connecting, no assistant, empty, chips,
+- `sidebar-*`, at 340, 480 and 1000 px: connecting, no assistant, empty, chips,
   command menu, a request sending, working (steps and timer), waiting for review
-  (thumbnail and footer), accepted (with Revert), conversation, not sent (Retry),
-  lost connection banner, settings, the game brief and the art direction page (its rules, board,
-  open sections and loading). At 480 px also each Appearance accent
-  (Brass, Blue, Green, Violet) and settings with Reduce motion on.
+  (thumbnail and footer), the focused one-line Review handoff, accepted (with
+  Revert), conversation, not sent (Retry), lost connection banner, settings, the game brief
+  and the art direction page (its rules, board, open sections and loading). Also the
+  context ring with all four categories reported, with none reported, and the Chats
+  page grouped by review state and filtered to Needs review. At 480 px also each
+  Appearance accent (Brass, Blue, Green, Violet) and settings with Reduce motion on.
 - `editor-*`: layout, disconnected/busy/commands/settings sidebar, the Review
-  panel with a model, its details, applying and a failed decision, Focus mode
-  with a review open, image and audio reviews on After and on Before, the Tools
+  panel with a model, its details, applying and a failed decision, text review in
+  unified and split layouts and with its context folded, Focus mode with a review
+  open, image and audio reviews on After and on Before, the Tools
   workspace (all, Blender, SuperCollider), every tool readiness state on the rail,
-  the bottom panel, Focus mode, Project apps and the art direction page.
+  the bottom panel, Focus mode, Project apps, the art direction page, Tune gameplay,
+  the Play & Test guide and a replay checkpoint.
 - `layout-*` (`--only layouts`, dark only, about two minutes): the whole editor at
   1024×600 (its smallest window), 1280×720, 1366×768 and 1920×1080 logical px, in
   every combination of the Scene and Inspector column, the Files column, the
@@ -187,6 +191,34 @@ Output goes to `out/visual/` (`--out` to change): the PNGs, `report.json` (all
 findings, per screen, and grouped per control), `report.md` (counts and the 30
 most widespread findings) and `logs/`. Any finding fails the run unless
 `--report-only`; a missing capture or a broken harness always fails it.
+
+## Interactive UI proposal galleries
+
+Three local galleries make UI directions comparable and clickable without touching
+product code. Each has a light/dark switch, compact/wide widths, reduced motion,
+keyboard shortcuts, per-direction Keep / Explore / Drop decisions with notes,
+and a copied feedback summary. Decisions live in the browser's local storage.
+
+```sh
+python3 -m http.server 4173 --directory out/ui-proposals       # first round
+python3 -m http.server 4174 --directory out/ui-proposals-round2 # second round
+python3 -m http.server 4175 --directory out/ui-proposals-round3 # third round
+node out/ui-proposals/test-interactions.mjs
+node out/ui-proposals-round2/test-interactions.mjs
+node out/ui-proposals-round3/test-interactions.mjs
+```
+
+The first round (`out/ui-proposals/`) shows five *proposals* (P1–P5) against the
+then-current UI; its interaction test drives all five. The second round
+(`out/ui-proposals-round2/`) starts from the implemented P1–P4: each left panel
+is a real capture from the visual suite, and each right panel is a new interactive
+next pass (R1 collapsed handoff, R2 diff density, R3 queue triage, R4 ring truth).
+Its 23 interaction checks cover every prototype, both themes, both widths,
+reduced motion, decisions and persistence. The third round
+(`out/ui-proposals-round3/`) starts from the implemented R1–R4 and proposes a
+header review chip, hunk-level decisions, batch triage and a labelled budget
+forecast; its 22 interaction checks cover the same matrix. Each `shots/`
+directory holds the real baselines and a captured prototype screen.
 
 ## Every catalogued program and MCP
 
@@ -371,4 +403,67 @@ gh workflow run ci.yml -f os=windows-2025                 # Windows checks only
 gh workflow run ci.yml -f os=all -f assets=true -f native=true   # everything
 gh workflow run native.yml -f runtimes=false \
   -f editors='{"include":[{"os":"windows-2025","target":"windows-x86_64","archive":"zip","jobs":4}]}'
+```
+
+
+## Gameplay benchmark and Web export
+
+Run the fixture checks with stock Godot and, for the native asset cases, the
+offline creative worker.
+
+```sh
+uv run pytest -q tests/test_benchmark.py tests/blueprints/test_replays.py
+uv run python -m tests.integration.benchmark_grading
+uv run python tests/godot/run_scene_edit_test.py --mode existing
+```
+
+With matching Web export templates, Chromium and Node.js 22 or later, test
+Share with an actual Web build.
+
+```sh
+uv run python -m tests.integration.web_smoke
+```
+
+Share reports whether the browser started the game, delivered keyboard input
+and kept running. It reports a skipped browser check when Chromium or Node.js
+is unavailable. Set `JOINERY_CHROMIUM` to choose a local Chromium executable.
+
+The live benchmark records correctness for door width and handle height, mug
+placement, the door toggle, animation timing and HUD text. Each of these cases
+scores the requested result and an existing behavior or property independently.
+For example, a door that stays shut fails preservation even though it is closed
+after the second press. The other cases still report cost. To compare
+measurements, repeat the same case with the same agent, model and effort.
+
+```sh
+uv run python evals/run.py --suite benchmark --live --agent codex --model <model> --case script-fix
+```
+
+
+The focused replay integration test runs the vault on the installed offline
+Godot worker, verifies the repair in staging, and samples a recorded jump.
+The gameplay evidence test also exercises keeping a captured replay through
+Review and compares platformer settings through the same RPC Journeyman uses.
+
+The paired live eval runs each case on fresh copies with the same agent, model,
+effort and time budget. It alternates tool availability and scores the result
+independently. The vault and movement cases replay a golden recording kept
+outside the agent project. The tuning case measures a jump height gain of
+10–25% with preserved ground movement, camera lead and coyote time. The asset
+case serves as a control for work outside gameplay probes. It grades the
+Blender mug, its provenance and its placement in the Godot kitchen while
+preserving the table. It needs the benchmark testbed or an
+equivalent project with an art direction you have already approved.
+
+Each run reports verified success, agent duration, time to verified success,
+tool calls, review send-backs
+and the first file edit observed by the work trail. A run without an observed
+file edit reports that field as null.
+
+```sh
+uv run python -m tests.integration.focused_replay
+uv run python -m tests.integration.gameplay_evidence
+uv run python tests/godot/run_widget_tests.py review_replay_trace_test.gd review_flow_test.gd
+uv run python -m evals.focused_replay_ab --agent codex --model <model> --seconds 240 --repeats 3 --case vault --case movement --case tuning
+uv run python -m evals.focused_replay_ab --agent codex --model <model> --case asset --asset-project <approved-testbed>
 ```

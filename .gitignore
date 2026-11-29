@@ -34,3 +34,8 @@ desktop.ini
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
+
+# Generated when an agent or the editor runs in the testbed
+testbed/.claude/
+testbed/.joinery/
+testbed/.opencode/

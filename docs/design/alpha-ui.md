@@ -2,7 +2,7 @@
 
 Joinery keeps its graphite and warm amber identity. The sidebar stays a
 conversation; the bottom Review panel owns previews, file details and the
-accept/reject decision. No web page patterns or downloaded fonts are applied
+accept/discard decision. No web page patterns or downloaded fonts are applied
 to the Godot editor.
 
 UI UX Pro Max's verified `Developer Tool / IDE` product match supports dark
@@ -22,8 +22,8 @@ The Review panel keeps the same local theme after it moves outside the sidebar.
 - Message, command, target-clearing and review controls expose accessible names.
 - Native controls retain keyboard navigation, with an amber focus perimeter.
   The amber Accept button uses a dark inner focus perimeter for contrast.
-- Accept changes is the primary action. Reject changes has equal target space
-  and a quieter outline, with the same stable geometry.
+- Accept changes is the primary action. Discard has equal target space and a
+  quieter outline, with the same stable geometry.
 - Previews precede scrollable details; the decision row remains fixed. The
   command popup remains on its own canvas above the input.
 - The interface introduces no motion, custom fonts or generated visual assets.
@@ -39,7 +39,7 @@ Measured sRGB contrast for the shipped tokens:
 
 Native verification uses the existing scene-edit harness: command popup
 position, Enter submission, a 250-line scrollable review with fixed buttons,
-accepted GLB preview, and scene undo/reject behavior in existing and empty
+accepted GLB preview, and scene undo/discard behavior in existing and empty
 scenes. These checks cover interaction behavior as well as the screenshots.
 The existing chat interaction script also passes with an injected light editor
 theme and an 18-pixel default font, including slash submission, target context,

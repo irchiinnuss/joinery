@@ -58,6 +58,7 @@ Walk the pier, refill the lamps, fix what the storm breaks.
 None. One player.
 """
 const TRAIL := preload("visual_trail.gd")
+const FEEDBACK := preload("visual_feedback.gd")
 
 var _checks: GDScript
 var _theme: GDScript
@@ -305,6 +306,7 @@ func _states(light: bool, width: int) -> void:
 		str(footer.call("text")).is_empty(), "The card's own row offers the review, not the footer"
 	)
 	await _shot("review-waiting", light, width, chat)
+	await FEEDBACK.handoff_focus(self, light, width, chat)
 
 	chat.call("_on_accept")
 	chat.hide_edit_review("Change accepted", "success")
@@ -666,6 +668,11 @@ func _images(light: bool, width: int) -> void:
 		maxf(8.0, corner.end.x - card.get_combined_minimum_size().x), corner.end.y + 4.0
 	)
 	await _shot("usage", light, width, chat)
+	await FEEDBACK.usage_segmented(self, light, width, chat, host)
+	card.queue_free()
+	meter.call("show_usage", {})
+	await _frames()
+	await _shot("usage-unreported", light, width, chat)
 	host.queue_free()
 	await _frames(2)
 
@@ -984,6 +991,7 @@ func _saved_chats(light: bool, width: int) -> void:
 		get_script().resource_path.get_base_dir().path_join("visual_rewind.gd")
 	)
 	await rewind.shots(self, light, width, chat)
+	await chats.grouped(self, light, width, chat)
 	await chats.working(self, light, width, chat)
 	host.queue_free()
 	await _frames(2)
