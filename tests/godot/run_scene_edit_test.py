@@ -62,8 +62,15 @@ def main() -> int:
             (addon / "plugin.cfg").write_text(
                 '[plugin]\nname="Edit Check"\ndescription="Test"\nauthor="Joinery"\nversion="1"\nscript="test.gd"\n'
             )
+            # Only the open-level mode plays the game: Godot opens a project's main scene
+            # when it starts with none, so the empty-editor mode must not name one.
+            main_scene = (
+                'run/main_scene="res://main.tscn"\n' if mode == "existing" else ""
+            )
             (project / "project.godot").write_text(
-                'config_version=5\n[application]\nconfig/name="Scene edit check"\nrun/main_scene="res://main.tscn"\n[rendering]\nrenderer/rendering_method="gl_compatibility"\n[editor_plugins]\nenabled=PackedStringArray("res://addons/joinery/plugin.cfg", "res://addons/edit_check/plugin.cfg")\n'
+                'config_version=5\n[application]\nconfig/name="Scene edit check"\n'
+                + main_scene
+                + '[rendering]\nrenderer/rendering_method="gl_compatibility"\n[editor_plugins]\nenabled=PackedStringArray("res://addons/joinery/plugin.cfg", "res://addons/edit_check/plugin.cfg")\n'
             )
             (project / "joinery.toml").write_text('[tools]\nenabled=["godot"]\n')
             from joinery.wiring import write_agent_wiring

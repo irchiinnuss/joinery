@@ -90,7 +90,10 @@ def run(
                 f"--saves-dir={work / 'saves'}",
             ]
         )
-        with subprocess.Popen(argv, env=env) as game:
+        # Never the editor's pipe as the game's stdin: watch_editor is blocked reading it,
+        # and on Windows a child's start-up query of an inherited handle with a pending
+        # synchronous read waits for that read, so the game would hang until the editor quit.
+        with subprocess.Popen(argv, env=env, stdin=subprocess.DEVNULL) as game:
             while game.poll() is None:
                 if stop.wait(0.15):
                     game.terminate()

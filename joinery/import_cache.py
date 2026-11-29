@@ -138,6 +138,9 @@ def run_import(godot: Path, project: Path, env: Mapping[str, str] | None = None)
         [str(godot), "--headless", "--path", str(project), "--import"]
         + ["--", "--joinery-import-only"],
         env=dict(env) if env is not None else None,
+        # Never the caller's stdin: a caller may be blocked reading it (review_play), and on
+        # Windows Godot's start-up would then wait for that read to finish.
+        stdin=subprocess.DEVNULL,
         capture_output=True,
         timeout=TIMEOUT,
         check=False,
