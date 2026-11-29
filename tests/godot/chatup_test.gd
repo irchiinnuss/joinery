@@ -593,7 +593,7 @@ func _run() -> void:
 	_check(chat._prompt.placeholder_text == "Ask Journeyman…", "The composer rests")
 	_check(not _visible_text(chat).to_lower().contains("assistant"), "No copy says assistant")
 	var rows: Array = empty.agent_rows
-	_check(rows.size() == 4, "The agents are the choices, one row each")
+	_check(rows.size() == 5, "The agents are the choices, one row each")
 	if not rows.is_empty():
 		(rows[1] as Button).pressed.emit()
 	_check(connects[0] == 2, "An agent row asks the editor to connect")
