@@ -13,6 +13,11 @@ const MONTHS := ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", 
 const PROVIDERS := {
 	"codex": "Codex", "claude": "Claude", "gemini": "Gemini", "opencode": "opencode"
 }
+## The entry types a chat's state is derived from (chat_sessions.gd saved_state).
+const OUTLINE_TYPES := ["user", "turn", "change", "task"]
+
+## path -> [[size, modified], entries] for [method outline].
+static var _outlines: Dictionary = {}
 
 
 ## The absolute chats folder of the open project (or of [param project], a path).
@@ -75,6 +80,44 @@ static func read(chat_id: String, project := "") -> Dictionary:
 		if not entry.is_empty():
 			entries.append(entry)
 	return {"chat": meta, "entries": entries}
+
+
+## Only the entries a chat's review state is read from (user, turn, change and task lines),
+## in order. The Chats page derives every chat's state on each refresh, and parsing every line
+## of every chat (agent text, steps) took seconds in a project with many long chats; the
+## result is kept per file until its size or modified time changes.
+static func outline(chat_id: String, project := "") -> Array[Dictionary]:
+	var entries: Array[Dictionary] = []
+	if chat_id.is_empty() or not chat_id.is_valid_filename() or chat_id.contains(".."):
+		return entries
+	var path := folder(project).path_join(chat_id + ".jsonl")
+	var file := FileAccess.open(path, FileAccess.READ)
+	if file == null:
+		_outlines.erase(path)
+		return entries
+	var stamp := [file.get_length(), FileAccess.get_modified_time(path)]
+	var known: Array = _outlines.get(path, [])
+	if not known.is_empty() and known[0] == stamp:
+		return known[1]
+	# The whole text at once: FileAccess.get_line reads byte by byte, far slower on long lines.
+	var lines := file.get_as_text().split("\n", false)
+	if lines.is_empty() or str(_record(lines[0]).get("type", "")) != "chat":
+		return entries
+	for index: int in range(1, lines.size()):
+		var line := lines[index]
+		# A line can only be one of these types if it holds the quoted name: skip parsing the rest.
+		if not (
+			line.contains("\"user\"") or line.contains("\"turn\"")
+			or line.contains("\"change\"") or line.contains("\"task\"")
+		):
+			continue
+		var entry := _record(line)
+		if str(entry.get("type", "")) in OUTLINE_TYPES:
+			entries.append(entry)
+	if _outlines.size() >= 512:
+		_outlines.clear()
+	_outlines[path] = [stamp, entries]
+	return entries
 
 
 ## A provider id as the sidebar names it ("codex" -> "Codex").

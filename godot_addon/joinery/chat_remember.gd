@@ -12,9 +12,25 @@ const LIMIT := 300
 
 
 ## Add "Remember this" to [param label]'s menu; choosing it emits [param chosen] with the text.
+## The menu (a popup window) is made only when it is about to open: a long chat has hundreds of
+## replies, and making each one's menu up front was a millisecond per reply.
 static func offer(label: RichTextLabel, chosen: Signal) -> void:
 	label.context_menu_enabled = true
+	# gui_input is emitted before the label's own handling, which then opens the menu.
+	label.gui_input.connect(
+		func(event: InputEvent) -> void:
+			var click := event as InputEventMouseButton
+			var opens := click != null and click.pressed and click.button_index == MOUSE_BUTTON_RIGHT
+			if opens or event.is_action_pressed("ui_menu", false, true):
+				prepare(label, chosen)
+	)
+
+
+## Put "Remember this" on [param label]'s menu now, once.
+static func prepare(label: RichTextLabel, chosen: Signal) -> void:
 	var menu := label.get_menu()
+	if menu.get_item_index(MENU_ID) >= 0:
+		return
 	menu.add_separator()
 	menu.add_item("Remember this", MENU_ID)
 	menu.id_pressed.connect(

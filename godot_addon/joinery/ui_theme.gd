@@ -186,6 +186,14 @@ const _TEXT_TYPES := {
 	"ProgressBar": ["font"],
 	"RichTextLabel": ["normal_font"],
 }
+## How many rendered icons and logos the cache keeps before starting over.
+const _RENDERED_MAX := 512
+## Rendered SVG icons and logos, keyed by file, scale and tint: rendering one costs a few
+## milliseconds, and every row of a list asks for the same few.
+const _RENDERED_META := "joinery_ui_rendered"
+## The medium, numeric and mono font variations by kind and base font. One variation shared by
+## every label keeps one glyph cache: a new one per label rasterizes every glyph again.
+const _VARIATIONS_META := "joinery_ui_variations"
 
 
 ## Per-root state for [method watch]; stored as root meta so it dies with the root.
@@ -347,18 +355,30 @@ static func medium_font(context: Node) -> Font:
 		var semibold := _joinery_font(context, "semibold")
 		if semibold is FontFile:
 			return semibold
+	var base := text_font(context)
+	var key := ["medium", base]
+	var variations := cache(_VARIATIONS_META)
+	if variations.has(key):
+		return variations[key]
 	var font := FontVariation.new()
-	font.base_font = text_font(context)
+	font.base_font = base
 	font.variation_embolden = _MEDIUM_EMBOLDEN
+	variations[key] = font
 	return font
 
 
 ## The default font with tabular digits (OpenType "tnum"), for every number that changes.
 static func numeric_font(context: Node) -> Font:
+	var base := text_font(context)
+	var key := ["numeric", base]
+	var variations := cache(_VARIATIONS_META)
+	if variations.has(key):
+		return variations[key]
 	var font := FontVariation.new()
-	font.base_font = text_font(context)
+	font.base_font = base
 	var server := TextServerManager.get_primary_interface()
 	font.opentype_features = {server.name_to_tag("tnum"): 1}
+	variations[key] = font
 	return font
 
 
@@ -366,10 +386,17 @@ static func numeric_font(context: Node) -> Font:
 ## font when available, otherwise a system monospace font. Ligatures are off, so "->" or "!="
 ## in code stays as typed.
 static func mono_font(_context: Node) -> Font:
-	var font := FontVariation.new()
 	var editor_theme := _editor_theme()
+	var source: Font = null
 	if editor_theme != null and editor_theme.get_font_list("EditorFonts").has("source"):
-		font.base_font = editor_theme.get_font("source", "EditorFonts")
+		source = editor_theme.get_font("source", "EditorFonts")
+	var key := ["mono", source]
+	var variations := cache(_VARIATIONS_META)
+	if variations.has(key):
+		return variations[key]
+	var font := FontVariation.new()
+	if source != null:
+		font.base_font = source
 	else:
 		var system := SystemFont.new()
 		system.font_names = PackedStringArray(
@@ -382,6 +409,7 @@ static func mono_font(_context: Node) -> Font:
 		server.name_to_tag("calt"): 0,
 		server.name_to_tag("dlig"): 0,
 	}
+	variations[key] = font
 	return font
 
 
@@ -390,6 +418,40 @@ static func mono_font(_context: Node) -> Font:
 ## [param tint] to bake the colour in (for theme icons that cannot be modulated).
 static func icon(context: Node, name: String, tint := Color.WHITE) -> Texture2D:
 	return _icon(context, name, tint)
+
+
+## The SVG file at [param path] rendered at [param scale], or null when it can't be read. One
+## rendering per file and scale is kept and shared.
+static func svg_texture(path: String, scale: float) -> Texture2D:
+	var key := "%s@%s" % [path, scale]
+	var rendered := cache(_RENDERED_META)
+	if rendered.has(key):
+		return rendered[key]
+	var image := Image.new()
+	if image.load_svg_from_string(FileAccess.get_file_as_string(path), scale) != OK:
+		return null
+	var texture := ImageTexture.create_from_image(image)
+	_remember(key, texture)
+	return texture
+
+
+static func _remember(key: String, texture: Texture2D) -> void:
+	var rendered := cache(_RENDERED_META)
+	if rendered.size() >= _RENDERED_MAX:
+		rendered.clear()
+	rendered[key] = texture
+
+
+## A cache Dictionary kept on the scene root under [param meta] (empty and not kept without a
+## tree). On the root, not in a static variable or Engine meta: those outlive the text and
+## rendering servers at exit, and freeing a font or texture after them crashes the quit.
+static func cache(meta: String) -> Dictionary:
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree == null or tree.root == null:
+		return {}
+	if not tree.root.has_meta(meta):
+		tree.root.set_meta(meta, {})
+	return tree.root.get_meta(meta)
 
 
 ## The official logo of app [param app_id] (icons/apps/<id>.svg, licences in
@@ -403,10 +465,16 @@ static func app_logo(context: Node, app_id: String) -> Texture2D:
 	var dark_path := _app_logo_path(app_id + "-dark")
 	if is_dark(context) and FileAccess.file_exists(dark_path):
 		path = dark_path
+	var key := "%s@%s" % [path, unit(context)]
+	var rendered := cache(_RENDERED_META)
+	if rendered.has(key):
+		return rendered[key]
 	var image := Image.new()
 	if image.load_svg_from_string(FileAccess.get_file_as_string(path), unit(context)) != OK:
 		return null
-	return ImageTexture.create_from_image(image)
+	var texture := ImageTexture.create_from_image(image)
+	_remember(key, texture)
+	return texture
 
 
 ## True when Joinery ships the official logo of app [param app_id].
@@ -700,6 +768,12 @@ static func _icon(context: Node, name: String, tint: Color) -> Texture2D:
 	var scale := unit(context)
 	var texture: Texture2D = null
 	var path := _directory().path_join("icons/ui/%s.svg" % name)
+	# Rendering an SVG costs milliseconds; the same icon at the same scale and tint is the
+	# same picture, so it is rendered once and shared (a list of rows would render it per row).
+	var key := "%s@%s#%s" % [path, scale, tint.to_html()]
+	var rendered := cache(_RENDERED_META)
+	if rendered.has(key):
+		return rendered[key]
 	if FileAccess.file_exists(path):
 		var svg := FileAccess.get_file_as_string(path)
 		if tint != Color.WHITE:
@@ -707,6 +781,7 @@ static func _icon(context: Node, name: String, tint: Color) -> Texture2D:
 		var image := Image.new()
 		if image.load_svg_from_string(svg, scale) == OK:
 			texture = ImageTexture.create_from_image(image)
+			_remember(key, texture)
 	if texture == null and context is Control:
 		var control := context as Control
 		if control.has_theme_icon(ICONS[name], "EditorIcons"):

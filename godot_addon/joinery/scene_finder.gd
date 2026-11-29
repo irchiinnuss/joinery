@@ -23,6 +23,9 @@ var editor: Object
 var paths := PackedStringArray()
 ## The words the picker last opened with (for tests and the status line).
 var last_filter := ""
+## Godot's Quick Open dialog once found: the rail asks twice a second whether it shows, and
+## looking for it walks every node of the editor.
+var _dialog: Window
 
 
 func _init() -> void:
@@ -98,8 +101,11 @@ func dialog_node() -> Window:
 	var base := _base()
 	if base == null:
 		return null
+	if is_instance_valid(_dialog) and _dialog.is_inside_tree():
+		return _dialog
 	var found := base.get_tree().root.find_children("*", "EditorQuickOpenDialog", true, false)
-	return found[0] as Window if not found.is_empty() else null
+	_dialog = found[0] as Window if not found.is_empty() else null
+	return _dialog
 
 
 ## Godot's Quick Open Scene shortcut as text ("Ctrl+Shift+O", "Shift+Command+O"), or "".

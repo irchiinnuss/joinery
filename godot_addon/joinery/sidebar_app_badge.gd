@@ -26,10 +26,9 @@ func _init(app := "") -> void:
 			STYLE.on_theme(
 				picture,
 				func() -> void:
-					var image := Image.new()
-					var svg := FileAccess.get_file_as_string(path)
-					if image.load_svg_from_string(svg, UI_THEME.unit(picture)) == OK:
-						picture.texture = ImageTexture.create_from_image(image)
+					var texture := UI_THEME.svg_texture(path, UI_THEME.unit(picture))
+					if texture != null:
+						picture.texture = texture
 			)
 			add_child(picture)
 			break

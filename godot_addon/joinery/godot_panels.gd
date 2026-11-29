@@ -87,6 +87,11 @@ var _state: Array = []
 var _since_mark := 0.0
 ## Every dock by id, from the last look at the editor (_all_docks).
 var _docks: Dictionary = {}
+## True when a dock entered or left the editor since [member _docks] was read: looking for
+## every dock walks the whole editor (tens of thousands of nodes), too slow twice a second.
+var _docks_stale := true
+## Every dock in the editor at the last look, for [member _docks].
+var _dock_nodes: Array[Node] = []
 ## The side columns (SIDE_SPLITS) that show, in the order they opened: the latest last.
 var _columns: Array[String] = []
 ## The editor's content below its base: the title bar and every column.
@@ -137,6 +142,9 @@ func apply(base: Control, settings: EditorSettings) -> void:
 	for bar: Node in base.find_children("*", "EditorTitleBar", true, false):
 		_content = bar.get_parent() as Control
 	base.resized.connect(make_room, CONNECT_DEFERRED)
+	if base.is_inside_tree() and not base.get_tree().node_added.is_connected(_on_tree_node):
+		base.get_tree().node_added.connect(_on_tree_node)
+		base.get_tree().node_removed.connect(_on_tree_node)
 	set_process(true)
 	set_process_shortcut_input(true)
 
@@ -440,7 +448,13 @@ func _update_rail() -> void:
 				return
 	if not is_instance_valid(_rail):
 		return
-	_docks = _all_docks()
+	if _docks_stale or _dock_nodes.any(_freed):
+		_dock_nodes = _base.find_children("*", "EditorDock", true, false)
+		_docks_stale = not _base.is_inside_tree()
+	# Keyed again each time: a dock's title (some docks' key) can change while it stays put.
+	_docks = {}
+	for node: Node in _dock_nodes:
+		_docks[_key(node as Control)] = node
 	var list := panels()
 	var shown := {}
 	for panel: Dictionary in list:
@@ -472,6 +486,16 @@ func _on_bottom_changed(_tab: int) -> void:
 		_close.tooltip_text = "Hide %s (Esc)" % title
 		_close.accessibility_name = "Hide " + title
 	changed.emit()
+
+
+static func _freed(dock: Variant) -> bool:
+	return not is_instance_valid(dock)
+
+
+## A dock was added to the editor, moved (which removes and adds it) or removed.
+func _on_tree_node(node: Node) -> void:
+	if not _docks_stale and node.is_class("EditorDock"):
+		_docks_stale = true
 
 
 func _on_side_tab(_tab: int) -> void:

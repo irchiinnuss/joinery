@@ -249,8 +249,7 @@ func open_list() -> void:
 func _saved_chats() -> Array[Dictionary]:
 	var chats := STORE.list(project)
 	for chat: Dictionary in chats:
-		var data := STORE.read(str(chat["id"]), project)
-		chat["state"] = saved_state(data.get("entries", []), _report)
+		chat["state"] = saved_state(STORE.outline(str(chat["id"]), project), _report)
 	return chats
 
 

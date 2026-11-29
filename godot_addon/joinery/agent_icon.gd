@@ -17,12 +17,21 @@ const MONOCHROME := ["codex", "gemini", "opencode"]
 ## Logical size of the mark inside its tile (the tile adds its own padding, 5 × unit a side).
 const MARK := 18
 
+## Rendered marks by id, size and folder, and their grey versions by the same key, kept on the
+## scene root (ui_theme.gd cache): a list of chats asks for the same mark on every row.
+const _MARKS_META := "joinery_agent_marks"
+const _GREYS_META := "joinery_agent_greys"
+
 
 ## The mark for [param id] rendered at [param pixels] square, or null for an unknown id.
 ## [param directory] is the addon directory (the one holding icons/).
 static func texture(id: String, pixels: int, directory: String) -> Texture2D:
 	if not FILES.has(id):
 		return null
+	var key := "%s@%d@%s" % [id, pixels, directory]
+	var marks := UI_THEME.cache(_MARKS_META)
+	if marks.has(key):
+		return marks[key]
 	var path := directory.path_join("icons/providers").path_join(FILES[id])
 	var rendered := Image.new()
 	var error := OK
@@ -36,7 +45,9 @@ static func texture(id: String, pixels: int, directory: String) -> Texture2D:
 		return null
 	if rendered.get_width() != pixels or rendered.get_height() != pixels:
 		rendered.resize(pixels, pixels, Image.INTERPOLATE_LANCZOS)
-	return ImageTexture.create_from_image(rendered)
+	var made := ImageTexture.create_from_image(rendered)
+	marks[key] = made
+	return made
 
 
 ## [param mark] in grey: its lightness kept, its colour dropped, white enough to be tinted
@@ -44,6 +55,11 @@ static func texture(id: String, pixels: int, directory: String) -> Texture2D:
 static func monochrome(mark: Texture2D) -> Texture2D:
 	if mark == null:
 		return null
+	# A mark from [method texture] keeps its grey version: the pixel walk is slow in GDScript.
+	var key: Variant = UI_THEME.cache(_MARKS_META).find_key(mark)
+	var greys := UI_THEME.cache(_GREYS_META)
+	if key != null and greys.has(key):
+		return greys[key]
 	var image := mark.get_image()
 	if image == null or image.is_empty():
 		return mark
@@ -54,7 +70,10 @@ static func monochrome(mark: Texture2D) -> Texture2D:
 			var pixel := image.get_pixel(x, y)
 			var grey := clampf(pixel.get_luminance() * 0.6 + 0.4, 0.0, 1.0)
 			image.set_pixel(x, y, Color(grey, grey, grey, pixel.a))
-	return ImageTexture.create_from_image(image)
+	var grey_mark := ImageTexture.create_from_image(image)
+	if key != null:
+		greys[key] = grey_mark
+	return grey_mark
 
 
 ## A provider tile for [param id]: the mark on a JoineryIconTile, re-rendered at the editor

@@ -152,7 +152,7 @@ func _ready() -> void:
 		UI.bind_height(button, "sm", false)
 		UI_MOTION.press_feedback(button)
 		STYLE.on_theme(button, _filter_fill.bind(button, state))
-		button.toggled.connect(_filter_fill.bind(button, state))
+		button.toggled.connect(func(_on: bool) -> void: _filter_fill(button, state))
 		button.pressed.connect(_choose_filter.bind(state))
 		_filter_buttons[state] = button
 		_filters.add_child(button)

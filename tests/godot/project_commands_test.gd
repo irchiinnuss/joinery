@@ -153,6 +153,11 @@ func _run() -> void:
 	await process_frame
 	var reply := _first_reply(dock.get("_transcript"))
 	_check(reply != null and reply.context_menu_enabled, "A reply has a right-click menu")
+	# The menu is filled as it opens: a right-click on the reply.
+	var right_click := InputEventMouseButton.new()
+	right_click.button_index = MOUSE_BUTTON_RIGHT
+	right_click.pressed = true
+	reply.gui_input.emit(right_click)
 	var menu := reply.get_menu()
 	var at := menu.get_item_index(REMEMBER.MENU_ID)
 	_check(at >= 0 and menu.get_item_text(at) == "Remember this", "With Remember this")
