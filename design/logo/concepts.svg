@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1600" height="840" viewBox="0 0 1600 840"><defs><filter id="grey"><feColorMatrix type="saturate" values="0"/></filter></defs><rect width="1600" height="840" fill="#f7f7f4"/><text x="60" y="78" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="40" font-weight="700" fill="#161616">Logo concepts</text><text x="60" y="116" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="20" fill="#6b6b6b">Concepts for review — pick a direction (or tell me what you like in each).</text><rect x="60" y="150" width="474.667" height="630" rx="18" fill="#fff" stroke="#161616" stroke-width="2"/><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="90" y="190" width="414.667" height="300" preserveAspectRatio="xMidYMid meet">
+  <title>Joinery</title>
+  <!-- Concept A, Dovetail J: the J's head is a through-dovetail tail fitted into a board, 15-degree flanks, 8-unit joint gap. -->
+  <path d="M54 36H89.78L103.72 88H54Z"/>
+  <path d="M98.07 36H169.93L156 88V160A60 60 0 0 1 36 160H80A16 16 0 0 0 112 160V88Z"/>
+  <path d="M178.22 36H214V88H164.28Z"/>
+</svg>
+</g><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="90" y="516" width="64" height="64" preserveAspectRatio="xMidYMid meet">
+  <title>Joinery</title>
+  <!-- Concept A, Dovetail J: the J's head is a through-dovetail tail fitted into a board, 15-degree flanks, 8-unit joint gap. -->
+  <path d="M54 36H89.78L103.72 88H54Z"/>
+  <path d="M98.07 36H169.93L156 88V160A60 60 0 0 1 36 160H80A16 16 0 0 0 112 160V88Z"/>
+  <path d="M178.22 36H214V88H164.28Z"/>
+</svg>
+</g><text x="122" y="600" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">64px</text><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="180" y="548" width="32" height="32" preserveAspectRatio="xMidYMid meet">
+  <title>Joinery</title>
+  <!-- Concept A, Dovetail J: the J's head is a through-dovetail tail fitted into a board, 15-degree flanks, 8-unit joint gap. -->
+  <path d="M54 36H89.78L103.72 88H54Z"/>
+  <path d="M98.07 36H169.93L156 88V160A60 60 0 0 1 36 160H80A16 16 0 0 0 112 160V88Z"/>
+  <path d="M178.22 36H214V88H164.28Z"/>
+</svg>
+</g><text x="196" y="600" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">32px</text><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="238" y="564" width="16" height="16" preserveAspectRatio="xMidYMid meet">
+  <title>Joinery</title>
+  <!-- Concept A, Dovetail J: the J's head is a through-dovetail tail fitted into a board, 15-degree flanks, 8-unit joint gap. -->
+  <path d="M54 36H89.78L103.72 88H54Z"/>
+  <path d="M98.07 36H169.93L156 88V160A60 60 0 0 1 36 160H80A16 16 0 0 0 112 160V88Z"/>
+  <path d="M178.22 36H214V88H164.28Z"/>
+</svg>
+</g><text x="246" y="600" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">16px</text><text x="90.0" y="636" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="26" font-weight="700" fill="#161616">A · Dovetail J</text><text x="90.0" y="664" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="15" font-weight="700" fill="#161616" letter-spacing="1.5">RECOMMENDED</text><text x="90.0" y="698" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="19" fill="#555">The J&#x27;s head is a dovetail tail fitted</text><text x="90.0" y="724" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="19" fill="#555">through a board.</text><rect x="562.667" y="150" width="474.667" height="630" rx="18" fill="#fff" stroke="#e4e4e0" stroke-width="1"/><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="592.667" y="190" width="414.667" height="300" preserveAspectRatio="xMidYMid meet">
+  <title>Joinery</title>
+  <!-- Concept B, Selected key: selection brackets made as mitred frame corners (45 degrees, 8-unit gap) around a butterfly key (15-degree flanks). -->
+  <path d="M41.66 36H124V70H75.66Z"/>
+  <path d="M36 41.66L70 75.66V124H36Z"/>
+  <path d="M214.34 220L132 220L132 186L180.34 186Z"/>
+  <path d="M220 214.34L186 180.34L186 132L220 132Z"/>
+  <path d="M86 96L128 107.25L170 96V160L128 148.75L86 160Z"/>
+</svg>
+</g><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="592.667" y="516" width="64" height="64" preserveAspectRatio="xMidYMid meet">
+  <title>Joinery</title>
+  <!-- Concept B, Selected key: selection brackets made as mitred frame corners (45 degrees, 8-unit gap) around a butterfly key (15-degree flanks). -->
+  <path d="M41.66 36H124V70H75.66Z"/>
+  <path d="M36 41.66L70 75.66V124H36Z"/>
+  <path d="M214.34 220L132 220L132 186L180.34 186Z"/>
+  <path d="M220 214.34L186 180.34L186 132L220 132Z"/>
+  <path d="M86 96L128 107.25L170 96V160L128 148.75L86 160Z"/>
+</svg>
+</g><text x="624.667" y="600" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">64px</text><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="682.667" y="548" width="32" height="32" preserveAspectRatio="xMidYMid meet">
+  <title>Joinery</title>
+  <!-- Concept B, Selected key: selection brackets made as mitred frame corners (45 degrees, 8-unit gap) around a butterfly key (15-degree flanks). -->
+  <path d="M41.66 36H124V70H75.66Z"/>
+  <path d="M36 41.66L70 75.66V124H36Z"/>
+  <path d="M214.34 220L132 220L132 186L180.34 186Z"/>
+  <path d="M220 214.34L186 180.34L186 132L220 132Z"/>
+  <path d="M86 96L128 107.25L170 96V160L128 148.75L86 160Z"/>
+</svg>
+</g><text x="698.667" y="600" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">32px</text><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="740.667" y="564" width="16" height="16" preserveAspectRatio="xMidYMid meet">
+  <title>Joinery</title>
+  <!-- Concept B, Selected key: selection brackets made as mitred frame corners (45 degrees, 8-unit gap) around a butterfly key (15-degree flanks). -->
+  <path d="M41.66 36H124V70H75.66Z"/>
+  <path d="M36 41.66L70 75.66V124H36Z"/>
+  <path d="M214.34 220L132 220L132 186L180.34 186Z"/>
+  <path d="M220 214.34L186 180.34L186 132L220 132Z"/>
+  <path d="M86 96L128 107.25L170 96V160L128 148.75L86 160Z"/>
+</svg>
+</g><text x="748.667" y="600" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">16px</text><text x="592.6666666666667" y="636" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="26" font-weight="700" fill="#161616">B · Selected key</text><text x="592.6666666666667" y="670" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="19" fill="#555">Selection corners made as mitred frame</text><text x="592.6666666666667" y="696" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="19" fill="#555">joints, with a butterfly key inside.</text><rect x="1065.33" y="150" width="474.667" height="630" rx="18" fill="#fff" stroke="#e4e4e0" stroke-width="1"/><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="1095.33" y="190" width="414.667" height="300" preserveAspectRatio="xMidYMid meet">
+  <title>Joinery</title>
+  <!-- Concept C, Joined word: a speech bubble made of two pieces (you and Journeyman) held by one dovetail, 15-degree flanks, 12-unit seam. -->
+  <path d="M106 44H72A40 40 0 0 0 32 84V132A40 40 0 0 0 72 172L54 216L108 172H106L106 124.18L150 135.97L150 80.03L106 91.82L106 44Z"/>
+  <path d="M118 44L118 76.18L162 64.39L162 151.61L118 139.82L118 172H184A40 40 0 0 0 224 132V84A40 40 0 0 0 184 44Z"/>
+</svg>
+</g><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="1095.33" y="516" width="64" height="64" preserveAspectRatio="xMidYMid meet">
+  <title>Joinery</title>
+  <!-- Concept C, Joined word: a speech bubble made of two pieces (you and Journeyman) held by one dovetail, 15-degree flanks, 12-unit seam. -->
+  <path d="M106 44H72A40 40 0 0 0 32 84V132A40 40 0 0 0 72 172L54 216L108 172H106L106 124.18L150 135.97L150 80.03L106 91.82L106 44Z"/>
+  <path d="M118 44L118 76.18L162 64.39L162 151.61L118 139.82L118 172H184A40 40 0 0 0 224 132V84A40 40 0 0 0 184 44Z"/>
+</svg>
+</g><text x="1127.33" y="600" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">64px</text><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="1185.33" y="548" width="32" height="32" preserveAspectRatio="xMidYMid meet">
+  <title>Joinery</title>
+  <!-- Concept C, Joined word: a speech bubble made of two pieces (you and Journeyman) held by one dovetail, 15-degree flanks, 12-unit seam. -->
+  <path d="M106 44H72A40 40 0 0 0 32 84V132A40 40 0 0 0 72 172L54 216L108 172H106L106 124.18L150 135.97L150 80.03L106 91.82L106 44Z"/>
+  <path d="M118 44L118 76.18L162 64.39L162 151.61L118 139.82L118 172H184A40 40 0 0 0 224 132V84A40 40 0 0 0 184 44Z"/>
+</svg>
+</g><text x="1201.33" y="600" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">32px</text><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="1243.33" y="564" width="16" height="16" preserveAspectRatio="xMidYMid meet">
+  <title>Joinery</title>
+  <!-- Concept C, Joined word: a speech bubble made of two pieces (you and Journeyman) held by one dovetail, 15-degree flanks, 12-unit seam. -->
+  <path d="M106 44H72A40 40 0 0 0 32 84V132A40 40 0 0 0 72 172L54 216L108 172H106L106 124.18L150 135.97L150 80.03L106 91.82L106 44Z"/>
+  <path d="M118 44L118 76.18L162 64.39L162 151.61L118 139.82L118 172H184A40 40 0 0 0 224 132V84A40 40 0 0 0 184 44Z"/>
+</svg>
+</g><text x="1251.33" y="600" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">16px</text><text x="1095.3333333333335" y="636" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="26" font-weight="700" fill="#161616">C · Joined word</text><text x="1095.3333333333335" y="670" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="19" fill="#555">A speech bubble made of two pieces, held by</text><text x="1095.3333333333335" y="696" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="19" fill="#555">one dovetail.</text></svg>

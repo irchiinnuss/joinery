@@ -1,8 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
-  <!-- The Joinery icon redrawn for 16 and 32 px: the same dovetail as
-       joinery.svg, on a 16-unit pixel grid so the rail, the boards and the
-       one-pixel joint line land on whole pixels. -->
-  <rect width="16" height="16" rx="3.5" fill="#202123"/>
-  <path fill="#e6b66b" d="M2 3H14V6H10L11 9H5L6 6H2Z"/>
-  <path fill="#b07d36" d="M2 7H4.67L3.67 10H12.33L11.33 7H14V13H2Z"/>
+  <!-- The Joinery icon redrawn for 16 and 32 px: the same selection corners and
+       key as joinery.svg on a 16-unit pixel grid, so the 2-unit corners land on
+       whole pixels. -->
+  <rect x="0" y="0" width="16" height="16" rx="3.5" fill="#1F1D1A"/>
+  <path fill="#E6B66B" d="M3 3L8 3L8 5L5 5L5 8L3 8Z"/>
+  <path fill="#E6B66B" d="M13 13L8 13L8 11L11 11L11 8L13 8Z"/>
+  <path fill="#E6B66B" d="M5.07 8.74L7.4 7.4L8.74 5.07L10.93 7.26L8.6 8.6L7.26 10.93Z"/>
 </svg>

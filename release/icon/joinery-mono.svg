@@ -1,7 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="182 192 660 660">
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
   <!-- Monochrome Joinery mark for menu bars and trays (a template image: one
-       colour on transparency). The same dovetail as joinery.svg, with the joint
-       gap widened to 56 units so it survives at 16 px. -->
-  <path fill="#000" d="M212 240H812V440H612L682 640H342L412 440H212Z"/>
-  <path fill="#000" d="M212 496H333.06L263.07 696H760.93L690.94 496H812V804H212Z"/>
+       colour on transparency). The small cut of the selection corners and key,
+       with 3-unit corners on a 16-unit pixel grid. -->
+  <path fill="#000" d="M1 1L7 1L7 4L4 4L4 7L1 7Z"/>
+  <path fill="#000" d="M15 15L9 15L9 12L12 12L12 9L15 9Z"/>
+  <path fill="#000" d="M4.11 8.92L7.16 7.16L8.92 4.11L11.89 7.08L8.84 8.84L7.08 11.89Z"/>
 </svg>

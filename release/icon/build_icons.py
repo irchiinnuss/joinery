@@ -5,7 +5,8 @@
     uv run python release/icon/build_icons.py --check               # rebuild, compare with the lock
 
 Sources (drawn by hand as SVG code, no generated imagery):
-  joinery.svg        the app icon, a brass dovetail on a dark rounded square
+  joinery.svg        the app icon: brass selection corners holding a butterfly key,
+                     on a charcoal rounded square
   joinery-small.svg  the same mark on a 16-unit pixel grid, used at 16 and 32 px
   joinery-mono.svg   one-colour mark for menu bars and trays
 
@@ -56,10 +57,10 @@ ICNS_SLOTS = (
     ("ic10", 1024),
 )
 # The editor's boot splash is shown unscaled on a background of the same dark
-# grey as the icon's square, so only the dovetail reads.
+# charcoal as the icon's square, so only the mark reads.
 SPLASH_SIZE = (800, 600)
 SPLASH_MARK = 192
-SPLASH_BG = "#202123"
+SPLASH_BG = "#1F1D1A"
 
 DESKTOP_ENTRY = """\
 [Desktop Entry]

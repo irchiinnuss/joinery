@@ -1,7 +1,7 @@
 // Joinery Remote's service worker: the page itself works offline (it then says the Mac is
 // asleep), and push notifications arrive (ADR 0093). It never caches project data: only the
 // page's own files, and nothing under /api.
-const SHELL = "joinery-remote-v2";
+const SHELL = "joinery-remote-v3";
 const FILES = [
   "/", "/app.css", "/js/app.js", "/js/api.js", "/js/state.js", "/js/view.js",
   "/manifest.webmanifest", "/icon.svg", "/apple-touch-icon.png", "/icon-192.png",

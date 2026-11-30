@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
+  <title>Joinery</title>
+  <rect x="0" y="0" width="16" height="16" rx="3.5" fill="#1F1D1A"/>
+  <path fill="#E6B66B" d="M3 3L8 3L8 5L5 5L5 8L3 8Z"/>
+  <path fill="#E6B66B" d="M13 13L8 13L8 11L11 11L11 8L13 8Z"/>
+  <path fill="#E6B66B" d="M5.07 8.74L7.4 7.4L8.74 5.07L10.93 7.26L8.6 8.6L7.26 10.93Z"/>
+</svg>

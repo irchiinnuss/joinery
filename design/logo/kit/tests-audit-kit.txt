@@ -1,0 +1,77 @@
+
+=== app-tile-macos.svg  (495 bytes)
+viewBox 0 0 1024 1024 · aspect 1.0 (square)
+colours 2: #1f1d1a #e6b66b · gradients 0 · anchors 30
+margins L100.0 R100.0 T100.0 B100.0 · bbox fill 0.648
+✔ no issues found
+production-readiness score: 100/100 (heuristic)
+
+=== app-tile-small.svg  (369 bytes)
+viewBox 0 0 16 16 · aspect 1.0 (square)
+colours 2: #1f1d1a #e6b66b · gradients 0 · anchors 30
+margins L0.0 R0.0 T0.0 B0.0 · bbox fill 1.0
+✔ no issues found
+production-readiness score: 100/100 (heuristic)
+
+=== app-tile.svg  (443 bytes)
+viewBox 0 0 1024 1024 · aspect 1.0 (square)
+colours 2: #1f1d1a #e6b66b · gradients 0 · anchors 30
+margins L0.0 R0.0 T0.0 B0.0 · bbox fill 1.0
+✔ no issues found
+production-readiness score: 100/100 (heuristic)
+
+=== lockup-horizontal.svg  (1012 bytes)
+viewBox 0 0 966 256 · aspect 3.773 (horizontal)
+colours 1: #000000 · gradients 0 · anchors 84
+margins L32.0 R36.0 T32.0 B10.0 · bbox fill 0.777
+✔ no issues found
+production-readiness score: 100/100 (heuristic)
+
+=== lockup-stacked.svg  (1029 bytes)
+viewBox 0 0 728 490 · aspect 1.486 (wide)
+colours 1: #000000 · gradients 0 · anchors 84
+margins L32.0 R36.0 T32.0 B32.0 · bbox fill 0.788
+✔ no issues found
+production-readiness score: 100/100 (heuristic)
+
+=== symbol-reversed.svg  (382 bytes)
+viewBox 0 0 256 256 · aspect 1.0 (square)
+colours 1: #ffffff · gradients 0 · anchors 21
+margins L32.0 R32.0 T32.0 B32.0 · bbox fill 0.562
+✔ no issues found
+production-readiness score: 100/100 (heuristic)
+
+=== symbol-small.svg  (259 bytes)
+viewBox 0 0 16 16 · aspect 1.0 (square)
+colours 1: #000000 · gradients 0 · anchors 21
+margins L1.0 R1.0 T1.0 B1.0 · bbox fill 0.766
+✔ no issues found
+production-readiness score: 100/100 (heuristic)
+
+=== symbol.svg  (313 bytes)
+viewBox 0 0 256 256 · aspect 1.0 (square)
+colours 1: #000000 · gradients 0 · anchors 21
+margins L32.0 R32.0 T32.0 B32.0 · bbox fill 0.562
+✔ no issues found
+production-readiness score: 100/100 (heuristic)
+
+=== wordmark.svg  (787 bytes)
+viewBox 0 0 664 256 · aspect 2.594 (horizontal)
+colours 1: #000000 · gradients 0 · anchors 63
+margins L0.0 R4.0 T48.0 B20.0 · bbox fill 0.73
+· INFO [off-centre-y] Vertical margins differ (top 48.0, bottom 20.0). Remember the optical centre sits slightly above the geometric centre.
+production-readiness score: 99/100 (heuristic)
+
+=== sidebar-mark.svg  (279 bytes)
+viewBox 0 0 16 16 · aspect 1.0 (square)
+colours 1: #000000 · gradients 0 · anchors 21
+margins L1.0 R1.0 T1.0 B1.0 · bbox fill 0.766
+✔ no issues found
+production-readiness score: 100/100 (heuristic)
+
+=== JoineryLogo.svg  (392 bytes)
+viewBox 0 0 16 16 · aspect 1.0 (square)
+colours 2: #1f1d1a #e6b66b · gradients 0 · anchors 30
+margins L0.0 R0.0 T0.0 B0.0 · bbox fill 1.0
+✔ no issues found
+production-readiness score: 100/100 (heuristic)

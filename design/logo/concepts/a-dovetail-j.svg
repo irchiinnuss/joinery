@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <title>Joinery</title>
+  <!-- Concept A, Dovetail J: the J's head is a through-dovetail tail fitted into a board, 15-degree flanks, 8-unit joint gap. -->
+  <path d="M54 36H89.78L103.72 88H54Z"/>
+  <path d="M98.07 36H169.93L156 88V160A60 60 0 0 1 36 160H80A16 16 0 0 0 112 160V88Z"/>
+  <path d="M178.22 36H214V88H164.28Z"/>
+</svg>

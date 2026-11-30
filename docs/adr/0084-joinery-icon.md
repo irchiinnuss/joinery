@@ -1,6 +1,7 @@
 # 0084. Joinery's own icon in the editor and its packages
 
-Status: accepted (2026-11-12)
+Status: accepted (2026-11-12). The mark in decision 1 is superseded by
+[0098](0098-joinery-icon-selected-key.md); the rest stands.
 
 ## Context
 

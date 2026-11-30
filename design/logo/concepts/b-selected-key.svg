@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <title>Joinery</title>
+  <!-- Concept B, Selected key: selection brackets made as mitred frame corners (45 degrees, 8-unit gap) around a butterfly key (15-degree flanks). -->
+  <path d="M41.66 36H124V70H75.66Z"/>
+  <path d="M36 41.66L70 75.66V124H36Z"/>
+  <path d="M214.34 220L132 220L132 186L180.34 186Z"/>
+  <path d="M220 214.34L186 180.34L186 132L220 132Z"/>
+  <path d="M86 96L128 107.25L170 96V160L128 148.75L86 160Z"/>
+</svg>

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <title>Joinery</title>
+  <!-- Concept C, Joined word: a speech bubble made of two pieces (you and Journeyman) held by one dovetail, 15-degree flanks, 12-unit seam. -->
+  <path d="M106 44H72A40 40 0 0 0 32 84V132A40 40 0 0 0 72 172L54 216L108 172H106L106 124.18L150 135.97L150 80.03L106 91.82L106 44Z"/>
+  <path d="M118 44L118 76.18L162 64.39L162 151.61L118 139.82L118 172H184A40 40 0 0 0 224 132V84A40 40 0 0 0 184 44Z"/>
+</svg>

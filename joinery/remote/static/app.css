@@ -72,9 +72,9 @@ p { margin: 0; }
 /* The mark */
 .mark { width: 48px; height: 48px; flex: none; }
 .mark.small { width: 28px; height: 28px; }
-.mark-plate { fill: #202123; }
-.mark-hook { fill: none; stroke: #e6b66b; stroke-width: 56; stroke-linecap: round; stroke-linejoin: round; }
-@media (prefers-color-scheme: dark) { .mark-plate { fill: #2b2d30; } }
+.mark-plate { fill: #1f1d1a; }
+.mark-key { fill: #e6b66b; }
+@media (prefers-color-scheme: dark) { .mark-plate { fill: #2a2724; } }
 
 /* Buttons: one accent per screen; a press dips and darkens, with no bounce. */
 .button {

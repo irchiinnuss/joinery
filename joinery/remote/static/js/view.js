@@ -63,21 +63,31 @@ export function icon(name, cls = "") {
   return svg;
 }
 
-// Joinery's mark: the brass hook of the app icon.
+// Joinery's mark: the app icon (release/icon/joinery.svg), brass selection
+// corners holding a butterfly key on a charcoal plate.
+const MARK_PATHS = [
+  "M128 128L480 128L480 308L308 308L308 480L128 480Z",
+  "M896 896L544 896L544 716L716 716L716 544L896 544Z",
+  "M288.84 568.85L466.36 466.36L568.85 288.84L735.16 455.15L557.64 557.64L455.15 735.16Z",
+];
+
 export function mark(cls = "mark") {
   const svg = document.createElementNS(SVG(), "svg");
-  svg.setAttribute("viewBox", "0 0 512 512");
+  svg.setAttribute("viewBox", "0 0 1024 1024");
   svg.setAttribute("aria-hidden", "true");
   svg.setAttribute("class", cls);
   const plate = document.createElementNS(SVG(), "rect");
-  plate.setAttribute("width", "512");
-  plate.setAttribute("height", "512");
-  plate.setAttribute("rx", "120");
+  plate.setAttribute("width", "1024");
+  plate.setAttribute("height", "1024");
+  plate.setAttribute("rx", "228");
   plate.setAttribute("class", "mark-plate");
-  const hook = document.createElementNS(SVG(), "path");
-  hook.setAttribute("d", "M300 128v176c0 50-34 84-86 84-38 0-66-16-82-42");
-  hook.setAttribute("class", "mark-hook");
-  svg.append(plate, hook);
+  svg.append(plate);
+  for (const d of MARK_PATHS) {
+    const part = document.createElementNS(SVG(), "path");
+    part.setAttribute("d", d);
+    part.setAttribute("class", "mark-key");
+    svg.append(part);
+  }
   return svg;
 }
 

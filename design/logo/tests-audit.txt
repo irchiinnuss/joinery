@@ -1,0 +1,21 @@
+
+=== a-dovetail-j.svg  (395 bytes)
+viewBox 0 0 256 256 · aspect 1.0 (square)
+colours 1: #000000 · gradients 0 · anchors 19
+margins L36.0 R42.0 T36.0 B36.0 · bbox fill 0.5
+✔ no issues found
+production-readiness score: 100/100 (heuristic)
+
+=== b-selected-key.svg  (496 bytes)
+viewBox 0 0 256 256 · aspect 1.0 (square)
+colours 1: #000000 · gradients 0 · anchors 27
+margins L36.0 R36.0 T36.0 B36.0 · bbox fill 0.517
+✔ no issues found
+production-readiness score: 100/100 (heuristic)
+
+=== c-joined-word.svg  (494 bytes)
+viewBox 0 0 256 256 · aspect 1.0 (square)
+colours 1: #000000 · gradients 0 · anchors 24
+margins L32.0 R32.0 T44.0 B40.0 · bbox fill 0.504
+✔ no issues found
+production-readiness score: 100/100 (heuristic)

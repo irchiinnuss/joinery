@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <title>Joinery</title>
+  <!-- B2 Joint key: mitred selection corners (45 degrees, 8-unit gap) and a key split into two dovetail tails meeting at a 10-unit seam. -->
+  <path d="M41.66 36L128 36L128 72L77.66 72Z"/>
+  <path d="M36 41.66L72 77.66L72 128L36 128Z"/>
+  <path d="M214.34 220L128 220L128 184L178.34 184Z"/>
+  <path d="M220 214.34L184 178.34L184 128L220 128Z"/>
+  <path d="M64.36 157.7L119.05 126.12L129.88 136.95L98.3 191.64Z"/>
+  <path d="M126.12 119.05L157.7 64.36L191.64 98.3L136.95 129.88Z"/>
+</svg>
