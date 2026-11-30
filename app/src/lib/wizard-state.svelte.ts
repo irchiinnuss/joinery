@@ -33,9 +33,9 @@ export function createWizard() {
     loading: true,
     catalogue: null as Catalogue | null,
     // Step 1
-    name: "New Game Project",
+    name: "New game",
     parent: "",
-    dir: dirName("New Game Project"),
+    dir: dirName("New game"),
     dirTouched: false,
     folderMessage: "",
     blueprint: "",
@@ -176,7 +176,7 @@ export function createWizard() {
 
   function setName(name: string) {
     w.name = name;
-    if (!w.dirTouched) w.dir = dirName(name) || "new-game-project";
+    if (!w.dirTouched) w.dir = dirName(name) || "new-game";
     void checkFolder();
   }
 

@@ -52,7 +52,7 @@ pub struct PaneApp {
 }
 
 /// `[desktop.<id>]` entries: id -> (command, extensions).
-fn overrides(dir: &Path) -> Vec<(String, String, Vec<String>)> {
+pub(crate) fn overrides(dir: &Path) -> Vec<(String, String, Vec<String>)> {
     let Ok(text) = std::fs::read_to_string(dir.join("joinery.toml")) else { return Vec::new() };
     let Ok(doc) = text.parse::<toml::Table>() else { return Vec::new() };
     let Some(desktop) = doc.get("desktop").and_then(|d| d.as_table()) else { return Vec::new() };
@@ -71,7 +71,7 @@ fn overrides(dir: &Path) -> Vec<(String, String, Vec<String>)> {
         .collect()
 }
 
-fn which(program: &str) -> Option<PathBuf> {
+pub(crate) fn which(program: &str) -> Option<PathBuf> {
     let path = std::env::var_os("PATH")?;
     std::env::split_paths(&path).map(|d| d.join(program)).find(|p| p.is_file())
 }

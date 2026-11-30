@@ -52,7 +52,7 @@
 
 <div class="image">
   <div class="stage" class:fit={!zoom} onwheel={wheel} role="img" aria-label="Image preview">
-    {#if failed}<p class="status">The image couldn't be shown.</p>{/if}
+    {#if failed}<p class="status">The image couldn't be shown</p>{/if}
     <canvas bind:this={canvas} style:width={zoom && natural ? `${natural.w * zoom}px` : ""} data-testid="image-canvas"></canvas>
   </div>
   <span class="size" data-testid="image-size">{natural ? `${natural.w} × ${natural.h} px` : ""}{zoom ? ` · ${Math.round(zoom * 100)}%` : ""}</span>
@@ -76,13 +76,13 @@
   /* Fit fills the stage, small textures included (pixelated, never smoothed). */
   .stage.fit canvas { width: 100%; height: 100%; object-fit: contain; }
   canvas { image-rendering: pixelated; display: block; }
-  .status { color: var(--text-3); font-size: 12.5px; }
-  .bar { display: flex; align-items: center; gap: 6px; padding: 8px; border-top: 1px solid var(--line); flex-wrap: wrap; background: var(--bg-raised); }
+  .status { color: var(--text-3); font-size: 13px; }
+  .bar { display: flex; align-items: center; gap: 8px; padding: 8px; border-top: 1px solid var(--line); flex-wrap: wrap; background: var(--bg-raised); }
   .sp { flex: 1; }
   .size:empty { display: none; }
-  .size { position: absolute; left: 8px; bottom: 48px; height: 24px; padding: 0 8px; display: grid; place-items: center; font-size: 11.5px; border-radius: var(--r-sm); background: color-mix(in srgb, var(--overlay) 70%, transparent); color: var(--on-overlay); pointer-events: none; }
+  .size { position: absolute; left: 8px; bottom: 48px; height: 24px; padding: 0 8px; display: grid; place-items: center; font-size: 12px; border-radius: var(--r-sm); background: color-mix(in srgb, var(--overlay) 70%, transparent); color: var(--on-overlay); pointer-events: none; }
   .seg { display: inline-flex; border: 1px solid var(--line-strong); border-radius: var(--r-sm); overflow: hidden; }
-  .seg button { height: 24px; padding: 0 8px; font-size: 11.5px; font-weight: 500; transition: background var(--t-fast); }
+  .seg button { height: 24px; padding: 0 8px; font-size: 12px; font-weight: 500; transition: background var(--t-fast); }
   .seg button:hover { background: var(--bg-hover); }
   .seg button[aria-checked="true"] { background: var(--bg-active); }
 </style>

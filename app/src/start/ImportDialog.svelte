@@ -39,10 +39,10 @@
 <style>
   .dialog { width: min(560px, calc(100vw - 32px)); display: flex; flex-direction: column; gap: 8px; }
   h2 { margin: 0 0 8px; font-size: 15px; }
-  label { font-size: 12.5px; color: var(--text-2); font-weight: 500; }
+  label { font-size: 13px; color: var(--text-2); font-weight: 500; }
   .row { display: flex; gap: 8px; }
   .row input { flex: 1; }
-  .status { margin: 0; font-size: 12.5px; color: var(--bad-text); }
+  .status { margin: 0; font-size: 13px; color: var(--bad-text); }
   .status.ok { color: var(--ok-text); }
   .check { display: flex; gap: 8px; align-items: center; }
   .foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }

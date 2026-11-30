@@ -1,0 +1,9 @@
+{
+ "todo_go": "never",
+ "choices": [
+  "auto",
+  "multi",
+  "always",
+  "never"
+ ]
+}

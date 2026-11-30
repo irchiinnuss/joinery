@@ -1,0 +1,147 @@
+// Settings kept on this machine only (the addon's journeyman.cfg): reply mode,
+// text size, reduce motion, accent, reply times, review details, and the model
+// per agent. Stored in localStorage; text size, reduce motion and accent are
+// applied to <html> as data attributes (theme.css "local preferences").
+import { onHostEvent } from "./api";
+
+export type Mode = "auto" | "fast" | "thorough";
+export type TextSize = "small" | "normal" | "large";
+export type Accent = "ink" | "brass" | "blue" | "green" | "violet";
+
+export interface Prefs {
+  mode: Mode;
+  textSize: TextSize;
+  reduceMotion: boolean;
+  accent: Accent;
+  showTimings: boolean;
+  detailsOpen: boolean;
+}
+
+export const DEFAULTS: Prefs = { mode: "auto", textSize: "normal", reduceMotion: false, accent: "brass", showTimings: true, detailsOpen: false };
+export const TEXT_SCALE: Record<TextSize, number> = { small: 0.9, normal: 1, large: 1.15 };
+/** Accent swatches: [dark, light]. */
+// "brass" is DESIGN.md's accent, from the Joinery mark (no attribute); the
+// others retint focus, selection and links only, when the user picks one.
+export const ACCENTS: Record<Accent, [string, string]> = {
+  brass: ["#e6b66b", "#8a5f22"],
+  ink: ["#efebe4", "#1f1d1a"],
+  blue: ["#6aaee0", "#1c64a0"],
+  green: ["#79c48f", "#2a7044"],
+  violet: ["#b59cf0", "#6a4bc4"],
+};
+export const SAVE_FAILED = "Couldn't save this setting. Check that your settings folder can be written.";
+
+const KEY = "joinery.prefs";
+const ALLOWED: { [K in keyof Prefs]: readonly Prefs[K][] } = {
+  mode: ["auto", "fast", "thorough"],
+  textSize: ["small", "normal", "large"],
+  reduceMotion: [true, false],
+  accent: ["ink", "brass", "blue", "green", "violet"],
+  showTimings: [true, false],
+  detailsOpen: [true, false],
+};
+
+function read(): Prefs {
+  const out = { ...DEFAULTS };
+  try {
+    const raw: unknown = JSON.parse(localStorage.getItem(KEY) ?? "{}");
+    if (raw && typeof raw === "object") {
+      for (const k of Object.keys(DEFAULTS) as (keyof Prefs)[]) {
+        const v = (raw as Record<string, unknown>)[k];
+        if ((ALLOWED[k] as readonly unknown[]).includes(v)) (out as Record<string, unknown>)[k] = v;
+      }
+    }
+  } catch {
+    /* unreadable: the defaults */
+  }
+  return out;
+}
+
+export const prefs = $state<Prefs>(read());
+
+/** Apply the prefs that change how the app looks. */
+export function applyPrefs() {
+  const root = document.documentElement;
+  root.style.setProperty("--text-scale", String(TEXT_SCALE[prefs.textSize]));
+  root.setAttribute("data-text-size", prefs.textSize);
+  if (prefs.reduceMotion) root.setAttribute("data-reduce-motion", "");
+  else root.removeAttribute("data-reduce-motion");
+  if (prefs.accent === "brass") root.removeAttribute("data-accent");
+  else root.setAttribute("data-accent", prefs.accent);
+}
+
+/** Change one pref; false (and the old value back) when it couldn't be saved. */
+export function setPref<K extends keyof Prefs>(key: K, value: Prefs[K]): boolean {
+  const old = prefs[key];
+  prefs[key] = value;
+  try {
+    localStorage.setItem(KEY, JSON.stringify(prefs));
+  } catch {
+    prefs[key] = old;
+    applyPrefs();
+    return false;
+  }
+  applyPrefs();
+  return true;
+}
+
+// ---------- the model per agent (assistant_<agent> = {mode, model, effort}) ----------
+
+export interface ModelChoice {
+  id: string;
+  name: string;
+  /** The agent's own default (what "Automatic" runs when nothing routes elsewhere). */
+  isDefault?: boolean;
+}
+/** The models the connected agent offers (its `connection` / `models` events). */
+export const agentModels = $state({ list: [] as ModelChoice[], agent: "" });
+
+// The addon keeps assistant_<agent> = {mode, model, effort} per project; here it is
+// joinery.assistant.<agent>:<project>. A choice saved before it was per project
+// (joinery.assistant.<agent>) is where each project starts.
+const modelKey = (agent: string, project = "") => `joinery.assistant.${agent}` + (project ? `:${project}` : "");
+function savedModel(key: string): string | null {
+  try {
+    const raw = localStorage.getItem(key);
+    if (raw === null) return null;
+    const v: unknown = JSON.parse(raw);
+    return v && typeof v === "object" && typeof (v as { model?: unknown }).model === "string" ? (v as { model: string }).model : null;
+  } catch {
+    return null;
+  }
+}
+/** The model chosen for `agent` in `project` ("" = Automatic). */
+export function agentModel(agent: string, project = ""): string {
+  return (project ? savedModel(modelKey(agent, project)) : null) ?? savedModel(modelKey(agent)) ?? "";
+}
+/** Remember `model` for `agent` in `project`; false when it couldn't be saved. */
+export function setAgentModel(agent: string, model: string, project = ""): boolean {
+  try {
+    localStorage.setItem(modelKey(agent, project), JSON.stringify({ mode: prefs.mode, model, effort: "" }));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function takeModels(raw: unknown): ModelChoice[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((m): m is { id: string; name?: string; is_default?: unknown } => !!m && typeof m === "object" && typeof (m as { id?: unknown }).id === "string" && !!(m as { id: string }).id)
+    .map((m) => ({ id: m.id, name: typeof m.name === "string" && m.name ? m.name : m.id, isDefault: m.is_default === true }));
+}
+
+let started = false;
+/** Apply the prefs and follow the agent's model list. Once, at start. */
+export function startPrefs() {
+  applyPrefs();
+  if (started) return;
+  started = true;
+  void onHostEvent((event) => {
+    const e = event as { kind?: string; models?: unknown; agent?: unknown };
+    if (e.kind === "connection" || e.kind === "models") {
+      agentModels.list = takeModels(e.models);
+      if (typeof e.agent === "string") agentModels.agent = e.agent;
+    }
+  }).catch(() => {});
+}

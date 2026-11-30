@@ -11,6 +11,7 @@
 <script lang="ts">
   import Icon from "./Icon.svelte";
   import { app } from "../lib/store.svelte";
+  import { fadeOut, popOut } from "../lib/motion";
   let { commands, context = "" }: { commands: Command[]; context?: string } = $props();
 
   let query = $state("");
@@ -51,14 +52,15 @@
     else if (e.key === "ArrowUp") { sel = (sel - 1 + filtered.length) % Math.max(1, filtered.length); e.preventDefault(); }
     else if (e.key === "Enter") { run(filtered[sel]); e.preventDefault(); }
     else if (e.key === "Escape") { close(); e.preventDefault(); }
-    e.stopPropagation();
+    // ⌘ combos still reach the window's shortcuts (⌘K closes the palette).
+    if (!(e.metaKey || e.ctrlKey)) e.stopPropagation();
   }
 </script>
 
-<div class="cmdk-scrim" class:open={shown} role="presentation" onmousedown={(e) => { if (e.target === e.currentTarget) close(); }}>
-  <div class="cmdk" role="dialog" aria-label="Command menu">
+<div class="cmdk-scrim" class:open={shown} out:fadeOut|global role="presentation" onmousedown={(e) => { if (e.target === e.currentTarget) close(); }}>
+  <div class="cmdk" role="dialog" aria-label="Command menu" out:popOut|global>
     {#if context}<div class="cmdk-ctx"><span class="tag">{context}</span></div>{/if}
-    <input bind:this={input} bind:value={query} oninput={() => (sel = 0)} onkeydown={onkey} type="text" placeholder="Type a command or search…" aria-label="Command" />
+    <input bind:this={input} bind:value={query} oninput={() => (sel = 0)} onkeydown={onkey} type="text" placeholder="Search" aria-label="Command" />
     <div class="cmdk-list" role="listbox">
       {#each filtered as c, i (c.group + c.label)}
         {#if !query.trim() && (i === 0 || filtered[i - 1].group !== c.group)}<div class="cmdk-group">{c.group}</div>{/if}

@@ -36,7 +36,41 @@ pub fn build_tree() -> PathBuf {
 /// `agent` about to run looked at first), and the build tree only for a
 /// project with no wiring at all.
 pub fn repo_for(project: Option<&Path>, agent: Option<&str>) -> (PathBuf, RepoSource) {
-    repo_from(std::env::var_os("JOINERY_REPO"), project, agent)
+    let given = launch_value(std::env::args(), "--repo").map(std::ffi::OsString::from);
+    repo_from(given.or_else(|| std::env::var_os("JOINERY_REPO")), project, agent)
+}
+
+/// Launch options that take a value (`--repo <path>` or `--repo=<path>`). A bundle
+/// opened with `open -a Joinery.app --args …` gets no shell environment, so its
+/// JOINERY_REPO comes as `--repo` instead.
+pub const VALUE_FLAGS: &[&str] = &["--repo"];
+
+/// The value of `flag` in `args` (the program name first), if given and not empty.
+pub fn launch_value(args: impl IntoIterator<Item = String>, flag: &str) -> Option<String> {
+    let mut args = args.into_iter().skip(1);
+    let prefix = format!("{flag}=");
+    while let Some(arg) = args.next() {
+        if arg == flag {
+            return args.next().filter(|v| !v.is_empty());
+        }
+        if let Some(value) = arg.strip_prefix(&prefix) {
+            return Some(value.to_owned()).filter(|v| !v.is_empty());
+        }
+    }
+    None
+}
+
+/// The first launch argument that is neither an option nor an option's value: the project.
+pub fn launch_project(args: impl IntoIterator<Item = String>) -> Option<String> {
+    let mut args = args.into_iter().skip(1);
+    while let Some(arg) = args.next() {
+        if VALUE_FLAGS.contains(&arg.as_str()) {
+            args.next();
+        } else if !arg.starts_with('-') {
+            return Some(arg);
+        }
+    }
+    None
 }
 
 pub fn repo_from(
@@ -139,5 +173,18 @@ mod tests {
         let (dir, source) = repo_from(Some("/elsewhere".into()), Some(project.path()), None);
         assert_eq!((dir, source), (PathBuf::from("/elsewhere"), RepoSource::Env));
         assert_eq!(repo_from(Some("".into()), Some(project.path()), None).1, RepoSource::Wired);
+    }
+
+    #[test]
+    fn launch_arguments_give_the_repo_and_the_project() {
+        let args = |list: &[&str]| list.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let launch = args(&["joinery-app", "--repo", "/src/joinery", "--background", "/games/yard-day"]);
+        assert_eq!(launch_value(launch.clone(), "--repo").as_deref(), Some("/src/joinery"));
+        assert_eq!(launch_project(launch).as_deref(), Some("/games/yard-day"));
+        let launch = args(&["joinery-app", "--repo=/src/joinery", "/games/yard-day"]);
+        assert_eq!(launch_value(launch.clone(), "--repo").as_deref(), Some("/src/joinery"));
+        assert_eq!(launch_project(launch).as_deref(), Some("/games/yard-day"));
+        assert_eq!(launch_value(args(&["joinery-app", "--repo"]), "--repo"), None);
+        assert_eq!(launch_project(args(&["joinery-app", "--repo", "/src/joinery"])), None);
     }
 }

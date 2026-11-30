@@ -34,7 +34,7 @@
 </div>
 
 <style>
-  .steps-head { height: 34px; font-size: 12.5px; }
+  .steps-head { height: 34px; font-size: 13px; }
   .label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1; }
   .label b { font-weight: 500; color: var(--text); }
   .cnt { flex: none; }

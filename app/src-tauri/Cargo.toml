@@ -18,6 +18,8 @@ tauri-build = { version = "2.7.4", features = [] }
 [dependencies]
 tauri = { version = "2.12.5", features = ["protocol-asset"] }
 tauri-plugin-dialog = "2.8.4"
+# Desktop notifications (src/lib/notify.ts); exact version, compatible with tauri 2.12.
+tauri-plugin-notification = "=2.8.1"
 tokio = { version = "1.54.1", features = ["process", "io-util", "sync", "time", "macros", "rt-multi-thread"] }
 serde.workspace = true
 serde_json.workspace = true
@@ -25,6 +27,17 @@ thiserror.workspace = true
 toml.workspace = true
 image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "webp"] }
 joinery-protocol = { workspace = true, features = ["async"] }
+# Line and word diffs for the diff view (src/diff.rs); exact version, no default features but text.
+similar = { version = "=3.2.1", default-features = false, features = ["std", "text"] }
+
+# Voice input (src/voice.rs): Apple's Speech framework, on-device only, and the
+# AVAudioEngine input tap that feeds it. Exact versions, the objc2 line tauri uses.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "=0.6.5"
+block2 = "=0.6.2"
+objc2-foundation = { version = "=0.3.2", default-features = false, features = ["std", "NSString", "NSLocale", "NSError", "NSObject", "NSBundle", "NSOperation"] }
+objc2-speech = { version = "=0.3.2", default-features = false, features = ["std", "block2", "objc2-avf-audio", "SFSpeechRecognizer", "SFSpeechRecognitionRequest", "SFSpeechRecognitionTask", "SFSpeechRecognitionResult", "SFTranscription", "SFSpeechRecognitionTaskHint"] }
+objc2-avf-audio = { version = "=0.3.2", default-features = false, features = ["std", "block2", "AVAudioApplication", "AVAudioEngine", "AVAudioNode", "AVAudioIONode", "AVAudioBuffer", "AVAudioFormat", "AVAudioTime", "AVAudioTypes"] }
 
 [dev-dependencies]
 tempfile.workspace = true

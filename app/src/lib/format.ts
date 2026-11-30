@@ -142,14 +142,6 @@ export function filesPerTool(tx: Transaction): Map<string, number> {
   return counts;
 }
 
-/** The first image a change wrote, to show on its card. */
-export function txImage(tx: Transaction): string | null {
-  const file = (tx.files ?? []).find(
-    (f) => f.change !== "deleted" && /\.(png|jpe?g|webp)$/i.test(f.path),
-  );
-  return file?.path ?? null;
-}
-
 export function ago(when: number | string | null | undefined): string {
   if (when == null || when === "") return "";
   const ms = typeof when === "number" ? when * 1000 : Date.parse(when);

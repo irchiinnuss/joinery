@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use joinery_protocol::{UiMessage, UiPrompt};
+use joinery_protocol::{Selection, UiMessage, UiPrompt};
 use serde::Serialize;
 use serde_json::Value;
 use tauri::{AppHandle, Emitter, State};
@@ -102,6 +102,9 @@ pub struct Launch {
     pub palette: bool,
     /// An asset to preview at launch: JOINERY_PREVIEW.
     pub preview_path: Option<String>,
+    /// Running for tests, never taking focus (JOINERY_BACKGROUND or `--background`):
+    /// no desktop notifications.
+    pub background: bool,
 }
 
 fn env(name: &str) -> Option<String> {
@@ -110,10 +113,8 @@ fn env(name: &str) -> Option<String> {
 
 #[tauri::command]
 pub fn launch_options() -> Launch {
-    let project = std::env::args()
-        .skip(1)
-        .find(|a| !a.starts_with('-'))
-        .or_else(|| env("JOINERY_OPEN_PROJECT"));
+    // Skips option values (`--repo <path>`), so only the project is taken as one.
+    let project = crate::tools::launch_project(std::env::args()).or_else(|| env("JOINERY_OPEN_PROJECT"));
     Launch {
         project,
         view: env("JOINERY_START_VIEW"),
@@ -122,6 +123,7 @@ pub fn launch_options() -> Launch {
         change: env("JOINERY_SELECT_CHANGE"),
         palette: env("JOINERY_OPEN_PALETTE").is_some(),
         preview_path: env("JOINERY_PREVIEW"),
+        background: env("JOINERY_BACKGROUND").is_some() || std::env::args().any(|a| a == "--background"),
     }
 }
 
@@ -359,11 +361,32 @@ pub async fn host_status(state: State<'_, AppState>) -> Result<HostStatus, AppEr
         .unwrap_or(HostStatus::Stopped))
 }
 
+/// The prompt line for a request: the reply mode ("auto" unless it is one the host
+/// knows) and the model chosen for this project's agent ("" = Automatic), as the
+/// addon sends its `selection`. The mode decides the effort, so effort stays "".
+fn prompt_message(text: String, chat_id: Option<String>, mode: Option<String>, model: Option<String>) -> UiMessage {
+    let mode = mode
+        .filter(|m| matches!(m.as_str(), "auto" | "fast" | "thorough"))
+        .unwrap_or_else(|| "auto".to_owned());
+    UiMessage::Prompt(UiPrompt {
+        text,
+        chat_id: chat_id.unwrap_or_default(),
+        selection: Selection {
+            mode,
+            model: model.map(|m| m.trim().to_owned()).unwrap_or_default(),
+            ..Default::default()
+        },
+        ..Default::default()
+    })
+}
+
 #[tauri::command]
 pub async fn send_message(
     state: State<'_, AppState>,
     text: String,
     chat_id: Option<String>,
+    mode: Option<String>,
+    model: Option<String>,
 ) -> Result<(), AppError> {
     if text.trim().is_empty() {
         return Err(AppError::Host("Write what to change first.".into()));
@@ -372,11 +395,7 @@ pub async fn send_message(
     let host = host
         .as_ref()
         .ok_or_else(|| AppError::Host("Connect to the chat host first.".into()))?;
-    host.send(&UiMessage::Prompt(UiPrompt {
-        text,
-        chat_id: chat_id.unwrap_or_default(),
-        ..Default::default()
-    }))
+    host.send(&prompt_message(text, chat_id, mode, model))
 }
 
 #[tauri::command]
@@ -391,6 +410,26 @@ pub async fn cancel_turn(state: State<'_, AppState>) -> Result<(), AppError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_prompt_carries_the_mode_and_model() {
+        let line = serde_json::to_value(prompt_message(
+            "Make it red".into(),
+            Some("c1".into()),
+            Some("thorough".into()),
+            Some("claude-opus-4".into()),
+        ))
+        .unwrap();
+        assert_eq!(line["kind"], "prompt");
+        assert_eq!(line["chat_id"], "c1");
+        assert_eq!(line["selection"]["mode"], "thorough");
+        assert_eq!(line["selection"]["model"], "claude-opus-4");
+        assert_eq!(line["selection"]["effort"], "");
+        // An unknown mode is Auto; no model is Automatic.
+        let line = serde_json::to_value(prompt_message("Hi".into(), None, Some("turbo".into()), None)).unwrap();
+        assert_eq!(line["selection"]["mode"], "auto");
+        assert_eq!(line["selection"]["model"], "");
+    }
 
     #[test]
     fn project_needs_a_marker_file() {
@@ -455,6 +494,27 @@ mod tests {
     }
 
     #[test]
+    fn godot_paths_name_the_project_file() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("project.godot"), "").unwrap();
+        std::fs::create_dir_all(dir.path().join("art")).unwrap();
+        std::fs::write(dir.path().join("art/a.png"), b"12345").unwrap();
+        std::fs::write(dir.path().join("joinery.lock"), "version = 1\n\n[[asset]]\npath = \"art/a.png\"\ntool = \"krita\"\n").unwrap();
+        // A folder literally named "res:" (a script saved to "res://…" relative to the project).
+        std::fs::create_dir_all(dir.path().join("res:/art")).unwrap();
+        std::fs::write(dir.path().join("res:/art/a.png"), b"stray").unwrap();
+        let p = dir.path().to_string_lossy().into_owned();
+        // res://art/a.png is art/a.png, never res:/art/a.png.
+        assert_eq!(read_text(p.clone(), "res://art/a.png".into()).unwrap(), "12345");
+        assert_eq!(asset_info(p.clone(), "res://art/a.png".into()).unwrap()["lock"]["tool"], "krita");
+        assert!(read_text(p.clone(), "res:/art/a.png".into()).is_err());
+        assert!(read_text(p.clone(), "user://save.cfg".into()).is_err());
+        assert_eq!(project_relative("res://art/a.png").unwrap(), "art/a.png");
+        assert_eq!(project_relative("art/a.png").unwrap(), "art/a.png");
+        assert!(project_relative("uid://c8x1").is_err());
+    }
+
+    #[test]
     fn transaction_ids_are_checked() {
         assert!(valid_tx("f47324e8a2fc4951af65d49cde7c2846"));
         assert!(!valid_tx("f47324e8"));
@@ -480,7 +540,8 @@ pub fn perf_mark(name: String) {
 #[tauri::command]
 pub async fn thumbnail(project: String, path: String) -> Result<Option<String>, AppError> {
     let dir = resolve_project(&project)?;
-    let source = dir.join(&path);
+    let Ok(path) = project_relative(&path) else { return Ok(None) };
+    let source = dir.join(path);
     // Only files inside the project.
     let Ok(source) = source.canonicalize() else { return Ok(None) };
     if !source.starts_with(&dir) {
@@ -493,9 +554,45 @@ pub async fn thumbnail(project: String, path: String) -> Result<Option<String>, 
         .map(|p| p.to_string_lossy().into_owned()))
 }
 
+/// A model's cached thumbnail, if the webview rendered one for its current content.
+#[tauri::command]
+pub fn model_thumb(project: String, path: String) -> Result<Option<String>, AppError> {
+    let Ok(source) = project_file(&project, &path) else { return Ok(None) };
+    Ok(crate::cache::model_thumb_path(&source).filter(|p| p.is_file()).map(|p| p.to_string_lossy().into_owned()))
+}
+
+/// Keep a model thumbnail the webview rendered (PNG bytes, at most 2 MB).
+#[tauri::command]
+pub fn save_model_thumb(project: String, path: String, png: Vec<u8>) -> Result<Option<String>, AppError> {
+    let source = project_file(&project, &path)?;
+    if png.len() > 2_000_000 || !png.starts_with(b"\x89PNG") {
+        return Err(AppError::Project("That isn't a small PNG.".into()));
+    }
+    let Some(out) = crate::cache::model_thumb_path(&source) else { return Ok(None) };
+    if let Some(parent) = out.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| AppError::Project(e.to_string()))?;
+    }
+    std::fs::write(&out, png).map_err(|e| AppError::Project(e.to_string()))?;
+    Ok(Some(out.to_string_lossy().into_owned()))
+}
+
+/// `path` as a path in the project folder: Godot's `res://art/x.png` is
+/// `art/x.png`. Joined on as it is, it would name a folder literally called
+/// `res:`, whose files Godot can't open ("Cannot open file from path …").
+/// Other schemes (`user://`, `uid://`) and paths through such a folder are refused.
+pub(crate) fn project_relative(path: &str) -> Result<&str, AppError> {
+    let rel = path.strip_prefix("res://").unwrap_or(path);
+    let first = rel.split(['/', '\\']).next().unwrap_or_default();
+    if rel.contains("://") || (first.len() > 2 && first.ends_with(':')) {
+        return Err(AppError::Project(format!("{path} isn't a file in the project.")));
+    }
+    Ok(rel)
+}
+
 /// A project file inside the project (no traversal or links out of it).
 fn project_file(project: &str, path: &str) -> Result<PathBuf, AppError> {
     let dir = resolve_project(project)?;
+    let path = project_relative(path)?;
     let full = dir.join(path).canonicalize().map_err(|_| AppError::Project(format!("{path} isn't in the project.")))?;
     if !full.starts_with(&dir) || Path::new(path).is_absolute() {
         return Err(AppError::Project(format!("{path} isn't in the project.")));
@@ -508,6 +605,7 @@ fn project_file(project: &str, path: &str) -> Result<PathBuf, AppError> {
 #[tauri::command]
 pub fn asset_info(project: String, path: String) -> Result<Value, AppError> {
     let dir = resolve_project(&project)?;
+    let path = project_relative(&path).unwrap_or(&path).to_owned();
     let full = project_file(&project, &path).ok();
     let meta = full.as_ref().and_then(|f| std::fs::metadata(f).ok());
     let modified = meta

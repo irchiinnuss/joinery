@@ -42,15 +42,41 @@ export interface MockOptions {
   /** connect status: agents ready (default: claude), and a saved API profile. */
   readyAgents?: string[];
   profiles?: boolean;
+  /** Fields merged into real transactions, by id (e.g. auto_notes a kept change would carry). */
+  txPatch?: Record<string, Record<string, unknown>>;
+  /** Add yard-day's reverted change to the history (tests/fixtures/transactions-reverted.json). */
+  reverted?: boolean;
   /** Preview at launch (JOINERY_PREVIEW). */
   previewPath?: string;
   /** Add assets backed by tests/fixtures/files (a model, texture, sound, script, scene, material). */
   previewFiles?: boolean;
+  /** The diff sheet (src-tauri/src/diff.rs): change_files answers by transaction id, file_diff by
+   *  path; bigDiff makes file_diff answer a diff of that many lines for any path ending "big.gd". */
+  diffs?: { files?: Record<string, unknown>; byPath?: Record<string, unknown> };
+  bigDiff?: number;
   /** Scale the listings up: assets to this many, chat entries repeated this many times. */
   bigAssets?: number;
   bigChat?: number;
   /** Extra canned answers: command -> result. */
   answers?: Record<string, unknown>;
+  // Settings rows (settings_read / settings_write): answers by "read:<key>" or
+  // "write:<key>" over the captured fixtures, and keys whose call fails with a message.
+  settings?: Record<string, unknown>;
+  settingsFail?: Record<string, string>;
+  /** Commands that answer only after this many ms (a loading toast shows meanwhile). */
+  delay?: Record<string, number>;
+  /** The Add-ons hub (src-tauri/src/addons.rs): installed rows, `info` answers by id or
+   *  file, local manifest files, settings fields, library items; commands that fail. */
+  addons?: AddonsMock;
+}
+
+export interface AddonsMock {
+  rows: Record<string, unknown>[];
+  infos: Record<string, Record<string, unknown>>;
+  available: string[];
+  fields?: Record<string, unknown[]>;
+  library?: { into: string; items: Record<string, unknown>[] };
+  fail?: Record<string, string>;
 }
 
 export interface Call {
@@ -61,6 +87,8 @@ export interface Call {
 function backend(data: {
   opts: MockOptions;
   tx: { transactions: Record<string, unknown>[] };
+  /** yard-day's reverted change, added with `reverted`. */
+  reverted?: Record<string, unknown>[];
   chats: unknown[];
   histories: Record<string, unknown>;
   timeline: unknown;
@@ -68,9 +96,14 @@ function backend(data: {
   connect: unknown;
   project: string;
   catalogue: Record<string, unknown>;
+  /** new_chat_ideas' answer (tests/fixtures/new-chat-ideas.json). */
+  ideas?: unknown;
+  /** Real `joinery` read outputs for the settings rows (tests/fixtures/settings), by key. */
+  settings?: Record<string, unknown>;
 }) {
   const { opts } = data;
   const FIXTURE_ASSETS: { path: string; tool: string; kind: string; origin: string; integrity: string; recipe?: string; sources?: string[]; previews?: string[]; open_options?: { tool: string; name: string; path: string; available: boolean; reason?: string }[] }[] = [
+    { path: "art/props/quad.gltf", tool: "blender", kind: "model", origin: "tool-created", integrity: "in sync" },
     { path: "art/props/cube.glb", tool: "blender", kind: "model", origin: "tool-created", integrity: "in sync", recipe: "recipes/cube.toml", sources: ["art/sources/cube.blend"], open_options: [
       { tool: "blender", name: "Blender", path: "art/sources/cube.blend", available: true },
       { tool: "godot", name: "Godot", path: "art/props/cube.glb", available: true },
@@ -100,7 +133,8 @@ function backend(data: {
   if (opts.bigAssets) {
     const ws = data.workspace as { assets: Record<string, unknown>[] };
     const base = ws.assets;
-    ws.assets = Array.from({ length: opts.bigAssets }, (_, i) => ({ ...base[i % base.length], path: `${String(base[i % base.length].path).replace(/\.[^.]+$/, "")}_${i}.png` }));
+    // Each copy is an item of its own (assets view: one card per item), so the grid holds this many cards.
+    ws.assets = Array.from({ length: opts.bigAssets }, (_, i) => ({ ...base[i % base.length], path: `${String(base[i % base.length].path).replace(/\.[^.]+$/, "")}_${i}.png`, part_of: "", parts: [] }));
   }
   if (opts.bigChat) {
     for (const h of Object.values(data.histories) as { entries: unknown[] }[]) {
@@ -114,7 +148,8 @@ function backend(data: {
     for (const [k, v] of Object.entries(opts.storage ?? {})) localStorage.setItem(k, v);
     if (opts.recent) localStorage.setItem("joinery.recentProjects", JSON.stringify(opts.recent));
   }
-  const txs = data.tx.transactions.map((t) => ({ ...t, state: (opts.pending ?? []).includes(t.id as string) ? "review" : t.state }));
+  if (opts.reverted) data.tx.transactions = [...data.tx.transactions, ...(data.reverted ?? [])];
+  const txs = data.tx.transactions.map((t) => ({ ...t, ...(opts.txPatch?.[t.id as string] ?? {}), state: (opts.pending ?? []).includes(t.id as string) ? "review" : t.state }));
   let alive = false;
   const later = (ms: number, fn: () => void) => setTimeout(fn, ms);
   const status = (s: unknown) => w.__emit("host://status", s);
@@ -125,8 +160,81 @@ function backend(data: {
   };
   const answer = async (cmd: string, args: Record<string, unknown>): Promise<unknown> => {
     w.__calls.push({ cmd, args: JSON.parse(JSON.stringify(args ?? {})) });
+    if (opts.delay?.[cmd]) await new Promise((r) => setTimeout(r, opts.delay![cmd]));
     if (opts.fail?.[cmd]) throw opts.fail[cmd];
     if (opts.answers && cmd in opts.answers) return opts.answers[cmd];
+    // Desktop notifications, window attention and the Dock badge (lib/notifier.svelte.ts).
+    // window.__focused says whether the app window has focus (default true: silent);
+    // window.__notifyChannel is the click listener's channel, for simulating a click.
+    if (cmd.startsWith("plugin:notification|") || cmd.startsWith("plugin:window|")) {
+      const wn = w as unknown as { __focused?: boolean; __notifyChannel?: number };
+      if (cmd === "plugin:window|is_focused") return wn.__focused ?? true;
+      // window.__fullscreen: the window is in full screen (the top row drops its traffic-light inset).
+      if (cmd === "plugin:window|is_fullscreen") return (w as unknown as { __fullscreen?: boolean }).__fullscreen ?? false;
+      if (cmd === "plugin:notification|is_permission_granted") return true;
+      if (cmd === "plugin:notification|request_permission") return "granted";
+      if (cmd === "plugin:notification|register_listener") wn.__notifyChannel = (args.handler as { id: number }).id;
+      return null;
+    }
+    // Settings rows (src-tauri/src/settings.rs): reads answer from the captured CLI output.
+    if (cmd === "settings_read" || cmd === "settings_write") {
+      const key = `${cmd === "settings_read" ? "read" : "write"}:${String(args.key)}`;
+      if (opts.settingsFail?.[key]) throw opts.settingsFail[key];
+      if (opts.settings && key in opts.settings) return opts.settings[key];
+      const fixtures = data.settings ?? {};
+      if (cmd === "settings_read") {
+        if (args.key === "remote_requests") return { requests: [], pairing: "waiting" };
+        if (args.key === "update") return { ...(fixtures.update_status as object), cached: false };
+        if (args.key in fixtures) return fixtures[String(args.key)];
+        throw `Unmocked settings row: ${args.key}`;
+      }
+      if (args.key === "history_policy_check") return { policy: {}, pruned: 0, freed_bytes: 0 };
+      if (args.key === "remote_pair") return { pairing_id: "p_0ab98a065a7a", code: "482913", expires: Date.now() / 1000 + 300, url: "https://dev-mac.tail0000.ts.net/pair#482913", qr: "", qr_data: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==" };
+      return {};
+    }
+    // The Add-ons hub: a small stateful copy of `joinery addons` (install, turn on/off, remove).
+    if (cmd.startsWith("addons_")) {
+      const ad = opts.addons;
+      if (!ad) throw `Unmocked command: ${cmd}`;
+      if (ad.fail?.[cmd]) throw ad.fail[cmd];
+      const id = String(args.id ?? "");
+      switch (cmd) {
+        case "addons_list": return { addons: ad.rows };
+        case "addons_available": return ad.available;
+        case "addons_info": {
+          const info = ad.infos[String(args.target)];
+          if (!info) throw `No add-on ${args.target}.`;
+          return info;
+        }
+        case "addons_config_fields": {
+          const t = String(args.target);
+          const key = ad.infos[t] ? String(ad.infos[t].id) : t;
+          return ad.fields?.[key] ?? [];
+        }
+        case "addons_install": {
+          const info = ad.infos[String(args.file)];
+          ad.rows = [...ad.rows.filter((r) => r.id !== info.id), { id: info.id, version: info.version, kind: info.kind, enabled: true, active: true, installed_by: args.by, problem: "" }];
+          ad.infos[String(info.id)] = info;
+          return { id: info.id, installed: true, enabled: true };
+        }
+        case "addons_set_enabled":
+          ad.rows = ad.rows.map((r) => (r.id === id ? { ...r, enabled: !!args.on, active: !!args.on } : r));
+          return { id, enabled: !!args.on };
+        case "addons_remove":
+          ad.rows = ad.rows.filter((r) => r.id !== id);
+          return { id, removed: true };
+        case "addons_configure": {
+          const keys = Object.keys((args.values as Record<string, unknown>) ?? {});
+          return { id, set: keys.sort(), missing: [] };
+        }
+        case "addons_library_search": return ad.library ?? { into: "", items: [] };
+        case "addons_library_import": {
+          const items = args.items as { id: string; credit: string; files: { name: string }[] }[];
+          const into = ad.library?.into ?? "";
+          return { into, files: items.flatMap((i) => i.files.map((f) => `${into}${i.id}/${f.name}`)), skipped: [], credits: items.map((i) => i.credit).filter(Boolean) };
+        }
+      }
+    }
     switch (cmd) {
       case "launch_options":
         return { project: opts.project === undefined ? data.project : opts.project, view: opts.view ?? null, theme: null, chat: opts.chat ?? null, change: null, palette: !!opts.palette, preview_path: opts.previewPath ?? null };
@@ -185,6 +293,9 @@ function backend(data: {
         }
         return null;
       }
+      case "request_models":
+        if (!alive) throw "Connect to the agent first.";
+        return null;
       case "cancel_turn":
         later(10, () => w.__emit("host://event", { kind: "done", ok: false }));
         return null;
@@ -260,6 +371,34 @@ function backend(data: {
       case "cached_listing":
       case "thumbnail":
         return null;
+      // ---- review pictures: a change's kept sides and model thumbnails (none by default) ----
+      case "change_sides":
+        return { original: [], stage: [] };
+      case "model_thumb":
+      case "save_model_thumb":
+        return null;
+      // ---- end review pictures ----
+      // ---- the diff sheet: canned answers, else no counts and nothing kept ----
+      case "change_files":
+        return opts.diffs?.files?.[String(args.transactionId)] ?? { state: "", pending: false, files: [] };
+      case "file_diff": {
+        const path = String(args.path);
+        if (opts.bigDiff && path.endsWith("big.gd")) {
+          const rows: { k: string; o?: number; n?: number; s: string; w?: number[][] }[] = [];
+          const hunks: number[][] = [];
+          let o = 1, n = 1;
+          for (let i = 0; i < opts.bigDiff; i++) {
+            if (i % 50 === 25) {
+              hunks.push([rows.length - 3, rows.length + 5]);
+              rows.push({ k: "d", o: o++, s: `\tvar speed_${i} := ${i}.0`, w: [[16 + String(i).length, 17 + String(i).length + 2]] });
+              rows.push({ k: "a", n: n++, s: `\tvar speed_${i} := ${i + 1}.5`, w: [[16 + String(i).length, 17 + String(i + 1).length + 2]] });
+            } else rows.push({ k: "c", o: o++, n: n++, s: `func step_${i}(delta: float) -> void:  # line ${i}` });
+          }
+          return { path, change: "modified", kind: "text", state: "review", pending: true, before: null, after: null, text: { rows, hunks, added: hunks.length, removed: hunks.length }, note: "" };
+        }
+        if (opts.diffs?.byPath?.[path]) return opts.diffs.byPath[path];
+        return { path, change: "modified", kind: null, state: "", pending: false, before: null, after: null, text: null, note: "Neither side of this file is kept any more." };
+      }
       case "pane_apps":
         return [
           { id: "godot", name: "Godot", custom: false, available: true, reason: "", process: "Godot", extensions: [".tscn", ".tres", ".gd"] },
@@ -283,6 +422,18 @@ function backend(data: {
         if (!r.ok) throw `${args.path} isn't in the project.`;
         return await r.text();
       }
+      // New-chat ideas (src-tauri/src/ideas.rs), composed from yard-day's real brief and sound pass.
+      case "new_chat_ideas":
+        return opts.empty ? { ideas: [] } : data.ideas;
+      // Tool app icons: none installed unless a test answers app_icon.
+      case "app_icon":
+        return null;
+      // ---- Open in Godot: no editor open unless a test answers godot_editor_state ----
+      case "godot_editor_state":
+        return { running: false, pid: null };
+      case "open_project_in_godot":
+        return { action: "opened", pid: 4242 };
+      // ---- end Open in Godot ----
       case "open_external":
       case "warm_up":
       case "perf_mark":
@@ -300,13 +451,18 @@ export class AppDriver {
     const data = {
       opts,
       tx: fixture("transactions"),
+      reverted: fixture("transactions-reverted").transactions,
       chats: fixture("chats").chats,
       histories: { [CIGARETTE_CHAT]: fixture("chat-cigarette"), [SMALL_CHAT]: fixture("chat-small") },
       timeline: fixture("timeline"),
       workspace: fixture("workspace"),
       connect: fixture("connect"),
       project: PROJECT,
+      ideas: fixture("new-chat-ideas"),
       catalogue: { blueprints: fixture("blueprints"), tools: fixture("tools"), bible: fixture("bible-questions"), brief: fixture("brief-questions") },
+      settings: Object.fromEntries(
+        ([["auto_accept", "auto-accept"], ["todo_go", "todo-go"], ["timeline", "timeline"], ["history", "history"], ["team", "team"], ["reviewer", "reviewer"], ["complex_models", "complex-models"], ["fix_errors", "fix-errors"], ["playtester", "playtester"], ["design", "design"], ["remote", "remote"], ["remote_log", "remote-log"], ["update_status", "update"]] as const).map(([key, file]) => [key, fixture(`settings/${file}`)]),
+      ),
     };
     await this.page.emulateMedia({ colorScheme: opts.theme ?? "dark", reducedMotion: "reduce" });
     await this.page.addInitScript(backend, data);

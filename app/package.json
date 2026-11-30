@@ -10,6 +10,7 @@
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "preview": "vite preview",
     "tauri": "tauri",
+    "bundle:mac": "scripts/bundle-macos.sh",
     "test:e2e": "playwright test",
     "test:e2e:update": "playwright test --update-snapshots",
     "tokens": "node scripts/tokens.mjs",
@@ -18,6 +19,8 @@
   "dependencies": {
     "@tauri-apps/api": "2.12.4",
     "@tauri-apps/plugin-dialog": "2.8.4",
+    "@tauri-apps/plugin-notification": "2.8.1",
+    "svelte-sonner": "1.2.3",
     "three": "0.187.0"
   },
   "devDependencies": {

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import Icon from "../components/Icon.svelte";
+  import { popOut } from "../lib/motion";
   import Wordmark from "./Wordmark.svelte";
   import AgentChip from "./AgentChip.svelte";
   import ImportDialog from "./ImportDialog.svelte";
@@ -9,6 +10,7 @@
   import { ago } from "../lib/format";
   import { app, forgetProject, openProject, recentProjects, rememberProject, toast, toggleTheme } from "../lib/store.svelte";
   import type { ProjectRow } from "../lib/setup-types";
+  import { keyLabel } from "../lib/shortcuts.svelte";
 
   /** The projects list (the project manager after connecting). */
   let rows = $state<ProjectRow[]>([]);
@@ -31,6 +33,16 @@
     // The empty state's pictures come from the starting points in the install.
     void wizardCatalogue().then((c) => (home = c.home)).catch(() => {});
   });
+  // "New project…" / "Open project…" from inside a project, the menu bar or
+  // ⇧⌘N / ⌘O (lib/shortcuts.svelte.ts) land here.
+  $effect(() => {
+    const action = app.startAction;
+    if (!action) return;
+    app.startAction = "";
+    if (wizard || importing !== null) return;
+    if (action === "new") wizard = true;
+    else if (action === "import") void startImport();
+  });
 
   const shown = $derived.by(() => {
     const q = filter.trim().toLowerCase();
@@ -45,14 +57,14 @@
     const row = rows.find((r) => r.path === path);
     if (!row) return;
     if (!row.exists) {
-      toast(`${path} can't be opened: its folder is missing or can't be read.`, "failed");
+      toast.error(`${path} can't be opened: its folder is missing or can't be read.`);
       return;
     }
     opening = true;
     try {
       await openProject(path);
     } catch (e) {
-      toast(String(e), "failed");
+      toast.error(String(e), { action: { label: "Retry", run: () => void open(path) } });
     } finally {
       opening = false;
     }
@@ -79,10 +91,10 @@
   }
   function onkey(e: KeyboardEvent) {
     const t = e.target as HTMLElement;
+    if (e.key === "Escape" && menu) { menu = null; return; }
+    // ⌘N / ⇧⌘N / ⌘O go through lib/shortcuts.svelte.ts (app.startAction, above).
     if (wizard || importing !== null || t.tagName === "INPUT") return;
-    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "n") { e.preventDefault(); wizard = true; }
-    else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "i") { e.preventDefault(); void startImport(); }
-    else if (e.key === "Enter" && selected) void open();
+    if (e.key === "Enter" && selected) void open();
   }
   async function created(path: string) {
     wizard = false;
@@ -119,12 +131,12 @@
   {:else if loaded}
     <div class="list-wrap">
       <div class="topbar">
-        <button class="btn" title="New project (⌘N)" onclick={() => (wizard = true)}><Icon name="plus" cls="sm" />New project</button>
-        <button class="btn" title="Open existing project (⌘I)" onclick={startImport}><Icon name="folder" cls="sm" />Open existing project…</button>
+        <button class="btn" title="New project ({keyLabel('Mod+N')})" onclick={() => (wizard = true)}><Icon name="plus" cls="sm" />New project</button>
+        <button class="btn" title="Open existing project ({keyLabel('Mod+O')})" onclick={startImport}><Icon name="folder" cls="sm" />Open existing project…</button>
         <input class="input sm filter" placeholder="Filter projects" aria-label="Filter projects" bind:value={filter} title="Filters by name and folder; include a / to match the full path" />
         <span class="sp"></span>
         {#if opening}<span class="t3">Opening…</span>{/if}
-        <button class="btn primary" disabled={!selected} title={selected ? "" : "Select a project first."} onclick={() => open()}>Open</button>
+        <button class="btn primary" disabled={!selected} title={selected ? "" : "Select a project first"} onclick={() => open()}>Open</button>
       </div>
       <div class="plist" role="listbox" aria-label="Projects">
         {#each shown as r (r.path)}
@@ -139,7 +151,6 @@
             onkeydown={(e) => { if (e.key === "Enter") void open(r.path); else if (e.key === " ") { e.preventDefault(); selected = r.path; } }}
             oncontextmenu={(e) => { e.preventDefault(); selected = r.path; menu = { x: e.clientX, y: e.clientY, path: r.path }; }}
           >
-            <span class="pic"><Icon name="viewport" /></span>
             <span class="txt">
               <span class="name">{r.name}</span>
               <span class="path mono">{r.path}</span>
@@ -147,7 +158,7 @@
             <span class="when t3" title={r.exists && r.modified ? new Date(r.modified * 1000).toLocaleString() : ""}>{r.exists ? when(r.modified) : "Missing"}</span>
           </div>
         {:else}
-          <p class="t3 none">No projects match.</p>
+          <p class="t3 none">No projects match</p>
         {/each}
       </div>
     </div>
@@ -156,12 +167,12 @@
 
 {#if menu}
   {@const m = menu}
-  <div class="menu ctx-menu" role="menu" style:left="{m.x}px" style:top="{m.y}px">
-    <button class="menu-item" role="menuitem" onclick={() => { const p = m.path; menu = null; void open(p); }}>Open</button>
-    <button class="menu-item" role="menuitem" onclick={() => { const p = m.path; menu = null; void openExternal(p); }}>Show in file manager</button>
-    <button class="menu-item" role="menuitem" onclick={() => { const p = m.path; menu = null; void navigator.clipboard?.writeText(p); }}>Copy path</button>
+  <div class="menu ctx-menu" role="menu" out:popOut style:left="{m.x}px" style:top="{m.y}px">
+    <button class="menu-item" role="menuitem" onclick={() => { const p = m.path; menu = null; void open(p); }}><span class="label">Open</span></button>
+    <button class="menu-item" role="menuitem" onclick={() => { const p = m.path; menu = null; void openExternal(p); }}><span class="label">Show in file manager</span></button>
+    <button class="menu-item" role="menuitem" onclick={() => { const p = m.path; menu = null; void navigator.clipboard?.writeText(p); }}><span class="label">Copy path</span></button>
     <div class="menu-sep"></div>
-    <button class="menu-item" role="menuitem" onclick={() => { const p = m.path; menu = null; confirmRemove = p; }}>Remove from projects</button>
+    <button class="menu-item" role="menuitem" onclick={() => { const p = m.path; menu = null; confirmRemove = p; }}><span class="label">Remove from projects</span></button>
   </div>
 {/if}
 
@@ -184,18 +195,17 @@
   .empty { width: min(640px, calc(100vw - 32px)); margin: auto; display: flex; flex-direction: column; align-items: center; gap: 16px; }
   .pics { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
   .pics img { width: 200px; height: 112px; object-fit: cover; border-radius: var(--r-lg); border: 1px solid var(--line); }
-  h1 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.015em; }
+  h1 { margin: 0; font-size: 20px; font-weight: 500; }
   .acts { display: flex; gap: 8px; }
   .list-wrap { width: min(900px, calc(100vw - 32px)); margin: 24px auto; display: flex; flex-direction: column; gap: 12px; }
   .topbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .filter { width: 220px; }
   .plist { border: 1px solid var(--line); border-radius: var(--r-md); background: var(--bg-raised); overflow: hidden; }
-  .prow { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-top: 1px solid var(--line); cursor: default; transition: background var(--t-fast); }
+  .prow { display: flex; align-items: center; gap: 12px; padding: 8px 16px; border-top: 1px solid var(--line); cursor: default; transition: background var(--t-fast); }
   .prow:first-child { border-top: 0; }
   .prow:hover { background: var(--bg-hover); }
   .prow[aria-selected="true"] { background: var(--bg-active); }
   .prow.missing .name, .prow.missing .when { color: var(--text-3); }
-  .pic { width: 32px; height: 32px; border-radius: var(--r-md); background: var(--bg-sunk); display: grid; place-items: center; color: var(--text-3); flex: none; }
   .txt { display: flex; flex-direction: column; min-width: 0; flex: 1; }
   .name { font-weight: 500; }
   .path { color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

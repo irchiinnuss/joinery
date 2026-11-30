@@ -4,6 +4,7 @@
 
 <script lang="ts">
   import Icon from "../components/Icon.svelte";
+  import { popOut } from "../lib/motion";
   import ToolGlyph from "../components/ToolGlyph.svelte";
   import { app, openInTool } from "../lib/store.svelte";
 
@@ -24,10 +25,10 @@
     {#if options.length > 1}
       <button class="btn primary more" aria-label="More ways to open" aria-haspopup="menu" aria-expanded={open} onclick={() => (open = !open)}><Icon name="chevD" cls="sm" /></button>
       {#if open}
-        <div class="menu right pop" role="menu">
+        <div class="menu right pop" role="menu" out:popOut>
           {#each options as o (o.tool + o.path)}
             <button class="menu-item" role="menuitem" disabled={!o.available} title={o.available ? "" : o.reason} onclick={() => { open = false; void openInTool(o.tool, o.path, o.name); }}>
-              <ToolGlyph tool={o.tool} /><span class="nm">Open in {o.name}</span><span class="mono t3 pth">{o.path.split("/").pop()}</span>
+              <ToolGlyph tool={o.tool} /><span class="nm">Open in {o.name}</span><span class="mono t3 pth" title={o.path}>{o.path.split("/").pop()}</span>
             </button>
           {/each}
         </div>
@@ -44,8 +45,10 @@
   .main { gap: 6px; }
   .openbtn:has(.more) .main { border-top-right-radius: 0; border-bottom-right-radius: 0; }
   .more { border-top-left-radius: 0; border-bottom-left-radius: 0; border-left: 1px solid color-mix(in srgb, var(--on-accent) 25%, transparent); padding: 0 6px; }
-  .pop { right: 0; top: calc(100% + 4px); min-width: 260px; }
-  .nm { flex: 1; }
-  .pth { font-size: 11px; }
-  .err { margin: 6px 0 0; max-width: 280px; padding: 4px 8px; font-size: 12px; color: var(--bad-text); background: var(--bg-raised); border: 1px solid var(--line-strong); border-radius: var(--r-sm); box-shadow: var(--shadow-md); }
+  /* One line per item: icon, "Open in <App>", then the file name, right-aligned and truncated. */
+  .pop { right: 0; top: calc(100% + 4px); width: max-content; min-width: 280px; max-width: 360px; }
+  .pop .menu-item { white-space: nowrap; }
+  .nm { flex: none; white-space: nowrap; }
+  .pth { flex: 1 1 auto; min-width: 0; margin-left: auto; padding-left: 12px; font-size: 11px; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .err { margin: 8px 0 0; max-width: 280px; padding: 4px 8px; font-size: 12px; color: var(--bad-text); background: var(--bg-raised); border: 1px solid var(--line-strong); border-radius: var(--r-sm); box-shadow: var(--shadow-md); }
 </style>

@@ -5,6 +5,8 @@
 //! and decisions. The Godot editor link is a stub (`editor_link`).
 
 pub mod apps;
+// Tool app icons, read from each app's local install.
+pub mod app_icons;
 pub mod cache;
 pub mod chats;
 pub mod cli;
@@ -16,12 +18,32 @@ pub mod setup;
 pub mod tools;
 pub mod wiring;
 pub mod worker;
+// Review pictures of a change (its kept before/after files).
+pub mod review;
+// The diff view: a change's files with line counts, and one file's diff.
+pub mod diff;
+// The native menu bar; its items run the UI's shortcut actions.
+pub mod menu;
+// The Settings page's CLI-backed rows (a fixed set of typed operations).
+pub mod settings;
+// "Open in Godot": the project in the Joinery editor, or its open editor brought forward.
+pub mod godot_editor;
+// Ideas for a new chat, from the brief, its features and the missing sounds.
+pub mod ideas;
+// Voice input for the composer: on-device speech to text only.
+pub mod voice;
+// The Add-ons hub: fixed `joinery addons` actions on the user's clicks, and library imports.
+pub mod addons;
 
 use tauri::{Manager, RunEvent};
 
 pub fn run() {
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        // Desktop notifications (src/lib/notifier.svelte.ts).
+        .plugin(tauri_plugin_notification::init())
+        .menu(menu::build)
+        .on_menu_event(menu::on_event)
         .manage(commands::AppState::default())
         .invoke_handler(tauri::generate_handler![
             commands::launch_options,
@@ -52,8 +74,15 @@ pub fn run() {
             commands::cached_listing,
             commands::warm_up,
             commands::thumbnail,
+            commands::model_thumb,
+            commands::save_model_thumb,
             apps::pane_apps,
             apps::open_in_app,
+            // Open in Godot.
+            godot_editor::open_project_in_godot,
+            godot_editor::godot_editor_state,
+            // Tool app icons.
+            app_icons::app_icon,
             commands::asset_info,
             commands::read_text,
             commands::decide,
@@ -62,6 +91,32 @@ pub fn run() {
             commands::host_status,
             commands::send_message,
             commands::cancel_turn,
+            // Review pictures.
+            review::change_sides,
+            // The diff view.
+            diff::change_files,
+            diff::file_diff,
+            // New-chat ideas.
+            ideas::new_chat_ideas,
+            // Settings rows.
+            settings::settings_read,
+            settings::settings_write,
+            settings::request_models,
+            // Voice input.
+            voice::voice_status,
+            voice::voice_start,
+            voice::voice_stop,
+            // The Add-ons hub (user clicks only; library downloads happen here, never in an agent).
+            addons::addons_list,
+            addons::addons_info,
+            addons::addons_available,
+            addons::addons_config_fields,
+            addons::addons_install,
+            addons::addons_set_enabled,
+            addons::addons_remove,
+            addons::addons_configure,
+            addons::addons_library_search,
+            addons::addons_library_import,
         ])
         .build(tauri::generate_context!())
         .expect("error while building the Joinery app");

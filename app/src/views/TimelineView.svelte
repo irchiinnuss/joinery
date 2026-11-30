@@ -1,44 +1,153 @@
 <script lang="ts">
+  import { onMount } from "svelte";
   import Icon from "../components/Icon.svelte";
-  import Status from "../components/Status.svelte";
-  import { ago, plural } from "../lib/format";
-  import { loadTimeline, data } from "../lib/store.svelte";
+  import TimelineList from "./timeline/TimelineList.svelte";
+  import TimelineBreakdown from "./timeline/TimelineBreakdown.svelte";
+  import TimelineTotals from "./timeline/TimelineTotals.svelte";
+  import TimelineCalendar from "./timeline/TimelineCalendar.svelte";
+  import { plural } from "../lib/format";
+  import { app, data, loadAssets, loadTimeline, select, timelineLayout } from "../lib/store.svelte";
+  import {
+    RANGES,
+    RANGE_LABEL,
+    assetOrigins,
+    buildChanges,
+    dayStart,
+    dayTitle,
+    groupByPeriod,
+    inRange,
+    series,
+    totals,
+    type Range,
+    type TlChange,
+  } from "../lib/timelineData";
+
+  /** How the project changed over time: the chosen day's changes on the left, and
+   *  on the right a calendar of the range (darker with more changes) over the
+   *  range's numbers. Every decided change (accepted, discarded, reverted) and
+   *  every timeline entry with no change record counts. */
+  let range = $state<Range>("all");
+  /** The chosen day: 0 is the latest day with changes, -1 every day in the range. */
+  let pickedDay = $state(0);
+  let now = $state(Date.now() / 1000);
+  $effect(() => {
+    void data.timeline;
+    void data.txs;
+    now = Date.now() / 1000;
+  });
+  onMount(() => {
+    if (!data.assets && !app.assetsLoading) void loadAssets();
+  });
+
+  const all = $derived(buildChanges(data.timeline, data.txs, app.asks));
+  const ranged = $derived(inRange(all, range, now));
+  const assets = $derived(data.assets?.assets ?? []);
+  const t = $derived(totals(ranged, assets));
+  const days = $derived(series(ranged, range, now, all));
+  const origins = $derived(assetOrigins(assets));
+  const day = $derived.by(() => {
+    if (pickedDay === -1) return 0;
+    if (pickedDay && days.some((d) => d.day === pickedDay)) return pickedDay;
+    return ranged.length ? dayStart(ranged[0].time) : 0;
+  });
+  const listed = $derived(day ? ranged.filter((c) => dayStart(c.time) === day) : ranged);
+  const dayTotals = $derived(totals(listed));
+  const groups = $derived(groupByPeriod(listed, now));
+  const selectedId = $derived(timelineLayout.inspect && app.focus === "change" ? app.selected : "");
+  const loading = $derived(!data.timeline && !app.txLoaded);
+  const rangeWords = $derived(range === "all" ? "all time" : `last ${RANGE_LABEL[range]}`);
+
+  function open(c: TlChange) {
+    if (!c.txId) return;
+    if (selectedId === c.txId) {
+      timelineLayout.inspect = false;
+      return;
+    }
+    select(c.txId);
+    timelineLayout.inspect = true;
+  }
+  const filesUnit = (n: number) => plural(n, "file");
+  const changesUnit = (n: number) => plural(n, "change");
+  const assetsUnit = (n: number) => plural(n, "asset");
+  const originWord = (o: string) => (o === "tool-created" ? "made in tools" : o === "human-import" ? "imported" : o === "custom-tool" ? "from your own tools" : o);
 </script>
 
-<div class="scroll">
-  <div class="read">
-    <div class="tools-row"><span class="sp"></span><button class="btn sm" onclick={loadTimeline}><Icon name="revert" cls="sm" />Refresh</button></div>
-    {#if !data.timeline}
-      <p class="t3">Loading the timeline…</p>
-    {:else if data.timeline.state !== "ready"}
-      <div class="empty"><Icon name="clock" /><h4>No timeline yet</h4><p>{data.timeline.message}</p></div>
-    {:else if !data.timeline.entries.length}
-      <div class="empty"><Icon name="clock" /><h4>Nothing accepted yet</h4><p>Accepted changes appear here, each one a point you can go back to.</p></div>
-    {:else}
-      {#each data.timeline.entries as e (e.commit)}
-        <div class="tl-row">
-          <Status status="accepted" />
-          <span class="t">{e.subject}</span>
-          {#if e.unplayed}<span class="tag">not played</span>{/if}
-          {#if e.teammate}<span class="tag">{e.author}</span>{/if}
-          <span class="f t3 num">{plural(e.files, "file")}</span>
-          <span class="h">{e.short}</span>
-          <span class="w">{ago(e.time)}</span>
+<div class="tl">
+  <header class="tl-head">
+    <h2>Timeline</h2>
+    {#if !loading && all.length}<span class="sub num">{plural(ranged.length, "change")} · {rangeWords}</span>{/if}
+    <span class="sp"></span>
+    <div class="seg tl-range" role="radiogroup" aria-label="Range">
+      {#each RANGES as r (r)}<button role="radio" aria-checked={range === r} onclick={() => (range = r)}>{RANGE_LABEL[r]}</button>{/each}
+    </div>
+    {#if timelineLayout.inspect}<button class="btn sm ghost" onclick={() => (timelineLayout.inspect = false)}><Icon name="panel" cls="sm" />Hide change</button>{/if}
+    <button class="btn sm" onclick={loadTimeline}><Icon name="refresh" cls="sm" />Refresh</button>
+  </header>
+
+  {#if loading}
+    <div class="scroll"><div class="pad">
+      <div class="skel-list" role="status" aria-label="Loading the timeline…">
+        {#each [72, 58, 80, 46, 66, 52] as w, k (k)}<div class="skel-row tl-skel"><span class="skel dot"></span><span class="skel" style:width="{w}%"></span><span class="sp"></span><span class="skel" style:width="48px"></span><span class="skel" style:width="56px"></span></div>{/each}
+      </div>
+    </div></div>
+  {:else if !all.length && data.timeline && data.timeline.state !== "ready"}
+    <div class="empty"><Icon name="clock" /><h4>No timeline yet</h4><p>{data.timeline.message}</p></div>
+  {:else if !all.length}
+    <div class="empty"><Icon name="clock" /><h4>Nothing accepted yet</h4><p>Accepted changes appear here, each one a point you can go back to</p></div>
+  {:else}
+    <div class="split">
+      <div class="scroll list-col" role="region" aria-label="Changes"><div class="pad">
+        <div class="day-head">
+          <h3>{day ? dayTitle(day) : `Every day, ${rangeWords}`}</h3>
+          {#if day}
+            <span class="t3 num">{plural(listed.length, "change")} · {dayTotals.accepted} accepted · {dayTotals.discarded} discarded{#if dayTotals.reverted} · {dayTotals.reverted} reverted{/if} · {plural(dayTotals.files, "file")} changed</span>
+            <span class="sp"></span>
+            <button class="btn sm ghost" onclick={() => (pickedDay = -1)}>Every day</button>
+          {/if}
         </div>
-      {/each}
-      {#if data.timeline.more}<p class="t3 more">Older entries are on the project's timeline.</p>{/if}
-    {/if}
-  </div>
+        {#if listed.length}<TimelineList {groups} {now} selected={selectedId} onopen={open} />{:else}<p class="none">Nothing decided on this day</p>{/if}
+        {#if data.timeline?.more}<p class="t3 more">Older entries are on the project's timeline</p>{/if}
+      </div></div>
+      <aside class="scroll tl-panel" aria-label="Timeline details">
+        <div class="panel-in">
+          <TimelineCalendar {days} selected={day} onpick={(d) => (pickedDay = d === day ? -1 : d)} />
+          <TimelineTotals {t} />
+          <TimelineBreakdown title="By tool" note="accepted changes" rows={t.tools} unit={changesUnit} tools empty="No tools recorded in this range" />
+          <TimelineBreakdown title="By area" note="files changed" rows={t.areas} unit={filesUnit} detail={(s) => `${plural(s.changes, "change")} touched ${s.key}`} empty="No files listed in this range" />
+          <TimelineBreakdown title="Assets made" note="per tool" rows={t.assetsMade} unit={assetsUnit} tools empty={data.assets ? "No new assets in this range" : "Loading the asset list…"} />
+          {#if origins.total}
+            <p class="origins t3">{plural(origins.total, "asset")} in the project: {origins.origins.map((o) => `${o.count.toLocaleString()} ${originWord(o.key)}`).join(", ")}</p>
+          {/if}
+        </div>
+      </aside>
+    </div>
+  {/if}
 </div>
 
 <style>
-  .tools-row { display: flex; padding-bottom: 8px; }
+  .tl { display: flex; flex-direction: column; flex: 1; min-height: 0; container-type: inline-size; }
+  .tl-head { display: flex; align-items: center; gap: 8px; height: var(--header); padding: 0 24px; border-bottom: 1px solid var(--line); flex: none; }
+  .tl-head h2 { margin: 0; font-size: 14px; font-weight: 500; }
+  .tl-head .sub { color: var(--text-3); font-size: 12px; }
   .sp { flex: 1; }
-  .read { max-width: 820px; margin: 0 auto; padding: 24px 32px; display: flex; flex-direction: column; }
-  .tl-row { display: flex; align-items: center; gap: 12px; min-height: var(--row); padding: 4px 0; border-bottom: 1px solid var(--line); }
-  .t { flex: 1; font-weight: 500; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .f { font-size: 12px; }
-  .h { font-family: var(--mono); font-size: 11.5px; color: var(--text-3); }
-  .w { color: var(--text-3); font-size: 12px; width: 72px; text-align: right; }
-  .more { font-size: 12px; padding-top: 12px; }
+  .pad { padding: 16px 24px 32px; display: flex; flex-direction: column; max-width: 920px; margin: 0 auto; width: 100%; }
+  .tl-skel { border-bottom: 1px solid var(--line); }
+  .more { font-size: 12px; padding: 12px 8px 0; margin: 0; }
+  .none { margin: 24px 8px; color: var(--text-3); font-size: 13px; }
+
+  /* The day's list on the left, the calendar and the range's numbers on a quieter panel at the right. */
+  .split { display: grid; grid-template-columns: minmax(0, 1fr) 372px; flex: 1; min-height: 0; }
+  .list-col { min-width: 0; }
+  .tl-panel { border-left: 1px solid var(--line); background: var(--bg-side); }
+  .panel-in { padding: 16px 20px 32px; display: flex; flex-direction: column; gap: 20px; }
+  .origins { margin: -8px 0 0; font-size: 12px; }
+  @container (max-width: 760px) {
+    .split { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); overflow: auto; }
+    .split > :global(.scroll) { overflow: visible; }
+    .tl-panel { border: 0; border-bottom: 1px solid var(--line); order: -1; }
+  }
+
+  .day-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; padding: 0 8px 12px; }
+  .day-head h3 { margin: 0; font-size: 15px; font-weight: 500; }
+  .day-head span { font-size: 12px; }
 </style>

@@ -1,7 +1,9 @@
 <script lang="ts">
   import Icon from "../components/Icon.svelte";
+  import { popOut } from "../lib/motion";
   import { checkUpdates } from "../lib/api";
-  import { app, changeAgent, toast } from "../lib/store.svelte";
+  import { app, changeAgent } from "../lib/store.svelte";
+  import { showUpdate, toast, updateVersion } from "../lib/toast";
   import { ICONS, agentTitle } from "./providers";
 
   /** The agent chip on the projects list: who Journeyman uses, and a small menu. */
@@ -12,13 +14,18 @@
     open = false;
     updateLabel = "Checking…";
     try {
-      const r = await checkUpdates();
-      const text = String(r.message ?? r.summary ?? (r.available ? `Joinery ${r.version} is available` : "Joinery is up to date."));
-      updateLabel = r.available && r.version ? `Joinery ${r.version} is available` : "Check for updates";
-      toast(text, "info");
-    } catch (e) {
+      const r = await toast.promise(checkUpdates(), {
+        id: "updates",
+        loading: "Checking for updates…",
+        success: (r) => String(r.message ?? r.summary ?? (r.available ? `Joinery ${updateVersion(r)} is available` : "Joinery is up to date.")),
+        error: (e) => String(e),
+        retry: () => void updates(),
+      });
+      const version = updateVersion(r);
+      updateLabel = r.available && version ? `Joinery ${version} is available` : "Check for updates";
+      if (r.available) showUpdate(r);
+    } catch {
       updateLabel = "Check for updates";
-      toast(String(e), "failed");
     }
   }
 </script>
@@ -30,16 +37,16 @@
     {#if ICONS[app.agent]}<img class:mono-mark={app.agent !== "claude"} src={ICONS[app.agent]} alt="" />{/if}{agentTitle(app.agent)}<Icon name="chevD" cls="sm" />
   </button>
   {#if open}
-    <div class="menu right pop" role="menu">
-      <button class="menu-item" role="menuitem" onclick={() => { open = false; changeAgent(); }}>Change agent…</button>
-      <button class="menu-item" role="menuitem" onclick={updates}>{updateLabel}</button>
+    <div class="menu right pop" role="menu" out:popOut>
+      <button class="menu-item" role="menuitem" onclick={() => { open = false; changeAgent(); }}><span class="label">Change agent…</span></button>
+      <button class="menu-item" role="menuitem" onclick={updates}><span class="label">{updateLabel}</span></button>
     </div>
   {/if}
 </div>
 
 <style>
   .chipwrap { position: relative; }
-  .chip-agent { display: inline-flex; align-items: center; gap: 8px; height: 28px; padding: 0 10px; transition: background var(--t-fast), transform var(--t-fast); border-radius: var(--r-sm); border: 1px solid var(--line-strong); background: var(--bg-raised); box-shadow: var(--shadow-sm); font-weight: 500; font-size: 12.5px; }
+  .chip-agent { display: inline-flex; align-items: center; gap: 8px; height: 28px; padding: 0 10px; transition: background var(--t-fast), transform var(--t-fast); border-radius: var(--r-sm); border: 1px solid var(--line-strong); background: var(--bg-raised); box-shadow: var(--shadow-sm); font-weight: 500; font-size: 13px; }
   .chip-agent img { width: 16px; height: 16px; }
   :global(:root:not([data-theme="dark"])) .chip-agent img.mono-mark { filter: invert(1); }
   .chip-agent:hover { background: var(--bg-hover); }

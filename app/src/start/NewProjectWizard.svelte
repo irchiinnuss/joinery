@@ -6,6 +6,7 @@
   import { CREATE_ROWS, HISTORY, STEP_TITLES, createWizard } from "../lib/wizard-state.svelte";
   import { GROUPS, addsLine, connectorLabel, paletteFrom, readiness, steamError, summary, tilde, toolGroup } from "../lib/wizard";
   import type { Tool } from "../lib/setup-types";
+  import { enter } from "../lib/motion";
 
   /** New project (the project manager's wizard, ProjectDialog MODE_NEW). */
   let { oncancel, oncreated }: { oncancel: () => void; oncreated: (path: string) => void } = $props();
@@ -13,6 +14,14 @@
   const wiz = createWizard();
   const w = wiz.w;
   let nameInput: HTMLInputElement | undefined = $state();
+  // Each step slides in from the side it comes from: Next from the right, Back from the left.
+  let bodyEl: HTMLDivElement | undefined = $state();
+  let shownStep = -1;
+  $effect(() => {
+    const at = w.creating ? 99 : w.step;
+    if (shownStep >= 0 && at !== shownStep) enter(bodyEl, { dx: at > shownStep ? 12 : -12, dy: 0, duration: 200 });
+    shownStep = at;
+  });
   let home = $state("");
   let detailsOpen = $state(false);
   let bannerDetails = $state(false);
@@ -168,16 +177,15 @@
         {#if w.creating}<span class="opt">{w.name}</span>{/if}
         <span class="sp"></span>
         {#if !w.creating}
-          <span class="count" title="Step {w.step + 1} of {total}">Step {w.step + 1} of {total}</span>
-          <span class="dots" title="Step {w.step + 1} of {total}">{#each Array(total) as _, i (i)}<i class:on={i === w.step}></i>{/each}</span>
+          <span class="count num">Step {w.step + 1} of {total}</span>
         {/if}
       </div>
-      {#if !w.creating && w.step === 1 && bp}<p class="intro">Picked for {bp.name}.</p>{/if}
+      {#if !w.creating && w.step === 1 && bp}<p class="intro">Picked for {bp.name}</p>{/if}
     </header>
 
-    <div class="body">
+    <div class="body" bind:this={bodyEl}>
       {#if w.creating}
-        <div class="progress" class:bad={w.failedAt >= 0}><i style:width="{progress}%"></i></div>
+        <div class="progress" class:bad={w.failedAt >= 0}><i style:--p={progress / 100}></i></div>
         <ol class="rows">
           {#each CREATE_ROWS as label, i (i)}
             {@const row = w.rows[i]}
@@ -222,7 +230,8 @@
             {#each wiz.blueprints()?.blueprints ?? [] as b (b.id)}
               <button class="card" role="radio" aria-checked={w.blueprint === b.id} title={b.pitch} onclick={() => wiz.chooseBlueprint(b.id)}>
                 <span class="shot">
-                  {#if b.capture && !broken[b.id]}<img src={fileUrl("", b.capture.replace(/^\//, ""))} alt="" onerror={() => (broken[b.id] = true)} />{:else}<span class="sketch">{(b.dimension ?? "").toUpperCase()}</span>{/if}
+                  <!-- The starting point's real capture; without one, the plain well (no labelled placeholder). -->
+                  {#if b.capture && !broken[b.id]}<img src={fileUrl("", b.capture.replace(/^\//, ""))} alt="" onerror={() => (broken[b.id] = true)} />{/if}
                 </span>
                 <span class="cname">{b.name}</span>
               </button>
@@ -230,7 +239,7 @@
           </div>
         {/if}
         {#if wiz.nameError() || w.folderMessage}<p class="msg error" role="alert">{wiz.nameError() || w.folderMessage}</p>{/if}
-        <label class="field" title="Journeyman reads this before every request.">One-sentence pitch (optional)
+        <label class="field" title="Journeyman reads this before every request">One-sentence pitch (optional)
           <input bind:value={w.pitch} aria-label="One-sentence pitch" placeholder="e.g. A lighthouse keeper fixes the harbour before a storm." oninput={() => wiz.prefillBrief()} onkeydown={(e) => { if (e.key === "Enter") void primary(); }} />
         </label>
         <button class="disclose" aria-expanded={w.advancedOpen} onclick={() => (w.advancedOpen = !w.advancedOpen)}><Icon name="chevR" cls="sm {w.advancedOpen ? 'rot' : ''}" />Advanced</button>
@@ -300,7 +309,7 @@
                   {/each}
                 </div>
               {/each}
-              <button class="disclose" title="Choose how Joinery connects to each app." aria-expanded={w.appsAdvanced} onclick={() => (w.appsAdvanced = !w.appsAdvanced)}><Icon name="chevR" cls="sm {w.appsAdvanced ? 'rot' : ''}" />Advanced</button>
+              <button class="disclose" title="Choose how Joinery connects to each app" aria-expanded={w.appsAdvanced} onclick={() => (w.appsAdvanced = !w.appsAdvanced)}><Icon name="chevR" cls="sm {w.appsAdvanced ? 'rot' : ''}" />Advanced</button>
               {#if w.appsAdvanced}
                 {#each w.tools.filter((t) => t.mcp_options?.length) as t (t.id)}
                   <div class="conn">
@@ -408,7 +417,7 @@
                       <option value={c.id} title={c.brief}>{c.id === q.default ? `${c.label} (suggested)` : c.label}</option>
                     {/each}
                     <option disabled>──────────</option>
-                    <option value="skip" title="Leave this open in the brief.">Skip</option>
+                    <option value="skip" title="Leave this open in the brief">Skip</option>
                   </select>
                 </label>
               {/each}
@@ -444,88 +453,86 @@
   .wizard { width: min(720px, 90vw); height: min(760px, 90vh); background: var(--bg-raised); border: 1px solid var(--line-strong); border-radius: var(--r-xl); box-shadow: var(--shadow-lg); display: flex; flex-direction: column; overflow: hidden; animation: pop var(--t-slow) var(--ease-out); }
   header { padding: 24px 24px 8px; }
   .titlerow { display: flex; align-items: center; gap: 8px; }
-  h2 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: -.01em; }
-  .opt { color: var(--text-3); font-size: 12.5px; }
+  h2 { margin: 0; font-size: 15px; font-weight: 500; }
+  .opt { color: var(--text-3); font-size: 13px; }
   .sp { flex: 1; }
   .count { color: var(--text-3); font-size: 12px; }
-  .dots { display: inline-flex; gap: 4px; }
-  .dots i { width: 6px; height: 6px; border-radius: var(--r-full); background: var(--line-strong); transition: width var(--t-med) var(--ease-out); }
-  .dots i.on { width: 16px; background: var(--accent); }
-  .intro { margin: 4px 0 0; color: var(--text-3); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .intro { margin: 4px 0 0; color: var(--text-3); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .body { flex: 1; overflow: auto; padding: 12px 24px 24px; display: flex; flex-direction: column; gap: 16px; }
   footer { display: flex; align-items: center; gap: 8px; padding: 12px 24px; border-top: 1px solid var(--line); }
-  .field { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; font-weight: 500; color: var(--text-2); }
+  .field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 500; color: var(--text-2); }
   .field input, .field select, .field textarea { height: 32px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--bg-raised); color: var(--text); font-weight: 400; font-size: 13px; transition: border-color var(--t-fast), box-shadow var(--t-fast); }
-  .field input:focus-visible, .field select:focus-visible, .field textarea:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .field input:focus-visible, .field select:focus-visible, .field textarea:focus-visible { outline: none; border-color: var(--tint); box-shadow: 0 0 0 3px color-mix(in srgb, var(--tint) 18%, transparent); }
   .field textarea { height: auto; padding: 8px 12px; resize: vertical; font: inherit; font-weight: 400; }
   .field input.err { border-color: var(--bad); }
-  .folder { display: flex; align-items: center; gap: 8px; font-size: 12.5px; min-width: 0; }
+  .folder { display: flex; align-items: center; gap: 8px; font-size: 13px; min-width: 0; }
   .path { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-  .link { color: var(--text-2); font-weight: 500; text-decoration: underline; text-underline-offset: 3px; font-size: 12.5px; flex: none; transition: color var(--t-fast); }
+  .link { color: var(--text-2); font-weight: 500; text-decoration: underline; text-underline-offset: 3px; font-size: 13px; flex: none; transition: color var(--t-fast); }
   .link:hover { color: var(--text); }
   .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
   .card { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: var(--r-lg); overflow: hidden; background: var(--bg); text-align: left; transition: border-color var(--t-fast), box-shadow var(--t-fast), transform var(--t-fast); }
   .card:hover { box-shadow: var(--shadow-md); }
   .card:active { transform: scale(.99); }
-  .card[aria-checked="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+  /* The chosen starting point: the brass selection hairline. */
+  .card[aria-checked="true"] { border-color: var(--brass); }
   .shot { aspect-ratio: 16 / 9; background: var(--bg-sunk); display: grid; place-items: center; overflow: hidden; }
   .shot img { width: 100%; height: 100%; object-fit: cover; }
-  .sketch { color: var(--text-3); font-weight: 600; letter-spacing: .1em; }
-  .cname { padding: 8px 12px; font-weight: 600; }
-  .loading { display: flex; flex-direction: column; gap: 8px; color: var(--text-3); font-size: 12.5px; }
+  .cname { padding: 8px 12px; font-weight: 500; }
+  .loading { display: flex; flex-direction: column; gap: 8px; color: var(--text-3); font-size: 13px; }
   .bar { height: 3px; background: var(--bg-active); border-radius: var(--r-full); overflow: hidden; }
   .bar i { display: block; width: 30%; height: 100%; background: var(--making); animation: indet 1.2s var(--ease-io) infinite; }
   @keyframes indet { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
-  .msg { margin: 0; font-size: 12.5px; color: var(--text-3); }
+  .msg { margin: 0; font-size: 13px; color: var(--text-3); }
   .msg.error, .error { color: var(--bad-text); }
-  .disclose { align-self: flex-start; display: inline-flex; gap: 4px; align-items: center; color: var(--text-2); font-size: 12.5px; font-weight: 500; transition: color var(--t-fast); }
+  .disclose { align-self: flex-start; display: inline-flex; gap: 4px; align-items: center; color: var(--text-2); font-size: 13px; font-weight: 500; transition: color var(--t-fast); }
   .disclose:hover { color: var(--text); }
   .disclose :global(.rot) { transform: rotate(90deg); }
-  .radios { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; }
-  .radios legend { font-size: 12.5px; font-weight: 500; color: var(--text-2); margin-bottom: 6px; }
+  .radios { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+  .radios legend { font-size: 13px; font-weight: 500; color: var(--text-2); margin-bottom: 8px; }
   .radio { display: flex; gap: 8px; align-items: center; font-size: 13px; }
   section { display: flex; flex-direction: column; gap: 8px; }
   section > .btn { align-self: flex-start; }
-  h3 { margin: 6px 0 0; font-size: 13px; font-weight: 600; }
+  h3 { margin: 8px 0 0; font-size: 13px; font-weight: 500; }
   h4 { margin: 4px 0 0; font-size: 12px; font-weight: 500; color: var(--text-3); }
   .feat { display: flex; flex-direction: column; gap: 2px; padding: 4px 0; }
   .switch { display: flex; gap: 8px; align-items: center; font-weight: 500; }
   .cap { color: var(--text-3); font-size: 12px; margin: 0; }
   .warnc { color: var(--pending-text); }
   .note { color: var(--text-2); font-size: 12px; }
-  .steam { margin: 6px 0 0 24px; display: flex; flex-direction: column; gap: 8px; }
-  .seg-field { display: flex; align-items: center; gap: 12px; font-size: 12.5px; }
+  .steam { margin: 8px 0 0 24px; display: flex; flex-direction: column; gap: 8px; }
+  .seg-field { display: flex; align-items: center; gap: 12px; font-size: 13px; }
   .seg { display: inline-flex; border: 1px solid var(--line-strong); border-radius: var(--r-sm); overflow: hidden; }
-  .seg button { height: 28px; padding: 0 12px; font-size: 12.5px; transition: background var(--t-fast); }
+  .seg button { height: 28px; padding: 0 12px; font-size: 13px; transition: background var(--t-fast); }
   .seg button:hover { background: var(--bg-hover); }
   .seg button[aria-checked="true"] { background: var(--bg-active); font-weight: 500; }
   .apps-sum { display: flex; gap: 12px; align-items: baseline; justify-content: space-between; }
-  .docker { display: flex; gap: 12px; align-items: center; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--r-sm); font-size: 12.5px; }
+  .docker { display: flex; gap: 12px; align-items: center; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--r-sm); font-size: 13px; }
   .tgroup { display: flex; flex-direction: column; gap: 4px; }
-  .tool { display: grid; grid-template-columns: 16px 16px auto 1fr auto auto; gap: 8px; align-items: center; font-size: 12.5px; min-height: 28px; }
+  .tool { display: grid; grid-template-columns: 16px 16px auto 1fr auto auto; gap: 8px; align-items: center; font-size: 13px; min-height: 28px; }
   .tn { font-weight: 500; }
   .blurb { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tstatus { color: var(--text-3); font-size: 12px; }
-  .conn { display: flex; flex-direction: column; gap: 6px; padding: 6px 0; border-top: 1px solid var(--line); }
+  .conn { display: flex; flex-direction: column; gap: 8px; padding: 8px 0; border-top: 1px solid var(--line); }
   .conn select { height: 32px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--bg-raised); padding: 0 8px; }
   .custom { display: flex; flex-direction: column; gap: 8px; }
   .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
   .tile { position: relative; aspect-ratio: 4 / 3; border-radius: var(--r-lg); overflow: hidden; border: 1px solid var(--line); background: var(--bg-sunk); }
   .tile img { width: 100%; height: 100%; object-fit: cover; }
-  .tile input { position: absolute; left: 6px; right: 6px; bottom: 6px; height: 28px; padding: 0 8px; border-radius: var(--r-sm); border: 1px solid var(--line-strong); background: var(--bg-raised); font-size: 12px; }
-  .x { position: absolute; top: 6px; right: 6px; width: 22px; height: 22px; border-radius: var(--r-full); background: var(--overlay); color: var(--on-overlay); }
+  .tile input { position: absolute; left: 8px; right: 8px; bottom: 8px; height: 28px; padding: 0 8px; border-radius: var(--r-sm); border: 1px solid var(--line-strong); background: var(--bg-raised); font-size: 12px; }
+  .x { position: absolute; top: 8px; right: 8px; width: 24px; height: 24px; border-radius: var(--r-full); background: var(--overlay); color: var(--on-overlay); }
   .doc .x { position: static; background: none; color: var(--text-3); }
   .drop { grid-column: 1 / -1; height: 72px; border: 1px dashed var(--line-strong); border-radius: var(--r-lg); color: var(--text-2); font-weight: 500; }
   .drop.tile { grid-column: auto; height: auto; aspect-ratio: 4 / 3; }
-  .err-line { display: flex; gap: 12px; align-items: center; color: var(--bad-text); font-size: 12.5px; }
+  .err-line { display: flex; gap: 12px; align-items: center; color: var(--bad-text); font-size: 13px; }
   .swatches { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   .swatch { position: relative; width: 32px; height: 32px; border-radius: var(--r-md); border: 1px solid var(--line-strong); cursor: pointer; }
   .swatch.empty { border-style: dashed; }
   .swatch input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
-  .doc { display: flex; gap: 8px; align-items: center; font-size: 12.5px; }
+  .doc { display: flex; gap: 8px; align-items: center; font-size: 13px; }
   .sumbtn { font-size: 12px; max-width: 360px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .progress { height: 4px; border-radius: var(--r-full); background: var(--bg-active); overflow: hidden; }
-  .progress i { display: block; height: 100%; background: var(--making); transition: width var(--t-progress) var(--ease-out); }
+  /* Scaled, never resized (transform only). */
+  .progress i { display: block; width: 100%; height: 100%; background: var(--making); transform: scaleX(var(--p, 0)); transform-origin: left center; transition: transform var(--t-progress) var(--ease-out); }
   .progress.bad i { background: var(--bad); }
   .rows { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
   .rows li { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; font-size: 13px; }
@@ -534,7 +541,7 @@
   .warn { flex-basis: 100%; margin-left: 24px; color: var(--bad-text); font-size: 12px; }
   .pend { width: 14px; height: 14px; border-radius: var(--r-full); border: 1.5px solid var(--line-strong); }
   .spinner { color: var(--making); }
-  .banner { border: 1px solid var(--line-strong); border-radius: var(--r-lg); padding: 12px; display: flex; flex-direction: column; gap: 8px; font-size: 12.5px; }
+  .banner { border: 1px solid var(--line-strong); border-radius: var(--r-lg); padding: 12px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
   .banner p { margin: 0; }
   .banner .row { display: flex; gap: 12px; align-items: center; }
   .details { max-height: 180px; overflow: auto; white-space: pre-wrap; background: var(--bg-sunk); border-radius: var(--r-md); padding: 8px; margin: 0; width: 100%; min-height: 120px; border: 0; color: var(--text); }

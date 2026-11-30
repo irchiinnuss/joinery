@@ -1,23 +1,32 @@
 <script lang="ts">
   import Icon from "./Icon.svelte";
+  import { popOut } from "../lib/motion";
   import ToolGlyph from "./ToolGlyph.svelte";
-  import { cancelTurn, pickFiles } from "../lib/api";
+  import MicButton from "./MicButton.svelte";
+  import { cancelTurn, pickFiles, requestModels } from "../lib/api";
+  import { noteStopped } from "../lib/notifier.svelte";
   import { agentName, toolInfo } from "../lib/format";
-  import { app, send, setAgent, txById } from "../lib/store.svelte";
-  import type { AgentStatus } from "../lib/types";
+  import { agentModel, agentModels, setAgentModel } from "../lib/prefs.svelte";
+  import { app, send, toast, txById } from "../lib/store.svelte";
 
-  /** The rich composer (option C): context chips, a tool picker and an agent picker. */
+  /** The rich composer (option C): context chips, a tool picker and a model picker.
+   *  The agent itself is changed from the project menu, the palette or Settings. */
   let { placeholder = "Reply to Journeyman…" }: { placeholder?: string } = $props();
   let box: HTMLTextAreaElement | undefined = $state();
-  let menu = $state<"" | "tools" | "agent">("");
+  let menu = $state<"" | "tools" | "model">("");
 
   const selectedTx = $derived(app.focus === "change" ? txById(app.selected) : undefined);
   const shownTools = $derived(app.toolChoice.length ? app.toolChoice : app.tools);
-  const agents = $derived<AgentStatus[]>(
-    app.agentStatus.length
-      ? app.agentStatus
-      : (app.project?.agents ?? []).map((id) => ({ id, name: agentName(id), installed: true, connected: true, authenticated: true, supported: true })),
-  );
+  const shownAgent = $derived(app.agentName || agentName(app.agent));
+  // The list belongs to the agent that reported it; another agent's means nothing here.
+  const models = $derived(!agentModels.agent || agentModels.agent === app.agent ? agentModels.list : []);
+  // The model chosen for this project's agent ("" = Automatic), remembered per project and agent.
+  let model = $state("");
+  $effect(() => {
+    model = agentModel(app.agent, app.project?.path ?? "");
+  });
+  const modelLabel = $derived(!model ? "Automatic" : (models.find((m) => m.id === model)?.name ?? model));
+  const unavailable = $derived(!!model && models.length > 0 && !models.some((m) => m.id === model));
 
   function grow() {
     if (!box) return;
@@ -45,12 +54,20 @@
   function toggleTool(id: string) {
     app.toolChoice = app.toolChoice.includes(id) ? app.toolChoice.filter((t) => t !== id) : [...app.toolChoice, id];
   }
-  function agentNote(a: { installed: boolean; authenticated: boolean; supported: boolean }) {
-    return !a.supported ? "not supported" : !a.installed ? "not installed" : !a.authenticated ? "not signed in" : "";
+  function openModels() {
+    menu = menu === "model" ? "" : "model";
+    // Ask the connected agent again when it hasn't said what it offers.
+    if (menu === "model" && !models.length && app.status.state === "running") void requestModels().catch(() => {});
+  }
+  function pickModel(id: string) {
+    menu = "";
+    if (id === model) return;
+    if (!setAgentModel(app.agent, id, app.project?.path ?? "")) return void toast.error("Couldn't remember the model. Check that your settings folder can be written.");
+    model = id;
   }
 </script>
 
-<svelte:window onmousedown={(e) => { if (menu && !(e.target as HTMLElement).closest(".pop, .picker")) menu = ""; }} />
+<svelte:window onmousedown={(e) => { if (menu && !(e.target as HTMLElement).closest(".pop, .picker")) menu = ""; }} onkeydown={(e) => { if (e.key === "Escape" && menu) menu = ""; }} />
 
 <div class="composer-wrap">
   <form class="composer" onsubmit={submit}>
@@ -82,42 +99,53 @@
           Tools: {app.toolChoice.length ? app.toolChoice.map((t) => toolInfo(t).name).join(", ") : "auto"}<Icon name="chevD" cls="sm" />
         </button>
         {#if menu === "tools"}
-          <div class="menu up pop" role="menu">
+          <div class="menu up pop" role="menu" out:popOut>
             <button type="button" class="menu-item" role="menuitemradio" aria-checked={!app.toolChoice.length} onclick={() => (app.toolChoice = [])}>
-              <span class="ck">{#if !app.toolChoice.length}<Icon name="check" cls="sm" />{/if}</span>Auto<span class="t3 sub">any enabled tool</span>
+              <span class="ck">{#if !app.toolChoice.length}<Icon name="check" cls="sm" />{/if}</span><span class="label">Auto</span><span class="sub">any enabled tool</span>
             </button>
             <div class="menu-sep"></div>
             {#each app.tools as t (t)}
               <button type="button" class="menu-item" role="menuitemcheckbox" aria-checked={app.toolChoice.includes(t)} onclick={() => toggleTool(t)}>
-                <span class="ck">{#if app.toolChoice.includes(t)}<Icon name="check" cls="sm" />{/if}</span><ToolGlyph tool={t} />{toolInfo(t).name}
+                <span class="ck">{#if app.toolChoice.includes(t)}<Icon name="check" cls="sm" />{/if}</span><ToolGlyph tool={t} /><span class="label">{toolInfo(t).name}</span>
               </button>
             {:else}
-              <p class="t3 none">No tools are turned on for this project.</p>
+              <p class="t3 none">No tools are turned on for this project</p>
             {/each}
           </div>
         {/if}
       </div>
       <div class="anchor">
-        <button type="button" class="picker" onclick={() => (menu = menu === "agent" ? "" : "agent")} title="The agent that does the work">
-          <span class="dot" class:on={app.status.state === "running"}></span>{app.agentName || agentName(app.agent)}<Icon name="chevD" cls="sm" />
+        <button type="button" class="picker" onclick={openModels} title="The model {shownAgent} replies with" aria-label="Model: {modelLabel}">
+          <span class="dot" class:on={app.status.state === "running"}></span><span class="pl">{modelLabel}</span><Icon name="chevD" cls="sm" />
         </button>
-        {#if menu === "agent"}
-          <div class="menu up pop" role="menu">
-            {#each agents as a (a.id)}
-              {@const note = agentNote(a)}
-              <button type="button" class="menu-item" role="menuitemradio" aria-checked={a.id === app.agent} disabled={!!note || app.busy} onclick={() => { menu = ""; void setAgent(a.id); }}>
-                <span class="ck">{#if a.id === app.agent}<Icon name="check" cls="sm" />{/if}</span><ToolGlyph tool={a.id} />{a.name}<span class="t3 sub">{note || a.method || ""}</span>
+        {#if menu === "model"}
+          <div class="menu up pop" role="menu" aria-label="Model" out:popOut>
+            <div class="menu-label" role="presentation"><ToolGlyph tool={app.agent} /><span class="label">{shownAgent}</span></div>
+            <button type="button" class="menu-item" role="menuitemradio" aria-checked={!model} onclick={() => pickModel("")}>
+              <span class="ck">{#if !model}<Icon name="check" cls="sm" />{/if}</span><span class="label">Automatic</span><span class="sub">picks per request</span>
+            </button>
+            {#each models as m (m.id)}
+              <button type="button" class="menu-item" role="menuitemradio" aria-checked={m.id === model} onclick={() => pickModel(m.id)}>
+                <span class="ck">{#if m.id === model}<Icon name="check" cls="sm" />{/if}</span><span class="label">{m.name}</span>{#if m.isDefault}<span class="sub">default</span>{/if}
               </button>
             {/each}
+            {#if unavailable}
+              <button type="button" class="menu-item" role="menuitemradio" aria-checked="true" disabled>
+                <span class="ck"><Icon name="check" cls="sm" /></span><span class="label">Unavailable: {model}</span>
+              </button>
+            {/if}
+            {#if !models.length}
+              <p class="t3 none">{app.status.state === "running" ? `${shownAgent} offers no other model.` : `${shownAgent} lists its models once it starts.`}</p>
+            {/if}
           </div>
         {/if}
       </div>
       <span class="sp"></span>
       {#if app.busy}
-        <button type="button" class="btn sm" onclick={() => void cancelTurn()}><Icon name="stop" cls="sm" />Stop</button>
-      {:else}
-        <span class="t3 hint">{app.status.state === "running" ? "↵ send" : app.status.state === "starting" ? "starting…" : "↵ send · starts the agent"}</span>
+        <button type="button" class="btn sm" onclick={() => { noteStopped(); void cancelTurn(); }}><Icon name="stop" cls="sm" />Stop</button>
       {/if}
+      <!-- Voice input: hidden where speech can't be recognised on this computer. -->
+      <MicButton />
       <button class="send" type="submit" aria-label="Send" disabled={!app.draft.trim() || app.busy}><Icon name="send" /></button>
     </div>
   </form>
@@ -127,7 +155,7 @@
   .composer-wrap { padding: 8px 24px 16px; flex: none; }
   .composer { max-width: 720px; margin: 0 auto; border: 1px solid var(--line-strong); border-radius: var(--r-2xl); background: var(--bg-raised); box-shadow: var(--shadow-md); transition: border-color var(--t-fast), box-shadow var(--t-fast); }
   .composer:focus-within { border-color: color-mix(in srgb, var(--accent) 40%, var(--line-strong)); box-shadow: 0 0 0 3px var(--accent-soft), var(--shadow-md); }
-  textarea { width: 100%; border: 0; background: transparent; resize: none; font-size: 13.5px; min-height: 44px; padding: 12px 12px 4px; line-height: 1.5; outline: none; }
+  textarea { width: 100%; border: 0; background: transparent; resize: none; font-size: 14px; min-height: 44px; padding: 12px 12px 4px; line-height: 1.5; outline: none; }
   textarea::placeholder { color: var(--text-3); }
   .ctx-row { display: flex; gap: 6px; flex-wrap: wrap; padding: 8px 12px 0; }
   .ctx { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 4px 0 8px; border-radius: var(--r-sm); background: var(--bg-sunk); color: var(--text-2); font-size: 12px; font-weight: 500; max-width: 320px; }
@@ -140,7 +168,6 @@
   .ctx-add:active, .picker:active { transform: scale(var(--press)); }
   .cbar { display: flex; align-items: center; gap: 6px; padding: 4px 8px 8px; }
   .sp { flex: 1; }
-  .hint { font-size: 11.5px; }
   .anchor { position: relative; }
   .picker { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 8px; border-radius: var(--r-sm); border: 1px solid var(--line); color: var(--text-2); font-size: 12px; font-weight: 500; max-width: 280px; white-space: nowrap; overflow: hidden; }
   .picker { transition: background var(--t-fast), color var(--t-fast), transform var(--t-fast); }
@@ -151,7 +178,7 @@
   .dot.on { background: var(--ok); }
   .pop { bottom: calc(100% + 6px); left: 0; z-index: 60; min-width: 240px; }
   .ck { width: 14px; display: inline-grid; place-items: center; }
-  .sub { margin-left: auto; font-size: 11.5px; padding-left: 12px; }
+  .pl { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
   .none { padding: 8px; margin: 0; font-size: 12px; }
   .send { width: 30px; height: 30px; border-radius: var(--r-md); background: var(--accent); color: var(--on-accent); display: grid; place-items: center; transition: background var(--t-fast), transform var(--t-fast), opacity var(--t-fast); }
   .send:hover { background: var(--accent-hover); }

@@ -1,0 +1,82 @@
+{
+ "transactions": [
+  {
+   "id": "d211d140527445bfa1d272820de134c6",
+   "state": "reverted",
+   "summary": "Hedge has small leaves sticking out of its top and sides instead of a flat surface",
+   "revertible": true,
+   "created": 1795008993.552456,
+   "decided": 1795042183.075309,
+   "history": [],
+   "tools": [
+    "blender"
+   ],
+   "review_notes": [
+    {
+     "severity": "info",
+     "text": "art/props/hedge.glb: the leaf sprigs are only placed on the top and the two long sides of each section, so the two outer end faces of the 10 m hedge in game/hedge/hedge.tscn (Section1 and Section5 ends) still look flat; that is sensible where sections butt together, but the user may notice the exposed ends."
+    },
+    {
+     "severity": "info",
+     "text": "art/props/hedge.glb: about 600 leaves per 2 m section reads as a light scattering on the sides in the preview; if the user wanted a shaggier surface, the sprig count in recipes/be2eb75eecd0488f80cef0c268ca22ce.py (200 clusters) can be raised cheaply, since each section is only about 2.6k triangles."
+    }
+   ],
+   "reviewer": {
+    "status": "reviewed",
+    "rounds": 0,
+    "elapsed_s": 77.5,
+    "model": "Opus",
+    "tier": "main"
+   },
+   "auto_accepted": false,
+   "unchecked": false,
+   "auto_notes": [],
+   "guessed": [
+    "Leaves use the hedge's own leaf texture and show from both sides",
+    "No leaves on the underside or the section ends, so the joins between sections stay clean"
+   ],
+   "not_as_asked": [],
+   "unplayed": false,
+   "cost": {
+    "total_ms": 384924,
+    "tokens": 1323267,
+    "rounds": 2
+   },
+   "file_count": 8,
+   "files": [
+    {
+     "path": "art/props/hedge.glb",
+     "change": "modified"
+    },
+    {
+     "path": "art/sources/hedge_section.blend",
+     "change": "modified"
+    },
+    {
+     "path": "joinery.lock",
+     "change": "modified"
+    },
+    {
+     "path": "recipes/3a7ccb11ee324ecab9a9f535b1929c8d.toml",
+     "change": "deleted"
+    },
+    {
+     "path": "recipes/be2eb75eecd0488f80cef0c268ca22ce.py",
+     "change": "created"
+    },
+    {
+     "path": "recipes/be2eb75eecd0488f80cef0c268ca22ce.toml",
+     "change": "created"
+    },
+    {
+     "path": "recipes/history/3a7ccb11ee324ecab9a9f535b1929c8d.toml",
+     "change": "created"
+    },
+    {
+     "path": "recipes/inputs/d5c774e5218c9cda908d48ffd0be5428c52bc9b89590f04f3a2d7cb97db8ba5d.blend",
+     "change": "created"
+    }
+   ]
+  }
+ ]
+}

@@ -101,12 +101,12 @@
 </div>
 
 <style>
-  .material { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 12px; height: 100%; overflow: auto; background: radial-gradient(circle at 50% 30%, var(--bg-raised), var(--bg-sunk)); }
+  .material { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 12px; height: 100%; overflow: auto; background: radial-gradient(circle at 50% 30%, var(--bg-raised), var(--bg-sunk)); }
   .sphere { width: 100%; display: grid; place-items: center; min-height: 200px; }
-  .vals { display: flex; gap: 10px; align-items: center; font-size: 12px; flex-wrap: wrap; justify-content: center; }
+  .vals { display: flex; gap: 12px; align-items: center; font-size: 12px; flex-wrap: wrap; justify-content: center; }
   .sw { width: 14px; height: 14px; border-radius: var(--r-xs); border: 1px solid var(--line-strong); }
   .maps { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; width: 100%; }
   figure { margin: 0; border: 1px solid var(--line); border-radius: var(--r-sm); overflow: hidden; background: var(--bg-raised); }
   figure img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; image-rendering: pixelated; }
-  figcaption { font-size: 11px; padding: 4px 6px; color: var(--text-3); text-transform: capitalize; }
+  figcaption { font-size: 11px; padding: 4px 8px; color: var(--text-3); text-transform: capitalize; }
 </style>

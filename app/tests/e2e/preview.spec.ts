@@ -6,7 +6,7 @@ const pane = (page: import("@playwright/test").Page) => page.getByRole("compleme
 test.describe("asset preview", () => {
   test("a 3D model: orbit viewer, stats, wireframe; Open in Blender opens its source", async ({ app, page }) => {
     await app.open({ view: "assets", previewFiles: true });
-    await page.locator(".acard", { hasText: "cube.glb" }).click();
+    await page.locator('.acard[data-item="art/props/cube.glb"]').click();
     const p = pane(page);
     await expect(p.locator(".card-head")).toContainText("cube.glb");
     await expect(p.getByTestId("model-viewer")).toHaveAttribute("data-loaded", "true", { timeout: 15_000 });
@@ -19,7 +19,7 @@ test.describe("asset preview", () => {
     await expect(p.locator(".kv")).toContainText("recipes/cube.toml");
     await p.getByRole("button", { name: "Open in Blender" }).click();
     expect((await app.calls("open_in_app"))[0].args).toEqual({ project: PROJECT, tool: "blender", asset: "art/sources/cube.blend" });
-    await expect(page.locator(".toast", { hasText: "Opened cube.blend in Blender" })).toBeVisible();
+    await expect(page.locator("[data-sonner-toast]", { hasText: "Opened cube.blend in Blender" })).toBeVisible();
     // Several ways to open: the split menu.
     await p.getByRole("button", { name: "More ways to open" }).click();
     await p.getByRole("menuitem", { name: /Open in Godot/ }).click();
@@ -83,7 +83,7 @@ test.describe("asset preview", () => {
     await expect(code).not.toHaveAttribute("contenteditable");
     await page.locator(".segnav button", { hasText: "Assets" }).click();
     await page.locator(".afilter .chip", { hasText: "Godot" }).click();
-    await page.locator(".acard", { hasText: "level.tscn" }).click();
+    await page.locator('.acard[data-item="game/level.tscn"]').click();
     await expect(code.locator(".sec").first()).toContainText("[gd_scene");
   });
 
@@ -98,11 +98,12 @@ test.describe("asset preview", () => {
     await expect(page.getByRole("complementary", { name: "Inspector" }).getByRole("heading", { level: 2 })).toContainText("Cigarette needs lighting");
   });
 
-  test("a change's Files tab and its card picture open the preview; Close returns", async ({ app, page }) => {
+  test("a change's Files tab (through the diff sheet) and its card picture open the preview; Close returns", async ({ app, page }) => {
     await app.open({ chat: CIGARETTE_CHAT });
     const insp = page.getByRole("complementary", { name: "Inspector" });
     await insp.getByRole("tab", { name: /Files/ }).click();
-    await insp.getByRole("button", { name: /Preview art\/props\/cigarette\.glb/ }).click();
+    await insp.getByRole("button", { name: "Show changes to art/props/cigarette.glb" }).click();
+    await page.getByTestId("diff-view").getByRole("button", { name: /^Preview/ }).click();
     await expect(pane(page).locator(".card-head")).toContainText("cigarette.glb");
     await pane(page).getByRole("button", { name: "Close preview" }).click();
     await expect(page.getByRole("complementary", { name: "Inspector" })).toBeVisible();

@@ -1,0 +1,52 @@
+{
+ "ideas": [
+  {
+   "text": "Answer: Is playing together co-op, competitive, or…",
+   "prompt": "Help me settle this open question in the brief: Is playing together co-op, competitive, or both?",
+   "tool": "joinery",
+   "source": "brief"
+  },
+  {
+   "text": "Write the brief's pitch",
+   "prompt": "Help me write the brief's Pitch section. Ask me what you need first.",
+   "tool": "joinery",
+   "source": "brief"
+  },
+  {
+   "text": "Write the brief's genre and references",
+   "prompt": "Help me write the brief's Genre and references section. Ask me what you need first.",
+   "tool": "joinery",
+   "source": "brief"
+  },
+  {
+   "text": "Write the brief's audience and content",
+   "prompt": "Help me write the brief's Audience and content section. Ask me what you need first.",
+   "tool": "joinery",
+   "source": "brief"
+  },
+  {
+   "text": "Add the player's jump sound",
+   "prompt": "No jump sound (game/player/player.tscn). Make the sound and hook it up.",
+   "tool": "supercollider",
+   "source": "assets"
+  },
+  {
+   "text": "Add a pickup sound to the push mower",
+   "prompt": "PushMower is picked up in silence (game/tools/push_mower.tscn). Make the sound and hook it up.",
+   "tool": "supercollider",
+   "source": "assets"
+  },
+  {
+   "text": "Add a pickup sound to the ride on mower",
+   "prompt": "RideOnMower is picked up in silence (game/tools/ride_on_mower.tscn). Make the sound and hook it up.",
+   "tool": "supercollider",
+   "source": "assets"
+  },
+  {
+   "text": "Add a hit sound to the fence panel",
+   "prompt": "FencePanel takes hits in silence (game/repair/fence_panel.tscn). Make the sound and hook it up.",
+   "tool": "supercollider",
+   "source": "assets"
+  }
+ ]
+}

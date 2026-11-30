@@ -1,52 +1,62 @@
 <script lang="ts">
-  import Icon from "../components/Icon.svelte";
-  import ChangeCard from "../components/ChangeCard.svelte";
+  import { flip } from "svelte/animate";
+  import ReviewRow from "../components/review/ReviewRow.svelte";
   import { ago } from "../lib/format";
   import { app, pendingTxs, recentTxs } from "../lib/store.svelte";
+  import { flipOpts, leaveAside } from "../lib/motion";
+  import type { Transaction } from "../lib/types";
+
+  // A list: what waits for you, then what was recently decided, one row per change.
+  /** Rows settle in 30ms apart, capped at 12 (DESIGN.md Motion). */
+  const delay = (i: number) => `${Math.min(i, 12) * 30}ms`;
 
   const pending = $derived(pendingTxs());
   const recent = $derived(recentTxs(8));
+  const decidedAt = (tx: Transaction) => tx.decided ?? tx.created;
 </script>
 
-<div class="scroll">
+<div class="scroll review">
   <div class="read">
-    <div class="feed-intro"><h2><span class="num">{pending.length}</span> waiting for you</h2></div>
-    <div class="feed-hint"><span><span class="kbd">J</span><span class="kbd">K</span> move</span><span><span class="kbd">A</span> accept</span><span><span class="kbd">D</span> discard</span><span><span class="kbd">Z</span> undo</span></div>
-    {#each pending as tx (tx.id)}
-      {@const ask = app.asks[tx.id]}
-      <div class="fitem">
-        {#if ask}
-          <div class="ask"><span class="av me" aria-hidden="true">Y</span><span><span class="from">{ask.chatTitle} · {ago(ask.at)}</span><br />“{ask.text}”</span></div>
-        {:else}
-          <div class="ask"><span class="av jm" aria-hidden="true">J</span><span class="from">{ago(tx.created)}</span></div>
-        {/if}
-        <ChangeCard {tx} />
+    {#if pending.length}
+      <header class="rhead">
+        <h2><span class="num">{pending.length}</span> waiting for you</h2>
+        <span class="keys" title="J and K move, A accepts, D discards, Z undoes (all keys: ⌘/)"><span class="kbd">J</span><span class="kbd">K</span><span class="kbd">A</span><span class="kbd">D</span><span class="kbd">Z</span></span>
+      </header>
+      <div class="rows" role="list" aria-label="Waiting for you">
+        {#each pending as tx, i (tx.id)}
+          <div role="listitem" style:--enter-delay={delay(i)} animate:flip={flipOpts()} out:leaveAside>
+            <ReviewRow {tx} ask={app.asks[tx.id]} when={ago(tx.created)} pic />
+          </div>
+        {/each}
       </div>
+    {:else if app.txLoaded}
+      <p class="quiet" data-empty>Nothing waiting. Ask Journeyman for the next thing.</p>
     {:else}
-      <div class="empty">
-        <Icon name="check" />
-        <h4>{app.txLoaded ? "Nothing waiting" : "Loading changes…"}</h4>
-        {#if app.txLoaded}<p>Ask Journeyman for the next thing.</p>{/if}
+      <div class="skel-list" aria-label="Loading changes…" role="status">
+        {#each [0, 1, 2] as k (k)}<div class="skel-row"><span class="skel dot"></span><span class="skel" style:width="{60 - k * 10}%"></span></div>{/each}
       </div>
-    {/each}
+    {/if}
     {#if recent.length}
       <h3 class="sec">Recently decided</h3>
-      {#each recent as tx (tx.id)}
-        <div class="fitem"><ChangeCard {tx} /></div>
-      {/each}
+      <div class="rows" role="list" aria-label="Recently decided">
+        {#each recent as tx, i (tx.id)}
+          <div role="listitem" style:--enter-delay={delay(pending.length + i)} animate:flip={flipOpts()}>
+            <ReviewRow {tx} when={ago(decidedAt(tx))} dense />
+          </div>
+        {/each}
+      </div>
     {/if}
   </div>
 </div>
 
 <style>
-  .read { max-width: 720px; margin: 0 auto; padding: 24px 24px 24px; display: flex; flex-direction: column; gap: 16px; }
-  .feed-intro h2 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.015em; }
-  .feed-hint { display: flex; gap: 16px; color: var(--text-3); font-size: 12px; margin-top: -8px; }
-  .feed-hint span { display: inline-flex; gap: 5px; align-items: center; }
-  .fitem { display: flex; flex-direction: column; gap: 8px; }
-  .ask { display: flex; gap: 12px; color: var(--text-2); font-size: 13.5px; line-height: 1.5; }
-  .ask .av { flex: none; }
-  .from { color: var(--text-3); font-size: 12px; }
-  .fitem :global(.ccard) { margin-left: 36px; }
-  .sec { margin: 12px 0 -8px; font-size: 13px; font-weight: 600; color: var(--text-2); }
+  /* One column with one left and right edge for the header, the sections and the rows. */
+  .read { max-width: 720px; margin: 0 auto; padding: 24px; display: flex; flex-direction: column; gap: 12px; }
+  .rhead { display: flex; align-items: center; gap: 12px; padding: 0 12px; min-height: 28px; }
+  .rhead h2 { margin: 0; font-size: 20px; font-weight: 500; }
+  .keys { margin-left: auto; display: inline-flex; gap: 4px; }
+  .quiet { margin: 0; padding: 8px 12px; color: var(--text-3); font-size: 13px; animation: fade var(--t-slow) var(--ease-out); }
+  .rows { display: flex; flex-direction: column; gap: 2px; }
+  .sec { margin: 12px 0 0; padding: 0 12px; font-size: 12px; font-weight: 500; color: var(--text-3); }
+  .skel-list { padding: 0 12px; }
 </style>

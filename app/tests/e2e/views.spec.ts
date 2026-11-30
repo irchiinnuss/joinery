@@ -31,13 +31,15 @@ test.describe("assets", () => {
 });
 
 test.describe("timeline", () => {
-  test("lists accepted changes", async ({ app, page }) => {
+  test("lists decided changes and timeline entries", async ({ app, page }) => {
     await app.open({ view: "timeline" });
     const rows = page.locator(".tl-row");
-    await expect(rows).toHaveCount(40);
-    await expect(rows.first()).toContainText("Throw a lit cigarette");
-    await expect(rows.first()).toContainText("not played");
-    await expect(page.getByText("Older entries are on the project's timeline.")).toBeVisible();
+    // The latest day with changes (29 November): 14 accepted, 13 discarded.
+    await expect(rows).toHaveCount(27);
+    await expect(rows.first()).toContainText("One-handed phone, corner prompts and cigarette throws");
+    await expect(rows.nth(1)).toContainText("Throw a lit cigarette");
+    await expect(rows.nth(1)).toContainText("not played");
+    await expect(page.getByText("Older entries are on the project's timeline")).toBeVisible();
   });
 
   test("empty timeline", async ({ app, page }) => {
@@ -73,7 +75,7 @@ test.describe("settings", () => {
 test.describe("tab bar and palette", () => {
   test("the tab bar switches views", async ({ app, page }) => {
     await app.open();
-    for (const [tab, check] of [["Review", "waiting for you"], ["Assets", "Assets"], ["Timeline", "Timeline"], ["Godot", "isn't docked"], ["Chat", "smoking"]] as const) {
+    for (const [tab, check] of [["Review", "Nothing waiting"], ["Assets", "Assets"], ["Timeline", "Timeline"], ["Chat", "smoking"]] as const) {
       await page.locator(".segnav button", { hasText: tab }).click();
       await expect(page.locator(".segnav button", { hasText: tab })).toHaveAttribute("aria-current", "page");
       await expect(page.getByText(check).first()).toBeVisible();
@@ -82,8 +84,13 @@ test.describe("tab bar and palette", () => {
 
   test("number keys switch views", async ({ app, page }) => {
     await app.open();
-    await page.keyboard.press("5");
+    await page.keyboard.press("4");
     await expect(page.locator(".segnav button", { hasText: "Timeline" })).toHaveAttribute("aria-current", "page");
+    await page.keyboard.press("3");
+    await expect(page.locator(".segnav button", { hasText: "Assets" })).toHaveAttribute("aria-current", "page");
+    // 5 is no view any more.
+    await page.keyboard.press("5");
+    await expect(page.locator(".segnav button", { hasText: "Assets" })).toHaveAttribute("aria-current", "page");
     await page.keyboard.press("2");
     await expect(page.locator(".segnav button", { hasText: "Review" })).toHaveAttribute("aria-current", "page");
   });

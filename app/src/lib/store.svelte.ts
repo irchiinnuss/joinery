@@ -1,6 +1,9 @@
 // App state and actions. One store, fed by the Rust commands and host events.
 import * as api from "./api";
 import { applyEvent, fromEntries, type Item } from "./transcript";
+import { agentModel, prefs } from "./prefs.svelte";
+import { revealRight } from "./panes.svelte";
+import { toast } from "./toast";
 import type {
   PaneApp,
   AgentStatus,
@@ -13,21 +16,14 @@ import type {
   Workspace,
 } from "./types";
 
-export type View = "chat" | "review" | "assets" | "godot" | "timeline" | "settings";
-export const VIEWS: View[] = ["chat", "review", "assets", "godot", "timeline", "settings"];
+export type View = "chat" | "review" | "assets" | "timeline" | "settings" | "addons";
+export const VIEWS: View[] = ["chat", "review", "assets", "timeline", "settings", "addons"];
 
 export interface Ask {
   chatId: string;
   chatTitle: string;
   text: string;
   at?: string;
-}
-
-export interface Toast {
-  id: number;
-  text: string;
-  tone: "ok" | "discarded" | "failed" | "info";
-  undo?: () => void;
 }
 
 function readStore(key: string): string | null {
@@ -50,6 +46,8 @@ export const app = $state({
   stage: "connect" as "connect" | "projects",
   /** Whether a ready agent continues to the projects by itself (off after "Change agent…"). */
   autoContinue: true,
+  /** The projects screen opens straight into New project / Open existing project. */
+  startAction: "" as "" | "new" | "import",
   project: null as ProjectInfo | null,
   view: "chat" as View,
   agent: "claude",
@@ -71,7 +69,6 @@ export const app = $state({
   paletteOpen: false,
   paletteCtx: "",
   menuOpen: false,
-  toasts: [] as Toast[],
   undoStack: [] as { id: string; accept: boolean }[],
   status: { state: "stopped" } as HostStatus,
   agentName: "",
@@ -137,10 +134,13 @@ export async function loadPaneApps() {
   }
 }
 /** Preview a project file in the right-hand pane. */
+/** A project file named as the project sees it: Godot's `res://art/x.png` is `art/x.png`. */
+export const projectPath = (path: string) => path.replace(/^res:\/\//, "");
 export function openPreview(path: string) {
-  app.preview = path;
+  app.preview = projectPath(path);
+  revealRight();
   app.openMessage = "";
-  if (app.view === "godot" || app.view === "timeline" || app.view === "settings") app.view = "chat";
+  if (app.view === "timeline" || app.view === "settings") app.view = "chat";
 }
 export function closePreview() {
   app.preview = null;
@@ -150,21 +150,26 @@ export async function openInTool(tool: string, path: string, name: string) {
   if (!app.project) return;
   app.openMessage = "";
   try {
-    await api.openInApp(app.project.path, tool, path);
-    toast(`Opened ${path.split("/").pop()} in ${name}`, "ok");
+    const file = path.split("/").pop();
+    await toast.promise(api.openInApp(app.project.path, tool, projectPath(path)), {
+      loading: `Opening ${file} in ${name}…`,
+      success: `Opened ${file} in ${name}`,
+      error: `Couldn't open ${file} in ${name}`,
+      retry: () => void openInTool(tool, path, name),
+    });
   } catch (e) {
     app.openMessage = String(e);
   }
 }
 
-// ---------- toasts ----------
+// ---------- timeline ----------
 
-let toastId = 1;
-export function toast(text: string, tone: Toast["tone"] = "info", undo?: () => void) {
-  const t: Toast = { id: toastId++, text, tone, undo };
-  app.toasts = [...app.toasts.slice(-2), t];
-  setTimeout(() => (app.toasts = app.toasts.filter((x) => x.id !== t.id)), 4200);
-}
+/** Whether a change clicked on the Timeline shows in the inspector column. */
+export const timelineLayout = $state({ inspect: false });
+
+// ---------- toasts: svelte-sonner, through lib/toast.ts ----------
+
+export { toast };
 
 // ---------- theme ----------
 
@@ -270,8 +275,9 @@ export async function openProject(path: string, wantChat?: string | null) {
   void indexAsks();
 }
 
-export function closeProject() {
+export function closeProject(then: "" | "new" | "import" = "") {
   if (app.status.state === "running" || app.status.state === "starting") void api.stopChat();
+  app.startAction = then;
   app.project = null;
   app.stage = "projects";
 }
@@ -292,6 +298,7 @@ export async function refreshChats() {
     app.chats = await api.listChats(app.project.path);
   } catch (e) {
     app.error = String(e);
+    refreshFailed("chats", refreshChats);
   }
 }
 
@@ -303,7 +310,14 @@ export async function refreshTxs() {
     app.txLoaded = true;
   } catch (e) {
     app.error = String(e);
+    refreshFailed("changes", refreshTxs);
   }
+}
+
+/** A listing refreshed in the background couldn't be read: one toast per listing,
+ *  with Retry. The reason is in app.error, shown where the listing is. */
+function refreshFailed(what: "chats" | "changes" | "assets" | "timeline", retry: () => Promise<void>) {
+  toast.error(`Couldn't refresh the ${what}`, { id: `refresh:${what}`, action: { label: "Retry", run: () => void retry() } });
 }
 
 /** Open a chat and show its record. */
@@ -312,7 +326,7 @@ export async function openChat(chatId: string) {
   const project = app.project.path;
   app.chatId = chatId;
   app.live = [];
-  if (app.view !== "godot") app.view = "chat";
+  app.view = "chat";
   writeStore(lastChatKey(project), chatId);
   if (!chatId) {
     data.items = [];
@@ -326,7 +340,7 @@ export async function openChat(chatId: string) {
     recordChat(chatId, history.chat.title, history.entries);
     const firstChange = [...data.items].reverse().find((i) => i.kind === "change");
     if (firstChange && firstChange.kind === "change") {
-      select(firstChange.id);
+      select(firstChange.id, false);
       app.revealCard = firstChange.id;
     }
   } catch (e) {
@@ -382,6 +396,7 @@ export async function loadAssets(refresh = false) {
     if (!app.asset && data.assets.assets.length) app.asset = data.assets.assets[0].path;
   } catch (e) {
     app.error = String(e);
+    refreshFailed("assets", () => loadAssets(refresh));
   } finally {
     app.assetsLoading = false;
   }
@@ -397,21 +412,25 @@ export async function loadTimeline() {
     data.timeline = await api.listTimeline(app.project.path);
   } catch (e) {
     app.error = String(e);
+    refreshFailed("timeline", loadTimeline);
   }
 }
 
 // ---------- selection & decisions ----------
 
-export function select(id: string) {
+/** Select a change. A pick by the user also opens a collapsed right pane;
+ *  a selection the app makes by itself (`reveal` false) leaves it as it is. */
+export function select(id: string, reveal = true) {
   app.selected = id;
   app.focus = "change";
+  if (reveal) revealRight();
 }
 
 export function go(view: View) {
   app.view = view;
   if (view === "review") {
     const pending = pendingTxs();
-    if (pending.length && !pending.some((t) => t.id === app.selected)) select(pending[0].id);
+    if (pending.length && !pending.some((t) => t.id === app.selected)) select(pending[0].id, false);
   }
   if (view === "assets") {
     app.focus = "asset";
@@ -434,7 +453,7 @@ function showHeld() {
 function nextPending() {
   if (app.view === "review") {
     const rest = pendingTxs();
-    if (rest.length) select(rest[0].id);
+    if (rest.length) select(rest[0].id, false);
   }
 }
 
@@ -446,7 +465,7 @@ export async function decide(accept: boolean, id = app.selected) {
   held.set(id, { state: accept ? "accepted" : "rejected" });
   showHeld();
   app.undoStack.push({ id, accept });
-  toast(accept ? "Accepted" : "Discarded", accept ? "ok" : "discarded", () => void undo());
+  toast(accept ? "Accepted" : "Discarded", accept ? "success" : "discarded", { id: `decision:${id}`, action: { label: "Undo", run: () => void undo() } });
   nextPending();
   if (!accept) {
     held.get(id)!.timer = setTimeout(() => void sendDecision(project, id, false), UNDO_WINDOW);
@@ -461,7 +480,7 @@ async function sendDecision(project: string, id: string, accept: boolean) {
   } catch (e) {
     held.delete(id);
     app.undoStack = app.undoStack.filter((u) => u.id !== id);
-    toast(`${accept ? "Accepting" : "Discarding"} failed: ${e}`, "failed");
+    toast.error(`${accept ? "Accepting" : "Discarding"} failed: ${e}`, { id: `decision:${id}`, action: { label: "Retry", run: () => void decide(accept, id) } });
     data.txs = data.txs.map((t) => (t.id === id ? { ...t, state: "review" } : t));
     return;
   }
@@ -475,21 +494,23 @@ export async function undo() {
   const last = app.undoStack.pop();
   if (!last || !app.project) return;
   const h = held.get(last.id);
+  // The decision's toast (and its Undo) gives way to what the undo says.
+  toast.dismiss(`decision:${last.id}`);
   if (!last.accept) {
     if (h?.timer) {
       clearTimeout(h.timer);
       held.delete(last.id);
       data.txs = data.txs.map((t) => (t.id === last.id ? { ...t, state: "review" } : t));
       select(last.id);
-      toast("Discard undone", "info");
-    } else toast("Files were already restored; this change can't come back.", "failed");
+      toast.info("Discard undone");
+    } else toast.error("Files were already restored; this change can't come back.");
     return;
   }
   try {
     await api.revertChange(app.project.path, last.id);
-    toast("Reverted", "info");
+    toast.success("Reverted");
   } catch (e) {
-    toast(`Reverting failed: ${e}`, "failed");
+    toast.error(`Reverting failed: ${e}`, { action: { label: "Retry", run: () => { app.undoStack.push(last); void undo(); } } });
   }
   await refreshTxs();
 }
@@ -550,7 +571,7 @@ export async function send(text: string) {
       await api.startChat(app.project.path, app.agent);
     }
     await waitForRunning();
-    await api.sendMessage(body, app.chatId || undefined);
+    await api.sendMessage(body, app.chatId || undefined, { mode: prefs.mode, model: agentModel(app.agent, app.project.path) });
     app.live.push({ kind: "user", text: body });
     app.busy = true;
     app.context = [];
@@ -597,4 +618,25 @@ async function afterTurn() {
     id = [...app.chats].sort((a, b) => Date.parse(b.updated) - Date.parse(a.updated))[0].id;
   }
   if (id) await openChat(id);
+}
+
+// ---------- notification targets (lib/notifier.svelte.ts) ----------
+
+/** Bring the app to the chat a desktop notification was about, and to its change when it
+ *  was a review. An empty chat id is the newest chat (a request started in a new chat). */
+export async function openNotificationTarget(target: { chatId?: string; txId?: string }) {
+  void api.focusWindow().catch(() => {});
+  if (!app.project) return;
+  let chatId = target.chatId ?? "";
+  if (!chatId) {
+    await refreshChats();
+    chatId = [...app.chats].sort((a, b) => Date.parse(b.updated) - Date.parse(a.updated))[0]?.id ?? "";
+  }
+  if (chatId && chatId !== app.chatId) await openChat(chatId);
+  else if (app.view !== "chat") app.view = "chat";
+  if (target.txId) {
+    if (!txById(target.txId)) await refreshTxs();
+    select(target.txId);
+    app.revealCard = target.txId;
+  }
 }

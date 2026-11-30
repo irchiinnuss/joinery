@@ -4,7 +4,7 @@ test.describe("chat", () => {
   test("loads a chat's history: messages, tool blocks and its change", async ({ app, page }) => {
     await app.open({ chat: CIGARETTE_CHAT });
     const read = page.locator(".read");
-    await expect(read.locator(".msg.me .bubble").first()).toContainText("smoking cigarettes boosts movement");
+    await expect(read.locator(".ask-b blockquote").first()).toContainText("smoking cigarettes boosts movement");
     await expect(read.getByText("Starting the models.")).toBeVisible();
     // Steps run in one collapsible block per tool.
     const blocks = read.locator(".steps");
@@ -44,7 +44,8 @@ test.describe("chat", () => {
     await app.open({ chat: CIGARETTE_CHAT });
     await page.getByRole("button", { name: /New chat/ }).click();
     await expect(page.locator(".bar h1")).toHaveText("New chat");
-    await expect(page.getByRole("heading", { name: "A new chat" })).toBeVisible();
+    // Ideas to start from (tests/e2e/new-chat-ideas.spec.ts), not a title and a paragraph.
+    await expect(page.locator("main .ideas .idea").first()).toBeVisible();
     await expect(page.getByLabel("Message")).toHaveAttribute("placeholder", "What should Journeyman make or change?");
   });
 
@@ -79,17 +80,6 @@ test.describe("chat", () => {
     await expect(page.getByRole("button", { name: /Tools: auto/ })).toBeVisible();
   });
 
-  test("composer: agent picker shows real agents; unavailable ones can't be picked", async ({ app, page }) => {
-    await app.open({ chat: CIGARETTE_CHAT });
-    await page.locator(".picker", { hasText: "Claude Code" }).click();
-    const menu = page.getByRole("menu");
-    await expect(menu.getByRole("menuitemradio", { name: /Gemini CLI/ })).toBeDisabled();
-    await expect(menu.getByRole("menuitemradio", { name: /Gemini CLI/ })).toContainText("not installed");
-    await menu.getByRole("menuitemradio", { name: /Codex CLI/ }).click();
-    await expect(page.locator(".picker", { hasText: "Codex CLI" })).toBeVisible();
-    expect(await page.evaluate((k) => localStorage.getItem(k), `joinery.agent:${PROJECT}`)).toBe("codex");
-  });
-
   test("send: starts the agent, sends the request with its context, streams the turn", async ({ app, page }) => {
     await app.open({
       chat: CIGARETTE_CHAT,
@@ -105,7 +95,7 @@ test.describe("chat", () => {
     await page.getByRole("menuitemcheckbox", { name: "Blender" }).click();
     await page.getByLabel("Message").fill("Make the rifle darker");
     await page.getByLabel("Message").press("Enter");
-    await expect(page.locator(".msg.me .bubble").last()).toContainText("Make the rifle darker");
+    await expect(page.locator(".ask-b blockquote").last()).toContainText("Make the rifle darker");
     await expect(page.getByText("Looking at the rifle")).toBeVisible();
     await expect(page.locator(".steps-head", { hasText: "Blender" }).last()).toBeVisible();
     await expect(page.getByText("Only 20 tests ran.")).toBeVisible();

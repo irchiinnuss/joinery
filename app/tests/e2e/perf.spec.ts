@@ -44,7 +44,7 @@ test.describe("perf", () => {
     const jk = samples.sort((a, b) => a - b)[Math.floor(samples.length / 2)];
     report("j-k-median", jk);
     expect(jk).toBeLessThan(50);
-    const decide = await latency(page, "a", ".toast");
+    const decide = await latency(page, "a", "[data-sonner-toast]");
     report("accept-to-toast", decide);
     expect(decide).toBeLessThan(150);
   });
@@ -70,6 +70,45 @@ test.describe("perf", () => {
     report("long-chat-longest-task", Math.max(0, ...tasks));
     report("long-chat-long-tasks", tasks.length, "count");
     expect(Math.max(0, ...tasks)).toBeLessThan(300);
+  });
+
+  test("folding a pane reflows the centre once and slides smoothly", async ({ app, page }) => {
+    await app.open({ chat: CIGARETTE_CHAT });
+    // Motion on (the harness asks for reduced motion), so the slide really runs.
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.evaluate(() => ((window as unknown as { __long: number[] }).__long.length = 0));
+    for (const key of ["Meta+b", "Meta+b", "Meta+\\", "Meta+\\"]) {
+      // The centre's width and the frame times over the whole fold or unfold (200ms, plus margin).
+      const run = await page.evaluate(
+        (k) =>
+          new Promise<{ widths: number[]; frames: number[] }>((resolve) => {
+            const centre = document.querySelector<HTMLElement>("main.centre")!;
+            const widths: number[] = [];
+            const frames: number[] = [];
+            const start = performance.now();
+            let last = start;
+            window.dispatchEvent(new KeyboardEvent("keydown", { key: k.split("+")[1], code: k.endsWith("b") ? "KeyB" : "Backslash", metaKey: true, bubbles: true, cancelable: true }));
+            const tick = () => {
+              const now = performance.now();
+              frames.push(now - last);
+              last = now;
+              widths.push(centre.getBoundingClientRect().width);
+              if (now - start < 400) requestAnimationFrame(tick);
+              else resolve({ widths, frames });
+            };
+            requestAnimationFrame(tick);
+          }),
+        key,
+      );
+      const distinct = new Set(run.widths.map((w) => Math.round(w))).size;
+      const p95 = run.frames.slice().sort((a, b) => a - b)[Math.floor(run.frames.length * 0.95)];
+      report(`pane-${key}-centre-widths`, distinct, "count");
+      report(`pane-${key}-frame-p95`, p95);
+      // One width before, one after: the column changes once, never frame by frame.
+      expect(distinct).toBeLessThanOrEqual(2);
+      expect(p95).toBeLessThan(50);
+    }
+    expect(Math.max(0, ...(await long(page)))).toBeLessThan(100);
   });
 
   test("1351 assets render and scroll without long stalls", async ({ app, page }) => {

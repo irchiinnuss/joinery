@@ -23,6 +23,28 @@ def scrub(value):
     return json.loads(text)
 
 
+# Items the Assets view tests name (an item is a top-level asset: no part_of).
+KEEP_ITEMS = ("alligator.blend", "cigarette.blend", "green_waste_bin.blend")
+ITEMS_PER_KIND = {"model": 12, "sound": 10, "material": 14, "image": 4}
+
+
+def trim_workspace(ws):
+    """Whole items: a spread of each kind's items, every one with all its parts."""
+    by_path = {a["path"]: a for a in ws["assets"]}
+    top = [a for a in ws["assets"] if not a.get("part_of")]
+    keep = []
+    for kind, count in ITEMS_PER_KIND.items():
+        items = [a for a in top if a["kind"] == kind]
+        step = max(1, len(items) // count)
+        keep += [a for i, a in enumerate(items) if i % step == 0][:count]
+    keep += [a for a in top if a["path"].endswith(KEEP_ITEMS) and a not in keep]
+    assets = []
+    for item in keep:
+        assets.append(item)
+        assets += [by_path[p] for p in item.get("parts", []) if p in by_path]
+    return {"tools": ws["tools"], "assets": assets, "issues": [], "stamp": ws.get("stamp", "")}
+
+
 def load(name):
     return json.loads((HERE / f"raw-{name}.json").read_text())
 
@@ -47,11 +69,6 @@ write("chat-cigarette", load("chat-cigarette"))
 write("chat-small", load("chat-small"))
 write("timeline", load("timeline"))
 write("connect", load("connect"))
-ws = load("workspace")
-by_kind = {}
-for a in ws["assets"]:
-    by_kind.setdefault(a["kind"], []).append(a)
-assets = [a for items in by_kind.values() for a in items[:30]]
-write("workspace", {"tools": ws["tools"], "assets": assets, "issues": [], "stamp": ws.get("stamp", "")})
+write("workspace", trim_workspace(load("workspace")))
 for raw in HERE.glob("raw-*.json"):
     raw.unlink()

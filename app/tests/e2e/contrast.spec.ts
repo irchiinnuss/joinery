@@ -93,7 +93,10 @@ for (const theme of ["dark", "light"] as const) {
       await app.open({ theme, chat: CIGARETTE_CHAT, previewFiles: true });
       await page.getByRole("tab", { name: /Files/ }).click();
       expect(await lowContrast(page)).toEqual([]);
-      await page.getByRole("complementary", { name: "Inspector" }).getByRole("button", { name: /Preview / }).first().click();
+      // A Files row opens the diff sheet; its Preview opens the preview card.
+      await page.getByRole("complementary", { name: "Inspector" }).getByRole("button", { name: /Show changes to / }).first().click();
+      expect(await lowContrast(page)).toEqual([]);
+      await page.getByTestId("diff-view").getByRole("button", { name: /^Preview/ }).click();
       await page.getByRole("complementary", { name: "Preview" }).locator(".card-head").click();
       expect(await lowContrast(page)).toEqual([]);
     });

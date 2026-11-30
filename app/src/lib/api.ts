@@ -24,7 +24,9 @@ export const pickFolder = async (): Promise<string | null> => {
 };
 
 /** A project file as a URL the webview can load (asset protocol). */
-export const fileUrl = (project: string, path: string) => convertFileSrc(`${project}/${path}`);
+/** A project file for <img>/<audio>. Godot's `res://art/x.png` is `art/x.png`: joined on
+ *  as it is, it would name a folder literally called `res:`. */
+export const fileUrl = (project: string, path: string) => convertFileSrc(`${project}/${path.replace(/^res:\/\//, "")}`);
 
 export const perfMark = (name: string) => invoke<void>("perf_mark", { name }).catch(() => {});
 const thumbs = new Map<string, Promise<string | null>>();
@@ -77,8 +79,13 @@ export const pickFiles = async (project: string): Promise<string[]> => {
 export const startChat = (project: string, agent: string) =>
   invoke<void>("start_chat", { project, agent });
 export const stopChat = () => invoke<void>("stop_chat");
-export const sendMessage = (text: string, chatId?: string) =>
-  invoke<void>("send_message", { text, chatId: chatId ?? null });
+/** The reply mode and model a request runs with (the prompt's `selection`). */
+export interface PromptSelection {
+  mode: string;
+  model: string;
+}
+export const sendMessage = (text: string, chatId?: string, selection?: PromptSelection) =>
+  invoke<void>("send_message", { text, chatId: chatId ?? null, mode: selection?.mode ?? null, model: selection?.model ?? null });
 export const cancelTurn = () => invoke<void>("cancel_turn");
 export const hostStatus = () => invoke<HostStatus>("host_status");
 
@@ -124,3 +131,93 @@ export const pickPaths = async (title: string, name: string, extensions: string[
   const list = Array.isArray(chosen) ? chosen : chosen ? [chosen] : [];
   return list.filter((p): p is string => typeof p === "string");
 };
+
+// ---------- tool app icons ----------
+const appIcons = new Map<string, Promise<string | null>>();
+/** A tool's own app icon, read from its local install, as a URL (null: show the letter badge). */
+export const appIconUrl = (project: string, tool: string): Promise<string | null> => {
+  const key = `${project}\u0000${tool}`;
+  let p = appIcons.get(key);
+  if (!p) {
+    p = invoke<string | null>("app_icon", { project, tool })
+      .then((file) => (file ? convertFileSrc(file) : null))
+      .catch(() => null);
+    appIcons.set(key, p);
+  }
+  return p;
+};
+
+// ---------- desktop notifications, attention and the dock badge (lib/notifier.svelte.ts) ----------
+// Called through invoke directly (not the plugin's window.Notification shim) so the
+// tests' mocked IPC sees each call. The window is always the one labelled "main".
+import { addPluginListener } from "@tauri-apps/api/core";
+
+export interface NotifyAction {
+  actionId?: string;
+  notification?: { id?: number; title?: string; body?: string; extra?: Record<string, unknown> };
+}
+
+export const notifyPermission = () => invoke<boolean | null>("plugin:notification|is_permission_granted");
+export const requestNotifyPermission = () => invoke<string>("plugin:notification|request_permission");
+export const notify = (options: { id: number; title: string; body: string; extra?: Record<string, unknown> }) =>
+  invoke<void>("plugin:notification|notify", { options });
+/** A click on a notification (desktop: actionId "tap"), as far as the platform reports it. */
+export const onNotifyAction = (fn: (action: NotifyAction) => void) =>
+  addPluginListener<NotifyAction>("notification", "actionPerformed", fn);
+export const windowFocused = () => invoke<boolean>("plugin:window|is_focused", { label: "main" });
+/** Bounce the Dock icon once / flash the taskbar (UserAttentionType.Informational = 2). */
+export const requestAttention = () =>
+  invoke<void>("plugin:window|request_user_attention", { label: "main", value: 2 });
+/** The pending-change count on the Dock icon; 0 clears it. */
+export const setBadgeCount = (count: number) =>
+  invoke<void>("plugin:window|set_badge_count", { label: "main", value: count > 0 ? count : undefined });
+export const focusWindow = async () => {
+  await invoke<void>("plugin:window|unminimize", { label: "main" }).catch(() => {});
+  await invoke<void>("plugin:window|show", { label: "main" }).catch(() => {});
+  await invoke<void>("plugin:window|set_focus", { label: "main" });
+};
+export const onWindowFocus = (fn: (focused: boolean) => void): Promise<UnlistenFn[]> =>
+  Promise.all([listen("tauri://focus", () => fn(true)), listen("tauri://blur", () => fn(false))]);
+
+// ---------- settings rows (src-tauri/src/settings.rs: a fixed set of typed operations) ----------
+export const settingsRead = <T = Record<string, unknown>>(project: string, key: string, value?: unknown) =>
+  invoke<T>("settings_read", { project, key, value: value ?? null });
+export const settingsWrite = <T = Record<string, unknown>>(project: string, key: string, value?: unknown) =>
+  invoke<T>("settings_write", { project, key, value: value ?? null });
+export const requestModels = () => invoke<void>("request_models");
+
+// ---------- Open in Godot (src-tauri/src/godot_editor.rs) ----------
+export interface GodotEditorState {
+  running: boolean;
+  pid: number | null;
+}
+/** Open the project in the Joinery Godot editor, or bring its open editor forward. */
+export const openProjectInGodot = (project: string) =>
+  invoke<{ action: "focused" | "opened"; pid: number | null }>("open_project_in_godot", { project });
+/** Whether an editor is open on the project now. */
+export const godotEditorState = (project: string) => invoke<GodotEditorState>("godot_editor_state", { project });
+
+// ---------- new-chat ideas (src-tauri/src/ideas.rs: the brief, its features, missing sounds) ----------
+export interface ProjectIdea {
+  text: string;
+  prompt: string;
+  tool: string;
+  source: "brief" | "assets";
+}
+export const newChatIdeas = (project: string) => invoke<{ ideas: ProjectIdea[] }>("new_chat_ideas", { project });
+
+// ---------- voice input (src-tauri/src/voice.rs: on-device speech to text only) ----------
+export type VoicePermission = "granted" | "denied" | "restricted" | "not_determined" | "not_needed" | "unknown";
+export interface VoiceStatus {
+  available: boolean;
+  on_device: boolean;
+  engine: "apple-speech" | "whisper.cpp" | "";
+  platform: "macos" | "linux" | "windows";
+  microphone: VoicePermission;
+  speech: VoicePermission;
+  locale: string;
+  reason: string;
+}
+export const voiceStatus = () => invoke<VoiceStatus>("voice_status");
+export const voiceStart = () => invoke<void>("voice_start");
+export const voiceStop = (cancel = false) => invoke<void>("voice_stop", { cancel });

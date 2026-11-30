@@ -115,7 +115,7 @@
   </label>
   <label>API key
     <input bind:value={key} type="password" maxlength="8192" placeholder={saved ? "Leave blank to keep the saved key" : "Paste the key"} class:err={errorField === "key"} />
-    <span class="help">Saved privately on this computer.</span>
+    <span class="help">Saved privately on this computer</span>
   </label>
   {#if driver === "opencode" || advanced}
     <label>Service URL
@@ -139,13 +139,13 @@
   .back { align-self: flex-start; display: inline-flex; gap: 4px; align-items: center; color: var(--text-2); transition: color var(--t-fast); }
   .back:hover, .disclose:hover { color: var(--text); }
   .back :global(.flip) { transform: rotate(180deg); }
-  h1 { margin: 0; font-size: 20px; font-weight: 600; }
-  label { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; font-weight: 500; color: var(--text-2); }
+  h1 { margin: 0; font-size: 20px; font-weight: 500; }
+  label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 500; color: var(--text-2); }
   input, select { height: 32px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--bg-raised); color: var(--text); font-weight: 400; transition: border-color var(--t-fast), box-shadow var(--t-fast); }
-  input:focus-visible, select:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  input:focus-visible, select:focus-visible { outline: none; border-color: var(--tint); box-shadow: 0 0 0 3px color-mix(in srgb, var(--tint) 18%, transparent); }
   input.err { border-color: var(--bad); }
   .help { font-weight: 400; color: var(--text-3); font-size: 12px; }
-  .disclose { align-self: flex-start; display: inline-flex; gap: 4px; align-items: center; color: var(--text-2); font-size: 12.5px; transition: color var(--t-fast); }
-  .error { margin: 0; color: var(--bad-text); font-size: 12.5px; }
+  .disclose { align-self: flex-start; display: inline-flex; gap: 4px; align-items: center; color: var(--text-2); font-size: 13px; transition: color var(--t-fast); }
+  .error { margin: 0; color: var(--bad-text); font-size: 13px; }
   .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
 </style>

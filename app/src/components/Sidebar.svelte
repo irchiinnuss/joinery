@@ -3,10 +3,51 @@
   import Status from "./Status.svelte";
   import ProviderMark from "./ProviderMark.svelte";
   import ProjectMenu from "./ProjectMenu.svelte";
+  import JoineryMark from "./JoineryMark.svelte";
+  import SidebarAddonsRow from "../addons/SidebarAddonsRow.svelte";
   import { ago, agentName, plural } from "../lib/format";
+  import { unread } from "../lib/notifier.svelte";
   import { app, go, newChat, openChat, pendingInChat, toggleTheme, type View } from "../lib/store.svelte";
+  import { panes, togglePane } from "../lib/panes.svelte";
+  import { keyLabel } from "../lib/shortcuts.svelte";
 
   let menuAt = $state({ x: 0, y: 0 });
+
+  /** One highlight behind the open chat that slides to the next one picked. */
+  let threads: HTMLDivElement | undefined = $state();
+  let glide = $state<{ y: number; h: number; on: boolean; snap: boolean }>({ y: 0, h: 0, on: false, snap: true });
+  $effect(() => {
+    const box = threads;
+    if (!box) return;
+    let frame = 0;
+    const measure = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const cur = box.querySelector<HTMLElement>('.thread[aria-current="page"]');
+        // From nothing selected it appears in place; between chats it slides.
+        if (!cur) glide = { ...glide, on: false, snap: true };
+        else if (cur.offsetTop !== glide.y || cur.offsetHeight !== glide.h || !glide.on) glide = { y: cur.offsetTop, h: cur.offsetHeight, on: true, snap: !glide.on };
+      });
+    };
+    // Rows change height without a DOM change too (fonts loading, wrapping): each row is watched.
+    const ro = new ResizeObserver(measure);
+    const watchRows = () => {
+      ro.disconnect();
+      for (const row of box.querySelectorAll(".thread")) ro.observe(row);
+      measure();
+    };
+    // Whatever moves the open chat's row (picking, reordering, a new chat) moves the highlight.
+    const mo = new MutationObserver(watchRows);
+    mo.observe(box, { subtree: true, childList: true, attributes: true, attributeFilter: ["aria-current"] });
+    watchRows();
+    return () => {
+      cancelAnimationFrame(frame);
+      mo.disconnect();
+      ro.disconnect();
+    };
+  });
+  const DOT_WORD: Record<string, string> = { ok: "ready", making: "starting", failed: "stopped with an error", off: "not connected" };
+  const agentLabel = $derived(app.agentName || agentName(app.agent));
   const dot = $derived(
     app.status.state === "running" ? "ok" : app.status.state === "starting" ? "making" : app.status.state === "exited" && app.status.code ? "failed" : "off",
   );
@@ -21,6 +62,12 @@
     }
   }
 
+  /** Fold the sidebar; its toggle in the top bar takes the focus. */
+  function hide() {
+    togglePane("side");
+    requestAnimationFrame(() => document.querySelector<HTMLElement>('.segnav [data-pane-toggle="side"]')?.focus());
+  }
+
   function openMenu(e: MouseEvent) {
     e.stopPropagation();
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
@@ -29,73 +76,97 @@
   }
 </script>
 
-<aside class="side" aria-label="Sidebar">
-  <div class="side-top">
+<aside class="side" id="sidebar" aria-label="Sidebar">
+  <!-- The title bar's sidebar half (macOS, windowed): the traffic lights, then the
+       toggle. Elsewhere the toggle sits at the end of the project row. -->
+  {#if panes.inset}
+    <div class="side-title" data-tauri-drag-region>{@render toggle()}</div>
+  {/if}
+  <div class="side-top" data-tauri-drag-region={panes.inset ? undefined : ""}>
     <button class="ws" aria-haspopup="menu" onclick={openMenu}>
-      <span class="ws-mark" aria-hidden="true">{app.project?.name[0]?.toUpperCase()}</span>
+      <JoineryMark size={20} />
       <span class="ws-name">{app.project?.name}</span>
       <Icon name="chevD" cls="chev" />
     </button>
+    {#if !panes.inset}{@render toggle()}{/if}
   </div>
   <button class="newchat" onclick={newChat}><Icon name="plus" />New chat<span class="kbd">C</span></button>
+  <SidebarAddonsRow />
 
   <div class="sec-lbl"><span>Chats</span></div>
-  <div class="threads">
+  <div class="threads" bind:this={threads}>
+    <span class="glide" class:on={glide.on} class:snap={glide.snap} style:transform="translateY({glide.y}px)" style:height="{glide.h}px" aria-hidden="true"></span>
     {#each app.chats as c (c.id)}
       {@const n = pendingInChat(c.id)}
-      <button class="thread" aria-current={(app.view === "chat" || app.view === "godot") && app.chatId === c.id ? "page" : "false"} onclick={() => openChat(c.id)}>
-        {#if app.busy && app.chatId === c.id}<Status status="making" />{:else if n}<Status status="pending" />{:else}<ProviderMark agent={c.provider} />{/if}
-        <span class="tt">{c.title}</span>
-        {#if n}<span class="badge num">{n}</span>{:else}<span></span>{/if}
+      <button class="thread" aria-current={app.view === "chat" && app.chatId === c.id ? "page" : "false"} onclick={() => openChat(c.id)}>
+        {#if app.busy && app.chatId === c.id}<Status status="making" />{:else}<ProviderMark agent={c.provider} />{/if}
+        <span class="tt">{c.title}{#if unread[c.id]}<span class="unread" title="Finished while you were in another chat" aria-label="Finished while you were in another chat"></span>{/if}</span>
+        {#if n}{#key n}<span class="badge num">{n}</span>{/key}{:else}<span></span>{/if}
         <span class="tl">{agentName(c.provider)} · {ago(c.updated)} · {plural(c.turns, "turn")}</span>
       </button>
     {:else}
-      <p class="none t3">No chats yet.</p>
+      <p class="none t3">No chats yet</p>
     {/each}
   </div>
 
   <div class="side-foot">
-    <button class="agent" onclick={toggleSettings} title="Agent and settings">
-      <span class="dot {dot}"></span>{app.agentName || agentName(app.agent)}
-      <span class="t3 st-txt">{app.status.state === "running" ? "" : app.status.state === "starting" ? "starting" : "idle"}</span>
+    <!-- The agent's state is the dot alone: ring = not connected, pulsing = starting or
+         working, solid = ready, red = error. The words are in the tooltip and label. -->
+    <button class="agent" onclick={toggleSettings} title="{agentLabel} · {DOT_WORD[dot]}" aria-label="{agentLabel}, {DOT_WORD[dot]}">
+      <span class="dot {dot}" class:busy={dot === "ok" && app.busy} aria-hidden="true"></span><span class="an">{agentLabel}</span>
     </button>
     <button class="icon-btn" title="Toggle theme" aria-label="Toggle theme" onclick={toggleTheme}><Icon name={app.theme === "dark" ? "sun" : "moon"} /></button>
     <button class="icon-btn" title="Settings" aria-label="Settings" aria-pressed={app.view === "settings"} onclick={toggleSettings}><Icon name="cog" /></button>
   </div>
 </aside>
 
+{#snippet toggle()}
+  <button class="icon-btn pt" data-pane-toggle="side" aria-label="Toggle sidebar" aria-expanded="true" aria-controls="sidebar" title="Hide sidebar ({keyLabel('Mod+B')})" onclick={hide}><Icon name="panelLeft" /></button>
+{/snippet}
+
 {#if app.menuOpen}<ProjectMenu x={menuAt.x} y={menuAt.y} />{/if}
 
 <style>
   .side { background: var(--bg-side); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
-  .side-top { display: flex; align-items: center; gap: 6px; padding: 8px 8px 8px 12px; height: 40px; }
+  /* 40px, level with the top bar; the traffic lights take the left (titleBarStyle Overlay). */
+  .side-title { display: flex; align-items: center; justify-content: flex-end; height: 40px; padding: 0 8px 0 var(--titlebar-inset, 78px); flex: none; }
+  .pt { flex: none; color: var(--text-3); }
+  .side-top { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 12px; height: 40px; }
   .ws { flex: 1; display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 4px; border-radius: var(--r-sm); min-width: 0; transition: background var(--t-fast), transform var(--t-fast); }
   .ws:hover { background: var(--bg-hover); }
   .ws:active, .thread:active, .agent:active { transform: scale(var(--press)); }
-  .ws-mark { width: 20px; height: 20px; border-radius: var(--r-xs); background: var(--accent); display: grid; place-items: center; color: var(--on-accent); font-weight: 600; font-size: 11.5px; flex: none; }
-  .ws-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* The workspace tile is the Joinery mark in brass (design/logo/guidelines.html). */
+  .ws :global(.jmark) { color: var(--brass); }
+  .ws-name { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .ws :global(.chev) { width: 12px; height: 12px; color: var(--text-3); }
   .newchat { margin: 4px 12px 12px; display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px; border-radius: var(--r-md); border: 1px solid var(--line-strong); background: var(--bg-raised); box-shadow: var(--shadow-sm); font-weight: 500; transition: border-color var(--t-fast), transform var(--t-fast); }
-  .newchat:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line-strong)); }
+  .newchat:hover { background: var(--bg-hover); }
   .newchat:active { transform: scale(var(--press)); }
   .newchat .kbd { margin-left: auto; }
   .newchat :global(.ico) { color: var(--accent-text); }
-  .sec-lbl { display: flex; align-items: center; justify-content: space-between; padding: 4px 16px; font-size: 11.5px; font-weight: 500; color: var(--text-3); }
-  .threads { padding: 0 8px 8px; display: flex; flex-direction: column; gap: 2px; overflow: auto; min-height: 0; flex: 1 1 auto; }
+  .sec-lbl { display: flex; align-items: center; justify-content: space-between; padding: 8px 16px 4px; font-size: 12px; font-weight: 500; color: var(--text-3); }
+  .threads { position: relative; padding: 0 8px 8px; display: flex; flex-direction: column; gap: 2px; overflow: auto; min-height: 0; flex: 1 1 auto; }
   .thread { display: grid; grid-template-columns: 14px 1fr auto; gap: 2px 8px; align-items: center; padding: 6px 8px; border-radius: var(--r-md); text-align: left; width: 100%; transition: background var(--t-fast), transform var(--t-fast); }
   .thread:hover { background: var(--bg-hover); }
-  .thread[aria-current="page"] { background: var(--bg-active); }
+  .thread { position: relative; }
+  .glide { position: absolute; top: 0; left: 8px; right: 8px; border-radius: var(--r-md); background: var(--bg-active); opacity: 0; pointer-events: none; transition: transform var(--t-slow) var(--ease-io), opacity var(--t-fast) var(--ease-out); }
+  .glide.on { opacity: 1; }
+  .glide.snap { transition: opacity var(--t-fast) var(--ease-out); }
   .tt { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .tl { grid-column: 2 / 4; color: var(--text-3); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .badge { min-width: 18px; height: 18px; padding: 0 4px; border-radius: var(--r-full); background: var(--accent); color: var(--on-accent); font-size: 11.5px; font-weight: 600; display: grid; place-items: center; }
+  .unread { display: inline-block; width: 6px; height: 6px; margin-left: 6px; border-radius: var(--r-full); background: var(--accent); vertical-align: middle; }
+  .badge { min-width: 18px; height: 18px; padding: 0 4px; border-radius: var(--r-full); background: var(--accent); color: var(--on-accent); font-size: 12px; font-weight: 500; display: grid; place-items: center; animation: settle var(--t-slow) var(--ease-out); }
   .none { padding: 4px 8px; margin: 0; font-size: 12px; }
   .side-foot .icon-btn[aria-pressed="true"] { background: var(--bg-active); color: var(--text); }
   .side-foot { margin-top: auto; padding: 8px; border-top: 1px solid var(--line); display: flex; align-items: center; gap: 4px; }
   .agent { flex: 1; display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 8px; border-radius: var(--r-sm); font-size: 12px; color: var(--text-2); min-width: 0; transition: background var(--t-fast), transform var(--t-fast); }
   .agent:hover { background: var(--bg-hover); color: var(--text); }
-  .st-txt { margin-left: auto; font-size: 11.5px; }
-  .dot { width: 7px; height: 7px; border-radius: var(--r-full); flex: none; background: var(--muted); }
-  .dot.ok { background: var(--ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 20%, transparent); }
-  .dot.making { background: var(--making); }
-  .dot.failed { background: var(--bad); }
+  .an { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* Not connected: a hollow ring. Ready: solid. Starting or working: pulsing. Error: red. */
+  .dot { width: 8px; height: 8px; border-radius: var(--r-full); flex: none; box-sizing: border-box; border: 1.5px solid var(--muted); background: transparent; transition: background var(--t-med), border-color var(--t-med); }
+  .dot.ok { background: var(--ok); border-color: var(--ok); }
+  .dot.making, .dot.busy { background: var(--making); border-color: var(--making); animation: dot-pulse 1.6s var(--ease-io) infinite; }
+  .dot.busy { background: var(--ok); border-color: var(--ok); }
+  .dot.failed { background: var(--bad); border-color: var(--bad); }
+  @keyframes dot-pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .45; transform: scale(.8); } }
 </style>

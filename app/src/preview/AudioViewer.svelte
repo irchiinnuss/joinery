@@ -41,7 +41,7 @@
         info = `${audioBuf.duration.toFixed(2)} s · ${(rate ?? audioBuf.sampleRate).toLocaleString()} Hz · ${audioBuf.numberOfChannels === 1 ? "mono" : `${audioBuf.numberOfChannels} channels`}`;
         drawWave(audioBuf.getChannelData(0));
       } catch {
-        info = "The waveform couldn't be read.";
+        info = "The waveform couldn't be read";
       }
     })();
   });
@@ -101,6 +101,6 @@
   .head { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--accent); }
   .bar { display: flex; align-items: center; gap: 8px; }
   input[type="range"] { flex: 1; }
-  .tm { font-size: 11.5px; font-variant-numeric: tabular-nums; }
+  .tm { font-size: 12px; font-variant-numeric: tabular-nums; }
   .info { margin: 0; font-size: 12px; }
 </style>

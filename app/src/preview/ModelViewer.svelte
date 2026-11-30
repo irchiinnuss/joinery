@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import type { Material, Mesh, MeshStandardMaterial } from "three";
+  import { gltfBase } from "../lib/modelThumb";
 
   /** A 3D model (glTF/GLB): orbit and zoom, a neutral lit studio, wireframe.
    *  three.js loads with this component only (its own chunk). */
@@ -59,7 +60,7 @@
         renderer.domElement.remove();
       };
       try {
-        const gltf = await new GLTFLoader().loadAsync(url);
+        const gltf = await new GLTFLoader().setResourcePath(gltfBase(url)).loadAsync(url);
         const model = gltf.scene;
         scene.add(model);
         const box = new THREE.Box3().setFromObject(model);
@@ -118,10 +119,11 @@
 </div>
 
 <style>
-  .model { position: relative; width: 100%; height: 100%; min-height: 240px; background: radial-gradient(circle at 50% 40%, #3a3b40, #1c1d21); overflow: hidden; border-radius: inherit; }
+  .model { position: relative; width: 100%; height: 100%; min-height: 240px; /* A studio: one tone shift inside the neutral viewport, from the tokens. */
+    background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--viewport), #fff 14%), var(--viewport)); overflow: hidden; border-radius: inherit; }
   .model :global(canvas) { width: 100% !important; height: 100% !important; display: block; cursor: grab; }
-  .status { position: absolute; inset: 0; margin: 0; display: grid; place-items: center; color: #c9cad0; font-size: 12.5px; padding: 16px; text-align: center; }
-  .tools { position: absolute; top: 8px; right: 8px; display: flex; gap: 6px; align-items: center; }
-  .toggle { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 8px; border-radius: var(--r-sm); background: rgba(10,12,16,.6); color: #fff; font-size: 12px; }
-  .stats { position: absolute; left: 10px; bottom: 8px; margin: 0; font-size: 11.5px; color: #c9cad0; background: rgba(10,12,16,.55); padding: 2px 8px; border-radius: var(--r-xs); }
+  .status { position: absolute; inset: 0; margin: 0; display: grid; place-items: center; color: var(--on-viewport-2); font-size: 13px; padding: 16px; text-align: center; }
+  .tools { position: absolute; top: 8px; right: 8px; display: flex; gap: 8px; align-items: center; }
+  .toggle { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 8px; border-radius: var(--r-sm); background: color-mix(in srgb, var(--overlay) 70%, transparent); color: var(--on-overlay); font-size: 12px; }
+  .stats { position: absolute; left: 8px; bottom: 8px; margin: 0; font-size: 12px; color: var(--on-viewport); background: color-mix(in srgb, var(--overlay) 70%, transparent); padding: 2px 8px; border-radius: var(--r-xs); }
 </style>

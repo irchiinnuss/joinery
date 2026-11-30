@@ -38,6 +38,13 @@
   --accent-text: var(--color-primary);
   --accent-soft: var(--color-primary-soft);
   --on-accent: var(--color-on-primary);
+  /* Brass, the one accent (DESIGN.md "accent"): the scribe line, the inspector
+     tab underline, focus, the selection chip. Pending is the same brass. --tint
+     is the focus/selection colour; Settings → Accent may retint it. */
+  --brass: var(--color-accent);
+  --brass-soft: color-mix(in srgb, var(--color-accent) 14%, transparent);
+  --brass-line: color-mix(in srgb, var(--color-accent) 50%, transparent);
+  --tint: var(--brass);
   --pending: var(--color-status-pending);
   --pending-text: var(--color-status-pending-text);
   --pending-soft: var(--color-status-pending-soft);
@@ -87,8 +94,8 @@ body {
 button, input, textarea, select { font: inherit; color: inherit; }
 button { cursor: pointer; background: none; border: 0; padding: 0; }
 :focus { outline: none; }
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-::selection { background: var(--accent-soft); }
+:focus-visible { outline: 2px solid var(--tint); outline-offset: 1px; }
+::selection { background: color-mix(in srgb, var(--tint) 28%, transparent); }
 .num { font-variant-numeric: tabular-nums; }
 .mono { font-family: var(--mono); font-size: 11.5px; }
 .t2 { color: var(--text-2); } .t3 { color: var(--text-3); }
@@ -105,7 +112,7 @@ button { cursor: pointer; background: none; border: 0; padding: 0; }
 .btn {
   display: inline-flex; align-items: center; gap: 6px;
   height: 28px; padding: 0 10px; border-radius: var(--r-sm);
-  font-weight: 500; font-size: 12.5px; white-space: nowrap;
+  font-weight: 500; font-size: 13px; white-space: nowrap;
   color: var(--text); background: var(--bg-raised);
   border: 1px solid var(--line-strong); box-shadow: var(--shadow-sm);
   transition: background var(--t-fast) var(--ease-out), border-color var(--t-fast), transform var(--t-fast) var(--ease-out);
@@ -147,7 +154,7 @@ button { cursor: pointer; background: none; border: 0; padding: 0; }
 /* ---------- tags / chips ---------- */
 .tag {
   display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 8px;
-  font-size: 11.5px; font-weight: 500; color: var(--text-2);
+  font-size: 12px; font-weight: 500; color: var(--text-2);
   border: 1px solid var(--line); border-radius: var(--r-full); white-space: nowrap;
 }
 .tag .dot { width: 6px; height: 6px; border-radius: var(--r-full); background: currentColor; }
@@ -158,28 +165,28 @@ button { cursor: pointer; background: none; border: 0; padding: 0; }
 }
 .chip:hover { background: var(--bg-hover); color: var(--text); }
 .chip:active { transform: scale(var(--press)); }
-.chip[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-text); border-color: transparent; }
+/* The current selection: brass, the one accent (DESIGN.md). */
+.chip[aria-pressed="true"] { background: var(--brass-soft); color: var(--text); border-color: var(--brass-line); }
 
 .tool-badge {
-  display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px 0 4px;
+  display: inline-flex; align-items: center; gap: 6px; height: 20px; padding: 0 8px 0 4px;
   font-size: 12px; color: var(--text-2); background: var(--bg-sunk); border-radius: var(--r-sm);
 }
-.tool-badge { height: 20px; }
 .tool-glyph {
   width: 16px; height: 16px; border-radius: var(--r-xs); display: grid; place-items: center;
-  font: 700 9px/1 var(--font); color: var(--on-tool); flex: none; letter-spacing: -.02em;
+  font: 600 9px/1 var(--font); color: var(--on-tool); flex: none;
 }
 /* Glyph scale: sm 14 (letters dropped below 9px), md 16 (the spec), lg 22, xl 28. */
 .tool-glyph.sm { width: 14px; height: 14px; font-size: 0; }
-.tool-glyph.lg { width: 22px; height: 22px; font-size: 10px; border-radius: var(--r-sm); }
-.tool-glyph.xl { width: 28px; height: 28px; font-size: 11.5px; border-radius: var(--r-sm); }
+.tool-glyph.lg { width: 22px; height: 22px; font-size: 11px; border-radius: var(--r-sm); }
+.tool-glyph.xl { width: 28px; height: 28px; font-size: 12px; border-radius: var(--r-sm); }
 .g-godot { background: var(--color-tool-godot); } .g-blender { background: var(--color-tool-blender); } .g-krita { background: var(--color-tool-krita); }
 .g-mm { background: var(--color-tool-material-maker); } .g-sc { background: var(--color-tool-supercollider); } .g-surge { background: var(--color-tool-surge); }
 .g-code { background: var(--color-tool-code); } .g-aud { background: var(--color-tool-audio); } .g-jm { background: var(--avatar-jm); }
 
 /* ---------- avatars ---------- */
 .av { width: 24px; height: 24px; border-radius: var(--r-full); display: grid; place-items: center; flex: none;
-  font: 600 11.5px/1 var(--font); color: var(--on-tool); }
+  font: 500 12px/1 var(--font); color: var(--on-tool); }
 .av.jm { background: var(--avatar-jm); }
 .av.me { background: var(--avatar-me); }
 
@@ -206,59 +213,88 @@ button { cursor: pointer; background: none; border: 0; padding: 0; }
 .cmdk input::placeholder { color: var(--text-3); }
 .cmdk input:focus-visible { outline: none; }
 .cmdk-list { max-height: 360px; overflow: auto; padding: 6px; }
-.cmdk-group { padding: 8px 10px 4px; font-size: 11.5px; font-weight: 500; color: var(--text-3); }
+.cmdk-group { padding: 8px 10px 4px; font-size: 12px; font-weight: 500; color: var(--text-3); }
 .cmdk-item {
   display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 10px; border-radius: var(--r-sm);
   color: var(--text-2); cursor: pointer;
+  animation: fade var(--t-fast) var(--ease-out);
 }
 .cmdk-item .ico { color: var(--text-3); }
 .cmdk-item .label { flex: 1; color: var(--text); }
 .cmdk-item[aria-selected="true"] { background: var(--bg-active); }
 .cmdk-item[aria-selected="true"] .ico { color: var(--text); }
-.cmdk-empty { padding: 24px; text-align: center; color: var(--text-3); }
-.cmdk-foot { display: flex; gap: 16px; align-items: center; padding: 8px 16px; border-top: 1px solid var(--line); font-size: 11.5px; color: var(--text-3); }
-.cmdk-foot span { display: inline-flex; gap: 5px; align-items: center; }
+.cmdk-empty { padding: 24px; text-align: center; color: var(--text-3); animation: fade var(--t-med) var(--ease-out); overflow-wrap: anywhere; }
+.cmdk-foot { display: flex; gap: 16px; align-items: center; padding: 8px 16px; border-top: 1px solid var(--line); font-size: 12px; color: var(--text-3); }
+.cmdk-foot span { display: inline-flex; gap: 4px; align-items: center; }
 
-/* ---------- toast ---------- */
-.toasts { position: fixed; z-index: 90; bottom: 16px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 8px; align-items: center; pointer-events: none; }
-.toast {
-  pointer-events: auto; display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 6px 0 12px;
-  background: var(--bg-raised); border: 1px solid var(--line-strong); border-radius: var(--r-md); box-shadow: var(--shadow-md);
-  font-size: 12.5px; animation: toast-in var(--t-slow) var(--ease-out);
-}
-.toast.out { animation: toast-out var(--t-exit) var(--ease-io) forwards; }
-.toast .ok { color: var(--ok); } .toast .discarded { color: var(--muted); } .toast .failed { color: var(--bad); }
-@keyframes toast-in { from { opacity: 0; transform: translateY(4px) scale(var(--press)); } }
-@keyframes toast-out { to { opacity: 0; transform: translateY(4px) scale(var(--press)); } }
+/* ---------- toast: svelte-sonner, themed in components/Toasts.svelte ---------- */
 
 /* ---------- tool activity steps ---------- */
 .steps { border: 1px solid var(--line); border-radius: var(--r-md); overflow: hidden; background: var(--bg-raised); }
-.steps-head { display: flex; align-items: center; gap: 8px; width: 100%; height: 34px; padding: 0 12px; color: var(--text-2); font-size: 12.5px; text-align: left; }
+.steps-head { display: flex; align-items: center; gap: 8px; width: 100%; height: 34px; padding: 0 12px; color: var(--text-2); font-size: 13px; text-align: left; }
 .steps-head:hover { background: var(--bg-hover); }
 .steps-head .chev { transition: transform var(--t-med) var(--ease-out); margin-left: auto; color: var(--text-3); }
 .steps[data-open="true"] .steps-head .chev { transform: rotate(90deg); }
 .steps-body { display: grid; grid-template-rows: 0fr; transition: grid-template-rows var(--t-slow) var(--ease-out); }
 .steps[data-open="true"] .steps-body { grid-template-rows: 1fr; }
-.steps-body > div { overflow: hidden; }
-.step { display: flex; align-items: center; gap: 10px; height: 30px; padding: 0 12px; border-top: 1px solid var(--line); font-size: 12.5px; }
+.steps-body > div { overflow: hidden; opacity: 0; transition: opacity var(--t-med) var(--ease-out); }
+.steps[data-open="true"] .steps-body > div { opacity: 1; }
+/* A step that arrives while the block is open settles in. */
+.steps-body .step:last-child { animation: rise var(--t-slow) var(--ease-out); }
+.step { display: flex; align-items: center; gap: 10px; height: 30px; padding: 0 12px; border-top: 1px solid var(--line); font-size: 13px; }
 .step .op { font-family: var(--mono); font-size: 11.5px; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
-.step .dur { color: var(--text-3); font-size: 11.5px; }
+.step .dur { color: var(--text-3); font-size: 12px; }
 .step .ck { color: var(--ok); }
 
 /* ---------- being made: progress and spinner ---------- */
 .progress { height: 3px; border-radius: var(--r-full); background: var(--bg-active); overflow: hidden; }
-.progress > i { display: block; height: 100%; background: var(--making); border-radius: inherit; transition: width var(--t-progress) var(--ease-out); }
+/* The fill is scaled, never resized: set --p (0–1) on the <i>. */
+.progress > i { display: block; width: 100%; height: 100%; background: var(--making); border-radius: inherit; transform: scaleX(var(--p, 0)); transform-origin: left center; transition: transform var(--t-progress) var(--ease-out); }
 /* One spinner: a ring turning at the status ring's 1.6s. */
 .spinner { display: inline-block; width: 14px; height: 14px; flex: none; border-radius: var(--r-full); border: 1.5px solid color-mix(in srgb, currentColor 25%, transparent); border-top-color: currentColor; animation: spin var(--spin) linear infinite; }
 
 /* row stagger entrance */
 .stagger > * { animation: row-in var(--t-slow) var(--ease-out) both; }
 @keyframes row-in { from { opacity: 0; transform: translateY(4px); } }
-.leaving { animation: row-out var(--t-exit) var(--ease-io) forwards; }
-@keyframes row-out { to { opacity: 0; transform: translateX(12px); height: 0; } }
+/* Leaving rows use motion.ts leaveAside (out:) with animate:flip closing the gap. */
+
+/* ---------- shared motion (DESIGN.md Motion table) ----------
+   Entrances rise 4px with ease-out; moves use ease-in-out; only transform and
+   opacity animate (heights open through grid-template-rows). */
+@keyframes rise { from { opacity: 0; transform: translateY(4px); } }
+@keyframes rise-in { from { opacity: 0; transform: translateY(6px) scale(.99); } }
+@keyframes slide-in-right { from { opacity: 0; transform: translateX(16px); } }
+/* A count that changed: the new number rolls in from the direction it moved. */
+@keyframes roll-up { from { opacity: 0; transform: translateY(70%); } }
+@keyframes roll-down { from { opacity: 0; transform: translateY(-70%); } }
+/* Confirming pulse: settles from slightly small, never overshoots. */
+@keyframes settle { from { opacity: .4; transform: scale(.82); } }
+/* The focus ring draws in rather than snapping on. */
+@keyframes ring-in { from { outline-offset: 4px; outline-color: transparent; } }
+:is(.btn, .icon-btn, .chip, .menu-item, .seg button, .segnav button, .link, .itab):focus-visible { animation: ring-in var(--t-fast) var(--ease-out); }
+/* One view replaces another (tabs, the cog): a quick fade and rise. */
+.view-in { display: flex; flex-direction: column; flex: 1; min-height: 0; min-width: 0; animation: rise var(--t-med) var(--ease-out); }
+
+/* How much of a streaming reply's last line is still fading in (ChatView). */
+@property --reveal { syntax: "<length>"; inherits: true; initial-value: 0px; }
+
+/* Skeletons: a block in the hover tone with a sheen sliding across (transform only). */
+.skel { position: relative; overflow: hidden; display: block; background: var(--bg-active); border-radius: var(--r-xs); }
+.skel::after {
+  content: ""; position: absolute; inset: 0; transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--bg-raised) 55%, transparent), transparent);
+  animation: sheen 1.4s var(--ease-io) infinite;
+}
+@keyframes sheen { to { transform: translateX(100%); } }
+.skel-row { display: flex; align-items: center; gap: 12px; height: var(--row); }
+.skel-row .skel { height: 10px; }
+.skel-row .skel.dot { width: 14px; height: 14px; border-radius: var(--r-full); flex: none; }
+.skel-list { display: flex; flex-direction: column; gap: 4px; }
+.skel-list > * { animation: rise var(--t-slow) var(--ease-out) both; }
+.skel-list > :nth-child(2) { animation-delay: 30ms; } .skel-list > :nth-child(3) { animation-delay: 60ms; } .skel-list > :nth-child(4) { animation-delay: 90ms; } .skel-list > :nth-child(5) { animation-delay: 120ms; } .skel-list > :nth-child(n+6) { animation-delay: 150ms; }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
+  *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; animation-delay: 0ms !important; transition-duration: 1ms !important; transition-delay: 0ms !important; scroll-behavior: auto !important; }
 }
 
 
@@ -268,8 +304,8 @@ button { cursor: pointer; background: none; border: 0; padding: 0; }
 
 /* ---------- centre column chrome (shared by every view) ---------- */
 .bar { display: flex; align-items: center; gap: 8px; height: var(--header); padding: 0 16px 0 24px; border-bottom: 1px solid var(--line); flex: none; min-width: 0; }
-.bar h1 { margin: 0; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.bar .sub { color: var(--text-3); font-size: 12.5px; white-space: nowrap; }
+.bar h1 { margin: 0; font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.bar .sub { color: var(--text-3); font-size: 12px; white-space: nowrap; }
 .bar .sp { flex: 1; }
 .pend-chip { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 8px; border-radius: var(--r-full); font-size: 12px; font-weight: 500; color: var(--pending-text); background: var(--pending-soft); transition: background var(--t-fast), transform var(--t-fast); flex: none; }
 .pend-chip:hover { background: color-mix(in srgb, var(--pending) 22%, var(--pending-soft)); }
@@ -280,11 +316,15 @@ button { cursor: pointer; background: none; border: 0; padding: 0; }
 
 /* ---------- top tab bar (sidebar option C: chats only) ---------- */
 .segnav { display: flex; align-items: center; gap: 2px; height: 40px; padding: 0 16px; border-bottom: 1px solid var(--line); flex: none; background: var(--bg-side); }
-.segnav button { height: 28px; padding: 0 10px; border-radius: var(--r-sm); color: var(--text-2); font-weight: 500; font-size: 12.5px; display: inline-flex; align-items: center; gap: 6px; transition: background var(--t-fast), color var(--t-fast); }
+.segnav button { height: 28px; padding: 0 10px; border-radius: var(--r-sm); color: var(--text-2); font-weight: 500; font-size: 13px; display: inline-flex; align-items: center; gap: 6px; transition: background var(--t-fast), color var(--t-fast); }
 .segnav button:hover { background: var(--bg-hover); color: var(--text); }
 .segnav button:active { transform: scale(var(--press)); }
 .segnav button[aria-current="page"] { background: var(--bg-active); color: var(--text); }
-.segnav .n { color: var(--pending-text); font-weight: 600; font-size: 11.5px; }
+.segnav .n { color: var(--pending-text); font-weight: 500; font-size: 12px; }
+.segnav .odo { display: inline-grid; overflow: hidden; }
+.segnav .odo > .n { grid-area: 1 / 1; }
+.segnav .odo.up > .n { animation: roll-up var(--t-slow) var(--ease-out); }
+.segnav .odo.down > .n { animation: roll-down var(--t-slow) var(--ease-out); }
 /* On the selected tab's fill the amber needs a little more weight to keep 4.5:1. */
 .segnav button[aria-current="page"] .n { color: color-mix(in srgb, var(--pending-text) 80%, var(--text)); }
 .segnav .sp { flex: 1; }
@@ -294,8 +334,10 @@ button { cursor: pointer; background: none; border: 0; padding: 0; }
 
 /* Popovers and menus open from their trigger at .95. Set transform-origin per anchor. */
 @keyframes pop { from { opacity: 0; transform: scale(var(--pop-from)); } }
+/* Items never wrap: a menu is as wide as its longest item, between min-width and
+   max-width; past that the label truncates with an ellipsis. */
 .menu {
-  position: absolute; z-index: 50; min-width: 220px; padding: 4px;
+  position: absolute; z-index: 50; min-width: 220px; max-width: min(360px, calc(100vw - 32px)); width: max-content; padding: 4px;
   background: var(--bg-raised); border: 1px solid var(--line-strong); border-radius: var(--r-lg); box-shadow: var(--shadow-lg);
   transform-origin: top left; animation: pop var(--t-med) var(--ease-out);
 }
@@ -303,9 +345,16 @@ button { cursor: pointer; background: none; border: 0; padding: 0; }
 .menu.up { transform-origin: bottom left; }
 .menu-item {
   display: flex; align-items: center; gap: 8px; width: 100%; height: var(--row); padding: 0 8px;
-  border-radius: var(--r-sm); text-align: left; font-size: 12.5px; color: var(--text);
+  border-radius: var(--r-sm); text-align: left; font-size: 13px; color: var(--text);
+  white-space: nowrap; overflow: hidden;
   transition: background var(--t-fast), transform var(--t-fast);
 }
+/* Icons and checks keep their size; the label truncates; secondary text sits muted on the right. */
+.menu-item > * { flex: none; }
+.menu-item > :is(.label, .nm) { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.menu-item > .sub { flex: 0 1 auto; min-width: 0; margin-left: auto; padding-left: 12px; overflow: hidden; text-overflow: ellipsis; color: var(--text-3); font-size: 12px; }
+.menu-label { display: flex; align-items: center; gap: 8px; height: var(--row); padding: 0 8px; font-size: 12px; font-weight: 500; color: var(--text-3); white-space: nowrap; overflow: hidden; }
+.menu-label > .label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .menu-item:hover:not(:disabled), .menu-item[aria-selected="true"]:hover { background: var(--bg-hover); }
 .menu-item[aria-selected="true"], .menu-item[aria-checked="true"] { background: var(--bg-active); }
 .menu-item:active:not(:disabled) { transform: scale(var(--press)); }
@@ -321,15 +370,16 @@ button { cursor: pointer; background: none; border: 0; padding: 0; }
 }
 .input.sm { height: 28px; padding: 0 8px; }
 .input::placeholder { color: var(--text-3); }
-.input:hover { border-color: color-mix(in srgb, var(--accent) 30%, var(--line-strong)); }
-.input:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.input:hover { border-color: color-mix(in srgb, var(--text) 24%, var(--line-strong)); }
+.input:focus-visible { outline: none; border-color: var(--tint); box-shadow: 0 0 0 3px color-mix(in srgb, var(--tint) 18%, transparent); }
 select.input { padding-right: 8px; }
 
 /* Empty states: a 16px icon, one title-md line, one body-md sentence, at most one button. */
 .empty { margin: auto; padding: 48px 24px; max-width: 360px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; color: var(--text-3); font-size: 13px; }
 .empty > .ico { width: 16px; height: 16px; color: var(--text-3); }
-.empty h4 { margin: 0; font-size: 15px; font-weight: 600; color: var(--text); }
-.empty p { margin: 0; }
+.empty h4 { margin: 0; font-size: 15px; font-weight: 500; color: var(--text); }
+.empty p { margin: 0; text-wrap: balance; }
+.empty { animation: fade var(--t-slow) var(--ease-out); }
 .empty .btn { margin-top: 4px; }
 
 /* Dialogs: rounded.xl, 24px padding, the palette's entrance. */
@@ -342,7 +392,19 @@ select.input { padding-right: 8px; }
 @keyframes fade { from { opacity: 0; } }
 
 /* The "After" label on a picture. */
-.thumb-label { position: absolute; left: 8px; bottom: 8px; height: 20px; padding: 0 8px; display: grid; place-items: center; font-size: 11.5px; font-weight: 500; border-radius: var(--r-xs); background: var(--overlay); color: var(--on-overlay); }
+.thumb-label { position: absolute; left: 8px; bottom: 8px; height: 20px; padding: 0 8px; display: grid; place-items: center; font-size: 12px; font-weight: 500; border-radius: var(--r-xs); background: var(--overlay); color: var(--on-overlay); }
+
+/* The signature, the scribe line: a 2px brass rule down the left edge of the
+   one change being decided, like a marking-gauge line on wood (DESIGN.md
+   Signature). It follows the item's own corner and draws down when it lands.
+   Only one item carries it at a time; nothing else uses it. */
+.scribe { position: relative; }
+.scribe::before {
+  content: ""; position: absolute; inset: 0 auto 0 0; width: 12px; pointer-events: none; z-index: 1;
+  border-left: 2px solid var(--brass); border-radius: inherit; border-top-right-radius: 0; border-bottom-right-radius: 0;
+  transform-origin: top; animation: scribe-in var(--t-slow) var(--ease-out);
+}
+@keyframes scribe-in { from { transform: scaleY(0); } }
 
 /* Press feedback for custom controls that aren't .btn. */
 .pressable { transition: transform var(--t-fast) var(--ease-out); }
@@ -350,10 +412,22 @@ select.input { padding-right: 8px; }
 
 /* Segmented control. */
 .seg { display: inline-flex; border: 1px solid var(--line-strong); border-radius: var(--r-sm); overflow: hidden; flex: none; }
-.seg button { height: 28px; padding: 0 12px; font-size: 12.5px; color: var(--text-2); transition: background var(--t-fast), color var(--t-fast); }
+.seg button { height: 28px; padding: 0 12px; font-size: 13px; color: var(--text-2); transition: background var(--t-fast), color var(--t-fast); }
 .seg button:hover { background: var(--bg-hover); color: var(--text); }
 .seg button[aria-checked="true"], .seg button[aria-pressed="true"] { background: var(--bg-active); color: var(--text); font-weight: 500; }
 
 /* Text links styled as buttons. */
 .link { color: var(--text-2); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 2px; transition: color var(--t-fast), text-decoration-color var(--t-fast); }
 .link:hover { color: var(--text); text-decoration-color: currentColor; }
+
+/* ---------- local preferences (lib/prefs.svelte.ts, set in Settings) ----------
+   Text size scales the whole UI (every size here is in px). Reduce motion turns
+   animations off as prefers-reduced-motion does. The accent stays out of the
+   chrome's one brass (DESIGN.md) by default; a picked accent retints the focus
+   ring, text selection and links in prose. */
+:root[data-text-size="small"] body, :root[data-text-size="large"] body { zoom: var(--text-scale, 1); height: calc(100% / var(--text-scale, 1)); }
+:root[data-text-size="small"] .app, :root[data-text-size="large"] .app { height: calc(100vh / var(--text-scale, 1)); }
+:root[data-reduce-motion] *, :root[data-reduce-motion] *::before, :root[data-reduce-motion] *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; animation-delay: 0ms !important; transition-duration: 1ms !important; transition-delay: 0ms !important; scroll-behavior: auto !important; }
+:root[data-accent="ink"] { --tint: var(--color-primary); } :root[data-accent="blue"] { --tint: #1c64a0; } :root[data-accent="green"] { --tint: #2a7044; } :root[data-accent="violet"] { --tint: #6a4bc4; }
+:root[data-theme="dark"][data-accent="blue"] { --tint: #6aaee0; } :root[data-theme="dark"][data-accent="green"] { --tint: #79c48f; } :root[data-theme="dark"][data-accent="violet"] { --tint: #b59cf0; }
+:root[data-accent] .prose a { color: var(--tint); }

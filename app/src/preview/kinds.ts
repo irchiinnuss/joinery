@@ -27,7 +27,7 @@ const GD_WORDS = new Set("extends class_name func var const signal enum static i
 
 export interface Token { t: string; c: string }
 
-/** A small, safe highlighter for GDScript, Godot scenes/resources, shaders and config. */
+/** A small, safe highlighter for GDScript, Godot scenes/resources, shaders, config, JSON and Markdown. */
 export function highlight(text: string, path: string): Token[][] {
   const ext = path.split(".").pop()?.toLowerCase() ?? "";
   const lines = text.split("\n");
@@ -35,6 +35,12 @@ export function highlight(text: string, path: string): Token[][] {
     const out: Token[] = [];
     if ((ext === "tscn" || ext === "tres" || ext === "godot" || ext === "toml" || ext === "cfg" || ext === "import") && /^\s*\[.*\]\s*$/.test(line)) {
       return [{ t: line, c: "sec" }];
+    }
+    // Markdown: headings as sections, `code` as strings, the prose itself plain.
+    if (ext === "md") {
+      if (/^\s{0,3}#{1,6}\s/.test(line)) return [{ t: line, c: "sec" }];
+      for (const part of line.split(/(`[^`]*`)/)) if (part) out.push({ t: part, c: part.startsWith("`") && part.endsWith("`") && part.length > 1 ? "str" : "" });
+      return out;
     }
     const re = /("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')|(#.*$|\/\/.*$|;.*$)|(\b\d+(?:\.\d+)?\b)|(@\w+|\b[A-Za-z_]\w*\b)|(\s+|.)/g;
     let m: RegExpExecArray | null;

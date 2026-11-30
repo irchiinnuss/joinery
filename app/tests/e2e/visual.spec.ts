@@ -39,14 +39,6 @@ for (const theme of ["dark", "light"] as const) {
       await expect(page.getByRole("complementary", { name: "Preview" })).toHaveScreenshot(`preview-${theme}.png`);
     });
 
-    test("godot pane with accept bar", async ({ app, page }) => {
-      await app.open({ theme, view: "godot", chat: CIGARETTE_CHAT, pending: [CIGARETTE_TX] });
-      await expect(page.locator(".vp-pill")).toBeVisible();
-      await page.waitForTimeout(250); // masks and pictures decode after layout
-      // The pane only: the chat beside it settles its scroll at its own pace.
-      await expect(page.getByRole("complementary", { name: "Godot" })).toHaveScreenshot(`godot-${theme}.png`);
-    });
-
     test("assets", async ({ app, page }) => {
       await app.open({ theme, view: "assets" });
       await expect(page.locator(".acard").first()).toBeVisible();

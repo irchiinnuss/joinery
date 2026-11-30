@@ -73,7 +73,7 @@ test.describe("projects", () => {
     await app.open({ project: null, storage: AGENT, recent: [PROJECT, "/home/dev/missing-game", "/home/dev/lantern"] });
     const open = page.getByRole("button", { name: "Open", exact: true });
     await expect(open).toBeDisabled();
-    await expect(open).toHaveAttribute("title", "Select a project first.");
+    await expect(open).toHaveAttribute("title", "Select a project first");
     await expect(page.getByRole("option", { name: /missing-game/ })).toContainText("Missing");
     await page.getByRole("option", { name: /Yard Day/ }).click();
     await open.click();
@@ -102,7 +102,7 @@ test.describe("projects", () => {
     await app.open({ project: null, storage: AGENT, recent: [PROJECT] });
     await page.getByRole("button", { name: "Agent: Claude Code" }).click();
     await page.getByRole("menuitem", { name: "Check for updates" }).click();
-    await expect(page.locator(".toast", { hasText: "Joinery is up to date." })).toBeVisible();
+    await expect(page.locator("[data-sonner-toast]", { hasText: "Joinery is up to date." })).toBeVisible();
     await page.getByRole("button", { name: "Agent: Claude Code" }).click();
     await page.getByRole("menuitem", { name: "Change agent…" }).click();
     await expect(page.getByRole("heading", { name: "Connect an agent" })).toBeVisible();
@@ -146,8 +146,8 @@ test.describe("new project wizard", () => {
     const d = await openWizard(app);
     await expect(d.getByRole("heading", { name: "What are you making?" })).toBeVisible();
     await expect(d.locator(".count")).toHaveText("Step 1 of 3");
-    await expect(d.getByLabel("Project name")).toHaveValue("New Game Project");
-    await expect(d.locator(".folder .path")).toHaveText("~/Documents/new-game-project");
+    await expect(d.getByLabel("Project name")).toHaveValue("New game");
+    await expect(d.locator(".folder .path")).toHaveText("~/Documents/new-game");
     const cards = d.getByRole("radio");
     await expect(cards).toHaveCount(7);
     await expect(cards.first()).toHaveAttribute("aria-checked", "true");
@@ -171,7 +171,7 @@ test.describe("new project wizard", () => {
     await d.getByRole("radio", { name: "First-person 3D" }).click();
     await d.getByRole("button", { name: "Next" }).click();
     await expect(d.getByRole("heading", { name: "Features and apps" })).toBeVisible();
-    await expect(d.getByText("Picked for First-person 3D.")).toBeVisible();
+    await expect(d.getByText("Picked for First-person 3D")).toBeVisible();
     await expect(d.locator(".count")).toHaveText("Step 2 of 3");
     await expect(d.getByRole("switch", { name: "Controller" })).toBeChecked();
     await expect(d.locator(".feat", { hasText: "Accessibility" }).locator(".cap")).toContainText("Adds:");
@@ -281,7 +281,7 @@ test.describe("new project wizard", () => {
     await d.getByRole("button", { name: "Details" }).click();
     await expect(d.getByText("The helper is uv.")).toBeVisible();
     await d.getByRole("button", { name: "Create plain project" }).click();
-    expect((await app.calls("create_plain_project"))[0].args).toEqual({ name: "New Game Project", path: "/home/dev/Documents/new-game-project", renderer: "forward_plus" });
+    expect((await app.calls("create_plain_project"))[0].args).toEqual({ name: "New game", path: "/home/dev/Documents/new-game", renderer: "forward_plus" });
     await expect(page.locator(".ws-name")).toBeVisible();
   });
 

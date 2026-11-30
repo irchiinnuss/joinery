@@ -199,24 +199,25 @@
 </div>
 
 <style>
-  .start { min-height: 100vh; background: var(--bg); }
-  header { display: flex; align-items: center; height: var(--header); padding: 0 16px; border-bottom: 1px solid var(--line); }
+  .start { min-height: 100vh; background: var(--bg); display: flex; flex-direction: column; }
+  header { display: flex; align-items: center; height: var(--header); padding: 0 16px; border-bottom: 1px solid var(--line); flex: none; }
   .sp { flex: 1; }
-  .column { width: min(480px, calc(100vw - 32px)); margin: 10vh auto 0; display: flex; flex-direction: column; gap: 8px; }
-  h1 { margin: 0 0 8px; font-size: 20px; font-weight: 600; letter-spacing: -.015em; }
-  .cards { display: flex; flex-direction: column; gap: 6px; }
+  /* The short stack sits at the window's optical centre, a little above the middle. */
+  .column { width: min(480px, calc(100vw - 32px)); margin: auto; padding: 32px 0 12vh; display: flex; flex-direction: column; gap: 8px; }
+  h1 { margin: 0 0 8px; font-size: 20px; font-weight: 500; }
+  .cards { display: flex; flex-direction: column; gap: 8px; }
   .card { display: flex; align-items: center; gap: 12px; height: 48px; padding: 0 16px; border: 1px solid var(--line-strong); border-radius: var(--r-lg); background: var(--bg-raised); text-align: left; transition: border-color var(--t-fast), background var(--t-fast), transform var(--t-fast); }
   .card:hover:not(:disabled) { background: var(--bg-hover); }
   .card:active:not(:disabled) { transform: scale(.99); }
-  .card[aria-selected="true"] { border-color: var(--accent); }
+  .card[aria-selected="true"] { border-color: var(--brass); }
   .card.blocked { box-shadow: none; background: transparent; }
   .card.blocked .nm { color: var(--text-2); }
   .pi { width: 18px; height: 18px; }
   /* The monograms are drawn white for the dark editor. */
   :global(:root:not([data-theme="dark"])) .mono-mark { filter: invert(1); }
   .nm { font-weight: 500; }
-  .badge { height: 20px; padding: 0 8px; border-radius: var(--r-full); background: var(--accent-soft); color: var(--accent-text); font-size: 11.5px; font-weight: 500; display: inline-grid; place-items: center; }
-  .cap { color: var(--text-3); font-size: 12.5px; }
+  .badge { height: 20px; padding: 0 8px; border-radius: var(--r-full); background: var(--accent-soft); color: var(--accent-text); font-size: 12px; font-weight: 500; display: inline-grid; place-items: center; }
+  .cap { color: var(--text-3); font-size: 13px; }
   .cap { display: inline-flex; align-items: center; gap: 2px; }
   .cap.link { color: var(--text); font-weight: 500; }
   .dot { width: 7px; height: 7px; border-radius: var(--r-full); }
@@ -224,10 +225,10 @@
   .dot.off { background: var(--muted); }
   .card :global(.ok) { color: var(--ok); }
   .spinner { color: var(--text-2); }
-  .detail { margin: -2px 2px 4px; font-size: 12.5px; color: var(--text-2); }
+  .detail { margin: 0 2px 4px; font-size: 13px; color: var(--text-2); }
   .detail.bad, .msg.bad { color: var(--bad-text); }
   .group { margin: 12px 2px 0; font-size: 12px; color: var(--text-3); font-weight: 500; }
-  .msg { margin: 4px 2px; font-size: 12.5px; color: var(--text-2); }
+  .msg { margin: 4px 2px; font-size: 13px; color: var(--text-2); }
   .apilink { align-self: flex-start; margin-top: 8px; font-weight: 500; }
   .apilink:disabled { opacity: .5; }
 </style>
