@@ -1,12 +1,14 @@
 // Chats at work, several at once. The project's chat host serves every chat: the
 // chat a request is sent from runs it as the host's main turn when that is free,
 // and beside it as a chat task when another chat is working (`chat_task`,
-// bridge/crew.py), up to the project's `[agents] parallel` (Settings → Agent →
-// Chats at once). The host holds the project's lease (joinery/transactions.py
-// ProjectLease), so it is one process per project, with one turn per chat.
+// bridge/crew.py). There is no limit on chats at once unless the project sets
+// `[agents] parallel` (Settings → Agent → Limit chats at once). The host holds the
+// project's lease (joinery/transactions.py ProjectLease), so it is one process per
+// project, with one turn per chat.
 //
-// Each chat at work is a session here: its live items, whether it works or waits
-// for a free turn, and what it needs from the user once it ends. Host events are
+// Each chat at work is a session here: its live items, whether it works or (only
+// under a set limit) waits for a free turn, and what it needs from the user once it
+// ends. Host events are
 // routed to their session: a chat task's carry its `task_id` (and `chat_id`), the
 // main turn's carry neither.
 import * as api from "./api";

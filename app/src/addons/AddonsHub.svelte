@@ -136,7 +136,7 @@
             </button>
           {/each}
         </div>
-        <button class="btn primary add" title="Install an add-on from its manifest file" onclick={() => void installFromFile()}><Icon name="plus" cls="sm" />Add</button>
+        <button class="btn sm primary add" title="Install an add-on from its manifest file" onclick={() => void installFromFile()}><Icon name="plus" cls="sm" />Add</button>
       </div>
       {#if hub.error && !hub.open}<ErrorNotice text={hub.error} failure={hub.detail?.line === hub.error ? hub.detail.failure : null} retry={app.project ? () => void loadHub(app.project!.path, true) : undefined} />{/if}
       <InstallTooOld />
@@ -217,7 +217,9 @@
   .search input::-webkit-search-cancel-button { display: none; }
   .hub-body { flex: 1; min-height: 0; overflow: auto; scrollbar-gutter: stable; padding: 20px 24px 32px; display: flex; flex-direction: column; gap: 20px; }
   .hub-tools { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; }
-  .search.wide { flex: 1 1 220px; width: auto; max-width: 420px; }
+  /* The hub's tool row is the small size throughout (DESIGN.md control-sm, 24px), as the filter
+     segments are on every screen: search, segments and Add share one height and centre. */
+  .search.wide { flex: 1 1 220px; width: auto; max-width: 420px; height: 24px; padding-left: 8px; }
   .chips { display: flex; gap: 6px; flex-wrap: wrap; flex: none; }
   /* The segments keep their weight when chosen, so nothing beside them moves. */
   .kinds button[aria-checked="true"] { font-weight: 400; }

@@ -16,17 +16,16 @@ use crate::commands::resolve_project;
 use crate::error::AppError;
 use crate::tools::repo_for;
 
-/// The host's own default and ceiling (joinery/claims.py DEFAULT_PARALLEL, MAX_PARALLEL).
-pub const DEFAULT_PARALLEL: i64 = 3;
-pub const MAX_PARALLEL: i64 = 6;
+/// No limit on chats at once: the host's default (joinery/claims.py NO_LIMIT).
+pub const NO_LIMIT: i64 = 0;
 
-/// `[agents] parallel` as the host reads it: missing or not a whole number is
-/// the default; otherwise clamped to 1–6.
+/// `[agents] parallel` as the host reads it: missing, 0 or less, or not a whole
+/// number is no limit (0); otherwise that many chats at once (1 is one at a time).
 pub fn read_parallel(text: &str) -> i64 {
-    let Ok(doc) = text.parse::<toml::Table>() else { return DEFAULT_PARALLEL };
+    let Ok(doc) = text.parse::<toml::Table>() else { return NO_LIMIT };
     match doc.get("agents").and_then(|a| a.get("parallel")) {
-        Some(toml::Value::Integer(n)) => (*n).clamp(1, MAX_PARALLEL),
-        _ => DEFAULT_PARALLEL,
+        Some(toml::Value::Integer(n)) if *n > 0 => *n,
+        _ => NO_LIMIT,
     }
 }
 
@@ -83,19 +82,20 @@ pub fn write_parallel(text: &str, n: i64) -> String {
     joined
 }
 
-/// Chats at once for the project: `{parallel, default, max}`.
+/// Chats at once for the project: `{parallel, default}`, 0 being no limit.
 #[tauri::command]
 pub fn parallel_read(project: String) -> Result<Value, AppError> {
     let dir = resolve_project(&project)?;
     let text = std::fs::read_to_string(dir.join("joinery.toml")).unwrap_or_default();
-    Ok(json!({"parallel": read_parallel(&text), "default": DEFAULT_PARALLEL, "max": MAX_PARALLEL}))
+    Ok(json!({"parallel": read_parallel(&text), "default": NO_LIMIT}))
 }
 
-/// Set chats at once (1–6). The host reads it when it starts.
+/// Set chats at once: 0 for no limit, or a whole number of chats. The host reads
+/// it when it starts.
 #[tauri::command]
 pub fn parallel_write(project: String, parallel: i64) -> Result<Value, AppError> {
-    if !(1..=MAX_PARALLEL).contains(&parallel) {
-        return Err(AppError::Project(format!("Choose 1 to {MAX_PARALLEL} chats at once.")));
+    if parallel < 0 {
+        return Err(AppError::Project("Choose a number of chats, or no limit.".into()));
     }
     let dir = resolve_project(&project)?;
     let path = dir.join("joinery.toml");
@@ -106,7 +106,7 @@ pub fn parallel_write(project: String, parallel: i64) -> Result<Value, AppError>
         return Err(AppError::Project("joinery.toml couldn't be read, so it wasn't changed.".into()));
     }
     write_atomic(&path, &updated).map_err(|e| AppError::Project(format!("Couldn't save joinery.toml: {e}")))?;
-    Ok(json!({"parallel": read_parallel(&updated), "default": DEFAULT_PARALLEL, "max": MAX_PARALLEL}))
+    Ok(json!({"parallel": read_parallel(&updated), "default": NO_LIMIT}))
 }
 
 fn write_atomic(path: &Path, text: &str) -> std::io::Result<()> {
@@ -263,12 +263,15 @@ mod tests {
 
     #[test]
     fn parallel_is_read_as_the_host_reads_it() {
-        assert_eq!(read_parallel(""), 3);
+        // No limit unless the project sets one.
+        assert_eq!(read_parallel(""), NO_LIMIT);
+        assert_eq!(read_parallel("[agents]\nreview = true\n"), NO_LIMIT);
         assert_eq!(read_parallel("[agents]\nparallel = 5\n"), 5);
-        assert_eq!(read_parallel("[agents]\nparallel = 40\n"), 6);
-        assert_eq!(read_parallel("[agents]\nparallel = 0\n"), 1);
-        assert_eq!(read_parallel("[agents]\nparallel = \"x\"\n"), 3);
-        assert_eq!(read_parallel("not toml ["), 3);
+        assert_eq!(read_parallel("[agents]\nparallel = 40\n"), 40);
+        assert_eq!(read_parallel("[agents]\nparallel = 0\n"), NO_LIMIT);
+        assert_eq!(read_parallel("[agents]\nparallel = -3\n"), NO_LIMIT);
+        assert_eq!(read_parallel("[agents]\nparallel = \"x\"\n"), NO_LIMIT);
+        assert_eq!(read_parallel("not toml ["), NO_LIMIT);
     }
 
     #[test]
@@ -289,6 +292,8 @@ mod tests {
         let out = write_parallel("[agents]\nparallel_review = 1\n", 3);
         assert_eq!(read_parallel(&out), 3);
         assert!(out.contains("parallel_review = 1"));
+        // Back to no limit.
+        assert_eq!(write_parallel("[agents]\nparallel = 4\n", 0), "[agents]\nparallel = 0\n");
         // [agents.sub] isn't [agents].
         let out = write_parallel("[agents.extra]\nparallel = 9\n", 2);
         assert!(out.contains("[agents.extra]\nparallel = 9"));
@@ -296,15 +301,18 @@ mod tests {
     }
 
     #[test]
-    fn parallel_write_saves_and_checks_the_range() {
+    fn parallel_write_saves_a_limit_or_none() {
         let dir = tempfile::tempdir().unwrap();
         std::fs::write(dir.path().join("joinery.toml"), "[tools]\nenabled = []\n").unwrap();
         let p = dir.path().to_string_lossy().into_owned();
-        assert_eq!(parallel_read(p.clone()).unwrap()["parallel"], 3);
+        assert_eq!(parallel_read(p.clone()).unwrap()["parallel"], NO_LIMIT);
         assert_eq!(parallel_write(p.clone(), 4).unwrap()["parallel"], 4);
         assert_eq!(parallel_read(p.clone()).unwrap()["parallel"], 4);
-        assert!(parallel_write(p.clone(), 0).is_err());
-        assert!(parallel_write(p, 7).is_err());
+        // No ceiling: any number of chats, or no limit again.
+        assert_eq!(parallel_write(p.clone(), 12).unwrap()["parallel"], 12);
+        assert_eq!(parallel_write(p.clone(), 0).unwrap()["parallel"], NO_LIMIT);
+        assert_eq!(parallel_read(p.clone()).unwrap()["parallel"], NO_LIMIT);
+        assert!(parallel_write(p, -1).is_err());
     }
 
     #[test]

@@ -588,16 +588,17 @@ function backend(data: {
         data.chats = (data.chats as { id: string }[]).filter((x) => x.id !== args.chatId);
         return { deleted: args.chatId };
       // ---- chats at work, Settings → Agent (commands.rs, agent_config.rs) ----
-      // window.__parallel: chats at once; window.__endpoint: `joinery endpoint show`.
+      // window.__parallel: chats at once (0, the default, is no limit);
+      // window.__endpoint: `joinery endpoint show`.
       case "todo_decide":
         return null;
       case "parallel_read":
-        return { parallel: (w as unknown as { __parallel?: number }).__parallel ?? 3, default: 3, max: 6 };
+        return { parallel: (w as unknown as { __parallel?: number }).__parallel ?? 0, default: 0 };
       case "parallel_write": {
         const n = Number(args.parallel);
-        if (!(n >= 1 && n <= 6)) throw "Choose 1 to 6 chats at once.";
+        if (!(Number.isInteger(n) && n >= 0)) throw "Choose a number of chats, or no limit.";
         (w as unknown as { __parallel?: number }).__parallel = n;
-        return { parallel: n, default: 3, max: 6 };
+        return { parallel: n, default: 0 };
       }
       case "endpoint_read": {
         const e = w as unknown as { __endpoint?: Record<string, unknown> };

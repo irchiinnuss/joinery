@@ -5,32 +5,45 @@
   import { app } from "../../lib/store.svelte";
   import { toast } from "../../lib/toast";
 
-  /** Settings → Agent: how many chats work at once (the project's `[agents] parallel`),
+  /** Settings → Agent: how many chats work at once (the project's `[agents] parallel`:
+   *  no limit unless the user sets one),
    *  and a custom endpoint: a local or OpenAI- / Anthropic-compatible API the agent
    *  thinks with, for this project or every project. It is an LLM for the agent, not
    *  asset generation (Rule Zero is unaffected); its key stays in the keychain. */
   let { project }: { project: string } = $props();
 
   // ---------- chats at once ----------
+  /** 0 is no limit (the default); null while it loads. */
   let parallel = $state<number | null>(null);
-  let maxParallel = $state(6);
   let parallelError = $state("");
+  /** The number a new limit starts at, and the last one set this visit. */
+  let lastLimit = $state(3);
+  const limited = $derived(!!parallel && parallel > 0);
   $effect(() => {
     if (!project) return;
     parallelRead(project)
       .then((v) => {
         parallel = v.parallel;
-        maxParallel = v.max;
+        if (v.parallel > 0) lastLimit = v.parallel;
       })
       .catch((e) => (parallelError = oneLine(errorText(e))));
   });
   async function setParallel(n: number) {
+    if (!Number.isInteger(n) || n < 0) {
+      parallelError = "Choose a whole number of chats.";
+      return;
+    }
     const old = parallel;
     parallel = n;
     try {
       parallel = (await parallelWrite(project, n)).parallel;
+      if (parallel > 0) lastLimit = parallel;
       parallelError = "";
-      toast.info(app.status.state === "running" ? "Chats at once changes when the agent next starts" : `Up to ${n} ${n === 1 ? "chat" : "chats"} at once`);
+      toast.info(
+        app.status.state === "running"
+          ? "Chats at once changes when the agent next starts"
+          : n === 0 ? "No limit on chats at once" : `Up to ${n} ${n === 1 ? "chat" : "chats"} at once`,
+      );
     } catch (e) {
       parallel = old;
       parallelError = oneLine(errorText(e));
@@ -196,16 +209,22 @@
 <div class="card">
   <div class="srow">
     <div class="l">
-      <b>Chats at once <span class="tag">This project</span></b>
-      {#if parallelError}<span class="err">{parallelError}</span>{:else}<span>How many chats can work at the same time. A message beyond that waits for a free turn.</span>{/if}
+      <b>Limit chats at once <span class="tag">This project</span></b>
+      {#if parallelError}<span class="err">{parallelError}</span>{:else if limited}<span>Up to {parallel} {parallel === 1 ? "chat works" : "chats work"} at the same time. A message beyond that waits for a free turn.</span>{:else}<span>Every chat you start works at once; none waits for another.</span>{/if}
     </div>
     <div class="ctl">
-      <select class="input narrow" aria-label="Chats at once" value={parallel ?? ""} disabled={parallel === null} onchange={(e) => void setParallel(Number(e.currentTarget.value))}>
-        {#if parallel === null}<option value="">…</option>{/if}
-        {#each Array.from({ length: maxParallel }, (_, i) => i + 1) as n (n)}<option value={n}>{n === 1 ? "1 (one at a time)" : n}</option>{/each}
-      </select>
+      <span class="t3 lim-state">{parallel === null ? "…" : limited ? `${parallel} at once` : "No limit"}</span>
+      <input type="checkbox" role="switch" aria-label="Limit chats at once" checked={limited} disabled={parallel === null} onchange={(e) => void setParallel(e.currentTarget.checked ? lastLimit : 0)} />
     </div>
   </div>
+  {#if limited}
+    <div class="srow sub">
+      <div class="l"><b>Chats at once</b><span>1 runs one chat at a time.</span></div>
+      <div class="ctl">
+        <input class="input count" type="number" min="1" step="1" inputmode="numeric" aria-label="Chats at once" value={parallel} onchange={(e) => void setParallel(Number(e.currentTarget.value))} />
+      </div>
+    </div>
+  {/if}
 </div>
 
 <h4 id="agent-endpoint">Custom endpoint</h4>
@@ -288,7 +307,8 @@
 </div>
 
 <style>
-  .narrow { min-width: 140px !important; }
+  .count { width: 72px; height: 30px; }
+  .lim-state { font-size: 12px; }
   .inline { display: inline !important; font-weight: 500; color: var(--text-2); }
   .ep-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 12px 16px 14px; border-top: 1px solid var(--line); }
   .field { display: grid; grid-template-columns: 96px minmax(0, 1fr); align-items: center; gap: 12px; font-size: 13px; color: var(--text-2); }

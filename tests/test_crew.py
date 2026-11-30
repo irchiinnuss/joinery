@@ -13,7 +13,13 @@ from mcp.types import CallToolResult, TextContent
 
 from bridge.crew import Crew
 from bridge.protocol import Done, Message, Prompt
-from joinery.claims import PathClaims, WorkerSlots, parallel_limit, project_paths
+from joinery.claims import (
+    NO_LIMIT,
+    PathClaims,
+    WorkerSlots,
+    parallel_limit,
+    project_paths,
+)
 from joinery.gateway import NATIVE_OPS, OP_APPS, ProjectGateway, op_apps
 from joinery.gateway_rpc import NO_NESTED_TASKS, GatewayRPC, rpc
 from joinery.mcp_runtime import ServerSpec
@@ -589,11 +595,30 @@ def test_claims_skip_the_lock_and_report_the_holder() -> None:
 
 
 def test_parallel_limit_reads_joinery_toml(tmp_path: Path) -> None:
-    assert parallel_limit(tmp_path) == 3
+    # No limit unless the project sets one.
+    assert parallel_limit(tmp_path) == NO_LIMIT == 0
+    (tmp_path / "joinery.toml").write_text("[agents]\nreview = true\n")
+    assert parallel_limit(tmp_path) == NO_LIMIT
     (tmp_path / "joinery.toml").write_text("[agents]\nparallel = 1\n")
     assert parallel_limit(tmp_path) == 1
     (tmp_path / "joinery.toml").write_text("[agents]\nparallel = 40\n")
-    assert parallel_limit(tmp_path) == 6
+    assert parallel_limit(tmp_path) == 40
+    (tmp_path / "joinery.toml").write_text("[agents]\nparallel = 0\n")
+    assert parallel_limit(tmp_path) == NO_LIMIT
+    (tmp_path / "joinery.toml").write_text("[agents]\nparallel = -2\n")
+    assert parallel_limit(tmp_path) == NO_LIMIT
+    (tmp_path / "joinery.toml").write_text('[agents]\nparallel = "x"\n')
+    assert parallel_limit(tmp_path) == NO_LIMIT
+
+
+def test_batch_passes_keep_their_pace() -> None:
+    from bridge.crew import BATCH_AT_ONCE, batch_room
+
+    assert batch_room(NO_LIMIT, 0) == BATCH_AT_ONCE
+    assert batch_room(NO_LIMIT, BATCH_AT_ONCE) == 0
+    # A set limit keeps the chat's own turn; parallel = 1 still lets one run.
+    assert batch_room(4, 1) == 2
+    assert batch_room(1, 0) == 1
 
 
 def test_document_operators_of_one_worker_image_take_turns() -> None:
@@ -1147,6 +1172,90 @@ def test_the_limit_counts_the_chat_itself(project: Path) -> None:
     run(go)
 
 
+def _chat_turns(
+    test: CrewTest, crew: Crew, count: int, gate: asyncio.Event
+) -> Awaitable[list[Any]]:
+    """Send ``count`` messages from new chats while the lead works; each waits on
+    ``gate``. Returns what each start gave: its task, or the ValueError."""
+    from bridge.chat_record import ChatRecorder
+
+    async def waits(_lane: ProjectGateway) -> AsyncIterator[Any]:
+        await gate.wait()
+        yield Message(text="Done.")
+        yield Done(ok=True)
+
+    test.steps = [waits for _ in range(count)]
+
+    async def go() -> list[Any]:
+        out: list[Any] = []
+        for n in range(count):
+            try:
+                out.append(
+                    await crew.start_chat(
+                        "",
+                        {"text": f"Make thing {n}", "ref": f"r{n}"},
+                        prompt=test.prompt(),
+                        recorder=ChatRecorder(test.project, "codex"),
+                    )
+                )
+            except ValueError as exc:
+                out.append(exc)
+        return out
+
+    return go()
+
+
+def test_without_a_limit_many_chats_start_at_once(project: Path) -> None:
+    test = CrewTest(project, limit=NO_LIMIT)
+
+    async def go() -> None:
+        crew = test.crew()
+        assert not crew.bounded and not crew.tasks_off
+        gate = asyncio.Event()
+        started = await _chat_turns(test, crew, 10, gate)
+        assert all(not isinstance(t, ValueError) for t in started), started
+        assert len(crew.working()) == 10
+        assert crew.capacity() > 0
+        assert not test.tasks("queued")
+        gate.set()
+        await asyncio.gather(*(t.job for t in started if t.job))
+        assert all(t.state == "done" for t in started)
+        await crew.close()
+        await test.gateway.close()
+
+    run(go)
+
+
+def test_a_set_limit_still_makes_chats_wait(project: Path) -> None:
+    from bridge.crew import NO_FREE_TURN
+
+    # Three at once, the lead's own turn included: two chats beside it.
+    test = CrewTest(project, limit=3)
+
+    async def go() -> None:
+        crew = test.crew()
+        assert crew.bounded
+        gate = asyncio.Event()
+        started = await _chat_turns(test, crew, 4, gate)
+        assert [isinstance(t, ValueError) for t in started] == [
+            False,
+            False,
+            True,
+            True,
+        ]
+        assert str(started[2]) == NO_FREE_TURN
+        assert len(crew.working()) == 2 and crew.capacity() == 0
+        gate.set()
+        await asyncio.gather(
+            *(t.job for t in started if not isinstance(t, ValueError) and t.job)
+        )
+        assert crew.capacity() == 2
+        await crew.close()
+        await test.gateway.close()
+
+    run(go)
+
+
 def test_parallel_one_turns_tasks_off(project: Path) -> None:
     test = CrewTest(project, limit=1)
 
@@ -1541,7 +1650,7 @@ def test_run_alongside_starts_a_task_whose_change_is_decided_on_its_own(
     host.lines += [(decide, {}), (finish, {})]
     host.run()
     connected = next(e for e in host.events if e.get("kind") == "connection")
-    assert connected["parallel"] == 3
+    assert connected["parallel"] == NO_LIMIT
     accepted = host.task("accepted")
     assert accepted is not None and accepted["title"] == "Make a lamp"
     assert accepted["origin"] == "user"

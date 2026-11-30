@@ -87,7 +87,7 @@ class StepRun:
         Raises ValueError, before anything starts, when tasks are off for the project.
         Stopping the run (cancelling it) stops every step still working or queued.
         """
-        if self.crew.limit <= 1:
+        if self.crew.limit == 1:
             raise ValueError(
                 "Parallel tasks are off for this project ([agents] parallel = 1 in "
                 "joinery.toml), so the steps run one by one."

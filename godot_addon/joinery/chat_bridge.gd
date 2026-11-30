@@ -112,7 +112,7 @@ var context_provider: Callable
 var view_provider := Callable(EDITOR_VIEW, "capture")
 ## The saved chat each prompt continues ("" starts a new one); the host names a new chat's id.
 var chat_id := ""
-## Turns that may run at once, Journeyman's own included ([agents] parallel); 1 = no tasks.
+## Turns that may run at once, Journeyman's own included ([agents] parallel); 0 = no limit, 1 = no tasks.
 var parallel := 1
 ## True while the host's lines of one read are handled: a line can still follow the one being
 ## handled (a turn's timing follows its done).

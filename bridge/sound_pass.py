@@ -27,7 +27,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from bridge.crew import WORKING, Crew, ScriptedCall, Task
+from bridge.crew import WORKING, Crew, ScriptedCall, Task, batch_room
 from bridge.instructions import SOUND_DESIGNER_PROMPT
 from bridge.playtester import PlaytestAgent, PlaytestEndpoint
 from bridge.protocol import Done, Message, MessageDelta, Prompt
@@ -256,7 +256,7 @@ class SoundPassRun:
 
     def _free(self) -> int:
         """Turns free for the sounds: the chat's own request keeps its slot."""
-        return max(1, self.crew.limit - 1) - len(self.crew.working())
+        return batch_room(self.crew.limit, len(self.crew.working()))
 
     async def _schedule(self, planned: list[sound_plan.SoundTask]) -> None:
         queue = list(planned)

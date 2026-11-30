@@ -277,14 +277,13 @@
   .glide.snap { transition: opacity var(--t-fast) var(--ease-out); }
   .tt { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .tl { grid-column: 2 / 4; color: var(--text-3); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  /* A row: the chat, and its "live on the Whiteboard" badge over its end (same cell, no positioning,
-     so the open chat's highlight still measures the row against the list). */
-  .row { display: grid; }
-  .row > :global(*) { grid-area: 1 / 1; }
-  .board-badge { justify-self: end; align-self: start; margin: 6px 8px 0 0; display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 6px; border-radius: var(--r-full); border: 1px solid var(--line); background: var(--bg-raised); color: var(--text-2); z-index: 1; transition: background var(--t-fast), color var(--t-fast); }
+  /* A row: the chat, and its "live on the Whiteboard" badge in a column of its own at the end
+     (beside the chat's button, never over it; the open chat's highlight still spans the row). */
+  .row { display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; }
+  .row.has-live { grid-template-columns: minmax(0, 1fr) auto; column-gap: 4px; }
+  .board-badge { justify-self: end; margin-right: 4px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; height: 24px; min-width: 24px; padding: 0 6px; border-radius: var(--r-full); border: 1px solid var(--line); background: var(--bg-raised); color: var(--text-2); z-index: 1; transition: background var(--t-fast), color var(--t-fast); }
   .board-badge:hover { background: var(--bg-hover); color: var(--text); }
   .board-badge :global(.ico) { width: 12px; height: 12px; }
-  .row.has-live .thread { padding-right: 52px; }
   .live-dot { width: 6px; height: 6px; border-radius: var(--r-full); background: var(--making); animation: dot-pulse 1.6s var(--ease-io) infinite; }
   /* A chat at work: a soft glow breathes on its row (and its rail icon). */
   .thread.working { background: linear-gradient(90deg, color-mix(in srgb, var(--making) 14%, transparent), transparent 85%); background-size: 200% 100%; animation: row-glow 2.4s var(--ease-io) infinite; }

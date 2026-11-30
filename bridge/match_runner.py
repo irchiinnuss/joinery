@@ -21,7 +21,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from bridge.crew import WORKING, Crew, ScriptedCall, Task
+from bridge.crew import WORKING, Crew, ScriptedCall, Task, batch_room
 from bridge.protocol import Prompt
 from joinery import match, match_plan
 from joinery.bible_rules import Measure
@@ -126,7 +126,7 @@ class MatchRun:
 
     def _free(self) -> int:
         """Turns free for fixes: the chat's own request keeps its slot."""
-        return max(1, self.crew.limit - 1) - len(self.crew.working())
+        return batch_room(self.crew.limit, len(self.crew.working()))
 
     async def _schedule(self, planned: list[match_plan.FixTask]) -> None:
         queue = list(planned)

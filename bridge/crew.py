@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import sys
 import time
 import uuid
 from collections.abc import Awaitable, Callable
@@ -40,7 +41,7 @@ from bridge.instructions import CHAT_TASK_RULES, DEBUG_FIX_PROMPT, TASK_PROMPT
 from bridge.protocol import Prompt
 from bridge.turn_runner import run_turn
 from joinery import agents
-from joinery.claims import boundary_refusal, refusal
+from joinery.claims import NO_LIMIT, boundary_refusal, refusal
 from joinery.debugging import DebugRequest, Diagnosis
 from joinery.gateway import ProjectGateway, result_text
 from joinery.mcp_runtime import PolicyStop
@@ -64,6 +65,17 @@ NO_FREE_TURN = (
     "Every agent this project allows at once is working. The message waits for one "
     "to finish."
 )
+#: How many of a batch pass's tasks (sounds, checks, fixes) work at once when the
+#: project sets no limit of its own: the pace those passes have always had. It
+#: paces a pass's own queue only; chats and the lead's tasks are never held by it.
+BATCH_AT_ONCE = 2
+
+
+def batch_room(limit: int, working: int) -> int:
+    """How many more of a batch pass's tasks may start now, with ``working`` tasks
+    at work: the chat's own request keeps its turn under a set limit."""
+    at_once = BATCH_AT_ONCE if limit <= NO_LIMIT else max(1, limit - 1)
+    return at_once - working
 
 
 class TaskBridge(Protocol):
@@ -238,7 +250,8 @@ class Crew:
         self._lead_busy = lead_busy
         self.agent = agent
         self.profile = profile
-        #: Turns at once, the chat's own included; 1 turns tasks off.
+        #: Turns at once, the chat's own included: 0 (NO_LIMIT) is no limit, 1
+        #: turns tasks off ([agents] parallel in joinery.toml).
         self.limit = limit
         self._bridge = bridge
         self._endpoint = endpoint
@@ -278,8 +291,21 @@ class Crew:
     def queued(self) -> list[Task]:
         return [t for t in self.tasks.values() if t.state == QUEUED]
 
+    @property
+    def bounded(self) -> bool:
+        """The project caps turns at once ([agents] parallel = n)."""
+        return self.limit > NO_LIMIT
+
+    @property
+    def tasks_off(self) -> bool:
+        """``[agents] parallel = 1``: the chat's own turn only, no tasks beside it."""
+        return self.limit == 1
+
     def capacity(self) -> int:
-        """How many more turns may start now: the limit counts the chat's own."""
+        """How many more turns may start now: the limit counts the chat's own.
+        Without a limit there is always room."""
+        if not self.bounded:
+            return sys.maxsize
         busy = len(self.working()) + (1 if self._lead_busy() else 0)
         return self.limit - busy
 
@@ -327,12 +353,12 @@ class Crew:
         targets: list[str] | tuple[str, ...] = (),
     ) -> Task:
         """Start one task now, or raise in plain words why it can't start."""
-        if self.limit <= 1:
+        if self.tasks_off:
             raise ValueError(
                 "Parallel tasks are off for this project ([agents] parallel = 1 in "
                 "joinery.toml). Do this part yourself."
             )
-        if len(self.working()) >= self.limit - 1:
+        if self.bounded and len(self.working()) >= self.limit - 1:
             raise ValueError(
                 f"{len(self.working())} tasks are already running, as many as this "
                 "project allows at once. Wait for one to finish, or do this yourself."
@@ -360,7 +386,7 @@ class Crew:
         text = str(line.get("text", "")).strip()
         if not text:
             raise ValueError("Write what Journeyman should do.")
-        if self.limit <= 1 or self.capacity() <= 0:
+        if self.tasks_off or self.capacity() <= 0:
             raise ValueError(NO_FREE_TURN)
         if chat_id and any(
             t.chat == chat_id and t.state == WORKING for t in self.tasks.values()
@@ -491,7 +517,7 @@ class Crew:
         """A task that waits its turn: it starts at once when a turn is free
         (:meth:`pump`), otherwise when one is. ``text`` is what its agent is told,
         after its fixed ``rules`` (ADR 0056)."""
-        if self.limit <= 1:
+        if self.tasks_off:
             raise ValueError(
                 "Parallel tasks are off for this project ([agents] parallel = 1 in "
                 "joinery.toml), so there is no one to try other ways."

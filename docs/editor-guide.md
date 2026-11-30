@@ -427,8 +427,9 @@ its own.
   **Stop all** or **Keep them**.
 - Blender and Krita work on one document at a time, so tasks using them take
   turns; the waiting task's card says so.
-- `[agents] parallel = 3` in `joinery.toml` is how many agents may work at
-  once, Journeyman included (at most 6). `parallel = 1` turns tasks off.
+- There is no limit on how many agents work at once. `[agents] parallel = n`
+  in `joinery.toml` sets one, Journeyman included (Settings → Agent → Limit
+  chats at once); `0` or absent is no limit, `parallel = 1` turns tasks off.
   Each task is a separate session with your provider and uses its own
   context and tokens. Saved chats keep each task and what became of it.
 - **Steps that run together** (ADR 0072): with `[agents] run_steps =

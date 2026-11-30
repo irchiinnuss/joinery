@@ -583,7 +583,9 @@ func _sync() -> void:
 		var limit := int(bridge.get("parallel")) if bridge != null else 1
 		# In another chat Send itself starts at once (chat_turns.gd): nothing to run alongside.
 		var parked := dock != null and bool(dock.call("_parked"))
-		composer.call("set_alongside", _main_busy and not parked and working < limit - 1)
+		# 0 is no limit ([agents] parallel unset).
+		var room := limit == 0 or working < limit - 1
+		composer.call("set_alongside", _main_busy and not parked and room)
 	if working_count() == 0 and is_instance_valid(_offer):
 		_drop_offer()
 

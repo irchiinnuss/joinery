@@ -111,11 +111,11 @@ export const renameChat = (project: string, chatId: string, title: string) =>
 
 // ---------- Settings → Agent (src-tauri/src/agent_config.rs) ----------
 export interface ParallelSetting {
+  /** 0 is no limit. */
   parallel: number;
   default: number;
-  max: number;
 }
-/** How many chats work at once (`[agents] parallel` in joinery.toml). */
+/** How many chats work at once (`[agents] parallel` in joinery.toml; 0 or absent is no limit). */
 export const parallelRead = (project: string) => invoke<ParallelSetting>("parallel_read", { project });
 export const parallelWrite = (project: string, parallel: number) => invoke<ParallelSetting>("parallel_write", { project, parallel });
 export interface Endpoint {

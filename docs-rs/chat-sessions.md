@@ -12,10 +12,14 @@ ten seconds and gives up. Chats run at once *inside* that host instead (ADR 0036
   `start_chat`), its own lane and staged change, its events tagged `task_id` and
   `chat_id`. A new chat's task carries `ref` (the app's key for it) until the host
   names the chat.
-- At most `[agents] parallel` turns run at once (default 3, at most 6; Settings →
-  Agent → Chats at once). Over it the host answers `chat_wait` with `full: true`: the
-  request waits in the app (the chat shows "Waiting for a free turn") and is sent
-  again when a turn ends.
+- There is no limit on chats at once: every chat the user starts works at once, and
+  none waits for another. A project may set one (`[agents] parallel = n` in
+  joinery.toml; Settings → Agent → Limit chats at once, off by default; 0 or absent
+  is no limit, 1 is one chat at a time). Only then, over it, the host answers
+  `chat_wait` with `full: true`: the request waits in the app (the chat shows
+  "Waiting for a free turn") and is sent again when a turn ends.
+- Tool workers are not limited by this: the Docker worker pool and the apps that take
+  turns in one worker image (`SERIAL_TOOLS`) behave as they always have.
 - Stop is per chat: a chat task's `cancel {task_id}`, else the main turn's `cancel`.
 
 `app/src/lib/sessions.svelte.ts` keeps one session per chat at work: its live items,

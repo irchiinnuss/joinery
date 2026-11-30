@@ -1,6 +1,6 @@
 // Chats at work, several at once (lib/sessions.svelte.ts): a message from another chat
 // while one works runs beside it as a chat task, each chat streams into its own view,
-// Stop is per chat, and a request over the project's limit waits for a free turn. Also
+// Stop is per chat, and a request over a limit the project sets waits for a free turn. Also
 // a turn's to-do and helpers, the sidebar's statuses, short chat names, jumping to the
 // latest message, the new chat's ideas holding still, the model list and a custom endpoint.
 //
@@ -76,7 +76,7 @@ test.describe("chats at work", () => {
     await expect(row(page, "Smoking cigarettes")).toHaveClass(/working/);
   });
 
-  test("over the limit a chat waits for a free turn, then goes", async ({ app, page }) => {
+  test("over a set limit a chat waits for a free turn, then goes", async ({ app, page }) => {
     await app.open({ chat: CIGARETTE_CHAT });
     await startMainTurn(app, page);
     await row(page, "Terrain bumpy").click();
@@ -340,12 +340,26 @@ test.describe("model picker and custom endpoint", () => {
     await shot(page, "model-picker");
   });
 
-  test("Settings → Agent: chats at once, and a custom endpoint whose key goes to the keychain", async ({ app, page }) => {
+  test("Settings → Agent: no limit on chats at once unless set, and a custom endpoint whose key goes to the keychain", async ({ app, page }) => {
     await app.open({ chat: CIGARETTE_CHAT, view: "settings", storage: { "joinery.settings.category": "agent" } });
-    const chats = page.getByRole("combobox", { name: "Chats at once" });
-    await expect(chats).toHaveValue("3");
-    await chats.selectOption("4");
-    await expect.poll(async () => (await app.calls("parallel_write")).at(-1)?.args).toEqual({ project: PROJECT, parallel: 4 });
+    // No limit by default: the switch is off and there is no number to pick.
+    const limit = page.getByRole("switch", { name: "Limit chats at once" });
+    await expect(limit).not.toBeChecked();
+    await expect(page.locator("#agent-sessions + .card")).toContainText("No limit");
+    await expect(page.getByRole("spinbutton", { name: "Chats at once" })).toHaveCount(0);
+    // Turning it on sets a limit; a number typed in is saved and read back.
+    await limit.check();
+    await expect.poll(async () => (await app.calls("parallel_write")).at(-1)?.args).toEqual({ project: PROJECT, parallel: 3 });
+    const chats = page.getByRole("spinbutton", { name: "Chats at once" });
+    await chats.fill("8");
+    await chats.press("Enter");
+    await expect.poll(async () => (await app.calls("parallel_write")).at(-1)?.args).toEqual({ project: PROJECT, parallel: 8 });
+    await expect(page.locator("#agent-sessions + .card")).toContainText("Up to 8 chats work at the same time");
+    expect(await page.evaluate(() => (window as unknown as { __parallel?: number }).__parallel)).toBe(8);
+    // Off again: back to no limit.
+    await limit.uncheck();
+    await expect.poll(async () => (await app.calls("parallel_write")).at(-1)?.args).toEqual({ project: PROJECT, parallel: 0 });
+    await expect(page.getByRole("spinbutton", { name: "Chats at once" })).toHaveCount(0);
 
     await page.getByRole("button", { name: "Set up…" }).click();
     const form = page.getByRole("form", { name: "Custom endpoint" });

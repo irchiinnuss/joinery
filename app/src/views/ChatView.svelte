@@ -90,10 +90,13 @@
     return list.filter((i) => i.kind !== "user" && i.kind !== "steps").length;
   }
   let lastTop = 0;
+  /** A change being centred (its run number), or 0. */
+  let centring = 0;
   /** A jump to the latest is on its way: scrolling meanwhile is its own. */
   let jumping = false;
   function onScroll() {
-    if (!scroller || jumping) return;
+    // A jump or a centring on its way: its own scrolling says nothing about where the user is.
+    if (!scroller || jumping || centring) return;
     const bottom = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 48;
     // Moving down (a jump on its way) never counts as leaving the bottom.
     const down = scroller.scrollTop >= lastTop;
@@ -143,6 +146,7 @@
   $effect(() => {
     void app.chatId;
     atBottom = true;
+    centring = 0;
   });
   // A record read in full (opening a chat, a turn ending) is all seen: only what
   // arrives live while scrolled up counts as new.
@@ -152,6 +156,37 @@
   });
 
   let placing = 0;
+  /** The record has taken its place (the change centred, or the bottom reached) and holds still. */
+  let settled = $state(false);
+  /** Centre a card, again every frame while the turns around it take their real height
+   *  (content-visibility) or the fonts load, until it holds still: it lands in the same place every time. */
+  function centre(card: HTMLElement) {
+    const run = ++centring;
+    let frames = 0;
+    let still = 0;
+    let last = "";
+    /** Held still: whether the latest is in view is read from where it landed, not from the way there. */
+    const done = () => {
+      centring = 0;
+      settled = true;
+      if (!scroller) return;
+      lastTop = scroller.scrollTop;
+      atBottom = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 48;
+      if (atBottom) seen = countMessages(all);
+    };
+    const step = () => {
+      // Another chat, or another card to centre: this one stops.
+      if (!scroller || run !== centring) return;
+      if (!card.isConnected) return done();
+      card.scrollIntoView({ block: "center" });
+      const now = `${scroller.scrollTop}:${scroller.scrollHeight}`;
+      still = now === last && document.fonts.status === "loaded" ? still + 1 : 0;
+      last = now;
+      if (still >= 3 || frames++ > 90) return done();
+      requestAnimationFrame(step);
+    };
+    step();
+  }
   // Opening a chat shows its latest change; new words in a turn keep the bottom in view
   // while it is in view (scrolled up, the jump button counts them instead).
   $effect(() => {
@@ -167,14 +202,15 @@
       const card = app.revealCard && scroller.querySelector<HTMLElement>(`[data-card="${app.revealCard}"]`);
       if (card) {
         app.revealCard = "";
-        card.scrollIntoView({ block: "center" });
-        // Turns drawn around it take their real height (content-visibility): centre it
-        // again once they have, so it lands in the same place every time.
-        requestAnimationFrame(() => requestAnimationFrame(() => card.isConnected && card.scrollIntoView({ block: "center" })));
+        settled = false;
+        centre(card);
       } else if (app.revealCard && tries++ < 30) requestAnimationFrame(place);
-      else if (follow) {
-        scroller.scrollTop = scroller.scrollHeight;
-        seen = countMessages(all);
+      else if (!centring) {
+        if (follow) {
+          scroller.scrollTop = scroller.scrollHeight;
+          seen = countMessages(all);
+        }
+        settled = true;
       }
     };
     requestAnimationFrame(place);
@@ -224,7 +260,7 @@
   </div>
 {/if}
 
-<div class="scroll" bind:this={scroller} onscroll={onScroll}>
+<div class="scroll" bind:this={scroller} onscroll={onScroll} data-settled={settled || undefined}>
   <div class="read" class:fill={!items.length && !app.historyLoading} bind:this={readEl}>
     {#if app.historyLoading}
       <div class="skel-list chat-skel" role="status" aria-label="Loading the chat…">
