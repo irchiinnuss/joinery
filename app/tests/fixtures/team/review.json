@@ -14,7 +14,7 @@
  "branches": [
   {
    "name": "mira/beehive-remake",
-   "tip": "ebbd0309d69c8d05881716f7c2df78e003fc7c22",
+   "tip": "98aa72bf15820fd6ca47f4a51e6414b6d60a530d",
    "author": "Mira Sato",
    "email": "mira@example.com",
    "time": 1796041800,
@@ -24,7 +24,7 @@
    "behind": 0,
    "changes": [
     {
-     "commit": "ebbd0309d69c8d05881716f7c2df78e003fc7c22",
+     "commit": "98aa72bf15820fd6ca47f4a51e6414b6d60a530d",
      "title": "Beehive remake",
      "author": "Mira Sato",
      "email": "mira@example.com",
@@ -145,7 +145,7 @@
  ],
  "graph": [
   {
-   "commit": "ebbd0309d69c8d05881716f7c2df78e003fc7c22",
+   "commit": "98aa72bf15820fd6ca47f4a51e6414b6d60a530d",
    "parents": [
     "418597db78eef55dfeb265f0b9da1de26dc2d6c3"
    ],
@@ -371,6 +371,7 @@
    "branch": ""
   }
  ],
+ "settle": {},
  "remote": "git@example.org:studio/yard-day.git",
  "last_fetch": 1796043720,
  "fetch_error": "",
@@ -379,10 +380,10 @@
  "claims": [],
  "reviews": [
   {
-   "id": "9eee6a51232b",
+   "id": "994ef2a21a37",
    "kind": "request",
    "branch": "mira/beehive-remake",
-   "tip": "ebbd0309d69c8d05881716f7c2df78e003fc7c22",
+   "tip": "98aa72bf15820fd6ca47f4a51e6414b6d60a530d",
    "base": "main",
    "reviewers": [
     "dev@example.com"
@@ -396,6 +397,13 @@
    "email": "mira@example.com",
    "time": 1796043780,
    "text": "Kept the hive's size; only the cells and the drip are new. The oak move is in a separate change.",
+   "checks": [
+    {
+     "name": "1 scene read back",
+     "ok": true,
+     "detail": ""
+    }
+   ],
    "comments": []
   }
  ],

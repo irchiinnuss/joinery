@@ -7,7 +7,7 @@
   import TeamIcon from "./TeamIcon.svelte";
   import Icon from "../components/Icon.svelte";
   import { ago, firstName } from "../lib/teamGraph";
-  import { runTeam, settleConflict, team } from "../lib/team.svelte";
+  import { acceptIntoMain, cancelAcceptIntoMain, decideSettle, resolveSettleMyself, runTeam, settleChange, settleConflict, settleNow, stopSettle, team } from "../lib/team.svelte";
 
   const d = $derived(team.data);
   const me = $derived(d?.me?.email ?? "");
@@ -33,6 +33,17 @@
   let tab = $state<"change" | "files">("change");
   const pic = (p?: string) => (p ? convertFileSrc(p) : "");
   const accepting = $derived(team.running === "accept_branch");
+  let said = $state("");
+  async function sendComment() {
+    if (!branch) return;
+    const out = await runTeam({ kind: "comment", value: { branch: branch.name, text: said.trim(), path: null } });
+    if (out) said = "";
+  }
+  const settle = $derived(sel.kind === "settle" ? settleNow() : null);
+  const settled = $derived(settle ? settleChange() : undefined);
+  const OUTCOME: Record<string, string> = { "keep-mine": "Yours kept", "keep-theirs": "Theirs kept", merged: "Merged", replayed: "Replayed in its tool" };
+  const KIND: Record<string, string> = { text: "Text", scene: "Scene", binary: "Asset", lock: "Asset records", document: "Yours to approve" };
+  const failing = $derived((settled?.team.checks ?? []).filter((c) => !c.ok));
 </script>
 
 <aside class="insp tpane" aria-label="Team">
@@ -50,7 +61,7 @@
         <section>
           <h3>Merges into {branch.base || "main"}</h3>
           {#if clean}<p class="ok"><Icon name="check" cls="sm" /><span>{clean} {clean === 1 ? "file merges" : "files merge"} cleanly</span></p>{/if}
-          {#if branch.overlaps.length}<p class="warn"><Icon name="warn" cls="sm" /><span>{#each branch.overlaps as f, i (f)}{#if i}{i === branch.overlaps.length - 1 ? " and " : ", "}{/if}<span class="mono">{f.split("/").pop()}</span>{/each} {branch.overlaps.length === 1 ? "was" : "were"} changed by you both. Yours stays, and {firstName(branch.author)}'s waits in Review for you to choose.</span></p>{/if}
+          {#if branch.overlaps.length}<p class="warn"><Icon name="warn" cls="sm" /><span>{#each branch.overlaps as f, i (f)}{#if i}{i === branch.overlaps.length - 1 ? " and " : ", "}{/if}<span class="mono">{f.split("/").pop()}</span>{/each} {branch.overlaps.length === 1 ? "was" : "were"} changed by you both. Journeyman settles {branch.overlaps.length === 1 ? "it" : "them"} when you accept, and you review the result.</span></p>{/if}
           {#if branch.behind}<p class="t3">{branch.behind} newer {branch.behind === 1 ? "change" : "changes"} on {branch.base} since it started.</p>{/if}
         </section>
         <section>
@@ -60,14 +71,92 @@
         {#if request?.text}
           <section class="comment"><span class="who"><Avatar name={request.author} email={request.email} {me} /><b>{firstName(request.author)}</b><span class="t3">· {ago(request.time, team.now)}</span></span><p>{request.text}</p></section>
         {/if}
-        {#each request?.comments ?? [] as c, i (i)}<section class="comment"><span class="who"><b>{firstName(c.author)}</b><span class="t3">· {ago(c.time, team.now)}</span></span><p>{c.text}</p></section>{/each}
+        {#if request?.checks?.length}
+          <section class="checks"><h3>Checks on {firstName(request.author)}'s computer</h3>
+            {#each request.checks as c (c.name)}<p class={c.ok ? "ok" : "warn"}><Icon name={c.ok ? "check" : "warn"} cls="sm" /><span>{c.name}{#if c.detail}<span class="t3"> · {c.detail}</span>{/if}</span></p>{/each}
+            <p class="t3">Run on their machine, not here.</p>
+          </section>
+        {/if}
+        {#each request?.comments ?? [] as c, i (i)}<section class="comment"><span class="who"><Avatar name={c.author} email={c.email ?? c.author} {me} /><b>{firstName(c.author)}</b><span class="t3">· {ago(c.time, team.now)}{#if c.path} · <span class="mono">{c.path.split("/").pop()}</span>{/if}</span></span><p>{c.text}</p></section>{/each}
+        {#if request}
+          <form class="say" onsubmit={(e) => { e.preventDefault(); void sendComment(); }}>
+            <textarea class="input" rows="2" aria-label="Comment on {branch.name}" placeholder="Comment for {firstName(branch.author)}…" bind:value={said}></textarea>
+            <button class="btn sm" disabled={!said.trim() || !!team.running}><Icon name="send" cls="sm" />Comment</button>
+          </form>
+        {/if}
       {:else}
         <ul class="files">{#each branch.files as f (f)}<li class="mono" class:clash={branch.overlaps.includes(f)}>{f}</li>{/each}</ul>
       {/if}
     </div></div>
     <div class="insp-foot">
       <button class="btn" onclick={() => (team.selected = { kind: "none" })}>Back</button>
-      <button class="btn primary" disabled={!!team.running || branch.ahead === 0} onclick={() => void runTeam({ kind: "accept_branch", value: branch.name })}><TeamIcon name="merge" />{accepting ? "Accepting…" : `Accept into ${d.branch || "main"}`}</button>
+      {#if team.holding === branch.name}
+        <button class="btn primary" onclick={cancelAcceptIntoMain}>Undo accept</button>
+      {:else}
+        <button class="btn primary" disabled={!!team.running || !!team.holding || branch.ahead === 0} onclick={() => acceptIntoMain(branch.name)}><TeamIcon name="merge" />{accepting ? "Accepting…" : `Accept into ${d.branch || "main"}`}</button>
+      {/if}
+    </div>
+  {:else if settle && settled}
+    <div class="insp-head">
+      <div class="insp-kicker">Waiting for you · Journeyman</div>
+      <h2>{settle.summary}</h2>
+    </div>
+    <div class="scroll"><div class="insp-body">
+      {#each settled.team.files as f (f.path)}
+        <section class="rfile">
+          <h3 class="mono">{f.path}</h3>
+          {#if f.mine_picture || f.theirs_picture || f.result_picture}
+            <div class="trio">
+              <figure><div class="thumb">{#if f.mine_picture}<img src={pic(f.mine_picture)} alt="" />{/if}</div><figcaption>Yours</figcaption></figure>
+              <figure><div class="thumb">{#if f.theirs_picture}<img src={pic(f.theirs_picture)} alt="" />{/if}</div><figcaption>{firstName(settle.theirs)}'s</figcaption></figure>
+              <figure><div class="thumb res">{#if f.result_picture}<img src={pic(f.result_picture)} alt="" />{/if}</div><figcaption>Result</figcaption></figure>
+            </div>
+          {/if}
+          <p class="t3">{OUTCOME[f.outcome ?? ""] ?? ""}</p>
+          <p class="why">{f.reason}</p>
+        </section>
+      {/each}
+      {#if settled.team.kept_for_you?.length}
+        <p class="t3">{settled.team.kept_for_you.join(", ")} {settled.team.kept_for_you.length === 1 ? "waits" : "wait"} for your own approval; Journeyman never decides the look or the brief.</p>
+      {/if}
+      {#if settled.team.checks?.length}
+        <section class="checks"><h3>Checks</h3>
+          {#each settled.team.checks as c (c.name)}<p class={c.ok ? "ok" : "warn"}><Icon name={c.ok ? "check" : "warn"} cls="sm" /><span>{c.name}{#if c.detail}<span class="t3"> · {c.detail}</span>{/if}</span></p>{/each}
+        </section>
+      {/if}
+      <p class="t3">Nothing is committed or pushed until you accept. Push waits until then.</p>
+    </div></div>
+    <div class="insp-foot col">
+      <div class="two">
+        <button class="btn" onclick={() => void decideSettle(false)}>Discard</button>
+        <button class="btn" onclick={() => void resolveSettleMyself()}>Resolve myself</button>
+      </div>
+      <button class="btn primary" disabled={failing.length > 0} onclick={() => void decideSettle(true)}>Accept</button>
+    </div>
+  {:else if settle}
+    <div class="insp-head">
+      <div class="insp-kicker">{settle.state === "manual" ? "Waiting for you" : "Being made · Journeyman"}</div>
+      <h2>{settle.summary}</h2>
+    </div>
+    <div class="scroll"><div class="insp-body">
+      {#if settle.message}<p class="warn" role="status"><Icon name="warn" cls="sm" /><span>{settle.message}</span></p>{/if}
+      <ul class="settle-files" aria-label="Files to settle">
+        {#each settle.files as f (f.path)}
+          {@const done = settle.picks.find((p) => p.path === f.path)}
+          <li class:done={!!done}>
+            {#if done}<Icon name="check" cls="sm" />{:else if f.agent && settle.state !== "manual"}<Icon name="loader" cls="sm spin" />{:else}<span class="dot"></span>{/if}
+            <div><b class="mono">{f.path}</b><span class="t3">{f.agent ? (done ? `${OUTCOME[done.outcome]} · ${done.reason}` : KIND[f.kind] ?? f.kind) : "Yours to approve"}</span></div>
+          </li>
+        {/each}
+      </ul>
+      <p class="t3">Git, the scene merge and the asset records settled the rest. Nothing is committed or pushed until you accept.</p>
+    </div></div>
+    <div class="insp-foot">
+      {#if settle.state === "manual"}
+        <button class="btn primary" onclick={() => (team.resolving = settle.id)}>Choose each file</button>
+      {:else}
+        <button class="btn" onclick={() => void stopSettle()}>Stop and resolve myself</button>
+      {/if}
     </div>
   {:else if conflict}
     <div class="insp-head">
@@ -78,10 +167,11 @@
       {#each conflict.team.files as f (f.path)}
         <section>
           <h3 class="mono">{f.path}</h3>
-          <div class="pair">
+          {#if f.picks}<p class="t3">{f.picks.length} {f.picks.length === 1 ? "property" : "properties"} you both changed; the rest of the scene merged node by node.</p>{/if}
+          {#if f.mine_picture || f.theirs_picture}<div class="pair">
             <figure><div class="thumb">{#if f.mine_picture}<img src={pic(f.mine_picture)} alt="" onerror={(e) => ((e.currentTarget as HTMLImageElement).hidden = true)} />{/if}</div><figcaption>Yours</figcaption></figure>
             <figure><div class="thumb">{#if f.theirs_picture}<img src={pic(f.theirs_picture)} alt="" onerror={(e) => ((e.currentTarget as HTMLImageElement).hidden = true)} />{/if}</div><figcaption>{firstName(conflict.team.theirs)}'s</figcaption></figure>
-          </div>
+          </div>{/if}
         </section>
       {/each}
       <p class="t3">You both changed {conflict.team.files.length === 1 ? "this file" : "these files"}. Your version is in the project now; push waits until you choose.</p>
@@ -177,5 +267,18 @@
   .insp-foot.col { flex-direction: column; }
   .insp-foot .btn { height: 32px; padding: 0 12px; justify-content: center; }
   .insp-foot .btn.primary { flex: 1; }
+  .say { display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
+  .say textarea { width: 100%; resize: vertical; min-height: 52px; font: inherit; font-size: 13px; }
   .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .trio { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .thumb.res { border-color: var(--brass); }
+  .why { color: var(--text-2); }
+  .rfile p { margin: 4px 0 0; }
+  .settle-files { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+  .settle-files li { display: flex; gap: 8px; align-items: flex-start; }
+  .settle-files li div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .settle-files li b { font-weight: 400; }
+  .settle-files li.done :global(.ico) { color: var(--ok); }
+  .settle-files :global(.ico) { margin-top: 2px; flex: none; }
+  .dot { width: 8px; height: 8px; margin: 5px 3px 0; border-radius: 50%; border: 1px solid var(--line-strong); flex: none; }
 </style>

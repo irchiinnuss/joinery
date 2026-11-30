@@ -122,9 +122,24 @@ test.describe("team tab", () => {
     await expect(pane(page)).toContainText("3 files merge cleanly");
     await expect(pane(page)).toContainText("Kept the hive's size");
     await pane(page).getByRole("button", { name: "Accept into main" }).click();
+    // Held for the Undo window like any decision: nothing merged yet.
+    await expect(page.locator("[data-sonner-toast]", { hasText: "Accepting mira/beehive-remake into main" }).getByRole("button", { name: "Undo" })).toBeVisible();
+    expect(await app.calls("team_run")).toHaveLength(0);
+    await expect.poll(async () => (await app.calls("team_run")).length, { timeout: 10_000 }).toBe(1);
     expect((await app.calls("team_run")).at(-1)!.args).toEqual({ project: PROJECT, action: { kind: "accept_branch", value: "mira/beehive-remake" } });
     await expect(page.locator("[data-sonner-toast]", { hasText: "Accepted mira/beehive-remake into main" })).toBeVisible();
     await expect(pane(page).getByRole("heading", { name: "Teammates" })).toBeVisible();
+  });
+
+  test("Accept into main: Undo in the window calls it off", async ({ app, page }) => {
+    await openTeam(app, page, "review", { view: "team" });
+    await page.getByRole("button", { name: /Beehive remake/ }).click();
+    await pane(page).getByRole("button", { name: "Accept into main" }).click();
+    await pane(page).getByRole("button", { name: "Undo accept" }).click();
+    await expect(page.locator("[data-sonner-toast]", { hasText: "Accept undone" })).toBeVisible();
+    await page.waitForTimeout(5000);
+    expect(await app.calls("team_run")).toHaveLength(0);
+    await expect(pane(page).getByRole("button", { name: "Accept into main" })).toBeEnabled();
   });
 
   test("Work on a branch: opt-in, named for the chat", async ({ app, page }) => {

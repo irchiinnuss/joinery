@@ -1,9 +1,13 @@
 # 0100. Team collaboration in the app: teammates, sync, shared branches and merging
 
-Status: proposed (2026-11-30). Builds on [0071](0071-collaboration-over-git.md), which
-stays in force, and amends [0034](0034-timeline.md) (commit trailers). Only
-`joinery team activity` (the read-only data behind the Team view) is built; everything
-else here is a proposal. (Numbered 0100 because 0099 is taken by durable work frames.)
+Status: accepted in part (2026-11-30). Builds on [0071](0071-collaboration-over-git.md),
+which stays in force, and amends [0034](0034-timeline.md) (commit trailers). Built so
+far: the Team view and its actions, Journeyman settling merges (11), scene merge with
+its git drivers and resolver (6), comments and the author's checks (5), Open both (7),
+branch per chat (3), lock hints and refusals (8), and Accept into main's Undo window
+(4). Still proposed: scene pictures in the resolver, the 0096 preview pane in the
+chooser, policy change notices (10) and the addon's review rows; see
+`docs-rs/collab.md` for each item's status. (Numbered 0100 because 0099 is taken by durable work frames.)
 
 ## Decided by the user (2026-11-30)
 
@@ -123,8 +127,9 @@ force) and appends a request to `joinery-reviews` (see 5). The request records:
 - the base;
 - the reviewers asked (optional, by email);
 - the titles of the change commits;
-- the checks the author's machine ran: bible, provenance gate, tests, scene check. These are
-  copied from each change's journal. Shown as "Checks on Mira's computer", they are never
+- the checks the author's machine ran. As built: from each accepted change's journal
+  (Joinery's checks ran or not, the reviewer agent's warnings), plus the provenance gate
+  and the scene read-back on the branch's files at share time (`team.author_checks`). Shown as "Checks on Mira's computer", they are never
   trusted as the reviewer's own.
 
 A teammate sees the branch in Team under "Shared for review". Opening it shows the inspector
@@ -137,7 +142,8 @@ the user already knows:
   no checkout. It says what merges cleanly and which scenes or binaries will need a pick.
 
 The reviewer can run the local checks again on a throwaway worktree before accepting.
-**Accept into main** merges with `--no-ff`, as the user, keeping the author's commits, and
+**Accept into main** waits for the same Undo window as every other decision (nothing is
+merged while Undo is offered), then merges with `--no-ff`, as the user, keeping the author's commits, and
 settles files exactly as 0071 Pull does. Nothing is rebased and history is never rewritten.
 
 ### 5. Comments live on a `joinery-reviews` branch, not in git notes and not in the game tree
@@ -184,14 +190,19 @@ It runs in two places:
 
 1. Inside `team._settle` for every `.tscn`/`.tres` both sides changed, during Pull and
    Accept into main. Settled nodes are written. Open picks keep the user's value in the
-   working file (0071's rule) and are staged as one Review change of kind `scene`:
-   `team.json` → `{kind: "scene", path, nodes: [{path, props: {key: {base, mine, theirs}}}]}`.
+   working file (0071's rule) and travel in 0071's conflict change as a file of kind
+   `scene`: `team.json` files → `{path, kind: "scene", picks: [{section, label, key,
+   base, mine, theirs}], blobs}` (the three sides are kept beside it). The change's
+   staged side holds the merge with every pick the teammate's, so "Use theirs" still
+   means what it says.
    The Team view's resolver writes the picks (Yours / Mira's / Mix per property) back
    through that change.
 2. As a git merge driver, so a teammate merging from the plain git CLI gets the same
    result. `.gitattributes` gets `*.tscn merge=godot-scene` and `*.tres merge=godot-scene`.
-   `team connect` sets `merge.godot-scene.driver = joinery merge-driver scene %O %A %B %P`
-   in the local `.git/config`. Git falls back to its text merge for anyone without the
+   `team connect` (and `team clone`) set `merge.godot-scene.driver` in the local
+   `.git/config` to `<python> -m joinery.merge_driver scene %O %A %B %P` (the
+   interpreter Joinery runs on, so `joinery` need not be on PATH; `joinery merge-driver`
+   is the same command), and `merge.joinery-lock.driver` likewise. Git falls back to its text merge for anyone without the
    driver, so the project still works in stock git. The driver exits non-zero when picks
    remain, which leaves a normal conflict for git users.
 
@@ -210,8 +221,9 @@ chooser:
   demand);
 - each version's author, change title, origin and size;
 - **Use Mira's** / **Keep mine**;
-- **Open both**, which checks out the teammate's blob to `.joinery/team/merge/<id>/theirs.<ext>`
-  and opens both files in the owning tool.
+- **Open both**, which copies each version, read-only, to
+  `.joinery/team/merge/<id>/mine/<name>` and `…/theirs/<name>` and opens both copies in
+  the owning tool (the project's own file is never opened for this).
 
 The version not kept stays in history. Its recipe can be replayed on top of the kept one
 ("Ask Journeyman to redo mine on Mira's"). That runs as a normal change, through Rule Zero.
@@ -224,7 +236,8 @@ The version not kept stays in history. Its recipe can be replayed on top of the 
 - **Display.** The lock list (`git lfs locks --json`, cached with each fetch) appears in
   Team → Teammates as "Locked by a teammate". The gateway warns on it like a claim: an agent
   refuses to write a file another person locked, and says who.
-- **Taking a lock.** When Journeyman first opens a binary in its owning tool, Joinery asks
+- **Taking a lock.** When the user opens a binary in its owning tool, or Journeyman first
+  edits one through a tool call (the gateway sends `lock_ask` to the app), Joinery asks
   for the lock (`git lfs lock <path>`) if `[team] lock_binaries = "ask" | "always" | "never"`
   allows. The default is `ask` (decided): the user is asked each time. The lock is released (`git lfs unlock`) after the change is
   pushed or discarded.
@@ -318,10 +331,22 @@ diff for text), the agent's explanation in one or two sentences, and the checks 
 - **Resolve myself**: opens the scene resolver (6) and the asset chooser (7), pre-filled
   with Journeyman's picks.
 
+**As built.** What the merge leaves open is kept in `.joinery/team/settle.json` (with the
+base, mine and theirs blobs). 0071's conflict change is still staged: it is the manual
+path, it keeps Push blocked, and it is closed when the settle change is accepted. The
+app starts the task by sending the settle request to the chat host; the agent reads
+`team_conflicts`, stages its picks with `team_settle` in its own change and submits it.
+A pick whose checks fail goes back to the agent as failed, with the output; Accept is not
+offered on a result with a failing check. The settle change carries `team.json`
+`{kind: "settle", conflict, files: [{path, kind, outcome, reason, *_picture}], checks,
+kept_for_you}`.
+
 **Limits.**
 
-- **Never commits or pushes.** Agents are denied `git commit`, `git merge`, `git push` and
-  `git reset` by the shared hook. Only Accept in Joinery commits, and **Push stays blocked
+- **Never commits or pushes.** Agents are denied `git commit`, `git merge`, `git push`,
+  `git reset`, `git rebase`, `git checkout` and the other history-changing git commands,
+  the user's own `joinery team` actions, and writes into `.git`, by the shared hook
+  (`joinery/git_guard.py`, a deny, in game projects only). Only Accept in Joinery commits, and **Push stays blocked
   until the user has accepted** (or settled every file by hand).
 - **No agent connected, or it stops.** If no agent is connected, or the agent stops, fails
   or times out, the change is not offered. The user gets the manual resolvers with "Journeyman

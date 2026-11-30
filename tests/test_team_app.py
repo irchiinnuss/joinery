@@ -451,3 +451,56 @@ def test_the_cli_takes_no_force_argument(
         cli.main(["team", "push", "origin", flag, "--json"])
     assert exit_info.value.code == 2
     capsys.readouterr()
+
+
+def test_the_gateway_refuses_a_teammates_lock_and_asks_before_a_binary(
+    pair: tuple[Path, Path, Path], fake_lfs: Path
+) -> None:
+    from types import SimpleNamespace
+
+    from joinery.gateway import ProjectGateway
+
+    _remote, ana, _ben = pair
+    team.fetch(ana)
+    asked: list[dict[str, Any]] = []
+    lane = SimpleNamespace(
+        project=ana, _team_warned=set(), _team_notes=[], progress=lambda _t: None,
+        _lock_offered=set(), team_event=asked.append,
+    )
+    with pytest.raises(ValueError, match="art/beehive.blend is locked by Mira"):
+        ProjectGateway._team_check(lane, {"art/beehive.blend"})  # type: ignore[arg-type]
+    ProjectGateway._team_check(lane, {"art/hive.kra", "main.gd", "art/door.blend"})  # type: ignore[arg-type]
+    # Asked once, for the binary the user holds no lock on.
+    assert asked == [{"kind": "lock_ask", "path": "art/hive.kra"}]
+    ProjectGateway._team_check(lane, {"art/hive.kra"})  # type: ignore[arg-type]
+    assert len(asked) == 1
+    team.set_team_setting(ana, "lock_binaries", "always")
+    lane._lock_offered = set()
+    ProjectGateway._team_check(lane, {"art/hive.kra"})  # type: ignore[arg-type]
+    assert "lock --json art/hive.kra" in (fake_lfs / "calls").read_text().splitlines()
+    team.set_team_setting(ana, "lock_binaries", "never")
+    lane._lock_offered = set()
+    asked.clear()
+    ProjectGateway._team_check(lane, {"art/other.kra"})  # type: ignore[arg-type]
+    assert asked == []
+
+
+def test_push_and_discard_release_my_locks(pair: tuple[Path, Path, Path], fake_lfs: Path) -> None:
+    from joinery import team_settle
+
+    _remote, ana, _ben = pair
+    team.fetch(ana)
+    accept(ana, "Darken the fence posts", {"game/fence.tres": "dark\n"})
+    pushed = team.push(ana)
+    assert pushed["unlocked"] == ["art/door.blend"]
+    calls = (fake_lfs / "calls").read_text().splitlines()
+    assert "unlock --json art/door.blend" in calls
+    assert not any("unlock --json art/beehive.blend" in c for c in calls)  # Mira's stays.
+    tx = FileTransaction(ana)
+    tx.begin("Hive")
+    (tx.stage / "art").mkdir(exist_ok=True)
+    (tx.stage / "art/door.blend").write_bytes(b"BLENDER-v300")
+    tx.review()
+    tx.reject()
+    team_settle.after_decision(ana, tx, False)
+    assert (fake_lfs / "calls").read_text().splitlines().count("unlock --json art/door.blend") == 2

@@ -151,7 +151,7 @@ export function closePreview() {
   app.preview = null;
 }
 /** Set by the Team tab (lib/team.svelte.ts): asks for an LFS lock before a binary opens. */
-export const openHooks: { beforeOpen?: (path: string) => Promise<void> } = {};
+export const openHooks: { beforeOpen?: (path: string) => Promise<void>; beforeNewChat?: (text: string) => Promise<void>; flush?: () => Promise<void> } = {};
 /** Open a project file in its owning tool, in that tool's own window (`joinery open`). */
 export async function openInTool(tool: string, path: string, name: string) {
   if (!app.project) return;
@@ -458,7 +458,8 @@ export function go(view: View) {
  *  waiting for you again; after it, an accepted change is undone with Revert. */
 type Held = { state: string; accept: boolean; project: string; at: number; timer?: ReturnType<typeof setTimeout> };
 const held = new Map<string, Held>();
-const UNDO_WINDOW = 4200;
+/** How long a decision waits, with Undo, before it is sent (Review, and Accept into main). */
+export const UNDO_WINDOW = 4200;
 function withHeld(txs: Transaction[]): Transaction[] {
   // A held decision is dated now, so the Timeline lists it among today's changes.
   return held.size ? txs.map((t) => (held.has(t.id) && t.state === "review" ? { ...t, state: held.get(t.id)!.state, decided: held.get(t.id)!.at } : t)) : txs;
@@ -490,6 +491,7 @@ export async function decide(accept: boolean, id = app.selected) {
 /** Send every decision still in its Undo window now (the project is closing or
  *  another one opening): what the user decided is kept, not dropped. */
 export async function flushDecisions() {
+  await openHooks.flush?.().catch(() => {});
   const pending = [...held].filter(([, h]) => h.timer);
   await Promise.all(
     pending.map(([id, h]) => {
@@ -607,6 +609,8 @@ export async function send(text: string) {
       await api.startChat(app.project.path, app.agent);
     }
     await waitForRunning();
+    // A new chat may start its own branch first (`[team] branch_per_chat`, lib/team.svelte.ts).
+    if (!app.chatId) await openHooks.beforeNewChat?.(text).catch(() => {});
     await api.sendMessage(body, app.chatId || undefined, { mode: prefs.mode, model: agentModel(app.agent, app.project.path) }, requestHooks.targets());
     app.live.push({ kind: "user", text: body });
     app.busy = true;

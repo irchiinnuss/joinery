@@ -18,21 +18,42 @@
   const reviewed = $derived((data.reviews ?? []).map((r) => r.branch));
   const head = $derived(data.graph.find((c) => c.refs.includes(data.branch)) ?? data.graph.find((c) => c.where !== "incoming"));
   /** A choice waiting in Review (a teammate's version of a file) is a row of its own. */
-  const waiting = $derived(
-    (data.conflicts ?? []).map((c): GraphCommit => ({
-      commit: `conflict:${c.id}`,
-      parents: head ? [head.commit] : [],
-      title: c.summary,
-      author: c.team.theirs,
-      email: data.people.find((p) => p.name === c.team.theirs)?.email ?? c.team.theirs,
-      time: team.now,
-      refs: [],
-      files: c.team.files.map((f) => f.path),
-      tools: [],
-      where: "waiting",
-      branch: "",
-    })),
-  );
+  /** While Journeyman settles a merge (or offers its result) that is the one row; the
+   *  per-file choice it stands in for comes back if the settle is stopped or discarded. */
+  const settle = $derived(data.settle && ["settling", "offered", "open"].includes(data.settle.state) ? data.settle : null);
+  const waiting = $derived.by(() => {
+    const rows = (data.conflicts ?? [])
+      .filter((c) => !(settle && (c.id === settle.id || c.team.kind === "settle")))
+      .map((c): GraphCommit => ({
+        commit: `conflict:${c.id}`,
+        parents: head ? [head.commit] : [],
+        title: c.summary,
+        author: c.team.theirs,
+        email: data.people.find((p) => p.name === c.team.theirs)?.email ?? c.team.theirs,
+        time: team.now,
+        refs: [],
+        files: c.team.files.map((f) => f.path),
+        tools: [],
+        where: "waiting",
+        branch: "",
+      }));
+    if (settle) {
+      rows.unshift({
+        commit: `settle:${settle.id}`,
+        parents: head ? [head.commit] : [],
+        title: settle.summary,
+        author: "Journeyman",
+        email: "journeyman",
+        time: team.now,
+        refs: [],
+        files: settle.files.filter((f) => f.agent).map((f) => f.path),
+        tools: [],
+        where: "waiting",
+        branch: "",
+      });
+    }
+    return rows;
+  });
   /** The history's name: "Shared" next to what isn't pulled yet, the base's own name under branches. */
   const history = $derived(
     data.sync === "behind" || data.sync === "diverged" ? "Shared" : data.graph.some((c) => c.where === "branch") ? data.base || "main" : "On origin",
@@ -70,7 +91,7 @@
     const ref = second?.refs.find((r) => r !== data.branch)?.replace(/^origin\//, "");
     return ref ?? second?.branch ?? "";
   }
-  const who = (c: GraphCommit) => (c.where === "waiting" ? `${firstName(c.author)}'s version` : c.email.toLowerCase() === me.toLowerCase() ? "You" : firstName(c.author));
+  const who = (c: GraphCommit) => (c.commit.startsWith("settle:") ? (settle?.state === "offered" ? "Journeyman · waiting for you" : "Journeyman · being made") : c.where === "waiting" ? `${firstName(c.author)}'s version` : c.email.toLowerCase() === me.toLowerCase() ? "You" : firstName(c.author));
   function sub(c: GraphCommit): string {
     const bits: string[] = [];
     const from = mergedFrom(c);
@@ -82,13 +103,14 @@
     return bits.join(" · ");
   }
   function pick(c: GraphCommit) {
-    if (c.where === "waiting") team.selected = { kind: "conflict", id: c.commit.slice(9) };
+    if (c.commit.startsWith("settle:")) team.selected = { kind: "settle" };
+    else if (c.where === "waiting") team.selected = { kind: "conflict", id: c.commit.slice(9) };
     else if (c.where === "branch" && c.branch) team.selected = { kind: "branch", name: c.branch };
     else team.selected = { kind: "commit", sha: c.commit };
   }
   const isSelected = (c: GraphCommit) => {
     const s = team.selected;
-    return (s.kind === "commit" && s.sha === c.commit) || (s.kind === "conflict" && c.commit === `conflict:${s.id}`) || (s.kind === "branch" && c.where === "branch" && c.branch === s.name && c.refs.length > 0);
+    return (s.kind === "commit" && s.sha === c.commit) || (s.kind === "conflict" && c.commit === `conflict:${s.id}`) || (s.kind === "settle" && c.commit.startsWith("settle:")) || (s.kind === "branch" && c.where === "branch" && c.branch === s.name && c.refs.length > 0);
   };
   /** The branch tag on a tip: yours, origin's copy of it, or a teammate's branch by its own name. */
   const tag = (c: GraphCommit) => {

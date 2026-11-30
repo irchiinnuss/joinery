@@ -615,6 +615,23 @@ def make_server(
 
     @server.tool()
     @tool_errors
+    async def team_conflicts() -> dict[str, Any]:
+        """Only when asked to settle a merge with a teammate's changes: the files git, the scene merge and the joinery.lock union left open, each with base, mine and theirs (text and scenes) or both sides' sizes and asset records (binaries), and both sides' change titles. The art bible and the game brief are never yours to settle. Then decide every file with team_settle."""
+        return await rpc(socket, "team_conflicts", {})
+
+    @server.tool()
+    @tool_errors
+    async def team_settle(
+        picks: Annotated[
+            list[dict[str, Any]],
+            Field(min_length=1, max_length=200),
+        ],
+    ) -> dict[str, Any]:
+        """Settle every file team_conflicts listed, in one call. picks: [{path, outcome, reason, text?}]. outcome: keep-mine, keep-theirs, merged (text and scenes only; text is the whole merged file) or replayed (binary assets only: first replay the other side's recipe on the kept version in its owning tool through its typed ops; this call checks the file changed). reason: one line naming what you kept from whom. Binary assets are never blended. Staged in your change with checks; failed checks come back to fix. Then submit_for_review. Never commit, merge or push."""
+        return await rpc(socket, "team_settle", {"picks": picks})
+
+    @server.tool()
+    @tool_errors
     async def report_review(notes: list[ReviewNoteArgument]) -> dict[str, Any]:
         """Reviewer agents only: report your review of the submitted change, once, then end your turn. notes: up to 12 findings, most important first, each {severity, text, file?, rule?}. severity 'block': the change is wrong and the author must fix it (breaks the request, the art bible, the game brief or the game); 'warn': a real risk the user should decide on before the change is kept (it can hold an automatic accept); 'info': a note shown with the change that never holds it (style, polish, things not made yet). rule: what a block or warn is about: request, art_bible, brief, broken (the game), work_lost, or other. An empty list means nothing to note."""
         return await rpc(

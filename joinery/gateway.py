@@ -37,6 +37,7 @@ from joinery import (
     staged_removal,
     submission,
     team,
+    team_settle,
 )
 from joinery import parts as part_targets
 from joinery import tools as tool_modules
@@ -364,6 +365,33 @@ _CALL_NOTES: ContextVar[_CallNotes | None] = ContextVar(
 )
 
 
+def offer_locks(
+    project: Path,
+    named: set[str],
+    offered: set[str],
+    ask: Callable[[dict[str, Any]], None] | None,
+    notes: list[str],
+) -> None:
+    """Before Journeyman first edits a binary in its tool (ADR 0100 §8): lock it on the
+    shared remote ("always"), or ask the user through the app ("ask", the default)."""
+    try:
+        wanted = [p for p in team.binaries_to_lock(project, named) if p not in offered]
+    except (OSError, ValueError):
+        return
+    if not wanted:
+        return
+    offered.update(wanted)
+    mode = team.team_settings(project)["lock_binaries"]
+    for path in wanted:
+        if mode == "always":
+            try:
+                team.lock(project, path)
+            except (OSError, ValueError) as exc:
+                notes.append(f"Couldn't lock {path}: {exc}")
+        elif ask is not None:
+            ask({"kind": "lock_ask", "path": path})
+
+
 def _shared_call(server: str, tool: str) -> bool:
     """A call that may run beside other reads of the same lane: an audited read
     (joinery.read_access), which stages nothing and touches no running game."""
@@ -495,6 +523,10 @@ class ProjectGateway:
         #: of this lane, so the transaction stays consistent.
         self._calls = ReadWriteLock()
         self.progress: Callable[[str], None] = lambda _text: None
+        #: Team events for the app ({"kind": "lock_ask", "path"}): asks the user.
+        self.team_event: Callable[[dict[str, Any]], None] = lambda _event: None
+        #: Binaries already offered for locking this session.
+        self._lock_offered: set[str] = set()
         #: A test run as it goes ({"kind": "tests"}, joinery.test_progress).
         self.tests_report: Callable[[dict[str, Any]], None] | None = None
         #: An asset as it is made: one live frame ({"kind": "asset_progress"}).
@@ -772,9 +804,7 @@ class ProjectGateway:
                     attrs[metrics.ERROR_TYPE] = "tool_error"
                 return result
 
-    def _note_repeats(
-        self, server: str, tool: str, result: CallToolResult
-    ) -> None:
+    def _note_repeats(self, server: str, tool: str, result: CallToolResult) -> None:
         """Tell an agent when it repeats a tool call that failed the same way."""
         if not result.is_error:
             self.error_streak = {
@@ -1521,6 +1551,17 @@ class ProjectGateway:
         held = team.teammate_claim(self.project, named)
         if held is not None:
             raise ValueError(team.claim_refusal(held))
+        locked = team.teammate_lock(self.project, named)
+        if locked is not None:
+            # Refused for this call only (a deny, not a stop): the agent works elsewhere.
+            raise ValueError(team.lock_refusal(locked))
+        offer_locks(
+            self.project,
+            named,
+            getattr(self, "_lock_offered", set()),
+            getattr(self, "team_event", None),
+            self._team_notes,
+        )
         for entry in team.recent(self.project, sorted(named)):
             note = team.recent_note(entry)
             if note in self._team_warned:
@@ -1817,9 +1858,7 @@ class ProjectGateway:
                 self._ticker.cancel()
                 self._ticker = None
 
-    def _live_frames(
-        self, server: str, readonly: bool
-    ) -> tuple[Progress | None, str]:
+    def _live_frames(self, server: str, readonly: bool) -> tuple[Progress | None, str]:
         """The progress callback for a staged first-party tool call, and its id: the
         frames of the asset it makes go to the sidebar (joinery.asset_progress)."""
         tx = self.transaction
@@ -1984,6 +2023,8 @@ class ProjectGateway:
             # Another change was accepted since this one was staged.
             refresh_review(tx)
         changes = tx.accept() if accept else []
+        if accept:
+            team_settle.after_decision(self.project, tx, True)
         notice = ""
         self.claims.release(self.task_id)
         if accept:
@@ -1998,6 +2039,7 @@ class ProjectGateway:
         if not accept:
             added = references.created(tx.changes)
             tx.reject()
+            team_settle.after_decision(self.project, tx, False)
             notice = references.orphan_notice(
                 references.users_of(self.project, added), references.DISCARDED
             )

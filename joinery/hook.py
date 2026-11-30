@@ -36,7 +36,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
-from joinery import addon_guard, addons, generative_approval, read_budget
+from joinery import addon_guard, addons, generative_approval, git_guard, read_budget
 from joinery.agents import StopMode
 from joinery.agents import get as get_agent
 from joinery.catalog import (
@@ -425,6 +425,21 @@ def addon_record_violation(event: Event, raw: dict[str, Any]) -> Verdict | None:
     return None
 
 
+def git_violation(event: Event, raw: dict[str, Any]) -> Verdict | None:
+    """Any agent, any role, committing, merging, pushing or writing ``.git`` in a
+    game project (joinery.git_guard): only the user's Accept, Pull and Push do."""
+    if event.kind == "bash":
+        place = shell_place(event, raw)
+        return git_guard.shell_violation(
+            event.command, event.project_dir, read_only_command(event.command, place)
+        )
+    if event.kind == "other":
+        values = raw.get("tool_input") or raw.get("args") or {}
+        native = str(raw.get("tool_name") or raw.get("tool") or "")
+        return git_guard.file_tool_violation(native, values, event.project_dir)
+    return None
+
+
 def _judged(raw: dict[str, Any]) -> Verdict | None:
     event = normalise_event(raw)
     canonical = canonical_call(raw, event)
@@ -439,6 +454,9 @@ def _judged(raw: dict[str, Any]) -> Verdict | None:
     record = addon_record_violation(event, raw)
     if record is not None:
         return record
+    history = git_violation(event, raw)
+    if history is not None:
+        return history
     folders = staged_folders(event, raw, role)
     if folders is not None:
         return folders
@@ -679,7 +697,9 @@ def _emit(verdict: Verdict, stop_mode: StopMode, event_name: str) -> int:
         return 2
     prefix = "STOP, Rule Zero" if verdict.severity is Severity.STOP else "Blocked"
     detail = (
-        f" {_rule_zero_note(verdict.target)}" if verdict.severity is Severity.STOP else ""
+        f" {_rule_zero_note(verdict.target)}"
+        if verdict.severity is Severity.STOP
+        else ""
     )
     print(f"{prefix} by Joinery policy: {verdict.reason}.{detail}", file=sys.stderr)
     return 2
@@ -735,7 +755,9 @@ def main(agent_id: str | None = None) -> int:
             # The refusal names Joinery's tools as this agent calls them; the
             # verdict itself is unchanged.
             said = Verdict(
-                verdict.severity, callable_names(verdict.reason, agent_id), verdict.target
+                verdict.severity,
+                callable_names(verdict.reason, agent_id),
+                verdict.target,
             )
         event_name = str(raw.get("hook_event_name") or event_name)
         return _emit(said, stop_mode, event_name)

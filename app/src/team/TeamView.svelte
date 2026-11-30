@@ -5,6 +5,7 @@
   import Icon from "../components/Icon.svelte";
   import Graph from "./Graph.svelte";
   import AssetChooser from "./AssetChooser.svelte";
+  import SceneResolver from "./SceneResolver.svelte";
   import TeamIcon, { type TeamIconName } from "./TeamIcon.svelte";
   import { ago, firstName } from "../lib/teamGraph";
   import { chatBranch, loadTeam, runTeam, team } from "../lib/team.svelte";
@@ -21,6 +22,9 @@
   /** The sync bar's words for each state (ADR 0100 §2). */
   const status = $derived.by((): { icon: TeamIconName; words: string; note: string; tone: "" | "pending" } => {
     if (!d) return { icon: "cloud", words: "", note: "", tone: "" };
+    const s = d.settle;
+    if (s && (s.state === "settling" || s.state === "open")) return { icon: "merge", words: `Journeyman is settling ${firstName(s.theirs)}'s changes`, note: "Push waits until you accept", tone: "pending" };
+    if (s && s.state === "offered") return { icon: "merge", words: "Journeyman settled the merge", note: "Review it; push waits until you accept", tone: "pending" };
     if (d.state === "waiting") return { icon: "merge", words: `${firstName(theirs)}'s version waits for you`, note: "Push waits until you decide", tone: "pending" };
     if (d.state === "offline") return { icon: "offline", words: "Can't reach origin", note: ahead ? `${plural(ahead, "change")} push when it's back` : "", tone: "" };
     switch (d.sync) {
@@ -77,13 +81,18 @@
     }
   }
   const busy = $derived(!!team.running);
+  /** "Resolve myself" on a choice that is only scenes opens the scene resolver. */
+  const resolving = $derived(team.resolving ? d?.conflicts?.find((c) => c.id === team.resolving) : undefined);
+  const scene = $derived(resolving && resolving.team.files.every((f) => f.kind === "scene") ? resolving.team.files[0]?.path : "");
   const progress = $derived(team.step || (team.running ? "Working…" : ""));
 </script>
 
 <svelte:window onmousedown={(e) => { if (menu && !(e.target as HTMLElement).closest(".bmenu")) menu = false; }} />
 
 <div class="team">
-  {#if team.resolving}
+  {#if team.resolving && resolving && scene}
+    <SceneResolver conflict={resolving} path={scene} />
+  {:else if team.resolving}
     <AssetChooser id={team.resolving} />
   {:else}
     <header class="thead">
@@ -140,7 +149,7 @@
       <div class="scroll">
         <div class="pad">
           {#if forecast}
-            <div class="forecast" role="note"><Icon name="warn" cls="sm" /><p>{forecast.who} changed {#each forecast.files as f, i (f)}{#if i}{i === forecast.files.length - 1 ? " and " : ", "}{/if}<span class="mono">{f}</span>{/each}, which you also changed. Pull keeps your version and puts theirs in Review, for you to choose.</p></div>
+            <div class="forecast" role="note"><Icon name="warn" cls="sm" /><p>{forecast.who} changed {#each forecast.files as f, i (f)}{#if i}{i === forecast.files.length - 1 ? " and " : ", "}{/if}<span class="mono">{f}</span>{/each}, which you also changed. {app.agent ? "Journeyman settles them after the pull, and you review the result." : "Pull keeps your version and puts theirs in Review, for you to choose."}</p></div>
           {:else if d.state === "offline"}
             <div class="offline" role="note"><TeamIcon name="offline" /><span>Working offline. Accepted changes still commit here.</span><button class="link" onclick={() => void loadTeam()}>Refresh</button></div>
           {/if}

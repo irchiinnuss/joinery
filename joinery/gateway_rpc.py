@@ -27,6 +27,7 @@ from joinery import (
     recipe_summary,
     replays,
     scene_variants,
+    settle_tool,
     short_results,
     skills,
     tidy_tool,
@@ -795,8 +796,12 @@ class GatewayRPC:
                     )
                 data = await tidy_tool.remove(self.gateway, params)
             elif method == "compare_tuning":
-                if self.inspection_only or not registry_allowed(self.role or "lead", method):
-                    raise ValueError("Only Journeyman and its workers can compare tuning.")
+                if self.inspection_only or not registry_allowed(
+                    self.role or "lead", method
+                ):
+                    raise ValueError(
+                        "Only Journeyman and its workers can compare tuning."
+                    )
                 from joinery import tuning
 
                 data = await tuning.tool(self.gateway, params)
@@ -828,13 +833,23 @@ class GatewayRPC:
                         else "Specialists cannot save documents; the main thread does."
                     )
                 data = await design_doc_tool.save(self.gateway, params)
+            elif method in {"team_conflicts", "team_settle"}:
+                if self.inspection_only or (
+                    self.role and not registry_allowed(self.role, method)
+                ):
+                    raise ValueError(
+                        refusal(self.role)
+                        if self.role
+                        else "Only Journeyman settles a merge; specialists cannot."
+                    )
+                data = await settle_tool.call(self.gateway, method, params)
             elif method == "task_status":
                 if self.task_status is None:
                     raise ValueError("Parallel tasks are not available here.")
                 data = self.task_status(str(params.get("id", "")))
             else:
                 raise ValueError(
-                    "The model interface supports inventory, schema, call, read, turn_start, submit, propose_todo, todo_step, blockout, grow_level, make_variant, playtest, the checks, sound_audit, tidy_check, tidy_remove, compare_tuning, run_replay, rerecord_replay, save_design_doc and the running game's inspect_game and drive_game; no approval methods."
+                    "The model interface supports inventory, schema, call, read, turn_start, submit, propose_todo, todo_step, blockout, grow_level, make_variant, playtest, the checks, sound_audit, tidy_check, tidy_remove, compare_tuning, run_replay, rerecord_replay, save_design_doc, team_conflicts, team_settle and the running game's inspect_game and drive_game; no approval methods."
                 )
             if method in COMPACTED and isinstance(project, Path):
                 limit = short_results.budget(project)

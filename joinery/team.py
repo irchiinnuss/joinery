@@ -342,6 +342,7 @@ def connect(project: Path, remote: str) -> dict[str, Any]:
                 identity=_me(project),
             )
         lfs = lfs_state(project)
+    install_merge_drivers(project)
     probe = _git(project, "ls-remote", "--heads", REMOTE, check=False)
     reachable = _ok(probe)
     _save_state(project, connected=time.time())
@@ -359,6 +360,43 @@ def connect(project: Path, remote: str) -> dict[str, Any]:
     else:
         data["message"] = "Connected. Pull to bring in your teammates' work."
     return data
+
+
+def install_merge_drivers(project: Path) -> bool:
+    """The scene and lock merge drivers, in this project's own ``.git/config`` only,
+    and their ``.gitattributes`` lines (committed, so teammates' git knows the
+    files; without the config git falls back to its text merge). True if the
+    attributes changed and were committed."""
+    from joinery import merge_driver as drivers
+
+    for name, kind in ((drivers.SCENE_DRIVER, "scene"), (drivers.LOCK_DRIVER, "lock")):
+        _git(
+            project, "config", "--local", f"merge.{name}.name", f"Joinery {kind} merge"
+        )
+        _git(
+            project, "config", "--local", f"merge.{name}.driver", drivers.command(kind)
+        )
+    path = project / ".gitattributes"
+    text = path.read_text(encoding="utf-8") if path.is_file() else ""
+    if drivers.MARKER in text:
+        return False
+    body = text.rstrip("\n")
+    block = drivers.MARKER + "\n" + "\n".join(drivers.ATTRIBUTES) + "\n"
+    path.write_text((body + "\n\n" if body else "") + block, encoding="utf-8")
+    _git(project, "add", "--", ".gitattributes")
+    _git(
+        project,
+        "commit",
+        "--no-verify",
+        "-q",
+        "-m",
+        "Merge Godot scenes and joinery.lock per entry",
+        "--",
+        ".gitattributes",
+        identity=_me(project),
+        check=False,
+    )
+    return True
 
 
 def _lfs_pull(project: Path) -> None:
@@ -391,6 +429,8 @@ def clone(remote: str, target: Path) -> dict[str, Any]:
         # Without a global LFS install the clone holds placeholders: fetch the files.
         _lfs_pull(target)
     _save_state(target, connected=time.time(), last_fetch=time.time())
+    with contextlib.suppress(TimelineError):
+        install_merge_drivers(target)
     refresh_recent(target)
     return status(target)
 
@@ -851,6 +891,13 @@ class Conflict:
     kind: str  # "binary" or "text"
     mine: bytes | None
     theirs: bytes | None
+    #: The common ancestor's version, for Journeyman's three-way settle.
+    base: bytes | None = None
+    #: A scene's properties both sides changed differently (``scene_merge.Pick``):
+    #: ``mine`` keeps the user's values, ``theirs`` the teammate's.
+    picks: list[dict[str, Any]] | None = None
+    #: A scene's three sides as git had them, before the node merge.
+    originals: tuple[bytes | None, bytes | None, bytes | None] | None = None
 
 
 def _stage_blob(project: Path, stage: int, path: str) -> bytes | None:
@@ -915,6 +962,14 @@ def _settle(project: Path, path: str, mine_touched: set[str]) -> Conflict | None
     if (
         mine is not None
         and theirs is not None
+        and PurePosixPath(path).suffix.lower() in {".tscn", ".tres"}
+    ):
+        read, settled = _settle_scene(project, path, base, mine, theirs)
+        if read:
+            return settled
+    if (
+        mine is not None
+        and theirs is not None
         and not _binary(project, path, base, mine, theirs)
     ):
         ours = _merge_file(project, "ours", mine, base or b"", theirs)
@@ -922,9 +977,169 @@ def _settle(project: Path, path: str, mine_touched: set[str]) -> Conflict | None
         _write(project, path, ours)
         if ours == others:
             return None
-        return Conflict(path, "text", ours, others)
+        return Conflict(path, "text", ours, others, base)
     _write(project, path, mine)
-    return Conflict(path, "binary" if (mine or theirs) else "text", mine, theirs)
+    return Conflict(path, "binary" if (mine or theirs) else "text", mine, theirs, base)
+
+
+def _settle_scene(
+    project: Path, path: str, base: bytes | None, mine: bytes, theirs: bytes
+) -> tuple[bool, Conflict | None]:
+    """The per-node merge (ADR 0100 §6): (read, None) when it settled everything,
+    (read, a scene Conflict) when picks remain; (False, None) when a side isn't a
+    scene it can read, and git's text merge takes over."""
+    from joinery import scene_merge  # Late: only scenes need it.
+
+    try:
+        texts = [(blob or b"").decode("utf-8") for blob in (base, mine, theirs)]
+        merged = scene_merge.merge(texts[0], texts[1], texts[2])
+        if not merged.picks:
+            _write(project, path, merged.text.encode("utf-8"))
+            return True, None
+        everything_theirs = {
+            scene_merge.pick_key(p.as_dict()): "theirs" for p in merged.picks
+        }
+        others = scene_merge.merge(
+            texts[0], texts[1], texts[2], choose=everything_theirs
+        )
+    except (UnicodeDecodeError, scene_merge.SceneError):
+        return False, None
+    _write(project, path, merged.text.encode("utf-8"))
+    return True, Conflict(
+        path,
+        "scene",
+        merged.text.encode("utf-8"),
+        others.text.encode("utf-8"),
+        base,
+        picks=[p.as_dict() for p in merged.picks],
+        originals=(base, mine, theirs),
+    )
+
+
+def scene_pick(
+    project: Path, identifier: str, path: str, choices: dict[str, str]
+) -> dict[str, Any]:
+    """The scene resolver's picks: write the merge with them into the waiting change.
+
+    ``choices`` maps ``"<section>\x1f<key>"`` to ``mine`` or ``theirs``; a pick left
+    out keeps the user's value. The change is reviewed again; Accept then writes it.
+    """
+    from joinery import scene_merge
+
+    project = _project(project)
+    tx = FileTransaction.load(project, identifier)
+    info = _read_json(tx.directory / CONFLICT_FILE)
+    entry = next(
+        (
+            f
+            for f in info.get("files", [])
+            if isinstance(f, dict) and f.get("path") == path
+        ),
+        None,
+    )
+    if tx.state != "review" or entry is None or entry.get("kind") != "scene":
+        raise TeamError(f"{path} isn't a scene waiting for your picks.")
+    sides = []
+    for side in ("base", "mine", "theirs"):
+        source = tx.directory / "scene" / str(entry.get("blobs", "")) / side
+        sides.append(source.read_text(encoding="utf-8") if source.is_file() else "")
+    choose: dict[tuple[str, str], str] = {}
+    for key, value in choices.items():
+        section, _sep, prop = key.partition("\x1f")
+        if value not in {"mine", "theirs"} or not section or not prop:
+            raise TeamError("Choose mine or theirs for each property.")
+        choose[(section, prop)] = value
+    merged = scene_merge.merge(sides[0], sides[1], sides[2], choose=choose)
+    problem = scene_merge.check_text(merged.text)
+    if problem:
+        raise TeamError(f"That mix doesn't make a scene Godot can read: {problem}")
+    tx.reopen()
+    target = timeline.from_git_path(tx.stage, path)
+    target.write_text(merged.text, encoding="utf-8")
+    try:
+        tx.review()
+    except ValueError:
+        # Every pick was "mine": nothing to change. Keeping yours is Discard.
+        tx.reject()
+        return {"state": "kept", "message": f"Kept your {PurePosixPath(path).name}."}
+    entry["chosen"] = choices
+    atomic_json(tx.directory / CONFLICT_FILE, info)
+    return {"state": "review", "id": tx.id, "open": len(merged.picks)}
+
+
+#: The owning tool that opens each kind of file ("Open both", ADR 0100 §7).
+OPEN_WITH = {
+    "blend": "blender",
+    "glb": "blender",
+    "gltf": "blender",
+    "kra": "krita",
+    "png": "krita",
+    "jpg": "krita",
+    "jpeg": "krita",
+    "webp": "krita",
+    "psd": "krita",
+    "bmp": "krita",
+    "tga": "krita",
+    "scd": "supercollider",
+    "ptex": "material-maker",
+    "fxp": "surge-xt",
+    "wav": "audacity",
+    "ogg": "audacity",
+    "flac": "audacity",
+    "mp3": "audacity",
+    "aup3": "audacity",
+    "tscn": "godot",
+    "tres": "godot",
+    "gd": "godot",
+}
+
+
+def open_both(project: Path, identifier: str, path: str = "") -> dict[str, Any]:
+    """ "Open both": each version of a file you both changed, as a read-only copy
+    under ``.joinery/team/merge/<id>/``, for the app to open in the owning tool.
+
+    The copies are never the project's files: editing them changes nothing, and
+    choosing stays Use theirs / Keep mine.
+    """
+    project = _project(project)
+    tx = FileTransaction.load(project, identifier)
+    info = _read_json(tx.directory / CONFLICT_FILE)
+    if tx.state != "review" or not info:
+        raise TeamError("That choice was settled already.")
+    entries = [f for f in info.get("files", []) if isinstance(f, dict)]
+    if path:
+        entries = [f for f in entries if f.get("path") == path]
+        if not entries:
+            raise TeamError(f"{path} isn't in that choice.")
+    folder = project / TEAM_DIR / "merge" / tx.id
+    out = []
+    for entry in entries:
+        name = str(entry["path"])
+        posix = PurePosixPath(name)
+        sides = {
+            "mine": timeline.from_git_path(project, name),
+            "theirs": timeline.from_git_path(tx.stage, name),
+        }
+        copies: dict[str, str] = {}
+        for side, source in sides.items():
+            if not source.is_file():
+                continue
+            target = folder / side / posix.name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            if target.exists():
+                os.chmod(target, 0o644)
+                target.unlink()
+            target.write_bytes(source.read_bytes())
+            os.chmod(target, 0o444)
+            copies[side] = target.relative_to(project).as_posix()
+        out.append(
+            {
+                "path": name,
+                "tool": OPEN_WITH.get(posix.suffix.lower().lstrip("."), ""),
+                **copies,
+            }
+        )
+    return {"id": tx.id, "files": out, "message": ""}
 
 
 def _dirty(project: Path) -> set[str]:
@@ -1014,7 +1229,7 @@ def _stage_conflicts(
         except ValueError:
             tx.reject()
             return None
-        files = []
+        files: list[dict[str, Any]] = []
         for item in conflicts:
             entry: dict[str, Any] = {
                 "path": item.path,
@@ -1022,6 +1237,16 @@ def _stage_conflicts(
                 "mine_size": len(item.mine) if item.mine is not None else -1,
                 "theirs_size": len(item.theirs) if item.theirs is not None else -1,
             }
+            if item.picks is not None and item.originals is not None:
+                entry["picks"] = item.picks
+                entry["blobs"] = str(len(files))
+                folder = tx.directory / "scene" / entry["blobs"]
+                folder.mkdir(parents=True, exist_ok=True)
+                for side, data in zip(
+                    ("base", "mine", "theirs"), item.originals, strict=True
+                ):
+                    if data is not None:
+                        (folder / side).write_bytes(data)
             for side, data in (("mine", item.mine), ("theirs", item.theirs)):
                 shown = picture(data, item.path)
                 if shown is None:
@@ -1193,6 +1418,7 @@ def pull(project: Path) -> dict[str, Any]:
             result["conflicts"] = [
                 {"path": item.path, "kind": item.kind} for item in conflicts
             ]
+            result["settle"] = _record_settle(project, review, conflicts, authors)
         result["reviews"] = _follow_reviews(
             project, {review.id} if review is not None else set()
         )
@@ -1265,6 +1491,18 @@ def _merge(
         _git(project, "merge", "--abort", check=False)
         raise
     return conflicts
+
+
+def _record_settle(
+    project: Path,
+    review: FileTransaction,
+    conflicts: list[Conflict],
+    authors: list[str],
+) -> dict[str, Any]:
+    """What the merge left open, kept for Journeyman to settle first (ADR 0100 §11)."""
+    from joinery import team_settle  # Late: it imports this module.
+
+    return team_settle.record(project, review, conflicts, authors[0] if authors else "")
 
 
 def describe_pull(data: dict[str, Any]) -> str:
@@ -1344,10 +1582,17 @@ def push(project: Path) -> dict[str, Any]:
                 + ". Your git login is used as it is set up."
             )
         _save_state(project, last_push=time.time())
+        # Pushed: the user's locks did their job (ADR 0100 §8), unless a change still waits.
+        released: list[str] = []
+        if not any(tx.state in PENDING for tx in list_transactions(project)):
+            with contextlib.suppress(TimelineError, OSError):
+                released = unlock_mine(project)
         return {
             "state": "pushed",
             "count": ahead,
-            "message": f"Pushed {ahead} change{'s' if ahead != 1 else ''}.",
+            **({"unlocked": released} if released else {}),
+            "message": f"Pushed {ahead} change{'s' if ahead != 1 else ''}."
+            + (f" Unlocked {', '.join(released[:3])}." if released else ""),
         }
 
 
@@ -1742,6 +1987,30 @@ def switch_branch(project: Path, name: str, new: bool = False) -> dict[str, Any]
     }
 
 
+CHATS_FILE = f"{TEAM_DIR}/chats.json"
+_CHAT_ID = re.compile(r"^[A-Za-z0-9_.-]{1,100}$")
+
+
+def chat_branches(project: Path) -> dict[str, str]:
+    """Which branch each chat works on (``[team] branch_per_chat``, ADR 0100 §3)."""
+    data = _read_json(project / CHATS_FILE)
+    return {str(k): str(v) for k, v in data.items() if isinstance(v, str)}
+
+
+def record_chat_branch(project: Path, chat: str, name: str) -> dict[str, Any]:
+    """Remember that ``chat`` works on ``name`` (a local branch), for switching chats."""
+    project = _project(project)
+    if not _CHAT_ID.match(chat):
+        raise TeamError("That chat can't be named.")
+    name = branch_name(name)
+    if not _rev(project, f"refs/heads/{name}"):
+        raise TeamError(f"There is no branch called {name} here.")
+    data = chat_branches(project)
+    data[chat] = name
+    atomic_json(project / CHATS_FILE, data)
+    return {"chat": chat, "branch": name, "chat_branches": data, "message": ""}
+
+
 def local_branches(project: Path) -> list[str]:
     got = _git(
         project,
@@ -1854,36 +2123,167 @@ def share(
             "time": time.time(),
             "text": note.strip()[:2000],
         }
+        request["checks"] = author_checks(project, f"{REMOTE}/{base}", "HEAD")
         _progress("review", "Asking for a review")
-        path = _review_file(branch)
-        for _attempt in range(4):
-            parent = _fetch_side_branch(project, REVIEWS_BRANCH, REVIEWS_REF, "reviews")
-            current: list[Any] = []
-            if parent:
-                blob = _git(
-                    project, "cat-file", "blob", f"{parent}:{path}", check=False
-                )
-                with contextlib.suppress(ValueError):
-                    loaded = (
-                        json.loads(blob.stdout.decode("utf-8")) if _ok(blob) else []
-                    )
-                    current = loaded if isinstance(loaded, list) else []
-            body = json.dumps([*current, request], indent=2) + "\n"
-            if _write_side_branch(
-                project,
-                REVIEWS_BRANCH,
-                REVIEWS_REF,
-                {path: body},
-                f"Review {branch}",
-                parent,
-                "the review request",
-            ):
-                return {
-                    "state": "shared",
-                    "branch": branch,
-                    "message": f"Shared {branch} for review.",
-                }
+        _append_review(
+            project, branch, request, f"Review {branch}", "the review request"
+        )
+        return {
+            "state": "shared",
+            "branch": branch,
+            "message": f"Shared {branch} for review.",
+        }
+
+
+def _append_review(
+    project: Path, branch: str, item: dict[str, Any], message: str, what: str
+) -> None:
+    """Append ``item`` to ``branch``'s review file on ``joinery-reviews``.
+
+    Plumbing only (nothing checked out), never forced: when a teammate wrote
+    first, fetch their entries and append again. Entries are never rewritten.
+    """
+    path = _review_file(branch)
+    for _attempt in range(6):
+        parent = _fetch_side_branch(project, REVIEWS_BRANCH, REVIEWS_REF, "reviews")
+        current: list[Any] = []
+        if parent:
+            blob = _git(project, "cat-file", "blob", f"{parent}:{path}", check=False)
+            with contextlib.suppress(ValueError):
+                loaded = json.loads(blob.stdout.decode("utf-8")) if _ok(blob) else []
+                current = loaded if isinstance(loaded, list) else []
+        body = json.dumps([*current, item], indent=2) + "\n"
+        if _write_side_branch(
+            project, REVIEWS_BRANCH, REVIEWS_REF, {path: body}, message, parent, what
+        ):
+            return
     raise TeamError("Teammates kept changing the reviews. Try again in a moment.")
+
+
+def author_checks(project: Path, base: str, tip: str) -> list[dict[str, Any]]:
+    """What this computer checked of the changes on ``base..tip`` (ADR 0100 §4).
+
+    From each accepted change's journal (Joinery's checks ran, the reviewer's
+    notes) and, now, the provenance gate and the scene check on the files the
+    branch changed. Shown to reviewers as "Checks on <author>'s computer", never
+    as their own.
+    """
+    commits = set(
+        _text(_git(project, "rev-list", f"{base}..{tip}", check=False)).split()
+    )
+    changes = [
+        tx
+        for tx in list_transactions(project)
+        if tx.state == "accepted"
+        and any(entry.get("commit") in commits for entry in tx.history)
+    ]
+    found: list[dict[str, Any]] = []
+    if changes:
+        unchecked = [tx.summary for tx in changes if tx.unchecked]
+        found.append(
+            {
+                "name": f"Joinery's checks ran on {len(changes) - len(unchecked)} of "
+                f"{len(changes)} change{'s' if len(changes) != 1 else ''}",
+                "ok": not unchecked,
+                "detail": "; ".join(unchecked[:3]),
+            }
+        )
+        blocks = [
+            note.get("text", "")
+            for tx in changes
+            for note in tx.review_notes
+            if note.get("severity") in {"block", "warn"}
+        ]
+        if any(tx.reviewer for tx in changes):
+            found.append(
+                {
+                    "name": "Reviewer agent: "
+                    + (
+                        f"{len(blocks)} warning{'s' if len(blocks) != 1 else ''}"
+                        if blocks
+                        else "nothing to note"
+                    ),
+                    "ok": not blocks,
+                    "detail": "; ".join(blocks[:2]),
+                }
+            )
+    files = sorted(_changed(project, base, tip)) if _rev(project, base) else []
+    if (project / LOCK_FILE).is_file() and files:
+        from joinery import lockfile
+        from joinery.catalog import load_catalog
+
+        errors = lockfile.check_assets(project, load_catalog(), set(files))
+        found.append(
+            {
+                "name": "Every asset keeps its record",
+                "ok": not errors,
+                "detail": "; ".join(errors[:2]),
+            }
+        )
+    scenes = [
+        f for f in files if f.endswith((".tscn", ".tres")) and (project / f).is_file()
+    ]
+    if scenes:
+        from joinery import scene_merge
+
+        problems = [
+            f"{f}: {why}"
+            for f in scenes
+            if (
+                why := scene_merge.check_text(
+                    (project / f).read_text(encoding="utf-8", errors="replace")
+                )
+            )
+        ]
+        found.append(
+            {
+                "name": f"{len(scenes)} scene{'s' if len(scenes) != 1 else ''} read back",
+                "ok": not problems,
+                "detail": "; ".join(problems[:2]),
+            }
+        )
+    return found
+
+
+def comment(
+    project: Path, branch: str, text: str, path: str = "", node: str = ""
+) -> dict[str, Any]:
+    """A comment on a branch shared for review, appended to ``joinery-reviews``."""
+    project = _project(project)
+    _ready(project)
+    branch = branch_name(branch)
+    text = text.strip()
+    if not text:
+        raise TeamError("Write the comment first.")
+    if len(text) > 4000:
+        raise TeamError("Keep a comment under 4000 characters.")
+    name, email = _me(project)
+    item: dict[str, Any] = {
+        "id": hashlib.sha1(f"{branch}{email}{time.time()}{text}".encode()).hexdigest()[
+            :12
+        ],
+        "kind": "comment",
+        "branch": branch,
+        "tip": _rev(project, f"{REMOTE}/{branch}"),
+        "author": name,
+        "email": email,
+        "time": time.time(),
+        "text": text,
+    }
+    if path:
+        item["path"] = _paths(project, [path])[0]
+    if node.strip():
+        item["node"] = node.strip()[:200]
+    with _sync_lock(project):
+        _progress("review", "Sharing your comment")
+        _append_review(project, branch, item, f"Comment on {branch}", "the comment")
+    return {
+        "state": "commented",
+        "branch": branch,
+        "comment": item,
+        "reviews": reviews(project),
+        "message": "Comment shared.",
+    }
 
 
 def accept_branch(project: Path, name: str) -> dict[str, Any]:
@@ -1953,6 +2353,7 @@ def accept_branch(project: Path, name: str) -> dict[str, Any]:
         if review is not None:
             result["review_id"] = review.id
             result["conflicts"] = [{"path": c.path, "kind": c.kind} for c in conflicts]
+            result["settle"] = _record_settle(project, review, conflicts, authors)
         result["reviews"] = _follow_reviews(
             project, {review.id} if review is not None else set()
         )
@@ -2016,6 +2417,70 @@ def cached_locks(project: Path) -> dict[str, Any]:
     saved = _state(project)
     locks = saved.get("locks") if isinstance(saved.get("locks"), list) else []
     return {"locking": saved.get("locking") is True, "locks": locks}
+
+
+def teammate_lock(project: Path, paths: set[str]) -> dict[str, Any] | None:
+    """The first of ``paths`` someone else holds an LFS lock on (the cached list)."""
+    if not paths:
+        return None
+    for item in cached_locks(project)["locks"]:
+        if (
+            isinstance(item, dict)
+            and item.get("path") in paths
+            and not item.get("mine")
+        ):
+            return item
+    return None
+
+
+def lock_refusal(item: dict[str, Any]) -> str:
+    owner = first_name(str(item.get("owner", "")).strip())
+    who = owner[:1].upper() + owner[1:] if item.get("owner") else "a teammate"
+    return (
+        f"{item['path']} is locked by {who} on the shared remote. Work on something "
+        "else, or ask them to unlock it."
+    )
+
+
+def binaries_to_lock(project: Path, paths: set[str]) -> list[str]:
+    """Of ``paths``, the binary files the user might lock before Journeyman edits them:
+    locking works here, the setting isn't "never", and the user holds no lock on it."""
+    state = cached_locks(project)
+    if not state["locking"] or team_settings(project)["lock_binaries"] == "never":
+        return []
+    mine = {
+        item.get("path")
+        for item in state["locks"]
+        if isinstance(item, dict) and item.get("mine")
+    }
+    return sorted(
+        path
+        for path in paths
+        if path not in mine
+        and PurePosixPath(path).suffix.lower().lstrip(".") in BINARY_SUFFIXES
+    )
+
+
+def unlock_mine(project: Path, paths: Sequence[str] = ()) -> list[str]:
+    """Release the user's own locks (all, or on ``paths``) after Push or a discard.
+    A lock that can't be released is left; another person's is never touched."""
+    state = cached_locks(project)
+    if not state["locking"] or not _lfs_installed(project):
+        return []
+    wanted = set(paths)
+    released = []
+    for item in state["locks"]:
+        if not isinstance(item, dict) or not item.get("mine"):
+            continue
+        path = str(item.get("path", ""))
+        if wanted and path not in wanted:
+            continue
+        got = _git(project, "lfs", "unlock", "--json", path, check=False)
+        if _ok(got):
+            released.append(path)
+    if released:
+        refresh_locks(project)
+    return released
 
 
 def lock(project: Path, path: str) -> dict[str, Any]:
@@ -2119,6 +2584,49 @@ def _run_more(project: Path, args: argparse.Namespace) -> dict[str, Any]:
     if action == "locks":
         _ready(project)
         return refresh_locks(project) if args.fetch else cached_locks(project)
+    if action == "chat-branch":
+        if not args.remote or not args.branch:
+            raise TeamError(
+                "Name the chat and its branch: team chat-branch <chat> --branch <name>."
+            )
+        return record_chat_branch(project, args.remote, args.branch)
+    if action == "open-both":
+        if not args.remote:
+            raise TeamError(
+                "Name the change: joinery team open-both <id> [--path <file>]."
+            )
+        return open_both(project, args.remote, (args.path or [""])[0])
+    if action == "comment":
+        if not args.remote:
+            raise TeamError(
+                "Name the branch: joinery team comment <branch> --note <text>."
+            )
+        return comment(
+            project, args.remote, args.note, (args.path or [""])[0], args.node
+        )
+    if action == "scene-pick":
+        if not args.remote or not args.path:
+            raise TeamError(
+                "Name the change and the scene: team scene-pick <id> --path <scene>."
+            )
+        try:
+            choices = json.loads(args.choices or "{}")
+        except ValueError:
+            raise TeamError("--choices is a JSON object.") from None
+        if not isinstance(choices, dict):
+            raise TeamError("--choices is a JSON object.")
+        return scene_pick(
+            project,
+            args.remote,
+            args.path[0],
+            {str(k): str(v) for k, v in choices.items()},
+        )
+    if action == "settle":
+        from joinery import team_settle  # Late: it imports this module.
+
+        if args.stop:
+            return team_settle.stop(project, args.why)
+        return {"settle": team_settle.view(project)}
     raise TeamError(f"Unknown team action {action}.")
 
 
@@ -2194,6 +2702,11 @@ ACTIONS = (
     "lock",
     "unlock",
     "locks",
+    "settle",
+    "scene-pick",
+    "comment",
+    "open-both",
+    "chat-branch",
     "claim",
     "release",
     "claims",
@@ -2245,5 +2758,20 @@ def register(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) ->
     parser.add_argument("--note", default="", help="claim: what you're doing")
     parser.add_argument(
         "--fetch", action="store_true", help="status, recent: ask the remote first"
+    )
+    parser.add_argument(
+        "--stop",
+        action="store_true",
+        help="settle: stop Journeyman and choose each file yourself",
+    )
+    parser.add_argument("--branch", default="", help="chat-branch: the chat's branch")
+    parser.add_argument(
+        "--node", default="", help="comment: the scene node it is about"
+    )
+    parser.add_argument("--why", default="", help="settle --stop: why, for the user")
+    parser.add_argument(
+        "--choices",
+        default="",
+        help='scene-pick: {"<section>\\u001f<key>": "mine" | "theirs"} as JSON',
     )
     parser.add_argument("--json", action="store_true")

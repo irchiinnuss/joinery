@@ -743,6 +743,9 @@ def _transaction_decision(project: Path, identifier: str, accept: bool) -> int:
             # A change a run kept before its checks ran: its scripts compile first.
             submission.accept_checks(tx)
             changes = tx.accept()
+            from joinery import team_settle
+
+            team_settle.after_decision(tx.project, tx, True)
             steps = game_setup.after_accept(tx.project, game_setup.follow_up(tx))
             import_cache.after_accept(
                 tx.project, changes, wait=True, then=tx.commit_generated
@@ -750,6 +753,9 @@ def _transaction_decision(project: Path, identifier: str, accept: bool) -> int:
         else:
             added = references.created(tx.changes)
             tx.reject()
+            from joinery import team_settle
+
+            team_settle.after_decision(tx.project, tx, False)
             changes, steps = [], []
             warning = references.orphan_notice(
                 references.users_of(tx.project, added), references.DISCARDED
@@ -1748,6 +1754,9 @@ def _parser() -> argparse.ArgumentParser:
     timeline.register(commands)
     played.register(commands)
     team.register(commands)
+    from joinery import merge_driver
+
+    merge_driver.register(commands)
     bench = commands.add_parser(
         "bench",
         help="compare a pinned benchmark case with an earlier commit, before vs now",
@@ -1811,6 +1820,13 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "team":
         return team.run(args)
+
+    if args.command == "merge-driver":
+        from joinery import merge_driver
+
+        return merge_driver.run(
+            args.kind, args.base, args.mine, args.theirs, args.label
+        )
 
     if args.command == "timeline":
         return timeline.run(args)

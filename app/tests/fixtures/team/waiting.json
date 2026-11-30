@@ -30,7 +30,7 @@
   },
   {
    "name": "mira/beehive-remake",
-   "tip": "ebbd0309d69c8d05881716f7c2df78e003fc7c22",
+   "tip": "98aa72bf15820fd6ca47f4a51e6414b6d60a530d",
    "author": "Mira Sato",
    "email": "mira@example.com",
    "time": 1796041800,
@@ -40,7 +40,7 @@
    "behind": 1,
    "changes": [
     {
-     "commit": "ebbd0309d69c8d05881716f7c2df78e003fc7c22",
+     "commit": "98aa72bf15820fd6ca47f4a51e6414b6d60a530d",
      "title": "Beehive remake",
      "author": "Mira Sato",
      "email": "mira@example.com",
@@ -147,7 +147,7 @@
  ],
  "graph": [
   {
-   "commit": "34cf52d90aae8aca6b4f294794fa6ee0e18456e0",
+   "commit": "9f62092a794f3d499562cd9998386c4c696a23f5",
    "parents": [
     "e093471d7a260478ba3944ea361d8071fd489691",
     "a677704279c145778924f52f17d3ad7c724a55d5"
@@ -214,7 +214,7 @@
    "branch": ""
   },
   {
-   "commit": "ebbd0309d69c8d05881716f7c2df78e003fc7c22",
+   "commit": "98aa72bf15820fd6ca47f4a51e6414b6d60a530d",
    "parents": [
     "418597db78eef55dfeb265f0b9da1de26dc2d6c3"
    ],
@@ -437,12 +437,30 @@
    "branch": ""
   }
  ],
+ "settle": {
+  "id": "f0003c3be1404b5f981aa235fb317e78",
+  "state": "manual",
+  "summary": "Settle Mira's changes with yours",
+  "theirs": "Mira Sato",
+  "settle_tx": "",
+  "message": "Journeyman couldn't settle this: no agent is connected. Choose each file yourself.",
+  "picks": [],
+  "checks": [],
+  "files": [
+   {
+    "path": "art/beehive.png",
+    "kind": "binary",
+    "agent": true
+   }
+  ],
+  "agent_files": 1
+ },
  "remote": "git@example.org:studio/yard-day.git",
  "last_fetch": 1796043720,
  "fetch_error": "",
  "last_pull": {
   "from": "e093471d7a260478ba3944ea361d8071fd489691",
-  "to": "34cf52d90aae8aca6b4f294794fa6ee0e18456e0",
+  "to": "9f62092a794f3d499562cd9998386c4c696a23f5",
   "time": 1796043780,
   "authors": [
    "Mira Sato"
@@ -450,7 +468,7 @@
  },
  "conflicts": [
   {
-   "id": "819253c312db42c59b67095a36c746cd",
+   "id": "f0003c3be1404b5f981aa235fb317e78",
    "summary": "Mira's beehive.png or yours",
    "team": {
     "kind": "conflict",
@@ -462,8 +480,8 @@
       "kind": "binary",
       "mine_size": 82,
       "theirs_size": 101,
-      "mine_picture": "/home/dev/yard-day/.joinery/team/pictures/819253c312db42c59b67095a36c746cd/mine/team-mine-beehive.png",
-      "theirs_picture": "/home/dev/yard-day/.joinery/team/pictures/819253c312db42c59b67095a36c746cd/theirs/team-theirs-beehive.png"
+      "mine_picture": "/home/dev/yard-day/.joinery/team/pictures/f0003c3be1404b5f981aa235fb317e78/mine/team-mine-beehive.png",
+      "theirs_picture": "/home/dev/yard-day/.joinery/team/pictures/f0003c3be1404b5f981aa235fb317e78/theirs/team-theirs-beehive.png"
      }
     ]
    }

@@ -20,7 +20,7 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-from joinery import team, team_activity
+from joinery import team, team_activity, team_settle
 
 OUT = Path(__file__).resolve().parent / "fixtures" / "team"
 FILES = Path(__file__).resolve().parent / "fixtures" / "files"
@@ -161,7 +161,7 @@ def world(base: Path) -> dict[str, Path]:
     commit(
         mira,
         "Beehive remake",
-        {"game/hive.tscn": "hive\n"},
+        {"game/hive.tscn": '[gd_scene format=3]\n\n[node name="Hive" type="Node3D"]\n'},
         2040,
         "blender, krita, godot",
     )
@@ -243,6 +243,9 @@ def main() -> None:
         "review",
         "offline",
         "waiting",
+        "settling",
+        "settled",
+        "scene",
         "noremote",
     ):
         with tempfile.TemporaryDirectory() as tmp:
@@ -314,7 +317,7 @@ def main() -> None:
                     ["dev@example.com"],
                     "Kept the hive's size; only the cells and the drip are new. The oak move is in a separate change.",
                 )
-            if state == "waiting":
+            if state in {"waiting", "settling", "settled"}:
                 git(mira, "pull", "-q", "--no-rebase", "origin", "main")
                 commit(
                     mira,
@@ -332,6 +335,46 @@ def main() -> None:
                     "blender",
                 )
                 team.pull(me)
+                if state == "waiting":
+                    # No agent connected: the per-file choice, saying why.
+                    team_settle.stop(me, "no agent is connected")
+                elif state == "settling":
+                    team_settle._update(me, state="settling")
+                else:
+                    team_settle.settle(
+                        me,
+                        lambda _payload: [
+                            {
+                                "path": "art/beehive.png",
+                                "outcome": "keep-theirs",
+                                "reason": "Mira's hex cells are the newer idea; your warmer wood can be replayed on them.",
+                            }
+                        ],
+                    )
+            if state == "scene":
+                yard = (Path(__file__).resolve().parents[2] / "tests/test_scene_merge.py").read_text()
+                base = yard.split('BASE = """', 1)[1].split('"""', 1)[0]
+                git(mira, "pull", "-q", "--no-rebase", "origin", "main")
+                commit(mira, "Yard scene", {"game/yard_scene.tscn": base}, 3000, "godot")
+                git(mira, "push", "-q", "origin", "main")
+                git(me, "pull", "-q", "--no-rebase", "origin", "main")
+                commit(
+                    mira,
+                    "Move the hive under the oak",
+                    {"game/yard_scene.tscn": base.replace("1, 4, 0, -2)", "1, -1.5, 0, 3.2)").replace('"oak"', '"pine"').replace("scale_hint = 1.0", "scale_hint = 0.9")},
+                    1500,
+                    "godot",
+                )
+                git(mira, "push", "-q", "origin", "main")
+                commit(
+                    me,
+                    "Bigger hive",
+                    {"game/yard_scene.tscn": base.replace("scale_hint = 1.0", "scale_hint = 1.2").replace('"oak"', '"dark oak"').replace("light_energy = 1.0", "light_energy = 0.8")},
+                    1400,
+                    "godot",
+                )
+                team.pull(me)
+                team_settle.stop(me, "no agent is connected")
             if state != "noremote":
                 team._fetch(me) if state != "offline" else None
             if state == "offline":
@@ -344,7 +387,7 @@ def main() -> None:
             # The pictures of a waiting choice, served by the tests' harness by file name.
             for item in data.get("conflicts", []):
                 for entry in item["team"]["files"]:
-                    for side in ("mine", "theirs"):
+                    for side in ("mine", "theirs", "result"):
                         source = entry.get(f"{side}_picture")
                         if source:
                             name = f"team-{side}-{Path(source).name}"

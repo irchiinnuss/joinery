@@ -17,7 +17,7 @@ export type ToastTone = ToastKind | "ok" | "failed" | "discarded";
 
 /** The buttons a toast can carry: one action per toast, plus Details on an error. */
 export interface ToastAction {
-  label: "Undo" | "Open" | "Retry" | "View change" | "Stop";
+  label: "Undo" | "Open" | "Retry" | "View change" | "Stop" | "Switch";
   run: () => void;
 }
 

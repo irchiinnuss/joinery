@@ -248,7 +248,14 @@ def _team_extras(project: Path) -> dict[str, Any]:
         claims = team.active_claims(project)
     except (OSError, ValueError):
         claims = []
+    from joinery import team_settle
+
+    try:
+        settle = team_settle.view(project)
+    except (OSError, ValueError):
+        settle = {}
     return {
+        "settle": settle,
         "remote": team.remote_url(project),
         "last_fetch": float(saved.get("last_fetch", 0) or 0),
         "fetch_error": str(saved.get("fetch_error", "") or ""),
@@ -260,6 +267,7 @@ def _team_extras(project: Path) -> dict[str, Any]:
         "reviews": team.reviews(project),
         "settings": team.team_settings(project),
         "local_branches": team.local_branches(project),
+        "chat_branches": team.chat_branches(project),
         **team.cached_locks(project),
     }
 

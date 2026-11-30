@@ -58,6 +58,10 @@ for (const theme of ["dark", "light"] as const) {
 
     test("palette", async ({ app, page }) => {
       await app.open({ theme, chat: CIGARETTE_CHAT });
+      // The chat behind the menu loads and scrolls first, as in "chat": otherwise its
+      // scroll position races the screenshot.
+      await expect(page.locator(`main [data-card="${CIGARETTE_TX}"]`)).toBeVisible();
+      await page.waitForTimeout(250);
       await page.keyboard.press("ControlOrMeta+k");
       await expect(page.getByRole("dialog", { name: "Command menu" })).toBeVisible();
       await page.waitForTimeout(250); // masks and pictures decode after layout

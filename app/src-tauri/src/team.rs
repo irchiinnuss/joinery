@@ -57,6 +57,18 @@ pub enum Action {
     Unlock(String),
     BranchPerChat(bool),
     LockBinaries(String),
+    /// "Stop and resolve myself" (or no agent to ask): the per-file choice; the
+    /// value says why when it wasn't the user's stop.
+    SettleStop(String),
+    /// The scene resolver's picks for one scene in a waiting change: each
+    /// `"<section>\u{1f}<key>"` is `mine` or `theirs`.
+    ScenePick { id: String, path: String, choices: std::collections::BTreeMap<String, String> },
+    /// A comment on a branch shared for review, optionally on one file.
+    Comment { branch: String, text: String, path: Option<String> },
+    /// "Open both": read-only copies of each version, for the owning tool.
+    OpenBoth { id: String, path: Option<String> },
+    /// `[team] branch_per_chat`: the branch a chat works on.
+    ChatBranch { chat: String, branch: String },
 }
 
 fn bad(message: &str) -> AppError {
@@ -101,6 +113,24 @@ pub fn check_path(path: &str) -> Result<String, AppError> {
     Ok(path.to_owned())
 }
 
+/// A change's id: 32 lower-case hex characters, never an option.
+fn check_tx(id: &str) -> Result<String, AppError> {
+    if id.len() == 32 && id.bytes().all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase()) {
+        Ok(id.to_owned())
+    } else {
+        Err(bad("That change isn't waiting any more."))
+    }
+}
+
+/// A short note passed as one `--x=…` value: one line, never control characters.
+fn one_line(text: &str, max: usize) -> Result<String, AppError> {
+    let text = text.trim();
+    if text.len() > max || text.chars().any(char::is_control) {
+        return Err(bad("Keep it to one short line."));
+    }
+    Ok(text.to_owned())
+}
+
 fn check_email(text: &str) -> Result<String, AppError> {
     let text = text.trim();
     if text.is_empty() || text.len() > 200 || text.starts_with('-') || !text.contains('@') || text.chars().any(|c| c.is_whitespace() || c.is_control()) {
@@ -122,6 +152,11 @@ impl Action {
             Action::Lock(_) => "lock",
             Action::Unlock(_) => "unlock",
             Action::BranchPerChat(_) | Action::LockBinaries(_) => "settings",
+            Action::SettleStop(_) => "settle",
+            Action::ScenePick { .. } => "scene-pick",
+            Action::Comment { .. } => "comment",
+            Action::OpenBoth { .. } => "open-both",
+            Action::ChatBranch { .. } => "chat-branch",
         }
     }
 
@@ -158,6 +193,46 @@ impl Action {
                     return Err(bad("Choose when files are locked."));
                 }
                 strings(&["team", "settings", "--lock-binaries", choice])
+            }
+            Action::ScenePick { id, path, choices } => {
+                if choices.len() > 500 || choices.iter().any(|(k, v)| k.len() > 400 || k.starts_with('-') || !matches!(v.as_str(), "mine" | "theirs")) {
+                    return Err(bad("Choose mine or theirs for each property."));
+                }
+                let json = serde_json::to_string(choices).map_err(|_| bad("Choose mine or theirs for each property."))?;
+                vec!["team".into(), "scene-pick".into(), check_tx(id)?, "--path".into(), check_path(path)?, format!("--choices={json}")]
+            }
+            Action::Comment { branch, text, path } => {
+                let text = text.trim();
+                if text.is_empty() || text.len() > 4000 || text.chars().any(|c| c.is_control() && c != '\n') {
+                    return Err(bad("Keep a comment to a few paragraphs."));
+                }
+                // `--note=…` keeps a comment starting with "-" a value, never an option.
+                let mut argv = vec!["team".into(), "comment".into(), check_branch(branch)?, format!("--note={text}")];
+                if let Some(path) = path.as_deref().filter(|p| !p.is_empty()) {
+                    argv.extend(strings(&["--path", &check_path(path)?]));
+                }
+                argv
+            }
+            Action::ChatBranch { chat, branch } => {
+                if chat.is_empty() || chat.len() > 100 || chat.starts_with(['-', '.']) || !chat.chars().all(|c| c.is_ascii_alphanumeric() || "_.-".contains(c)) {
+                    return Err(bad("That chat can't be named."));
+                }
+                vec!["team".into(), "chat-branch".into(), chat.clone(), format!("--branch={}", check_branch(branch)?)]
+            }
+            Action::OpenBoth { id, path } => {
+                let mut argv = vec!["team".into(), "open-both".into(), check_tx(id)?];
+                if let Some(path) = path.as_deref().filter(|p| !p.is_empty()) {
+                    argv.extend(strings(&["--path", &check_path(path)?]));
+                }
+                argv
+            }
+            Action::SettleStop(why) => {
+                let mut argv = strings(&["team", "settle", "--stop"]);
+                let why = one_line(why, 300)?;
+                if !why.is_empty() {
+                    argv.push(format!("--why={why}"));
+                }
+                argv
             }
         };
         argv.extend(strings(&["--project", p, "--json"]));
@@ -442,6 +517,12 @@ mod tests {
             Action::BranchPerChat(true),
             Action::BranchPerChat(false),
             Action::LockBinaries("ask".into()),
+            Action::SettleStop("no agent is connected".into()),
+            Action::SettleStop(String::new()),
+            Action::OpenBoth { id: "0123456789abcdef0123456789abcdef".into(), path: Some("art/beehive.blend".into()) },
+            Action::ChatBranch { chat: "chat-1".into(), branch: name.into() },
+            Action::Comment { branch: name.into(), text: "--force looks fine".into(), path: Some("game/yard.tscn".into()) },
+            Action::ScenePick { id: "0123456789abcdef0123456789abcdef".into(), path: "game/yard.tscn".into(), choices: [("node:Hive\u{1f}position".to_owned(), "theirs".to_owned())].into() },
         ]
     }
 

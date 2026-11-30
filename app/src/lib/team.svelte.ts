@@ -6,9 +6,9 @@
 import { untrack } from "svelte";
 import { listen } from "@tauri-apps/api/event";
 import { invoke } from "./errors";
-import { decide as sendDecision, settingsWrite } from "./api";
+import { cancelTurn, decide as sendDecision, openInApp, settingsWrite } from "./api";
 import { addTab, removeTab } from "./tabs.svelte";
-import { app, decide, go, openHooks, refreshTxs, toast, txById } from "./store.svelte";
+import { UNDO_WINDOW, app, decide, go, openHooks, refreshTxs, send, toast, txById } from "./store.svelte";
 import type { GraphCommit } from "./teamGraph";
 
 export interface TeamBranch {
@@ -27,9 +27,26 @@ export interface TeamBranch {
 }
 export interface TeamPerson { name: string; email: string; me: boolean; last: number; branches: string[] }
 export interface TeamLock { id: string; path: string; owner: string; locked_at: string; mine: boolean }
-export interface TeamReview { id: string; branch: string; tip: string; base: string; reviewers: string[]; titles: string[]; author: string; email: string; time: number; text: string; comments: { author: string; time: number; text: string }[] }
-export interface ConflictFile { path: string; kind: string; mine_size: number; theirs_size: number; mine_picture?: string; theirs_picture?: string }
-export interface TeamConflict { id: string; summary: string; team: { kind: string; theirs: string; commit: string; files: ConflictFile[] } }
+export interface TeamReview { id: string; branch: string; tip: string; base: string; reviewers: string[]; titles: string[]; author: string; email: string; time: number; text: string; comments: { author: string; email?: string; time: number; text: string; path?: string; node?: string }[]; checks?: SettleCheck[] }
+export interface ConflictFile { path: string; kind: string; mine_size?: number; theirs_size?: number; mine_picture?: string; theirs_picture?: string; result_picture?: string; outcome?: SettleOutcome; reason?: string; picks?: ScenePickItem[]; chosen?: Record<string, "mine" | "theirs">; choices?: Record<string, "mine" | "theirs"> }
+/** One property both sides changed in a scene (joinery/scene_merge.py Pick). */
+export interface ScenePickItem { section: string; label: string; key: string; base: string | null; mine: string | null; theirs: string | null }
+export interface SettleCheck { name: string; ok: boolean; detail?: string }
+export interface TeamConflict { id: string; summary: string; team: { kind: string; theirs: string; commit: string; files: ConflictFile[]; checks?: SettleCheck[]; conflict?: string; kept_for_you?: string[] } }
+export type SettleOutcome = "keep-mine" | "keep-theirs" | "merged" | "replayed";
+/** What a merge left open, settled by Journeyman first (ADR 0100 §11; joinery/team_settle.py). */
+export interface TeamSettle {
+  id: string;
+  state: "open" | "settling" | "offered" | "manual" | "accepted" | "resolved" | "";
+  summary: string;
+  theirs: string;
+  settle_tx: string;
+  message: string;
+  picks: { path: string; outcome: SettleOutcome; reason: string; choices?: Record<string, "mine" | "theirs"> }[];
+  checks: SettleCheck[];
+  files: { path: string; kind: string; agent: boolean }[];
+  agent_files: number;
+}
 
 export interface TeamActivity {
   state: string;
@@ -52,8 +69,10 @@ export interface TeamActivity {
   reviews?: TeamReview[];
   settings?: { branch_per_chat: boolean; lock_binaries: "ask" | "always" | "never" };
   local_branches?: string[];
+  chat_branches?: Record<string, string>;
   locking?: boolean;
   locks?: TeamLock[];
+  settle?: TeamSettle;
 }
 
 export type TeamAction =
@@ -61,10 +80,15 @@ export type TeamAction =
   | { kind: "accept_branch" | "start_branch" | "switch_branch" | "lock" | "unlock"; value: string }
   | { kind: "share"; value: { reviewers: string[]; note: string } }
   | { kind: "branch_per_chat"; value: boolean }
-  | { kind: "lock_binaries"; value: string };
+  | { kind: "lock_binaries"; value: string }
+  | { kind: "settle_stop"; value: string }
+  | { kind: "chat_branch"; value: { chat: string; branch: string } }
+  | { kind: "open_both"; value: { id: string; path: string | null } }
+  | { kind: "comment"; value: { branch: string; text: string; path: string | null } }
+  | { kind: "scene_pick"; value: { id: string; path: string; choices: Record<string, "mine" | "theirs"> } };
 
 /** What the right pane shows: teammates, a branch, a commit, or a choice waiting. */
-export type TeamSelection = { kind: "none" } | { kind: "branch"; name: string } | { kind: "commit"; sha: string } | { kind: "conflict"; id: string };
+export type TeamSelection = { kind: "none" } | { kind: "branch"; name: string } | { kind: "commit"; sha: string } | { kind: "conflict"; id: string } | { kind: "settle" };
 
 export const team = $state({
   data: null as TeamActivity | null,
@@ -79,6 +103,8 @@ export const team = $state({
   shareOpen: false,
   /** A file waiting for the "lock it?" answer (lock_binaries = "ask"). */
   lockAsk: null as null | { path: string; resolve: (lock: boolean) => void },
+  /** "Accept into main" in its Undo window: nothing merged yet. */
+  holding: "" as string,
   now: Date.now() / 1000,
 });
 
@@ -96,7 +122,10 @@ export function teamBadge(): number {
   if (!d || d.state === "no-remote") return 0;
   const me = d.me?.email.toLowerCase() ?? "";
   const reviews = (d.reviews ?? []).filter((r) => r.email.toLowerCase() !== me).length;
-  return (d.behind ?? 0) + reviews + (d.conflicts?.length ?? 0);
+  // A merge Journeyman is settling (or offers) is one thing waiting, not its files' choice too.
+  const s = d.settle && ["open", "settling", "offered"].includes(d.settle.state) ? d.settle : null;
+  const choices = (d.conflicts ?? []).filter((c) => !(s && (c.id === s.id || c.team.kind === "settle"))).length + (s ? 1 : 0);
+  return (d.behind ?? 0) + reviews + choices;
 }
 
 let seq = 0;
@@ -129,6 +158,11 @@ function setData(data: TeamActivity) {
 const VERB: Record<string, string> = {
   fetch: "Fetch", pull: "Pull", push: "Push", accept_branch: "Accept into main", start_branch: "Start a branch",
   switch_branch: "Switch branch", share: "Share for review", lock: "Lock", unlock: "Unlock", branch_per_chat: "Save", lock_binaries: "Save",
+  settle_stop: "Stop",
+  scene_pick: "Apply",
+  comment: "Comment",
+  open_both: "Open both",
+  chat_branch: "Remember the branch",
 };
 
 /** Run one action; its steps stream into the sync bar. The result's message is a toast. */
@@ -142,8 +176,11 @@ export async function runTeam(action: TeamAction): Promise<Record<string, unknow
     if (action.kind === "fetch") setData(out as unknown as TeamActivity);
     else await loadTeam();
     if (["pull", "accept_branch"].includes(action.kind)) void refreshTxs();
+    const settle = out.settle as TeamSettle | undefined;
+    const settling = ["pull", "accept_branch"].includes(action.kind) && !!settle && settle.agent_files > 0;
     const message = typeof out.message === "string" ? out.message : "";
-    if (message && action.kind !== "fetch") toast.success(message);
+    if (message && action.kind !== "fetch" && action.kind !== "settle_stop" && !settling) toast.success(message);
+    if (settling) void startSettle(settle);
     if (action.kind === "accept_branch") team.selected = { kind: "none" };
     return out;
   } catch (e) {
@@ -153,6 +190,45 @@ export async function runTeam(action: TeamAction): Promise<Record<string, unknow
   } finally {
     team.running = "";
     team.step = "";
+  }
+}
+
+// ---- "Accept into main", held for the same Undo window as Review's decisions ----
+
+let held: { name: string; project: string; timer: ReturnType<typeof setTimeout> } | null = null;
+
+/** Accept a teammate's branch into the current one: the merge waits for the Undo window,
+ *  like any decision, and Undo (the toast, or ⌘Z's toast button) calls it off. */
+export function acceptIntoMain(name: string) {
+  const project = app.project?.path;
+  if (!project || held || team.running) return;
+  team.holding = name;
+  const into = team.data?.branch || "main";
+  toast.success(`Accepting ${name} into ${into}`, { id: `accept-branch:${name}`, action: { label: "Undo", run: () => cancelAcceptIntoMain() } });
+  held = { name, project, timer: setTimeout(() => void sendAccept(), UNDO_WINDOW) };
+}
+
+export function cancelAcceptIntoMain() {
+  if (!held) return;
+  clearTimeout(held.timer);
+  const name = held.name;
+  held = null;
+  team.holding = "";
+  toast.dismiss(`accept-branch:${name}`);
+  toast.info("Accept undone");
+}
+
+/** The window is over (or the project is closing): merge now, in the project it was meant for. */
+async function sendAccept() {
+  if (!held) return;
+  const { name, project, timer } = held;
+  clearTimeout(timer);
+  held = null;
+  team.holding = "";
+  if (app.project?.path === project) {
+    await runTeam({ kind: "accept_branch", value: name });
+  } else {
+    await invoke("team_run", { project, action: { kind: "accept_branch", value: name } }).catch((e) => toast.failure(`Couldn't accept ${name}`, e));
   }
 }
 
@@ -185,6 +261,116 @@ export async function settleConflict(id: string, useTheirs: boolean) {
   await loadTeam();
 }
 
+/** The settle a merge left, while it matters to the Team view (being made, offered, or by hand). */
+export function settleNow(): TeamSettle | null {
+  const s = team.data?.settle;
+  return s && ["open", "settling", "offered", "manual"].includes(s.state) ? s : null;
+}
+/** The settle's pending change, once Journeyman offered it. */
+export function settleChange(): TeamConflict | undefined {
+  const s = settleNow();
+  return s?.settle_tx ? team.data?.conflicts?.find((c) => c.id === s.settle_tx && c.team.kind === "settle") : undefined;
+}
+
+/** Journeyman settles first (ADR 0100 §11): git, the scene merge and the lock union already ran;
+ *  what they left goes to the connected agent as one task. With no agent connected, the
+ *  per-file choice opens at once, saying why. */
+export async function startSettle(s: TeamSettle) {
+  if (!app.agent) {
+    await runTeam({ kind: "settle_stop", value: "no agent is connected" });
+    toast.success(`${firstWord(s.theirs)}'s version waits for you: choose each file yourself.`);
+    return;
+  }
+  const n = s.agent_files;
+  toast.success(`${firstWord(s.theirs)} changed ${n === 1 ? "a file" : `${n} files`} you also changed. Journeyman settles ${n === 1 ? "it" : "them"}; you review the result.`);
+  team.selected = { kind: "settle" };
+  go("team");
+  await send(settlePrompt(s));
+  if (app.error) {
+    // The agent couldn't start: never left half-way, the user chooses each file.
+    await runTeam({ kind: "settle_stop", value: `the agent couldn't start (${app.error.slice(0, 200)})` });
+    team.selected = { kind: "settle" };
+  }
+}
+
+function firstWord(name: string): string {
+  return name.trim().split(/\s+/)[0] || "A teammate";
+}
+
+/** The settle task, in the user's words: every tool it names is typed and gated like any other. */
+export function settlePrompt(s: TeamSettle): string {
+  return [
+    `${s.summary}.`,
+    "Call team_conflicts for the files git couldn't settle, decide every one with team_settle (keep mine, keep theirs, a merged text, or for an asset: replay the other side's recipe on the kept version in its owning tool), with a one-line reason each,",
+    `then submit_for_review with the summary “${s.summary}”. Never blend a binary, and never commit, merge or push: I accept the result in Review.`,
+  ].join(" ");
+}
+
+/** "Stop and resolve myself": the agent's turn ends, and the per-file choice opens. */
+export async function stopSettle() {
+  if (app.busy) await cancelTurn().catch(() => {});
+  await runTeam({ kind: "settle_stop", value: "" });
+  const s = team.data?.settle;
+  team.selected = { kind: "none" };
+  if (s?.id) team.resolving = s.id;
+}
+
+/** Accept / Discard Journeyman's settle, through Review's held decision like any change. */
+export async function decideSettle(accept: boolean) {
+  const change = settleChange();
+  if (!change) return;
+  await settleConflict(change.id, accept);
+}
+
+/** "Resolve myself" on the offered settle: its change is discarded and the chooser opens on its picks. */
+export async function resolveSettleMyself() {
+  const s = settleNow();
+  const change = settleChange();
+  if (!s || !change) return;
+  await settleConflict(change.id, false);
+  team.resolving = s.id;
+}
+
+/** The scene resolver's picks: written into the waiting change, then accepted through Review. */
+export async function applyScenePicks(id: string, path: string, choices: Record<string, "mine" | "theirs">) {
+  const out = await runTeam({ kind: "scene_pick", value: { id, path, choices } });
+  if (!out) return;
+  if (out.state === "review") await settleConflict(id, true);
+  else {
+    team.resolving = "";
+    team.selected = { kind: "none" };
+    await loadTeam();
+    void refreshTxs();
+  }
+}
+
+const TOOL_NAME: Record<string, string> = { blender: "Blender", krita: "Krita", godot: "Godot", audacity: "Audacity", supercollider: "SuperCollider", "material-maker": "Material Maker", "surge-xt": "Surge XT" };
+export const toolName = (tool: string) => TOOL_NAME[tool] ?? tool;
+
+/** "Open both" (ADR 0100 §7): read-only copies of each version, each opened in the owning
+ *  tool through the desktop open path. Choosing stays Use theirs / Keep mine. */
+export async function openBoth(id: string, path: string | null = null) {
+  const project = app.project?.path;
+  if (!project) return;
+  const out = await runTeam({ kind: "open_both", value: { id, path } });
+  const files = (out?.files ?? []) as { path: string; tool: string; mine?: string; theirs?: string }[];
+  for (const f of files) {
+    if (!f.tool) {
+      toast.failure(`No app opens ${f.path.split("/").pop()}`, "Set one up in Project apps.");
+      continue;
+    }
+    for (const copy of [f.mine, f.theirs]) {
+      if (!copy) continue;
+      try {
+        await openInApp(project, f.tool, copy);
+      } catch (e) {
+        toast.failure(`Couldn't open ${f.path.split("/").pop()} in ${toolName(f.tool)}`, e);
+        return;
+      }
+    }
+  }
+}
+
 /** Share: connect a remote (settings row `team_connect`), then the Team tab appears. */
 export async function connectRemote(remote: string): Promise<string> {
   const project = app.project?.path;
@@ -211,8 +397,55 @@ export async function beforeOpen(path: string): Promise<void> {
   team.lockAsk = null;
   if (lock) await runTeam({ kind: "lock", value: path });
 }
+/** Journeyman is about to edit a binary in its tool (the gateway's `lock_ask`): the same
+ *  question, once per file; the change goes on either way. */
+export async function askLock(path: string): Promise<void> {
+  const d = team.data;
+  if (!d || d.state === "no-remote" || team.lockAsk) return;
+  if ((d.locks ?? []).some((l) => l.path === path && l.mine)) return;
+  const lock = await new Promise<boolean>((resolve) => (team.lockAsk = { path, resolve }));
+  team.lockAsk = null;
+  if (lock) await runTeam({ kind: "lock", value: path });
+}
 export function answerLock(lock: boolean) {
   team.lockAsk?.resolve(lock);
+}
+
+// ---- a branch per chat (`[team] branch_per_chat`, ADR 0100 §3) ----
+
+/** The branch a new chat just started, kept until the chat has an id to remember it by. */
+let newChatBranch = "";
+
+/** Before a new chat's first request: with branch_per_chat on, start `chat/<slug>` from here.
+ *  Pending changes keep the project where it is (joinery refuses); the chat then carries on
+ *  on the current branch and says so. */
+export async function beforeNewChat(text: string) {
+  const d = team.data;
+  if (!d || d.state === "no-remote" || !d.settings?.branch_per_chat) return;
+  const words = text.trim().split(/\s+/).slice(0, 6).join(" ");
+  let name = chatBranch(words);
+  const taken = new Set(d.local_branches ?? []);
+  for (let n = 2; taken.has(name); n++) name = `${chatBranch(words)}-${n}`;
+  const out = await runTeam({ kind: "start_branch", value: name });
+  if (out) newChatBranch = name;
+}
+
+/** Remember a new chat's branch once it has an id; on opening another chat whose branch isn't
+ *  checked out, offer to switch (only when nothing is pending: joinery refuses otherwise). */
+function followChat(chatId: string) {
+  const d = team.data;
+  if (!chatId || !d || d.state === "no-remote") return;
+  if (newChatBranch) {
+    const branch = newChatBranch;
+    newChatBranch = "";
+    void runTeam({ kind: "chat_branch", value: { chat: chatId, branch } });
+    return;
+  }
+  const branch = d.chat_branches?.[chatId];
+  if (!branch || branch === d.branch || !(d.local_branches ?? []).includes(branch)) return;
+  toast.info(`This chat works on ${branch}; you're on ${d.branch}.`, {
+    action: { label: "Switch", run: () => void runTeam({ kind: "switch_branch", value: branch }) },
+  });
 }
 
 let started = false;
@@ -221,6 +454,8 @@ export function startTeam() {
   if (started) return;
   started = true;
   openHooks.beforeOpen = beforeOpen;
+  openHooks.beforeNewChat = beforeNewChat;
+  openHooks.flush = sendAccept;
   let focused = typeof document === "undefined" || document.hasFocus();
   const watch = () => void invoke("team_watch", { project: app.project?.path ?? null, focused }).catch(() => {});
   window.addEventListener("focus", () => { focused = true; watch(); });
@@ -228,6 +463,9 @@ export function startTeam() {
   void listen<{ project: string; action: string; step: string; text: string }>("team://progress", (e) => {
     if (e.payload.project !== app.project?.path || e.payload.step === "done") return;
     team.step = e.payload.text;
+  }).catch(() => {});
+  void listen<{ kind?: string; path?: string }>("host://event", (e) => {
+    if (e.payload.kind === "lock_ask" && e.payload.path) void askLock(e.payload.path);
   }).catch(() => {});
   void listen<{ project: string }>("team://refs", (e) => {
     if (e.payload.project === app.project?.path && !team.running) void loadTeam();
@@ -237,6 +475,15 @@ export function startTeam() {
   }).catch(() => {});
   setInterval(() => (team.now = Date.now() / 1000), 30_000);
   $effect.root(() => {
+    let followed = "";
+    $effect(() => {
+      // Once per chat opened, as soon as the Team data is there to compare with.
+      const chatId = app.chatId;
+      const ready = !!team.data;
+      if (!ready || followed === chatId) return;
+      followed = chatId;
+      untrack(() => followChat(chatId));
+    });
     $effect(() => {
       const project = app.project?.path;
       untrack(() => {

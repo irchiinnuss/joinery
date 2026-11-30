@@ -422,6 +422,8 @@ async def _serve(
     gateway.tests_report = emit
     # An asset as it is made in its tool: live frames on the trail (ADR 0096).
     gateway.asset_progress = emit
+    # "Lock it?" before Journeyman first edits a binary (ADR 0100 §8).
+    gateway.team_event = emit
     controller = TurnController(gateway, emit, agent_id)
     session_start = time.time()
 
