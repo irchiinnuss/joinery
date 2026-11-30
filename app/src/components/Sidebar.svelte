@@ -9,7 +9,7 @@
   import { unread } from "../lib/notifier.svelte";
   import { app, newChat, openChat, pendingInChat, toggleTheme } from "../lib/store.svelte";
   import { panes, togglePane } from "../lib/panes.svelte";
-  import { keyLabel } from "../lib/shortcuts.svelte";
+  import { tip } from "../lib/shortcuts.svelte";
 
   let menuAt = $state({ x: 0, y: 0 });
   /** Collapsed: the icon rail. Labels fade, every item keeps its icon where it was. */
@@ -90,7 +90,7 @@
     </button>
     {#if !panes.inset && !rail}{@render toggle()}{/if}
   </div>
-  <button class="newchat" title={rail ? "New chat (C)" : undefined} aria-label={rail ? "New chat" : undefined} onclick={newChat}><Icon name="plus" /><span class="lbl">New chat</span><span class="kbd lbl">C</span></button>
+  <button class="newchat" title={tip("New chat", "new-chat")} aria-label={rail ? "New chat" : undefined} onclick={newChat}><Icon name="plus" /><span class="lbl">New chat</span></button>
   <SidebarAddonsRow {rail} />
 
   <div class="sec-lbl"><span class="lbl">Chats</span></div>
@@ -131,7 +131,7 @@
 </aside>
 
 {#snippet toggle()}
-  <button class="icon-btn pt" data-pane-toggle="side" aria-label="Toggle sidebar" aria-expanded="true" aria-controls="sidebar" title="Collapse sidebar ({keyLabel('Mod+B')})" onclick={hide}><Icon name="panelLeft" /></button>
+  <button class="icon-btn pt" data-pane-toggle="side" aria-label="Toggle sidebar" aria-expanded="true" aria-controls="sidebar" title={tip("Collapse sidebar", "toggle-sidebar")} onclick={hide}><Icon name="panelLeft" /></button>
 {/snippet}
 
 {#if app.menuOpen}<ProjectMenu x={menuAt.x} y={menuAt.y} />{/if}
@@ -165,7 +165,6 @@
   .newchat { flex: none; margin: 4px 8px 12px; display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px 0 9px; overflow: hidden; white-space: nowrap; border-radius: var(--r-md); border: 1px solid var(--line-strong); background: var(--bg-raised); box-shadow: var(--shadow-sm); font-weight: 500; transition: border-color var(--t-fast), transform var(--t-fast); }
   .newchat:hover { background: var(--bg-hover); }
   .newchat:active { transform: scale(var(--press)); }
-  .newchat .kbd { margin-left: auto; }
   .newchat :global(.ico) { color: var(--accent-text); }
   .sec-lbl { flex: none; white-space: nowrap; display: flex; align-items: center; justify-content: space-between; padding: 8px 16px 4px; font-size: 12px; font-weight: 500; color: var(--text-3); }
   .threads { position: relative; padding: 0 8px 8px; display: flex; flex-direction: column; gap: 2px; overflow: hidden auto; min-height: 0; flex: 1 1 auto; }

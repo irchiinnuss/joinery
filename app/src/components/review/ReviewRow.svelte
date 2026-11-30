@@ -7,6 +7,10 @@
   import { ChangePictures } from "../../lib/reviewPictures.svelte";
   import { app, decide, openPreview, select, type Ask } from "../../lib/store.svelte";
   import type { Transaction } from "../../lib/types";
+  // Chat context: "Add to chat" on the row (on hover): with Discard and Accept on a change
+  // waiting for you, else left of its tools.
+  import AddToChat from "../../context/AddToChat.svelte";
+  import { changeChip } from "../../context/chips";
 
   /** One change as a list row: its status once, the title, the request it came from,
    *  the tools as their app icons and the time. Accept and Discard show on the
@@ -32,7 +36,7 @@
   tabindex="0"
   aria-pressed={selected}
   onclick={() => select(tx.id)}
-  onkeydown={(e) => { if ((e.key === "Enter" || e.key === " ") && e.target === e.currentTarget) { e.preventDefault(); select(tx.id); } }}
+  onkeydown={(e) => { if ((e.key === "Enter" || e.key === " ") && !e.metaKey && !e.ctrlKey && e.target === e.currentTarget) { e.preventDefault(); select(tx.id); } }}
 >
   <span class="lead" title={word}><Status {status} /></span>
   <span class="txt">
@@ -42,11 +46,12 @@
   {#if shot && hero}
     <button class="pic" title="Preview {shot.path}" aria-label="Preview {shot.path}" onclick={(e) => { e.stopPropagation(); openPreview(shot.path); }}><img src={hero} alt="" onerror={() => pictures?.fail(hero)} /></button>
   {/if}
-  <span class="tools">{#each tx.tools as t (t)}<ToolGlyph tool={t} />{/each}</span>
+  <span class="tools">{#if status !== "pending"}<AddToChat chip={() => changeChip(tx)} cls="row-add" />{/if}{#each tx.tools as t (t)}<ToolGlyph tool={t} />{/each}</span>
   <span class="end">
     <time class="when num">{when}</time>
     {#if status === "pending"}
       <span class="acts">
+        <AddToChat chip={() => changeChip(tx)} />
         <button class="btn sm" title="Discard (D)" onclick={(e) => { e.stopPropagation(); void decide(false, tx.id); }}>Discard</button>
         <button class="btn primary sm" title="Accept (A)" onclick={(e) => { e.stopPropagation(); void decide(true, tx.id); }}><Icon name="check" cls="sm" />Accept</button>
       </span>
@@ -78,6 +83,9 @@
   .pic { transition: border-color var(--t-fast); }
   .pic:hover { border-color: var(--line-strong); }
   .tools { display: inline-flex; gap: 4px; align-items: center; }
+  /* Out of the flow (it keeps its place before the tools) so the row's columns never move. */
+  .tools :global(.row-add) { position: absolute; margin-left: -32px; width: 24px; height: 24px; opacity: 0; transition: opacity var(--t-fast); }
+  .rrow:is(:hover, :focus-within) .tools :global(.row-add) { opacity: 1; }
   /* The time keeps a fixed cell, so tools and times line up row to row. On the row in focus
      the actions fade in over the row's right end, on the row's own fill. */
   .end { grid-column: 5; display: flex; justify-content: flex-end; }

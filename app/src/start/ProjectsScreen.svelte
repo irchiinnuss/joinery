@@ -10,7 +10,7 @@
   import { ago } from "../lib/format";
   import { app, forgetProject, openProject, recentProjects, rememberProject, toast, toggleTheme } from "../lib/store.svelte";
   import type { ProjectRow } from "../lib/setup-types";
-  import { keyLabel } from "../lib/shortcuts.svelte";
+  import { tip } from "../lib/shortcuts.svelte";
 
   /** The projects list (the project manager after connecting). */
   let rows = $state<ProjectRow[]>([]);
@@ -131,8 +131,8 @@
   {:else if loaded}
     <div class="list-wrap">
       <div class="topbar">
-        <button class="btn" title="New project ({keyLabel('Mod+N')})" onclick={() => (wizard = true)}><Icon name="plus" cls="sm" />New project</button>
-        <button class="btn" title="Open existing project ({keyLabel('Mod+O')})" onclick={startImport}><Icon name="folder" cls="sm" />Open existing project…</button>
+        <button class="btn" title={tip("New project", "new-chat")} onclick={() => (wizard = true)}><Icon name="plus" cls="sm" />New project</button>
+        <button class="btn" title={tip("Open existing project", "open-project")} onclick={startImport}><Icon name="folder" cls="sm" />Open existing project…</button>
         <input class="input sm filter" placeholder="Filter projects" aria-label="Filter projects" bind:value={filter} title="Filters by name and folder; include a / to match the full path" />
         <span class="sp"></span>
         {#if opening}<span class="t3">Opening…</span>{/if}

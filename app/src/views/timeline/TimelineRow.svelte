@@ -5,6 +5,9 @@
   import { plural } from "../../lib/format";
   import TimelineDetail from "./TimelineDetail.svelte";
   import { dayStart, shortDate, STATE_WORD, type TlChange } from "../../lib/timelineData";
+  // Chat context: "Add to chat" on the row (on hover): the change, or the bare commit.
+  import AddToChat from "../../context/AddToChat.svelte";
+  import { changeChip, commitChip } from "../../context/chips";
 
   /** One change on the Timeline: status, title, the tools it used, files and when.
    *  A change with a record opens in place under its row (one at a time); a bare
@@ -48,15 +51,20 @@
       aria-label="{STATE_WORD[c.state]}: {c.title}"
       style:animation-delay="{Math.min(index, 12) * 30}ms"
       onclick={() => onopen(c)}>{@render body()}</button>
+    <AddToChat chip={() => changeChip({ id: c.txId!, summary: c.title })} cls="tl-add" />
     <div class="tl-more" id={detailId} role="region" aria-label="{c.title}, details" inert={!open}>
       <div>{#if seen}<TimelineDetail {c} {oninspect} />{/if}</div>
     </div>
   </div>
 {:else}
-  <div class="tl-row {c.state} entry" data-state={c.state} title="On the timeline, with no change record" style:animation-delay="{Math.min(index, 12) * 30}ms">{@render body()}</div>
+  <div class="tl-row {c.state} entry" data-state={c.state} title="On the timeline, with no change record" style:animation-delay="{Math.min(index, 12) * 30}ms">{@render body()}{#if c.commit}<AddToChat chip={() => commitChip(c.commit, c.title)} cls="tl-add" />{/if}</div>
 {/if}
 
 <style>
+  /* Chat context: "Add to chat" over the row's right end, before the chevron, on hover. */
+  .tl-item, .tl-row.entry { position: relative; }
+  :global(.tl-add) { position: absolute; right: 28px; top: calc(var(--row) / 2 - 12px); width: 24px; height: 24px; background: var(--bg-raised); box-shadow: var(--shadow-sm); opacity: 0; transition: opacity var(--t-fast); }
+  .tl-item:hover > :global(.tl-add), .tl-row.entry:hover > :global(.tl-add), :global(.tl-add:focus-visible) { opacity: 1; }
   .tl-row {
     animation: rise var(--t-slow) var(--ease-out) backwards;
     display: flex; align-items: center; gap: 12px; width: 100%; min-height: var(--row); padding: 4px 8px; text-align: left;

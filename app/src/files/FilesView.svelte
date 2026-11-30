@@ -2,7 +2,7 @@
   import { onMount } from "svelte";
   import Icon from "../components/Icon.svelte";
   import { app } from "../lib/store.svelte";
-  import { keyLabel } from "../lib/shortcuts.svelte";
+  import { tip } from "../lib/shortcuts.svelte";
   import Breadcrumbs from "./Breadcrumbs.svelte";
   import FileActions from "./FileActions.svelte";
   import FileBody, { language } from "./FileBody.svelte";
@@ -25,23 +25,17 @@
   const lineCount = $derived((lists.text[files.active] ?? "").split("\n").length);
   const waiting = $derived(pendingPaths());
 
-  /** ⌃G: go to line (quick open with ":"). */
-  function onkey(e: KeyboardEvent) {
-    if (e.ctrlKey && !e.metaKey && !e.altKey && e.key.toLowerCase() === "g" && files.active) {
-      e.preventDefault();
-      openQuick(":");
-    }
-  }
 </script>
 
-<svelte:window onkeydown={onkey} onclick={(e) => { if (showMenu && !(e.target as Element | null)?.closest?.(".show-wrap")) showMenu = false; }} />
+<!-- Go to line (⌘G) is the keymap's "go-to-line" (lib/shortcuts.svelte.ts). -->
+<svelte:window onclick={(e) => { if (showMenu && !(e.target as Element | null)?.closest?.(".show-wrap")) showMenu = false; }} />
 
 <div class="files" class:no-outline={!files.outline || !files.active} data-testid="files-view">
   <aside class="left" aria-label="Explorer">
     <div class="head">
       <div class="seg" role="radiogroup" aria-label="Explorer">
         <button role="radio" aria-checked={files.panel === "tree"} aria-label="Files" title="Files" onclick={() => (files.panel = "tree")}><Icon name="folder" cls="sm" /></button>
-        <button role="radio" aria-checked={files.panel === "search"} aria-label="Search in files" title="Search in files ({keyLabel('Shift+Mod+F')})" onclick={() => (files.panel = "search")}><Icon name="search" cls="sm" /></button>
+        <button role="radio" aria-checked={files.panel === "search"} aria-label="Search in files" title={tip("Search in files", "find-in-files")} onclick={() => (files.panel = "search")}><Icon name="search" cls="sm" /></button>
       </div>
       <span class="title">{files.panel === "tree" ? "Files" : "Search"}</span>
       {#if files.panel === "tree"}

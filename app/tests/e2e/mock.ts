@@ -380,6 +380,10 @@ function backend(data: {
       case "cached_listing":
       case "thumbnail":
         return null;
+      // A model's parts from the registry (joinery parts --json): none listed unless a test
+      // answers with tests/fixtures/parts-cube.json, so a pick falls back to the glTF's names.
+      case "asset_parts":
+        throw "art/sources has no part inspection for this model yet.";
       // ---- review pictures: a change's kept sides and model thumbnails (none by default) ----
       case "change_sides":
         return { original: [], stage: [] };
@@ -514,6 +518,9 @@ function backend(data: {
       case "play_state":
         return (w as unknown as { __playing?: unknown }).__playing ?? null;
       // ---- end Play ----
+      // The menu bar's accelerators and View items, rebuilt from the keymap (menu.rs).
+      case "set_menu_bindings":
+        return null;
       case "open_external":
       case "warm_up":
       case "perf_mark":

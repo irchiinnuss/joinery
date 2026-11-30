@@ -17,8 +17,9 @@ import type {
 } from "./types";
 
 // "files": the Files view prototype (src/files), shown only while its layout flag is set.
-export type View = "chat" | "review" | "assets" | "files" | "timeline" | "settings" | "addons";
-export const VIEWS: View[] = ["chat", "review", "assets", "files", "timeline", "settings", "addons"];
+// "whiteboard": live work across chats and tools (src/whiteboard).
+export type View = "chat" | "review" | "assets" | "files" | "timeline" | "settings" | "addons" | "whiteboard";
+export const VIEWS: View[] = ["chat", "review", "assets", "files", "timeline", "settings", "addons", "whiteboard"];
 
 export interface Ask {
   chatId: string;
@@ -89,9 +90,7 @@ export const app = $state({
   /** The tools the next request should stick to; empty is "auto" (any enabled tool). */
   toolChoice: [] as string[],
   agentStatus: [] as AgentStatus[],
-  /** Project files given to the next request as context (relative paths). */
-  context: [] as string[],
-  /** Whether the selected change rides along as context. */
+  /** Whether the selected change rides along as context (the other chips: src/context). */
   contextChange: true,
 });
 
@@ -225,6 +224,8 @@ export function forgetProject(path: string) {
 }
 
 export async function openProject(path: string, wantChat?: string | null) {
+  // Decisions still in their Undo window belong to the project being left: send them now.
+  await flushDecisions();
   const project = await api.openProject(path);
   if (app.status.state === "running" || app.status.state === "starting") await api.stopChat();
   rememberProject(project.path);
@@ -245,7 +246,6 @@ export async function openProject(path: string, wantChat?: string | null) {
     error: "",
     tools: [],
     toolChoice: [],
-    context: [],
     preview: null,
     paneApps: [],
   });
@@ -277,6 +277,7 @@ export async function openProject(path: string, wantChat?: string | null) {
 }
 
 export function closeProject(then: "" | "new" | "import" = "") {
+  void flushDecisions();
   if (app.status.state === "running" || app.status.state === "starting") void api.stopChat();
   app.startAction = then;
   app.project = null;
@@ -440,13 +441,18 @@ export function go(view: View) {
   if (view === "timeline" && !data.timeline) void loadTimeline();
 }
 
-/** Decisions shown before the backend has them: a Discard waits out its Undo
- *  window before files are restored (it can't be brought back after), an
- *  Accept is sent at once and undone by reverting. */
-const held = new Map<string, { state: string; timer?: ReturnType<typeof setTimeout> }>();
+/** Decisions shown before the backend has them. Accept and Discard both wait out
+ *  their Undo window before they are sent: an accepted change's files go into the
+ *  project and its stage is gone, so the backend can't put it back to waiting
+ *  (`joinery transactions` can only revert it, which is a new change on the
+ *  Timeline). Undo inside the window calls the decision off and the change is
+ *  waiting for you again; after it, an accepted change is undone with Revert. */
+type Held = { state: string; accept: boolean; project: string; at: number; timer?: ReturnType<typeof setTimeout> };
+const held = new Map<string, Held>();
 const UNDO_WINDOW = 4200;
 function withHeld(txs: Transaction[]): Transaction[] {
-  return held.size ? txs.map((t) => (held.has(t.id) && t.state === "review" ? { ...t, state: held.get(t.id)!.state } : t)) : txs;
+  // A held decision is dated now, so the Timeline lists it among today's changes.
+  return held.size ? txs.map((t) => (held.has(t.id) && t.state === "review" ? { ...t, state: held.get(t.id)!.state, decided: held.get(t.id)!.at } : t)) : txs;
 }
 function showHeld() {
   data.txs = withHeld(data.txs);
@@ -461,59 +467,61 @@ function nextPending() {
 export async function decide(accept: boolean, id = app.selected) {
   const tx = txById(id);
   const project = app.project?.path;
-  if (!project || !tx || tx.state !== "review") return;
-  // Optimistic: the change leaves the queue now; the toast offers Undo (Z).
-  held.set(id, { state: accept ? "accepted" : "rejected" });
+  if (!project || !tx || tx.state !== "review" || held.has(id)) return;
+  // Optimistic: the change leaves the queue now; the toast offers Undo (⌘Z) until it is sent.
+  const h: Held = { state: accept ? "accepted" : "rejected", accept, project, at: Date.now() / 1000 };
+  held.set(id, h);
   showHeld();
   app.undoStack.push({ id, accept });
   toast(accept ? "Accepted" : "Discarded", accept ? "success" : "discarded", { id: `decision:${id}`, action: { label: "Undo", run: () => void undo() } });
   nextPending();
-  if (!accept) {
-    held.get(id)!.timer = setTimeout(() => void sendDecision(project, id, false), UNDO_WINDOW);
-    return;
-  }
-  await sendDecision(project, id, true);
+  h.timer = setTimeout(() => void sendDecision(project, id, accept), UNDO_WINDOW);
+}
+
+/** Send every decision still in its Undo window now (the project is closing or
+ *  another one opening): what the user decided is kept, not dropped. */
+export async function flushDecisions() {
+  const pending = [...held].filter(([, h]) => h.timer);
+  await Promise.all(
+    pending.map(([id, h]) => {
+      clearTimeout(h.timer);
+      h.timer = undefined;
+      return sendDecision(h.project, id, h.accept);
+    }),
+  );
 }
 
 async function sendDecision(project: string, id: string, accept: boolean) {
+  const h = held.get(id);
+  if (h) h.timer = undefined;
+  // Sent: Undo no longer applies (an accepted change is reverted from then on).
+  app.undoStack = app.undoStack.filter((u) => u.id !== id);
   try {
     await api.decide(project, id, accept);
   } catch (e) {
     held.delete(id);
-    app.undoStack = app.undoStack.filter((u) => u.id !== id);
     toast.failure(`Couldn't ${accept ? "accept" : "discard"} the change`, e, { id: `decision:${id}`, retry: () => void decide(accept, id) });
-    data.txs = data.txs.map((t) => (t.id === id ? { ...t, state: "review" } : t));
+    if (app.project?.path === project) data.txs = data.txs.map((t) => (t.id === id ? { ...t, state: "review", decided: null } : t));
     return;
   }
-  await refreshTxs();
+  if (app.project?.path === project) await refreshTxs();
   held.delete(id);
 }
 
-/** Undo the last decision: a Discard still in its window is called off; an
- *  Accept is reverted. */
+/** Undo the last decision still in its Undo window: it is called off, and the
+ *  change is waiting for you again. Nothing has reached the project yet. */
 export async function undo() {
   const last = app.undoStack.pop();
   if (!last || !app.project) return;
   const h = held.get(last.id);
+  if (!h?.timer) return;
+  clearTimeout(h.timer);
+  held.delete(last.id);
   // The decision's toast (and its Undo) gives way to what the undo says.
   toast.dismiss(`decision:${last.id}`);
-  if (!last.accept) {
-    if (h?.timer) {
-      clearTimeout(h.timer);
-      held.delete(last.id);
-      data.txs = data.txs.map((t) => (t.id === last.id ? { ...t, state: "review" } : t));
-      select(last.id);
-      toast.info("Discard undone");
-    } else toast.error("Files were already restored; this change can't come back.");
-    return;
-  }
-  try {
-    await api.revertChange(app.project.path, last.id);
-    toast.success("Reverted");
-  } catch (e) {
-    toast.failure("Couldn't revert the change", e, { retry: () => { app.undoStack.push(last); void undo(); } });
-  }
-  await refreshTxs();
+  data.txs = data.txs.map((t) => (t.id === last.id ? { ...t, state: "review", decided: null } : t));
+  select(last.id);
+  toast.info(last.accept ? "Accept undone" : "Discard undone");
 }
 
 /** Revert an accepted change: its files go back to how they were before it. */
@@ -562,13 +570,18 @@ function waitForRunning(timeoutMs = 180_000): Promise<void> {
   });
 }
 
+/** Chat context (src/context/state.svelte.ts): the chips' lines in the text, the prompt's
+ *  structured targets, and clearing the draft once sent. */
+export const requestHooks = {
+  lines: (): string[] => [],
+  targets: (): Record<string, string>[] => [],
+  sent: () => {},
+};
+
 /** The request as sent: the user's words, then the context and tool choice they set. */
 export function composeRequest(text: string): string {
   const parts = [text.trim()];
-  const lines: string[] = [];
-  const tx = app.contextChange && app.focus === "change" ? txById(app.selected) : undefined;
-  if (tx) lines.push(`- Change ${tx.id.slice(0, 7)}: ${tx.summary}`);
-  for (const path of app.context) lines.push(`- ${path}`);
+  const lines = requestHooks.lines();
   if (lines.length) parts.push(`Context:\n${lines.join("\n")}`);
   if (app.toolChoice.length) parts.push(`Use only these tools: ${app.toolChoice.join(", ")}.`);
   return parts.join("\n\n");
@@ -585,10 +598,10 @@ export async function send(text: string) {
       await api.startChat(app.project.path, app.agent);
     }
     await waitForRunning();
-    await api.sendMessage(body, app.chatId || undefined, { mode: prefs.mode, model: agentModel(app.agent, app.project.path) });
+    await api.sendMessage(body, app.chatId || undefined, { mode: prefs.mode, model: agentModel(app.agent, app.project.path) }, requestHooks.targets());
     app.live.push({ kind: "user", text: body });
     app.busy = true;
-    app.context = [];
+    requestHooks.sent();
   } catch (e) {
     app.error = e instanceof Error ? e.message : String(e);
     if (app.status.state === "starting") app.status = { state: "stopped" };

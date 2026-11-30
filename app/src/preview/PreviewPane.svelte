@@ -9,7 +9,7 @@
   import TextViewer from "./TextViewer.svelte";
   import MaterialViewer from "./MaterialViewer.svelte";
   import { KIND_LABEL, bytes, kindOf } from "./kinds";
-  import { assetInfo, fileUrl, readText } from "../lib/api";
+  import { assetInfo, assetParts, fileUrl, readText } from "../lib/api";
   import { ago, splitPath, txStatus } from "../lib/format";
   import { app, data, loadAssets, select } from "../lib/store.svelte";
   import type { AssetInfo } from "../lib/types";
@@ -17,6 +17,11 @@
   import { defaultPart, itemFor, sourcesOf, stripOf, stripRole, fileTitle, type WorkspaceAsset } from "../lib/assetItems";
   import { backPreview, previewEntries, previewHooks, pushDiff, pushPreview, replacePreview, resetPreviewStack, restoreView, showPart, type ViewState } from "./stack.svelte";
   import { crossfade } from "../lib/motion";
+  // Chat context: "Add to chat" on the header and each part, picking a mesh part in
+  // the 3D view, and ⌘L for the file shown.
+  import AddToChat from "../context/AddToChat.svelte";
+  import { assetChip, fileChip, findPart, meshPartChip } from "../context/chips";
+  import { addChip, ctx } from "../context/state.svelte";
 
   /** An asset's preview in the right-hand pane: the viewer fills the column,
    *  Close and "Open in <App>" float over it, and a card at the bottom holds
@@ -166,6 +171,24 @@
     if (lastPath && p !== lastPath) crossfade(full);
     lastPath = p;
   });
+  const shownChip = () => (item && (path === item.path || defaultPart(parts)?.path === path) ? assetChip(item, parts.find((p) => p.role === "texture")?.path) : fileChip(path, item?.path));
+  $effect(() => {
+    ctx.selection = path ? shownChip() : null;
+    return () => { ctx.selection = null; };
+  });
+  // A pick in the 3D view is named by the registry (`joinery parts`: the source's own
+  // object or material, and its owning tool); when that can't answer, by the glTF.
+  const registry = new Map<string, Promise<Record<string, string>[] | null>>();
+  function registryParts(asset: string) {
+    let p = registry.get(asset);
+    if (!p) registry.set(asset, (p = assetParts(project, asset).then((r) => r.parts).catch(() => null)));
+    return p;
+  }
+  async function onPart(object: string, material?: string, slot?: number) {
+    const model = path;
+    const list = await registryParts(model);
+    addChip(meshPartChip(model, object, material, slot, list ? findPart(list, object, material) : undefined));
+  }
   const partIcon: Record<string, string> = { model: "cube", texture: "image", sound: "sound", material: "image", code: "file" };
   const parentName = $derived(nested ? (entries[entries.length - 2].path.split("/").pop() ?? "") : "");
 </script>
@@ -174,7 +197,7 @@
   {#if missing}
     <p class="none"><Icon name="warn" />This file isn't in the project any more</p>
   {:else if kind === "model"}
-    {#await import("./ModelViewer.svelte") then m}<m.default {url} camera={restore?.camera} />{/await}
+    {#await import("./ModelViewer.svelte") then m}<m.default {url} camera={restore?.camera} pick={onPart} />{/await}
   {:else if kind === "image"}
     <ImageViewer {url} />
   {:else if kind === "audio"}
@@ -211,10 +234,13 @@
 {#snippet strip()}
   <div class="parts" role="group" aria-label="Parts of {item ? fileTitle(item.path) : ''}">
     {#each parts as part (part.path)}
-      <button class="part" aria-pressed={part.path === path} title={part.path} onclick={() => showPart(part.path)}>
-        <span class="pt">{#if part.role === "texture"}<Thumb {project} path={part.path} />{:else}<Icon name={partIcon[part.role]} cls="sm" />{/if}</span>
-        <span class="pl">{part.label}</span>
-      </button>
+      <span class="part-cell">
+        <button class="part" aria-pressed={part.path === path} title={part.path} onclick={() => showPart(part.path)}>
+          <span class="pt">{#if part.role === "texture"}<Thumb {project} path={part.path} />{:else}<Icon name={partIcon[part.role]} cls="sm" />{/if}</span>
+          <span class="pl">{part.label}</span>
+        </button>
+        <AddToChat chip={() => fileChip(part.path, item?.path)} cls="part-add" />
+      </span>
     {/each}
   </div>
 {/snippet}
@@ -233,7 +259,7 @@
   <div class="full" class:with-parts={parts.length > 1} bind:this={full}>{#key path}{@render viewer()}{/key}</div>
   {#if parts.length > 1}{@render strip()}{/if}
   <button class="icon-btn float-close" aria-label={nested ? `Back to ${parentName}` : "Close preview"} title={nested ? `Back to ${parentName} (Esc)` : "Close preview (Esc)"} data-depth={entries.length} onclick={backPreview}><Icon name="x" /></button>
-  <div class="float-open"><OpenButton {options} /></div>
+  <div class="float-open"><AddToChat chip={shownChip} label="Add to chat" /><OpenButton {options} /></div>
   <div class="card" class:closed={!cardOpen}>
     <button class="card-head" aria-expanded={cardOpen} onclick={toggleCard}>
       <span class="kicker">{KIND_LABEL[kind]}</span><span class="nm">{name}</span><span class="dir mono">{dir}</span><Icon name="chevD" cls="sm {cardOpen ? '' : 'rot'}" />
@@ -273,8 +299,14 @@
   .pt { width: 30px; height: 30px; flex: none; border-radius: var(--r-xs); overflow: hidden; background: var(--bg-sunk); display: grid; place-items: center; color: var(--text-3); }
   .pl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .full :global(.model .tools) { top: 52px; }
+  .full :global(.model .picktools) { top: 84px; }
   .float-close { position: absolute; top: 8px; left: 8px; z-index: 5; background: var(--bg-raised); box-shadow: var(--shadow-md); }
-  .float-open { position: absolute; top: 8px; right: 8px; z-index: 5; }
+  .float-open { position: absolute; top: 8px; right: 8px; z-index: 5; display: flex; gap: 6px; }
+  .float-open :global(.add-to-chat) { background: var(--bg-raised); box-shadow: var(--shadow-md); }
+  /* Chat context: each part's "Add to chat" sits on its tile's right edge. */
+  .part-cell { position: relative; flex: none; display: flex; }
+  .part-cell .part { padding-right: 34px; }
+  .part-cell :global(.part-add) { position: absolute; right: 4px; top: 8px; width: 24px; height: 24px; }
   .card { position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 5; max-height: 55%; display: flex; flex-direction: column; background: var(--bg-raised); border: 1px solid var(--line-strong); border-radius: var(--r-md); box-shadow: var(--shadow-lg); overflow: hidden; }
   .card-head { display: flex; align-items: center; gap: 8px; height: var(--row); padding: 0 12px; text-align: left; flex: none; transition: background var(--t-fast); }
   .card-head:hover { background: var(--bg-hover); }

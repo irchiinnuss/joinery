@@ -222,7 +222,8 @@ class Calls:
         self._count = 0
 
     def start(self, call_id: str, name: str, arguments: object = None) -> Trail:
-        """A call the agent ``name``d with ``arguments`` has started."""
+        """A call the agent ``name``d with ``arguments`` has started. An edit's line
+        carries the text it writes (``diff``) for the running line only."""
         file, added, removed = edit_size(name, arguments)
         event = self.start_line(
             call_id,
@@ -234,6 +235,9 @@ class Calls:
         )
         if searches(name, arguments):
             self._searches.add(event.id)
+        written = edit_diff(name, arguments) if file else ""
+        if written:
+            event = event.model_copy(update={"diff": written})
         return event
 
     def start_line(
@@ -275,7 +279,11 @@ class Calls:
             # A search that found nothing did its job: no matches is an answer.
             ok = True
         return started.model_copy(
-            update={"state": "done" if ok else "failed", "picture": picture(result)}
+            update={
+                "state": "done" if ok else "failed",
+                "picture": picture(result),
+                "diff": "",
+            }
         )
 
     def skip(self, call_id: str, tool: str = "", text: str = "") -> Trail | None:
@@ -291,6 +299,7 @@ class Calls:
             update={
                 "text": text or skipped_line(tool),
                 "state": "skipped",
+                "diff": "",
                 "file": "",
                 "added": 0,
                 "removed": 0,
@@ -301,7 +310,8 @@ class Calls:
     def end_all(self) -> list[Trail]:
         """Every call still open when the turn's stream ended, as done."""
         ended = [
-            call.model_copy(update={"state": "done"}) for call in self._open.values()
+            call.model_copy(update={"state": "done", "diff": ""})
+            for call in self._open.values()
         ]
         self._open.clear()
         self._searches.clear()
@@ -518,6 +528,79 @@ def edit_size(name: str, arguments: object = None) -> tuple[str, int, int]:
     if key in EDITS or key in WRITES:
         return _edited(_path(args), args)
     return "", 0, 0
+
+
+#: The most of an edit's diff a trail line carries: enough to watch code being
+#: written, never a whole large file.
+DIFF_LINES = 200
+DIFF_CHARS = 16_000
+
+
+def edit_diff(name: str, arguments: object = None) -> str:
+    """The text an edit call writes, as a unified diff capped at ``DIFF_LINES``
+    lines and ``DIFF_CHARS`` characters; "" for a call that edits nothing it says.
+    Built from the call's own arguments (Edit and MultiEdit old/new strings, a
+    whole file written, an ``apply_patch`` patch), so no file is read."""
+    args = arguments if isinstance(arguments, dict) else {}
+    key = tool_name(name).lower()
+    if key == "call_tool" and isinstance(args.get("arguments"), dict):
+        if str(args.get("tool", "")) not in {"write_file", "edit_file"}:
+            return ""
+        args, key = args["arguments"], "edit_file"
+    if key == "apply_patch":
+        return _cap(str(args.get("input") or args.get("patch") or "").splitlines())
+    if key not in EDITS and key not in WRITES:
+        return ""
+    path = _path(args) or "file"
+    pairs: list[tuple[str, str]] = []
+    if isinstance(args.get("edits"), list):
+        pairs = [
+            (
+                str(e.get("old_string", e.get("old", ""))),
+                str(e.get("new_string", e.get("new", ""))),
+            )
+            for e in args["edits"]
+            if isinstance(e, dict)
+        ]
+    elif isinstance(args.get("patch"), list):
+        pairs = [
+            (str(p.get("old", "")), str(p.get("new", "")))
+            for p in args["patch"]
+            if isinstance(p, dict)
+        ]
+    else:
+        old = args.get("old_string", args.get("old_str", args.get("old_text")))
+        new = args.get("new_string", args.get("new_str", args.get("new_text")))
+        if old is not None or new is not None:
+            pairs = [(str(old or ""), str(new or ""))]
+        else:
+            content = args.get("content", args.get("file_text"))
+            if isinstance(content, str):
+                pairs = [("", content)]
+    lines: list[str] = []
+    for old, new in pairs:
+        hunk = list(
+            difflib.unified_diff(
+                old.splitlines(),
+                new.splitlines(),
+                f"a/{path}",
+                f"b/{path}",
+                lineterm="",
+            )
+        )
+        lines.extend(hunk if not lines else hunk[2:])
+    return _cap(lines)
+
+
+def _cap(lines: list[str]) -> str:
+    out: list[str] = []
+    size = 0
+    for line in lines[:DIFF_LINES]:
+        size += len(line) + 1
+        if size > DIFF_CHARS:
+            break
+        out.append(line)
+    return "\n".join(out)
 
 
 def diff_size(diff: str) -> tuple[int, int]:

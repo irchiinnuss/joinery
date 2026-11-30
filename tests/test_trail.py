@@ -167,6 +167,75 @@ def test_an_edit_says_its_file_and_lines_added_and_removed() -> None:
     assert trail.edit_size("Read", {"file_path": "x"}) == ("", 0, 0)
 
 
+def test_an_edit_carries_the_text_it_writes_as_a_diff() -> None:
+    edit = {
+        "file_path": "game/player.gd",
+        "old_string": "a\nb",
+        "new_string": "a\nc\nd",
+    }
+    diff = trail.edit_diff("Edit", edit)
+    assert diff.splitlines()[:2] == ["--- a/game/player.gd", "+++ b/game/player.gd"]
+    assert [
+        line
+        for line in diff.splitlines()
+        if line[:1] in "+-" and line[:3] not in ("+++", "---")
+    ] == [
+        "-b",
+        "+c",
+        "+d",
+    ]
+    # A file written whole: every line added.
+    write = trail.edit_diff("Write", {"file_path": "game/new.gd", "content": "x\ny\n"})
+    assert write.splitlines()[-2:] == ["+x", "+y"]
+    # MultiEdit and the Godot server's patch pairs: one diff, one header.
+    multi = {
+        "file_path": "a.gd",
+        "edits": [
+            {"old_string": "1", "new_string": "2"},
+            {"old_string": "3", "new_string": "4"},
+        ],
+    }
+    assert trail.edit_diff("MultiEdit", multi).count("+++ ") == 1
+    godot = {
+        "server": "godot",
+        "tool": "write_file",
+        "arguments": {"filePath": "res://x.gd", "patch": [{"old": "a", "new": "b"}]},
+    }
+    assert "+b" in trail.edit_diff("mcp__joinery__call_tool", godot).splitlines()
+    # Codex's patch is already a diff.
+    patch = "*** Begin Patch\n*** Update File: game/a.gd\n@@\n-x\n+y\n*** End Patch"
+    assert trail.edit_diff("apply_patch", {"input": patch}) == patch
+    # Anything else carries none.
+    assert trail.edit_diff("Read", {"file_path": "x"}) == ""
+    assert trail.edit_diff("Bash", {"command": "ls"}) == ""
+
+
+def test_an_edit_diff_is_capped() -> None:
+    big = "\n".join(f"line {i}" for i in range(5000))
+    diff = trail.edit_diff("Write", {"file_path": "big.gd", "content": big})
+    assert len(diff.splitlines()) <= trail.DIFF_LINES
+    assert len(diff) <= trail.DIFF_CHARS
+    huge = "x" * 40_000
+    assert (
+        len(trail.edit_diff("Write", {"file_path": "one.gd", "content": huge}))
+        <= trail.DIFF_CHARS
+    )
+
+
+def test_only_the_running_line_of_an_edit_carries_its_diff() -> None:
+    t = trail.Calls()
+    started = t.start(
+        "c1", "Edit", {"file_path": "game/p.gd", "old_string": "a", "new_string": "b"}
+    )
+    assert started.diff and "+b" in started.diff.splitlines()
+    ended = t.end("c1", ok=True)
+    assert ended is not None and ended.state == "done"
+    other = t.start("c2", "Read", {"file_path": "game/p.gd"})
+    assert other.diff == ""
+    # Old readers keep working: the field defaults to "".
+    assert trail.Trail(text="x").diff == ""
+
+
 def test_thoughts_are_one_short_sentence() -> None:
     assert trail.thought("**First** I'll read the level. Then the player.") == (
         "First I'll read the level."

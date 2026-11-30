@@ -1,7 +1,7 @@
 // The collapsible, resizable side panes (lib/panes.svelte.ts) and the unified title bar
 // (SegNav: traffic-light inset, sidebar toggle, back / forward, drag regions). The
 // sidebar never hides: collapsed, it is a 52px icon rail.
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { CIGARETTE_CHAT, CIGARETTE_TX, expect, test } from "./mock";
 
 const sidebar = (page: Page) => page.getByRole("complementary", { name: "Sidebar" });
@@ -13,6 +13,20 @@ const handle = (page: Page, name: "Resize sidebar" | "Resize right pane") => pag
 const menu = (page: Page, id: string) => page.evaluate((i) => window.__emit("menu://action", i), id);
 const saved = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem("joinery.panes:main") ?? "null"));
 const width = async (page: Page, name: "Sidebar" | "Inspector") => Math.round((await page.getByRole("complementary", { name }).boundingBox())!.width);
+/** Drag a handle by dx px (with the mouse; the pointer leaves the 6px edge on the way). */
+const dragBy = async (page: Page, h: Locator, dx: number) => {
+  const b = (await h.boundingBox())!;
+  const x = b.x + b.width / 2;
+  await page.mouse.move(x, b.y + 300);
+  await page.mouse.down();
+  await page.mouse.move(x + dx, b.y + 300, { steps: 6 });
+  await page.mouse.up();
+};
+/** Drag a handle's centre to x. */
+const dragTo = async (page: Page, h: Locator, x: number) => {
+  const b = (await h.boundingBox())!;
+  await dragBy(page, h, x - (b.x + b.width / 2));
+};
 /** The sidebar collapsed to its rail (its width eases there) or full at `w`. */
 const isRail = async (page: Page) => {
   await expect(sidebar(page)).toBeVisible();
@@ -100,79 +114,254 @@ test.describe("panes", () => {
     await rightToggle(page).click();
     await handle(page, "Resize sidebar").focus();
     await page.keyboard.press("Shift+ArrowRight");
-    expect(await saved(page)).toEqual({ side: true, right: false, sideW: 256, rightW: null });
+    expect(await saved(page)).toEqual({ side: true, right: false, sideW: 288, rightW: null });
     await page.reload();
     await page.locator('body[data-ready="true"]').waitFor();
     await expect(inspector(page)).toHaveCount(0);
     await expect(rightToggle(page)).toHaveAttribute("aria-expanded", "false");
-    expect(await width(page, "Sidebar")).toBe(256);
+    expect(await width(page, "Sidebar")).toBe(288);
 
     // The rail is remembered too, and expanding it again keeps the dragged width.
     await page.keyboard.press("ControlOrMeta+b");
     await isRail(page);
-    expect(await saved(page)).toEqual({ side: false, right: false, sideW: 256, rightW: null });
+    expect(await saved(page)).toEqual({ side: false, right: false, sideW: 288, rightW: null });
     await page.reload();
     await page.locator('body[data-ready="true"]').waitFor();
     await isRail(page);
     await page.keyboard.press("ControlOrMeta+b");
-    await isFull(page, 256);
+    await isFull(page, 288);
+
+    // Dragged widths too, for both panes, saved once the drag ends.
+    await rightToggle(page).click();
+    await expect(inspector(page)).toBeVisible();
+    await dragBy(page, handle(page, "Resize sidebar"), 40);
+    await dragBy(page, handle(page, "Resize right pane"), -60);
+    expect(await saved(page)).toMatchObject({ side: true, right: true, sideW: 328, rightW: 420 });
+    await page.reload();
+    await page.locator('body[data-ready="true"]').waitFor();
+    await isFull(page, 328);
+    expect(await width(page, "Inspector")).toBe(420);
+    await expect(handle(page, "Resize right pane")).toHaveAttribute("aria-valuenow", "420");
   });
 
-  test("drag an edge to resize, keys to nudge, double-click to reset", async ({ app, page }) => {
+  test("the edge: a 6px hit area with the resize cursor, a rule on hover and while dragging, above the title bar", async ({ app, page }) => {
+    await app.open({ chat: CIGARETTE_CHAT });
+    for (const name of ["Resize sidebar", "Resize right pane"] as const) {
+      const h = handle(page, name);
+      expect(Math.round((await h.boundingBox())!.width)).toBe(6);
+      await expect(h).toHaveCSS("cursor", "col-resize");
+      await expect(h).toHaveCSS("user-select", "none");
+      // Never a window drag region, and nothing above it takes the press, not even in the title bar's row.
+      await expect(h).toHaveAttribute("data-tauri-drag-region", "false");
+      expect(await h.evaluate((el) => el.closest("[data-tauri-drag-region]:not([data-tauri-drag-region='false'])"))).toBeNull();
+      const b = (await h.boundingBox())!;
+      for (const y of [4, 20, 300]) {
+        expect(await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.getAttribute("aria-label"), [b.x + b.width / 2, y])).toBe(name);
+      }
+      expect(await h.evaluate((el) => getComputedStyle(el, "::after").opacity)).toBe("0");
+      await h.hover();
+      await expect.poll(() => h.evaluate((el) => getComputedStyle(el, "::after").opacity)).toBe("1");
+    }
+    // While dragging: the rule stays, the cursor holds everywhere, nothing gets selected.
+    const h = handle(page, "Resize sidebar");
+    const b = (await h.boundingBox())!;
+    await page.mouse.move(b.x + 3, 300);
+    await page.mouse.down();
+    await page.mouse.move(b.x + 400, 300, { steps: 4 });
+    await expect(h).toHaveClass(/\bdragging\b/);
+    await expect(page.locator("html")).toHaveAttribute("data-resizing", "true");
+    await expect(page.locator("main.centre")).toHaveCSS("cursor", "col-resize");
+    await page.mouse.up();
+    await expect(page.locator("html")).not.toHaveAttribute("data-resizing");
+    expect(await page.evaluate(() => String(getSelection()))).toBe("");
+  });
+
+  test("the sidebar drags between 200 and 420px, the right pane between 320px and half the window", async ({ app, page }) => {
     await app.open({ chat: CIGARETTE_CHAT });
     const side = handle(page, "Resize sidebar");
     await expect(side).toHaveAttribute("aria-valuenow", "224");
     await expect(side).toHaveAttribute("aria-valuemin", "200");
-    await expect(side).toHaveAttribute("aria-valuemax", "360");
-    await expect(side).toHaveCSS("cursor", "col-resize");
-    // A visible rule on hover.
-    await side.hover();
-    await expect.poll(() => side.evaluate((el) => getComputedStyle(el, "::after").opacity)).toBe("1");
-
-    const box = (await side.boundingBox())!;
-    await page.mouse.move(box.x + box.width / 2, box.y + 300);
-    await page.mouse.down();
-    await page.mouse.move(box.x + box.width / 2 + 60, box.y + 300, { steps: 4 });
-    await page.mouse.up();
+    await expect(side).toHaveAttribute("aria-valuemax", "420");
+    await dragBy(page, side, 60);
     await expect(side).toHaveAttribute("aria-valuenow", "284");
     expect(await width(page, "Sidebar")).toBe(284);
-    // Past the limit it stops at the limit.
-    await page.mouse.move(box.x + 64, box.y + 300);
-    await page.mouse.down();
-    await page.mouse.move(box.x + 600, box.y + 300, { steps: 4 });
-    await page.mouse.up();
-    await expect(side).toHaveAttribute("aria-valuenow", "360");
+    // Past the limit it stops at the limit; the drag keeps going well off the edge.
+    await dragBy(page, side, 600);
+    await expect(side).toHaveAttribute("aria-valuenow", "420");
+    expect(await width(page, "Sidebar")).toBe(420);
+    // In towards the rail it holds at the minimum until the snap point.
+    await dragBy(page, side, -(420 - 150));
+    await expect(side).toHaveAttribute("aria-valuenow", "200");
+    await isFull(page, 200);
 
+    // The right pane grows to the left, up to min(720, half the window): 720 at 1440.
+    const right = handle(page, "Resize right pane");
+    await expect(right).toHaveAttribute("aria-valuenow", "360");
+    await expect(right).toHaveAttribute("aria-valuemin", "320");
+    await expect(right).toHaveAttribute("aria-valuemax", "720");
+    await dragBy(page, right, -40);
+    await expect(right).toHaveAttribute("aria-valuenow", "400");
+    expect(await width(page, "Inspector")).toBe(400);
+    await dragBy(page, right, -800);
+    await expect(right).toHaveAttribute("aria-valuenow", "720");
+    expect(await width(page, "Inspector")).toBe(720);
+    await dragBy(page, right, 500);
+    await expect(right).toHaveAttribute("aria-valuenow", "320");
+    // Half the window, in a 1400px one.
+    await page.setViewportSize({ width: 1400, height: 900 });
+    await expect(right).toHaveAttribute("aria-valuemax", "700");
+    await dragBy(page, right, -600);
+    await expect(right).toHaveAttribute("aria-valuenow", "700");
+    // The centre is never under 480px.
+    expect(Math.round((await page.locator("main.centre").boundingBox())!.width)).toBeGreaterThanOrEqual(480);
+  });
+
+  test("dragging the sidebar in past the snap point folds it to the rail; dragging the rail out opens it", async ({ app, page }) => {
+    await app.open({ chat: CIGARETTE_CHAT });
+    const side = handle(page, "Resize sidebar");
+    await dragBy(page, side, 40);
+    await expect(side).toHaveAttribute("aria-valuenow", "264");
+    // In past ~120px from the window's edge: the rail, and the user's choice (saved).
+    await dragTo(page, side, 100);
+    await isRail(page);
+    await expect(side).toHaveAttribute("aria-valuenow", "52");
+    await expect(side).toHaveAttribute("aria-valuetext", "Collapsed");
+    await expect(sideToggle(page)).toHaveAttribute("aria-expanded", "false");
+    expect(await saved(page)).toMatchObject({ side: false, sideW: 264 });
+    // The rail's edge is still there; out a little, it stays a rail.
+    expect(Math.round((await side.boundingBox())!.x + 3)).toBe(52);
+    await dragTo(page, side, 100);
+    await isRail(page);
+    // Out past it: open, at least at the minimum, following the pointer.
+    await dragTo(page, side, 150);
+    await isFull(page, 200);
+    await dragTo(page, side, 100);
+    await isRail(page);
+    await dragTo(page, side, 300);
+    await isFull(page, 300);
+    expect(await saved(page)).toMatchObject({ side: true, sideW: 300 });
+    // One drag can fold and reopen: in to the rail and back out without letting go.
+    const b = (await side.boundingBox())!;
+    await page.mouse.move(b.x + 3, 300);
+    await page.mouse.down();
+    await page.mouse.move(60, 300, { steps: 4 });
+    await isRail(page);
+    await page.mouse.move(260, 300, { steps: 4 });
+    await page.mouse.up();
+    await isFull(page, 260);
+  });
+
+  test("double-click resets an edge to its default width, the rail's edge opens it", async ({ app, page }) => {
+    await app.open({ chat: CIGARETTE_CHAT });
+    const side = handle(page, "Resize sidebar");
+    const right = handle(page, "Resize right pane");
+    await dragBy(page, side, 100);
+    await dragBy(page, right, -100);
+    await expect(side).toHaveAttribute("aria-valuenow", "324");
+    await expect(right).toHaveAttribute("aria-valuenow", "460");
     await side.dblclick();
     await expect(side).toHaveAttribute("aria-valuenow", "224");
+    await right.dblclick();
+    await expect(right).toHaveAttribute("aria-valuenow", "360");
+    expect(await width(page, "Inspector")).toBe(360);
+    expect(await saved(page)).toMatchObject({ sideW: null, rightW: null });
+    await page.keyboard.press("ControlOrMeta+b");
+    await isRail(page);
+    await side.dblclick();
+    await isFull(page, 224);
+  });
+
+  test("←/→ move a focused edge 16px, with the aria values to match", async ({ app, page }) => {
+    await app.open({ chat: CIGARETTE_CHAT });
+    const side = handle(page, "Resize sidebar");
     await side.focus();
     await page.keyboard.press("ArrowRight");
-    await expect(side).toHaveAttribute("aria-valuenow", "232");
+    await expect(side).toHaveAttribute("aria-valuenow", "240");
+    await expect(side).toHaveAttribute("aria-valuetext", "240 pixels");
     await page.keyboard.press("ArrowLeft");
     await page.keyboard.press("ArrowLeft");
-    await expect(side).toHaveAttribute("aria-valuenow", "216");
+    await expect(side).toHaveAttribute("aria-valuenow", "208");
+    expect(await width(page, "Sidebar")).toBe(208);
+    await page.keyboard.press("Shift+ArrowRight");
+    await expect(side).toHaveAttribute("aria-valuenow", "272");
+    await page.keyboard.press("End");
+    await expect(side).toHaveAttribute("aria-valuenow", "420");
     await page.keyboard.press("Home");
     await expect(side).toHaveAttribute("aria-valuenow", "200");
-    await page.keyboard.press("End");
-    await expect(side).toHaveAttribute("aria-valuenow", "360");
+    // At the minimum, ← folds it to the rail and → opens it again.
+    await page.keyboard.press("ArrowLeft");
+    await isRail(page);
+    await expect(side).toHaveAttribute("aria-valuenow", "52");
+    await expect(side).toBeFocused();
+    await page.keyboard.press("ArrowRight");
+    await isFull(page, 200);
     await page.keyboard.press("Enter");
     await expect(side).toHaveAttribute("aria-valuenow", "224");
 
-    // The right pane grows to the left.
+    // The right pane: ← widens it.
     const right = handle(page, "Resize right pane");
-    await expect(right).toHaveAttribute("aria-valuenow", "360");
-    const rb = (await right.boundingBox())!;
-    await page.mouse.move(rb.x + rb.width / 2, rb.y + 300);
-    await page.mouse.down();
-    await page.mouse.move(rb.x + rb.width / 2 - 40, rb.y + 300, { steps: 4 });
-    await page.mouse.up();
-    await expect(right).toHaveAttribute("aria-valuenow", "400");
-    expect(await width(page, "Inspector")).toBe(400);
     await right.focus();
     await page.keyboard.press("ArrowLeft");
-    await expect(right).toHaveAttribute("aria-valuenow", "408");
-    await right.dblclick();
-    await expect(right).toHaveAttribute("aria-valuenow", "360");
+    await expect(right).toHaveAttribute("aria-valuenow", "376");
+    await expect.poll(() => width(page, "Inspector")).toBe(376);
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowRight");
+    await expect(right).toHaveAttribute("aria-valuenow", "344");
+    await page.keyboard.press("End");
+    await expect(right).toHaveAttribute("aria-valuenow", "720");
+    await page.keyboard.press("Home");
+    await expect(right).toHaveAttribute("aria-valuenow", "320");
+    await expect(right).toHaveAttribute("aria-valuemin", "320");
+    await expect(right).toHaveAttribute("aria-valuemax", "720");
+  });
+
+  test("shrinking the window clamps the panes so the centre keeps 480px; widening gives the widths back", async ({ app, page }) => {
+    await app.open({ chat: CIGARETTE_CHAT });
+    await page.setViewportSize({ width: 1600, height: 900 });
+    const side = handle(page, "Resize sidebar");
+    const right = handle(page, "Resize right pane");
+    await side.focus();
+    await page.keyboard.press("End");
+    await right.focus();
+    await page.keyboard.press("End");
+    await expect(side).toHaveAttribute("aria-valuenow", "420");
+    await expect(right).toHaveAttribute("aria-valuenow", "700");
+    const centre = async () => Math.round((await page.locator("main.centre").boundingBox())!.width);
+    expect(await centre()).toBe(480);
+
+    // The right pane gives way first, down to its minimum, then the sidebar.
+    for (const w of [1400, 1240, 1180, 1100]) {
+      await page.setViewportSize({ width: w, height: 900 });
+      await expect.poll(centre).toBeGreaterThanOrEqual(480);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    }
+    await page.setViewportSize({ width: 1240, height: 900 });
+    await expect(right).toHaveAttribute("aria-valuenow", "340");
+    expect(await width(page, "Inspector")).toBe(340);
+    await expect(side).toHaveAttribute("aria-valuenow", "420");
+    await page.setViewportSize({ width: 1100, height: 900 });
+    await expect(right).toHaveAttribute("aria-valuenow", "320");
+    await expect(side).toHaveAttribute("aria-valuenow", "300");
+    await expect.poll(() => width(page, "Sidebar")).toBe(300);
+    expect(await centre()).toBe(480);
+    // Nothing saved changed: wide again, the widths come back.
+    await page.setViewportSize({ width: 1600, height: 900 });
+    await expect(side).toHaveAttribute("aria-valuenow", "420");
+    await expect(right).toHaveAttribute("aria-valuenow", "700");
+    // A view with no right pane gives its room to the sidebar.
+    await page.setViewportSize({ width: 1100, height: 900 });
+    await page.locator("body").click({ position: { x: 700, y: 400 } });
+    await page.keyboard.press("ControlOrMeta+6");
+    await expect(handle(page, "Resize right pane")).toHaveCount(0);
+    await expect(side).toHaveAttribute("aria-valuenow", "420");
+    await page.keyboard.press("ControlOrMeta+1");
+    await expect(right).toHaveAttribute("aria-valuenow", "320");
+    await expect(side).toHaveAttribute("aria-valuenow", "300");
+    // A drag can't take the centre under 480 either.
+    await dragBy(page, side, 200);
+    await expect(side).toHaveAttribute("aria-valuenow", "300");
+    await expect(side).toHaveAttribute("aria-valuemax", "300");
+    expect(await centre()).toBe(480);
   });
 
   test("picking a change or an asset opens a folded right pane; the app's own selection doesn't", async ({ app, page }) => {
@@ -180,7 +369,7 @@ test.describe("panes", () => {
     await rightToggle(page).click();
     await expect(inspector(page)).toHaveCount(0);
     // Going to Review selects the first change by itself: the pane stays folded.
-    await page.keyboard.press("2");
+    await page.keyboard.press("ControlOrMeta+2");
     await expect(page.locator("main [data-card]").first()).toBeVisible();
     await expect(inspector(page)).toHaveCount(0);
     await page.locator(`main [data-card="${CIGARETTE_TX}"]`).first().click();
@@ -188,7 +377,7 @@ test.describe("panes", () => {
     await expect(rightToggle(page)).toHaveAttribute("aria-expanded", "true");
 
     await rightToggle(page).click();
-    await page.keyboard.press("3");
+    await page.keyboard.press("ControlOrMeta+3");
     await page.locator('.acard[data-item="art/props/cube.glb"]').click();
     await expect(preview(page)).toBeVisible();
   });
@@ -330,7 +519,7 @@ test.describe("sidebar rail", () => {
     }
     // Tooltips: the project, New chat with its key, Add-ons, a chat's title then its meta.
     await expect(project).toHaveAttribute("title", /^Switch project/);
-    await expect(items[1]).toHaveAttribute("title", "New chat (C)");
+    await expect(items[1]).toHaveAttribute("title", /^New chat \((⌘N|Ctrl\+N)\)$/);
     await expect(items[2]).toHaveAttribute("title", "Add-ons");
     await expect(items[3]).toHaveAttribute("title", /^smoking cigarettes.*\nClaude Code · .+ · \d+ turns?$/);
     await expect(items[5]).toHaveAttribute("title", /Claude Code · not connected/);

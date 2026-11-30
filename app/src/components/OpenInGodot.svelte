@@ -1,7 +1,7 @@
 <script lang="ts">
   import ToolGlyph from "./ToolGlyph.svelte";
   import { godot, openInGodot, watchGodot } from "../lib/godot.svelte";
-  import { keyLabel } from "../lib/shortcuts.svelte";
+  import { shortcutLabel } from "../lib/shortcuts.svelte";
 
   /** "Open in Godot": `bar` is the compact top-bar button (Godot's icon and a dot for
    *  whether an editor is open on the project, which it keeps current); `inline` is a
@@ -15,7 +15,7 @@
   <button
     class="godot-open"
     aria-label="Open in Godot"
-    title="Open in Godot ({keyLabel('Shift+Mod+G')}) · {state}"
+    title="Open in Godot{shortcutLabel('open-godot') ? ` (${shortcutLabel('open-godot')})` : ''} · {state}"
     disabled={godot.opening}
     onclick={() => void openInGodot()}
   >

@@ -2,7 +2,7 @@
   import Icon from "./Icon.svelte";
   import ToolGlyph from "./ToolGlyph.svelte";
   import { openInGodot } from "../lib/godot.svelte";
-  import { keyLabel } from "../lib/shortcuts.svelte";
+  import { shortcutLabel } from "../lib/shortcuts.svelte";
   import { popOut } from "../lib/motion";
   import { app, changeAgent, closeProject, openProject, recentProjects, toast } from "../lib/store.svelte";
 
@@ -33,7 +33,7 @@
   {/each}
   <div class="menu-sep"></div>
   {#if app.project}
-    <button class="menu-item" role="menuitem" onclick={() => { app.menuOpen = false; void openInGodot(); }}><ToolGlyph tool="godot" size="sm" /><span class="label">Open in Godot</span><span class="kbd">{keyLabel("Shift+Mod+G")}</span></button>
+    <button class="menu-item" role="menuitem" onclick={() => { app.menuOpen = false; void openInGodot(); }}><ToolGlyph tool="godot" size="sm" /><span class="label">Open in Godot</span>{#if shortcutLabel("open-godot")}<span class="kbd">{shortcutLabel("open-godot")}</span>{/if}</button>
     <div class="menu-sep"></div>
   {/if}
   <button class="menu-item" role="menuitem" onclick={() => { app.menuOpen = false; closeProject("new"); }}><Icon name="plus" /><span class="label">New project…</span></button>

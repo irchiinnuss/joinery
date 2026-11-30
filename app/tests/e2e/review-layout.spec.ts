@@ -7,23 +7,23 @@ const B = "98bd3dd2f9e44ab69046ac8392bda8ec";
 const PENDING = [A, B, CIGARETTE_TX];
 
 test.describe("review list", () => {
-  test("renders, and j/k/a/d/z work", async ({ app, page }) => {
+  test("renders, and ↑/↓, ⌘↩, ⌘⌫ and ⌘Z work", async ({ app, page }) => {
     await app.open({ view: "review", pending: PENDING });
     await expect(page.getByRole("heading", { name: "3 waiting for you" })).toBeVisible();
     await expect(page.locator("main [data-card]").first()).toHaveAttribute("data-card", A);
     await expect(page.locator(`main [data-card="${A}"]`)).toHaveAttribute("aria-pressed", "true");
     // The request a change came from is on its row.
     await expect(page.locator(`main [data-card="${CIGARETTE_TX}"]`)).toContainText("smoking cigarettes boosts movement");
-    await page.keyboard.press("j");
+    await page.keyboard.press("ArrowDown");
     await expect(page.locator(`main [data-card="${B}"]`)).toHaveAttribute("aria-pressed", "true");
-    await page.keyboard.press("a");
-    await expect.poll(async () => (await app.calls("decide")).length).toBe(1);
+    await page.keyboard.press("ControlOrMeta+Enter");
+    await expect.poll(async () => (await app.calls("decide")).length, { timeout: 8000 }).toBe(1);
     expect((await app.calls("decide"))[0].args).toEqual({ project: PROJECT, transactionId: B, accept: true });
     await expect(page.getByRole("heading", { name: "2 waiting for you" })).toBeVisible();
-    // d is optimistic; z within its window calls it off.
-    await page.keyboard.press("d");
+    // ⌘⌫ is optimistic; ⌘Z within its window calls it off.
+    await page.keyboard.press("ControlOrMeta+Backspace");
     await expect(page.getByRole("heading", { name: "1 waiting for you" })).toBeVisible();
-    await page.keyboard.press("z");
+    await page.keyboard.press("ControlOrMeta+z");
     await expect(page.getByRole("heading", { name: "2 waiting for you" })).toBeVisible();
   });
 
@@ -68,10 +68,10 @@ test.describe("review list", () => {
     expect(Math.abs((line?.x ?? 0) - (sec?.x ?? 1))).toBeLessThan(1);
   });
 
-  test("the keys hint shows when something waits", async ({ app, page }) => {
+  test("no keycaps show when something waits; the keys are in the tooltips and the ⌘/ sheet", async ({ app, page }) => {
     await app.open({ view: "review", pending: [CIGARETTE_TX] });
-    await expect(page.locator("main .keys")).toBeVisible();
-    await expect(page.locator("main .keys")).toHaveAttribute("title", /J and K move/);
+    await expect(page.getByRole("heading", { name: "1 waiting for you" })).toBeVisible();
+    await expect(page.locator("main .keys, main .kbd")).toHaveCount(0);
   });
 
   // The browser gate at the app's widths: nothing scrolls sideways, and the header,

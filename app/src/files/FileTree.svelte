@@ -12,6 +12,9 @@
 </script>
 
 <script lang="ts">
+  // Chat context: "Add to chat" on a file's row (on hover); a row can also be dragged onto the composer.
+  import AddToChat from "../context/AddToChat.svelte";
+  import { fileChip } from "../context/chips";
   import Icon from "../components/Icon.svelte";
   import { files, hiddenRoot, inFilter, lists, openFile, pendingPaths, toggleDir } from "./state.svelte";
   import { buildTree, flatten, rank, type Row } from "./tree";
@@ -110,6 +113,7 @@
         style:height="{rowH}px"
         style:padding-left="{8 + r.depth * 12}px"
         title={r.path}
+        aria-label={r.dir ? undefined : r.name}
         data-path={r.path}
         onclick={() => { cursor = i; activate(r); }}
         onkeydown={() => {}}
@@ -119,7 +123,7 @@
         <span class="name">{r.name}</span>
         {#if filter && !r.dir}<span class="where mono">{r.path.slice(0, r.path.length - r.name.length - 1)}</span>{/if}
         {#if !r.dir && pending(r.path)}<span class="pend" title="Changed in a change waiting for you"></span>{/if}
-        {#if r.dir}<span class="count num">{r.count}</span>{/if}
+        {#if r.dir}<span class="count num">{r.count}</span>{:else}<AddToChat chip={() => fileChip(r.path)} cls="tree-add" />{/if}
       </div>
     {/each}
   </div>
@@ -143,5 +147,8 @@
   .count { margin-left: auto; color: var(--text-3); font-size: 12px; opacity: 0; transition: opacity var(--t-fast); }
   .row:hover .count { opacity: 1; }
   .pend { margin-left: auto; width: 6px; height: 6px; border-radius: var(--r-full); background: var(--pending); flex: none; }
+  .row :global(.tree-add) { margin-left: auto; width: 20px; height: 20px; flex: none; opacity: 0; transition: opacity var(--t-fast); }
+  .pend + :global(.tree-add) { margin-left: 4px; }
+  .row:hover :global(.tree-add), .row :global(.tree-add:focus-visible) { opacity: 1; }
   .none { margin: 12px; color: var(--text-3); font-size: 13px; }
 </style>

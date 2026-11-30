@@ -165,10 +165,8 @@ test.describe("add-ons hub", () => {
     await chip(/^Installed/).click();
     await expect(page.locator(".addon-row")).toHaveCount(3);
     await chip(/^All/).click();
-    // `/` focuses the search.
-    await page.locator(".hub-head h1").click();
-    await page.keyboard.press("/");
-    await expect(page.getByRole("searchbox", { name: "Search add-ons" })).toBeFocused();
+    // No bare-key shortcut: the search is clicked.
+    await page.getByRole("searchbox", { name: "Search add-ons" }).click();
     await page.keyboard.type("sprite");
     await expect(page.locator(".addon-row")).toHaveText([/Aseprite sheets/]);
     await expect(chip(/^Tools/)).toContainText("1");

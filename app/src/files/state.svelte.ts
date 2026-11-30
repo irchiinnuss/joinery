@@ -6,6 +6,8 @@ import { app, data, go, openPreview, pendingTxs, toast } from "../lib/store.svel
 import { readText } from "../lib/api";
 import type { Transaction } from "../lib/types";
 import * as api from "./api";
+import { fileChip, linesChip } from "../context/chips";
+import { addChip } from "../context/state.svelte";
 import type { FileRow, SearchMatch } from "./api";
 
 export type { FileRow, SearchMatch };
@@ -272,11 +274,10 @@ export function pendingPaths(): Set<string> {
 
 // ---------- actions ----------
 
-/** "Ask Journeyman about this file / these lines": a context chip on the composer.
+/** "Add to chat" for this file / these lines: a context chip on the composer.
  *  Nothing is sent; the chat opens with the chip in place. */
 export function askAbout(path: string, sel: { from: number; to: number } | null = files.sel) {
-  const ref = sel ? `${path}:${sel.from}${sel.to !== sel.from ? `-${sel.to}` : ""}` : path;
-  if (!app.context.includes(ref)) app.context = [...app.context, ref];
+  addChip(sel ? linesChip(path, sel.from, sel.to) : fileChip(path), { quiet: true });
   go("chat");
   toast.info(sel ? `Lines ${sel.from}${sel.to !== sel.from ? `–${sel.to}` : ""} of ${nameOf(path)} added to your message` : `${nameOf(path)} added to your message`, { id: "files:ask" });
   requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>("main textarea")?.focus());

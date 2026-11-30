@@ -1,0 +1,458 @@
+{
+ "state": "offline",
+ "sync": "ahead",
+ "branch": "main",
+ "base": "main",
+ "upstream": "origin/main",
+ "ahead": 2,
+ "behind": 0,
+ "me": {
+  "name": "Dev Rowe",
+  "email": "dev@example.com"
+ },
+ "unpushed_files": [
+  "art/fence.ptex",
+  "game/sky.gd",
+  "game/sky.tres",
+  "game/yard.tscn"
+ ],
+ "branches": [
+  {
+   "name": "mira/beehive-remake",
+   "tip": "ebbd0309d69c8d05881716f7c2df78e003fc7c22",
+   "author": "Mira Sato",
+   "email": "mira@example.com",
+   "time": 1796041800,
+   "base": "main",
+   "mine": false,
+   "ahead": 3,
+   "behind": 0,
+   "changes": [
+    {
+     "commit": "ebbd0309d69c8d05881716f7c2df78e003fc7c22",
+     "title": "Beehive remake",
+     "author": "Mira Sato",
+     "email": "mira@example.com",
+     "time": 1796041800,
+     "joinery": true,
+     "change": ""
+    },
+    {
+     "commit": "418597db78eef55dfeb265f0b9da1de26dc2d6c3",
+     "title": "Hex cells on the beehive",
+     "author": "Mira Sato",
+     "email": "mira@example.com",
+     "time": 1796038800,
+     "joinery": true,
+     "change": ""
+    },
+    {
+     "commit": "17d62942adefc47b17060cd4b3579fc5df50c79f",
+     "title": "Honey drip texture",
+     "author": "Mira Sato",
+     "email": "mira@example.com",
+     "time": 1796035200,
+     "joinery": true,
+     "change": ""
+    }
+   ],
+   "files": [
+    "art/drip.kra",
+    "art/hex.blend",
+    "game/hive.tscn"
+   ],
+   "overlaps": []
+  },
+  {
+   "name": "theo/gate-swing",
+   "tip": "a9ac5be9d2b48dd0349913de62b1b0e349ed70d2",
+   "author": "Theo Brandt",
+   "email": "theo@example.com",
+   "time": 1796040900,
+   "base": "main",
+   "mine": false,
+   "ahead": 1,
+   "behind": 0,
+   "changes": [
+    {
+     "commit": "a9ac5be9d2b48dd0349913de62b1b0e349ed70d2",
+     "title": "Fence gate swings both ways",
+     "author": "Theo Brandt",
+     "email": "theo@example.com",
+     "time": 1796040900,
+     "joinery": true,
+     "change": ""
+    }
+   ],
+   "files": [
+    "game/gate/fence.gd"
+   ],
+   "overlaps": []
+  },
+  {
+   "name": "main",
+   "tip": "0db358560431a34864380321be5522cf18905f02",
+   "author": "Sam Okafor",
+   "email": "sam@example.com",
+   "time": 1795957440,
+   "base": "main",
+   "mine": false,
+   "ahead": 0,
+   "behind": 0,
+   "changes": [],
+   "files": [],
+   "overlaps": []
+  },
+  {
+   "name": "sam/bee-buzz",
+   "tip": "74fd58ab7ce057aee50a4e901e164bbb1c5168be",
+   "author": "Sam Okafor",
+   "email": "sam@example.com",
+   "time": 1795871040,
+   "base": "main",
+   "mine": false,
+   "ahead": 0,
+   "behind": 2,
+   "changes": [],
+   "files": [],
+   "overlaps": []
+  }
+ ],
+ "people": [
+  {
+   "name": "Mira Sato",
+   "email": "mira@example.com",
+   "me": false,
+   "last": 1796041800,
+   "branches": [
+    "mira/beehive-remake"
+   ]
+  },
+  {
+   "name": "Theo Brandt",
+   "email": "theo@example.com",
+   "me": false,
+   "last": 1796040900,
+   "branches": [
+    "theo/gate-swing"
+   ]
+  },
+  {
+   "name": "Sam Okafor",
+   "email": "sam@example.com",
+   "me": false,
+   "last": 1795957440,
+   "branches": [
+    "main",
+    "sam/bee-buzz"
+   ]
+  }
+ ],
+ "graph": [
+  {
+   "commit": "70e3e6d5d106eb15d1a4dd0182d15413dd865511",
+   "parents": [
+    "e1e5b6ae7d82ad459b276281f65287dc201b0a3f"
+   ],
+   "title": "Darken the fence posts",
+   "author": "Dev Rowe",
+   "email": "dev@example.com",
+   "time": 1796042400,
+   "refs": [
+    "main"
+   ],
+   "files": [
+    "art/fence.ptex",
+    "game/yard.tscn"
+   ],
+   "more_files": 0,
+   "tools": [
+    "material-maker",
+    "godot"
+   ],
+   "change": "",
+   "joinery": true,
+   "where": "local",
+   "branch": ""
+  },
+  {
+   "commit": "ebbd0309d69c8d05881716f7c2df78e003fc7c22",
+   "parents": [
+    "418597db78eef55dfeb265f0b9da1de26dc2d6c3"
+   ],
+   "title": "Beehive remake",
+   "author": "Mira Sato",
+   "email": "mira@example.com",
+   "time": 1796041800,
+   "refs": [
+    "origin/mira/beehive-remake"
+   ],
+   "files": [
+    "game/hive.tscn"
+   ],
+   "more_files": 0,
+   "tools": [
+    "blender",
+    "krita",
+    "godot"
+   ],
+   "change": "",
+   "joinery": true,
+   "where": "branch",
+   "branch": "mira/beehive-remake"
+  },
+  {
+   "commit": "a9ac5be9d2b48dd0349913de62b1b0e349ed70d2",
+   "parents": [
+    "0db358560431a34864380321be5522cf18905f02"
+   ],
+   "title": "Fence gate swings both ways",
+   "author": "Theo Brandt",
+   "email": "theo@example.com",
+   "time": 1796040900,
+   "refs": [
+    "origin/theo/gate-swing"
+   ],
+   "files": [
+    "game/gate/fence.gd"
+   ],
+   "more_files": 0,
+   "tools": [
+    "godot"
+   ],
+   "change": "",
+   "joinery": true,
+   "where": "branch",
+   "branch": "theo/gate-swing"
+  },
+  {
+   "commit": "418597db78eef55dfeb265f0b9da1de26dc2d6c3",
+   "parents": [
+    "17d62942adefc47b17060cd4b3579fc5df50c79f"
+   ],
+   "title": "Hex cells on the beehive",
+   "author": "Mira Sato",
+   "email": "mira@example.com",
+   "time": 1796038800,
+   "refs": [],
+   "files": [
+    "art/hex.blend"
+   ],
+   "more_files": 0,
+   "tools": [
+    "blender"
+   ],
+   "change": "",
+   "joinery": true,
+   "where": "branch",
+   "branch": "mira/beehive-remake"
+  },
+  {
+   "commit": "e1e5b6ae7d82ad459b276281f65287dc201b0a3f",
+   "parents": [
+    "0db358560431a34864380321be5522cf18905f02"
+   ],
+   "title": "Day-night sky gradient",
+   "author": "Dev Rowe",
+   "email": "dev@example.com",
+   "time": 1796036700,
+   "refs": [],
+   "files": [
+    "game/sky.gd",
+    "game/sky.tres"
+   ],
+   "more_files": 0,
+   "tools": [
+    "godot"
+   ],
+   "change": "",
+   "joinery": true,
+   "where": "local",
+   "branch": ""
+  },
+  {
+   "commit": "17d62942adefc47b17060cd4b3579fc5df50c79f",
+   "parents": [
+    "0db358560431a34864380321be5522cf18905f02"
+   ],
+   "title": "Honey drip texture",
+   "author": "Mira Sato",
+   "email": "mira@example.com",
+   "time": 1796035200,
+   "refs": [],
+   "files": [
+    "art/drip.kra"
+   ],
+   "more_files": 0,
+   "tools": [
+    "krita"
+   ],
+   "change": "",
+   "joinery": true,
+   "where": "branch",
+   "branch": "mira/beehive-remake"
+  },
+  {
+   "commit": "0db358560431a34864380321be5522cf18905f02",
+   "parents": [
+    "bc2f3ed61d7e60a1ba87e5e0c00c7c87bc8d5a94",
+    "74fd58ab7ce057aee50a4e901e164bbb1c5168be"
+   ],
+   "title": "Bee buzz loops at dusk",
+   "author": "Sam Okafor",
+   "email": "sam@example.com",
+   "time": 1795957440,
+   "refs": [
+    "origin/main"
+   ],
+   "files": [],
+   "more_files": 0,
+   "tools": [],
+   "change": "",
+   "joinery": false,
+   "where": "base",
+   "branch": ""
+  },
+  {
+   "commit": "bc2f3ed61d7e60a1ba87e5e0c00c7c87bc8d5a94",
+   "parents": [
+    "900e87e49b0582c4b1ce98521df0351e47a29d95"
+   ],
+   "title": "Loop the buzz",
+   "author": "Sam Okafor",
+   "email": "sam@example.com",
+   "time": 1795956840,
+   "refs": [],
+   "files": [
+    "audio/loop.scd"
+   ],
+   "more_files": 0,
+   "tools": [
+    "supercollider",
+    "audio"
+   ],
+   "change": "",
+   "joinery": true,
+   "where": "base",
+   "branch": ""
+  },
+  {
+   "commit": "74fd58ab7ce057aee50a4e901e164bbb1c5168be",
+   "parents": [
+    "900e87e49b0582c4b1ce98521df0351e47a29d95"
+   ],
+   "title": "Buzz pitch follows the sun",
+   "author": "Sam Okafor",
+   "email": "sam@example.com",
+   "time": 1795871040,
+   "refs": [
+    "origin/sam/bee-buzz"
+   ],
+   "files": [
+    "audio/buzz.scd"
+   ],
+   "more_files": 0,
+   "tools": [
+    "supercollider"
+   ],
+   "change": "",
+   "joinery": true,
+   "where": "base",
+   "branch": ""
+  },
+  {
+   "commit": "900e87e49b0582c4b1ce98521df0351e47a29d95",
+   "parents": [
+    "10c10081d67deed157027fd3e305e4788ba9b347"
+   ],
+   "title": "Add a hinge to the fence gate",
+   "author": "Theo Brandt",
+   "email": "theo@example.com",
+   "time": 1795867440,
+   "refs": [],
+   "files": [
+    "game/gate.tscn",
+    "game/gate/fence.gd"
+   ],
+   "more_files": 0,
+   "tools": [
+    "godot"
+   ],
+   "change": "",
+   "joinery": true,
+   "where": "base",
+   "branch": ""
+  },
+  {
+   "commit": "10c10081d67deed157027fd3e305e4788ba9b347",
+   "parents": [
+    "e6902689e4647e362ca74a1d71e15931665cb5a1"
+   ],
+   "title": "Yard fence textures from wood planks",
+   "author": "Dev Rowe",
+   "email": "dev@example.com",
+   "time": 1795784640,
+   "refs": [],
+   "files": [
+    "art/fence.ptex"
+   ],
+   "more_files": 0,
+   "tools": [
+    "material-maker"
+   ],
+   "change": "",
+   "joinery": true,
+   "where": "base",
+   "branch": ""
+  },
+  {
+   "commit": "e6902689e4647e362ca74a1d71e15931665cb5a1",
+   "parents": [],
+   "title": "Start Yard Day",
+   "author": "Dev Rowe",
+   "email": "dev@example.com",
+   "time": 1795698240,
+   "refs": [],
+   "files": [
+    "project.godot"
+   ],
+   "more_files": 0,
+   "tools": [],
+   "change": "",
+   "joinery": false,
+   "where": "base",
+   "branch": ""
+  }
+ ],
+ "remote": "git@example.org:studio/yard-day.git",
+ "last_fetch": 1796043720,
+ "fetch_error": "Couldn't reach the shared remote. ssh: Could not resolve hostname example.org.",
+ "last_pull": null,
+ "conflicts": [],
+ "claims": [],
+ "reviews": [],
+ "settings": {
+  "branch_per_chat": false,
+  "lock_binaries": "ask"
+ },
+ "local_branches": [
+  "main"
+ ],
+ "locking": true,
+ "locks": [
+  {
+   "id": "2",
+   "path": "art/beehive.blend",
+   "owner": "mira",
+   "locked_at": "2026-11-30T10:42:00Z",
+   "mine": false
+  },
+  {
+   "id": "3",
+   "path": "art/gate.kra",
+   "owner": "theo",
+   "locked_at": "2026-11-30T09:10:00Z",
+   "mine": false
+  }
+ ]
+}

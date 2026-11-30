@@ -3,8 +3,9 @@
   import Icon from "./Icon.svelte";
   import OpenInGodot from "./OpenInGodot.svelte";
   import PlayButton from "./PlayButton.svelte";
-  import { app, go, pendingTxs, type View } from "../lib/store.svelte";
-  import { chatNav, keyLabel, run } from "../lib/shortcuts.svelte";
+  import { app, go, pendingTxs } from "../lib/store.svelte";
+  import { chatNav, run, tip } from "../lib/shortcuts.svelte";
+  import { visibleTabs } from "../lib/tabs.svelte";
   import { RAIL, panes, togglePane } from "../lib/panes.svelte";
   import { rollOut } from "../lib/motion";
 
@@ -13,13 +14,10 @@
    *  [Search] [right pane toggle]. Its empty parts drag the window
    *  (data-tauri-drag-region on the element itself, so buttons never drag).
    *  Settings opens from the sidebar's cog. */
-  const tabs: [View, string][] = [
-    ["chat", "Chat"],
-    ["review", "Review"],
-    ["assets", "Assets"],
-    ["files", "Files"],
-    ["timeline", "Timeline"],
-  ];
+  // The tabs come from lib/tabs.svelte.ts: ⌘1–⌘8 and ⌘9 (the last) follow their order.
+  const tabs = $derived(visibleTabs());
+  /** A tab's shortcut: its place, or ⌘9 for the last one past the numbered eight. */
+  const tabTip = (label: string, i: number) => tip(label, i < 8 ? `tab-${i + 1}` : i === tabs.length - 1 ? "tab-last" : "");
   const pending = $derived(pendingTxs().length);
   // The Review count rolls like an odometer when it changes (not when it first shows).
   let prev = untrack(() => pending);
@@ -44,28 +42,28 @@
   <!-- The rail is narrower than the traffic lights: the rest of their inset is here. -->
   {#if panes.inset && !panes.side}<span class="lights" style:width="calc(var(--titlebar-inset, 78px) - {RAIL}px)" aria-hidden="true" data-tauri-drag-region></span>{/if}
   {#if !panes.side}
-    <button class="pt" data-pane-toggle="side" aria-label="Toggle sidebar" aria-expanded="false" aria-controls="sidebar" title="Expand sidebar ({keyLabel('Mod+B')})" onclick={openSidebar}><Icon name="panelLeft" /></button>
+    <button class="pt" data-pane-toggle="side" aria-label="Toggle sidebar" aria-expanded="false" aria-controls="sidebar" title={tip("Expand sidebar", "toggle-sidebar")} onclick={openSidebar}><Icon name="panelLeft" /></button>
   {/if}
-  <button class="pt" aria-label="Previous chat" title="Previous chat ({keyLabel('Mod+[')})" disabled={!chatNav.back} onclick={() => run("chat-back")}><Icon name="chevL" /></button>
-  <button class="pt" aria-label="Next chat" title="Next chat ({keyLabel('Mod+]')})" disabled={!chatNav.forward} onclick={() => run("chat-forward")}><Icon name="chevR" /></button>
+  <button class="pt" aria-label="Previous chat" title={tip("Previous chat", "chat-back")} disabled={!chatNav.back} onclick={() => run("chat-back")}><Icon name="chevL" /></button>
+  <button class="pt" aria-label="Next chat" title={tip("Next chat", "chat-forward")} disabled={!chatNav.forward} onclick={() => run("chat-forward")}><Icon name="chevR" /></button>
   <span class="gap" aria-hidden="true" data-tauri-drag-region></span>
-  {#each tabs as [view, label] (view)}
-    <button aria-current={app.view === view ? "page" : "false"} onclick={() => go(view)}>
+  {#each tabs as { view, label }, i (label)}
+    <button aria-current={app.view === view ? "page" : "false"} title={tabTip(label, i)} onclick={() => go(view)}>
       {label}{#if view === "review" && pending}<span class="odo num" class:up={dir > 0} class:down={dir < 0}>{#key pending}<span class="n" out:rollOut={{ dir }}>{pending}</span>{/key}</span>{/if}
     </button>
   {/each}
   <span class="sp" data-tauri-drag-region></span>
   <PlayButton />
   <OpenInGodot />
-  <button class="srch" aria-label="Search" onclick={() => (app.paletteOpen = true)}><Icon name="search" cls="sm" /><span class="srch-words">Search</span><span class="kbd">{keyLabel("Mod+K")}</span></button>
-  <button class="pt" data-pane-toggle="right" aria-label="Toggle right pane" aria-expanded={panes.right} aria-controls="right-pane" title="{panes.right ? 'Hide' : 'Show'} right pane ({keyLabel('Alt+Mod+B')})" onclick={() => togglePane("right")}><Icon name="panelRight" /></button>
+  <button class="srch" aria-label="Search" title={tip("Search", "palette")} onclick={() => (app.paletteOpen = true)}><Icon name="search" cls="sm" /><span class="srch-words">Search</span></button>
+  <button class="pt" data-pane-toggle="right" aria-label="Toggle right pane" aria-expanded={panes.right} aria-controls="right-pane" title={tip(`${panes.right ? "Hide" : "Show"} right pane`, "toggle-right-pane")} onclick={() => togglePane("right")}><Icon name="panelRight" /></button>
 </nav>
 
 <style>
   /* Five tabs and the right-hand buttons fit at 820px with both panes open; narrower,
      the row clips rather than scroll the window sideways. */
   .segnav { min-width: 0; overflow: hidden; container-type: inline-size; }
-  @container (max-width: 760px) { .srch-words, .srch .kbd { display: none; } }
+  @container (max-width: 760px) { .srch-words { display: none; } }
   /* Icon buttons in the row: 28px square (DESIGN.md icon-button). */
   .segnav .pt { width: 28px; padding: 0; justify-content: center; color: var(--text-3); flex: none; }
   .segnav .pt:disabled { opacity: .5; pointer-events: none; }

@@ -7,7 +7,6 @@
 </script>
 
 <script lang="ts">
-  import { keyLabel } from "../lib/shortcuts.svelte";
   import CodeView from "./CodeView.svelte";
   import { files, lists } from "./state.svelte";
 
@@ -20,7 +19,6 @@
   <div class="empty">
     <h4>Pick a file to read it here</h4>
     <p>Files are read-only. Ask Journeyman to change one.</p>
-    <p><span class="kbd">{keyLabel("Mod+P")}</span> open a file · <span class="kbd">{keyLabel("Shift+Mod+F")}</span> search in files</p>
   </div>
 {:else if text === undefined}
   <div class="skel-list" aria-busy="true" aria-label="Loading {path}">{#each Array(14) as _, i (i)}<div class="skel skel-row" style:width="{30 + ((i * 37) % 60)}%"></div>{/each}</div>

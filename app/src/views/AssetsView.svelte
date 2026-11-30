@@ -7,6 +7,9 @@
   import { readText } from "../lib/api";
   import { toolInfo } from "../lib/format";
   import { app, loadAssets, data, openPreview } from "../lib/store.svelte";
+  // Chat context: "Add to chat" on each card (on hover, over its picture), and drag a card onto the composer.
+  import AddToChat from "../context/AddToChat.svelte";
+  import { assetChip } from "../context/chips";
   import {
     KIND_TAGS,
     SECTIONS,
@@ -169,7 +172,7 @@
   // card, ↑/↓ to the card above/below; the preview follows.
   let grid: HTMLDivElement | undefined = $state();
   const cardRows = $derived(rows.filter((r): r is Extract<Row, { kind: "cards" }> => r.kind === "cards"));
-  const STEPS: Record<string, [number, number]> = { ArrowRight: [0, 1], j: [0, 1], ArrowLeft: [0, -1], k: [0, -1], ArrowDown: [1, 0], ArrowUp: [-1, 0] };
+  const STEPS: Record<string, [number, number]> = { ArrowRight: [0, 1], ArrowLeft: [0, -1], ArrowDown: [1, 0], ArrowUp: [-1, 0] };
   function onkey(e: KeyboardEvent) {
     const step = STEPS[e.key];
     if (!step || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || app.paletteOpen || app.menuOpen || !cardRows.length) return;
@@ -199,6 +202,21 @@
   }
   const files = (n: number) => `${n} ${n === 1 ? "file" : "files"}`;
 </script>
+
+{#snippet card(i: Item, mine = false)}
+                <button class="acard" data-item={i.path} aria-pressed={picked(i)} onclick={() => pick(i)}>
+                  <div class="thumb">
+                    <ItemThumb {project} item={i} />
+                    {#if i.asset.integrity && i.asset.integrity !== "in sync"}<span class="stc" title={i.asset.integrity}><Status status="pending" /></span>{/if}
+                    {#if i.parts.length > 1}<span class="thumb-label num">{files(i.parts.length)}</span>{/if}
+                  </div>
+                  <div class="ab">
+                    <div class="an"><ToolGlyph tool={i.asset.tool} /><span>{label(i)}</span></div>
+                    <div class="ak"><span class="akw">{i.asset.tool ? toolName(i.asset.tool) : "No app"}{#if mine} · {kindWord(i)}{/if}</span>{#each chipsFor(i, userTags).slice(0, 1) as c (c)}<span class="atag">{c}</span>{/each}</div>
+                  </div>
+                </button>
+{/snippet}
+
 
 <svelte:window onkeydown={onkey} />
 
@@ -243,17 +261,10 @@
           {:else}
             <div class="arow" style:top="{r.y}px" style:grid-template-columns="repeat({cols}, 1fr)">
               {#each r.items as i (i.path)}
-                <button class="acard" data-item={i.path} aria-pressed={picked(i)} onclick={() => pick(i)}>
-                  <div class="thumb">
-                    <ItemThumb {project} item={i} />
-                    {#if i.asset.integrity && i.asset.integrity !== "in sync"}<span class="stc" title={i.asset.integrity}><Status status="pending" /></span>{/if}
-                    {#if i.parts.length > 1}<span class="thumb-label num">{files(i.parts.length)}</span>{/if}
-                  </div>
-                  <div class="ab">
-                    <div class="an"><ToolGlyph tool={i.asset.tool} /><span>{label(i)}</span></div>
-                    <div class="ak"><span class="akw">{i.asset.tool ? toolName(i.asset.tool) : "No app"}{#if r.mine} · {kindWord(i)}{/if}</span>{#each chipsFor(i, userTags).slice(0, 1) as c (c)}<span class="atag">{c}</span>{/each}</div>
-                  </div>
-                </button>
+                <div class="acell" draggable="true" role="presentation" ondragstart={(e) => e.dataTransfer?.setData("application/x-joinery-chip", JSON.stringify(assetChip(i.asset, i.picture.image)))}>
+                  {@render card(i, r.mine)}
+                  <AddToChat chip={() => assetChip(i.asset, i.picture.image)} cls="acard-add" />
+                </div>
               {/each}
             </div>
           {/if}
@@ -294,6 +305,11 @@
   .skel-acard .pic { aspect-ratio: 4 / 3; border-radius: 0; }
   .skel-acard .skel:not(.pic) { height: 10px; margin: 0 12px; }
   .acard:active { transform: scale(.99); }
+  /* Chat context: the card's "Add to chat" shows on hover, over its picture. */
+  .acell { position: relative; display: flex; flex-direction: column; min-width: 0; }
+  .acell > .acard { flex: 1; }
+  .acell :global(.acard-add) { position: absolute; top: 6px; left: 6px; z-index: 2; background: var(--bg-raised); box-shadow: var(--shadow-md); opacity: 0; transition: opacity var(--t-fast); }
+  .acell:hover :global(.acard-add), .acell :global(.acard-add:focus-visible) { opacity: 1; }
   /* The selection ring is brass, the one accent, as a hairline (no second ring). */
   .acard[aria-pressed="true"], .acard[aria-pressed="true"]:hover { border-color: var(--brass); }
   .thumb { aspect-ratio: 4 / 3; position: relative; overflow: hidden; background: var(--bg-sunk); }

@@ -16,8 +16,6 @@
   import type { HubFilter } from "./types";
   import { app } from "../lib/store.svelte";
 
-  let search: HTMLInputElement | undefined = $state();
-
   onMount(() => {
     if (app.project) void loadHub(app.project.path);
   });
@@ -43,23 +41,12 @@
   );
   const KIND_PLURAL: Record<string, string> = { texture: "Textures", material: "Materials", hdri: "HDRIs", sound: "Sounds", model: "Models" };
 
-  /** `/` focuses the search field (the keycap on it says so). */
-  function onkey(e: KeyboardEvent) {
-    if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey || app.paletteOpen) return;
-    const t = e.target as HTMLElement | null;
-    if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
-    e.preventDefault();
-    search?.focus();
-  }
-
   let timer: ReturnType<typeof setTimeout> | undefined;
   function libSearch() {
     clearTimeout(timer);
     timer = setTimeout(() => void searchLib(), 300);
   }
 </script>
-
-<svelte:window onkeydown={onkey} />
 
 <section class="hub" aria-label="Add-ons">
   {#if hub.mode === "library"}
@@ -69,8 +56,7 @@
       <span class="sp"></span>
       <label class="search">
         <Icon name="search" cls="sm" />
-        <input bind:this={search} type="search" placeholder="Search this library" aria-label="Search this library" bind:value={hub.lib.query} oninput={libSearch} onkeydown={(e) => e.key === "Enter" && void searchLib()} />
-        <span class="kbd">/</span>
+        <input type="search" placeholder="Search this library" aria-label="Search this library" bind:value={hub.lib.query} oninput={libSearch} onkeydown={(e) => e.key === "Enter" && void searchLib()} />
       </label>
     </header>
     <div class="hub-body">
@@ -110,8 +96,7 @@
       <span class="sp"></span>
       <label class="search">
         <Icon name="search" cls="sm" />
-        <input bind:this={search} type="search" placeholder="Search add-ons" aria-label="Search add-ons" bind:value={hub.query} />
-        <span class="kbd">/</span>
+        <input type="search" placeholder="Search add-ons" aria-label="Search add-ons" bind:value={hub.query} />
       </label>
     </header>
     <div class="hub-body">

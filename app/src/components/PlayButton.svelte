@@ -1,7 +1,7 @@
 <script lang="ts">
   import { tick } from "svelte";
   import Icon from "./Icon.svelte";
-  import { keyLabel } from "../lib/shortcuts.svelte";
+  import { tip } from "../lib/shortcuts.svelte";
   import { app } from "../lib/store.svelte";
   import { popOut } from "../lib/motion";
   import { currentScene, elapsed, initPlay, loadScenes, play, playGame, recentScenes, sceneName, stopGame } from "../lib/play.svelte";
@@ -87,15 +87,15 @@
 
 <div class="play-split" class:running={play.running} bind:this={root}>
   {#if play.running}
-    <button class="play-main stop" aria-label={label} title="Stop the game ({keyLabel('Mod+.')})" onclick={() => stopGame()}>
+    <button class="play-main stop" aria-label={label} title={tip("Stop the game", "stop")} onclick={() => stopGame()}>
       <Icon name="stop" cls="sm" /><span class="time num" data-elapsed>{elapsed(play.now - play.startedAt)}</span>
     </button>
   {:else}
-    <button class="play-main" aria-label="Play" title="Play the main scene ({keyLabel('Mod+R')})" disabled={play.starting} onclick={() => void playGame(null)}>
+    <button class="play-main" aria-label="Play" title={tip("Play the main scene", "play")} disabled={play.starting} onclick={() => void playGame(null)}>
       <Icon name="play" cls="sm" /><span class="word">Play</span>
     </button>
   {/if}
-  <button class="play-more" aria-label="Play scene…" aria-haspopup="menu" aria-expanded={play.menu} title="Play a scene ({keyLabel('Shift+Mod+R')})" onclick={toggleMenu}>
+  <button class="play-more" aria-label="Play scene…" aria-haspopup="menu" aria-expanded={play.menu} title={tip("Play a scene", "play-scene")} onclick={toggleMenu}>
     <Icon name="chevD" cls="sm" />
   </button>
   {#if play.menu}

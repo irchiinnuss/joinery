@@ -1,4 +1,6 @@
-// Keyboard shortcuts and the native menu bar: one table, one function per action.
+// Keyboard shortcuts and the native menu bar: one function per action, keyed by
+// the command ids of the keymap (lib/keymap.svelte.ts), which holds every
+// command's keys, the user's own bindings and the menu's accelerators.
 //
 // A key press and a menu item (app/src-tauri/src/menu.rs, event "menu://action")
 // run the same action. One path per press: when the webview has focus it sees
@@ -8,9 +10,10 @@
 // guard for a platform that delivers both, `run` drops the same action coming
 // from the other source within DEDUPE_MS.
 //
-// ⌘ on macOS, Ctrl on Linux and Windows. Plain letters (j/k/a/d/z/c, 1–5) live in
-// App.svelte's keymap and never fire while typing; the ⌘ combos here, Esc and
-// ⌘Enter (Composer) work in inputs too.
+// Every shortcut has ⌘ (Ctrl on Linux and Windows). No shortcut fires while
+// typing in a field, except the ⌘ combos meant for inputs too (keymap
+// `firesWhileTyping`): ⌘↩, ⌘⌫ and ⌘Z stay the field's own. Esc closes; the
+// arrows move through lists (App.svelte, the views' own handlers).
 //
 // The preview keeps a back stack (preview/stack.svelte.ts): Esc and its × go back
 // one level, to the asset a part, the recipe, a file or a diff was opened from,
@@ -18,90 +21,30 @@
 // the preview is inside a nested view: then it goes back in the preview instead.
 import { untrack } from "svelte";
 import { listen } from "@tauri-apps/api/event";
+import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { cancelTurn } from "./api";
-import { app, closePreview, closeProject, go, newChat, openChat, type View } from "./store.svelte";
+import { app, closePreview, closeProject, decide, go, newChat, openChat, undo, type View } from "./store.svelte";
 import { openInGodot } from "./godot.svelte";
 import { openSceneMenu, playGame, stopGame } from "./play.svelte";
 import { togglePane } from "./panes.svelte";
 import { stepFile } from "../diff/state.svelte";
 import { backPreview, previewDepth } from "../preview/stack.svelte";
 import { cancelVoice, toggleVoice, voice } from "./voice.svelte";
-// The Files view (src/files): ⌘4, quick open ⌘P, search in files ⇧⌘F.
+// Chat context (src/context): ⌘L adds what's selected as a chip.
+import { addSelection } from "../context/state.svelte";
+// The Files view (src/files): quick open ⌘P, search in files ⇧⌘F, go to line ⌘G.
 import { files, openQuick, openSearch } from "../files/state.svelte";
+import { NUMBERED_TABS, visibleTabs } from "./tabs.svelte";
+import { commandAt, comboOf, firesWhileTyping, isEditable, menuBindings } from "./keymap.svelte";
 
-export const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
-
-/** "Mod+K" as shown: ⌘K on macOS, Ctrl+K elsewhere. */
-export function keyLabel(keys: string): string {
-  const parts = keys.split("+").filter(Boolean);
-  const shift = parts.includes("Shift");
-  const alt = parts.includes("Alt");
-  const mod = parts.includes("Mod");
-  const key = parts.filter((p) => p !== "Shift" && p !== "Alt" && p !== "Mod").join("+") || (keys.endsWith("+") ? "+" : "");
-  const shown = key === "Enter" ? "↵" : key.length === 1 ? key.toUpperCase() : key;
-  if (isMac) return `${alt ? "⌥" : ""}${shift ? "⇧" : ""}${mod ? "⌘" : ""}${shown}`;
-  return [mod ? "Ctrl" : "", alt ? "Alt" : "", shift ? "Shift" : "", shown].filter(Boolean).join("+");
-}
+export { isMac, keyLabel, shortcutLabel, tip } from "./keymap.svelte";
 
 /** Overlays owned here: the shortcuts sheet and the chat's find bar. */
 export const ui = $state({ sheet: false, find: false, /** bumped to refocus an open find bar */ findSeq: 0 });
 
 /** App.svelte puts its palette opener here (it adds the selected change as context). */
 export const shortcutHooks = { openPalette: () => { app.paletteOpen = true; } };
-
-export interface Shortcut {
-  id: string;
-  group: string;
-  label: string;
-  /** Display forms, e.g. "Mod+K"; the first is the main one. */
-  keys: string[];
-}
-
-/** Everything, grouped, for the shortcuts sheet (⌘/). */
-export const SHORTCUTS: Shortcut[] = [
-  { id: "palette", group: "General", label: "Command palette", keys: ["Mod+K"] },
-  { id: "settings", group: "General", label: "Settings", keys: ["Mod+,"] },
-  { id: "shortcuts", group: "General", label: "Keyboard shortcuts", keys: ["Mod+/"] },
-  { id: "escape", group: "General", label: "Close a popover or the palette; in the preview, go back", keys: ["Esc"] },
-  // The preview's back stack: from a part, the recipe, a file or a diff opened from an asset.
-  { id: "preview-back", group: "General", label: "Preview: back to the asset you came from (closes at the asset)", keys: ["Esc", "Mod+["] },
-  { id: "close", group: "General", label: "Close the preview or pane", keys: ["Mod+W"] },
-  { id: "new-project", group: "Projects", label: "New project", keys: ["Shift+Mod+N"] },
-  { id: "open-project", group: "Projects", label: "Open project", keys: ["Mod+O"] },
-  { id: "open-godot", group: "Projects", label: "Open in Godot", keys: ["Shift+Mod+G"] },
-  // Play (lib/play.svelte.ts): the game runs as a process of the app's own.
-  { id: "play", group: "Run", label: "Play the main scene", keys: ["Mod+R"] },
-  { id: "play-scene", group: "Run", label: "Play a scene…", keys: ["Shift+Mod+R"] },
-  { id: "play-stop", group: "Run", label: "Stop the game (else the running turn)", keys: ["Mod+."] },
-  { id: "new-chat", group: "Chat", label: "New chat", keys: ["Mod+N", "C"] },
-  { id: "chat-back", group: "Chat", label: "Previous chat (in a nested preview: back)", keys: ["Mod+["] },
-  { id: "chat-forward", group: "Chat", label: "Next chat", keys: ["Mod+]"] },
-  { id: "find", group: "Chat", label: "Find in chat", keys: ["Mod+F"] },
-  { id: "send", group: "Chat", label: "Send", keys: ["Enter", "Mod+Enter"] },
-  { id: "stop", group: "Chat", label: "Stop the running turn", keys: ["Mod+."] },
-  { id: "voice", group: "Chat", label: "Voice input: start or stop (Esc cancels)", keys: ["Alt+Mod+V"] },
-  { id: "view-chat", group: "Views", label: "Chat", keys: ["Mod+1", "1"] },
-  { id: "view-review", group: "Views", label: "Review", keys: ["Mod+2", "2"] },
-  { id: "view-assets", group: "Views", label: "Assets", keys: ["Mod+3", "3"] },
-  { id: "view-files", group: "Views", label: "Files", keys: ["Mod+4", "4"] },
-  { id: "view-timeline", group: "Views", label: "Timeline", keys: ["Mod+5", "5"] },
-  { id: "toggle-sidebar", group: "Views", label: "Expand or collapse the sidebar", keys: ["Mod+B"] },
-  { id: "toggle-right-pane", group: "Views", label: "Show or hide the right pane", keys: ["Alt+Mod+B", "Mod+\\"] },
-  { id: "review-move", group: "Review", label: "Next / previous change", keys: ["J", "K"] },
-  { id: "review-accept", group: "Review", label: "Accept the selected change", keys: ["A"] },
-  { id: "review-discard", group: "Review", label: "Discard the selected change", keys: ["D"] },
-  { id: "review-undo", group: "Review", label: "Undo the last decision", keys: ["Z"] },
-  // The diff sheet (src/diff): a change's files, opened from the inspector's Files tab.
-  { id: "diff-next-file", group: "Diff", label: "Next / previous file", keys: ["J", "K", "Alt+Mod+↓", "Alt+Mod+↑"] },
-  { id: "diff-mode", group: "Diff", label: "Unified or split", keys: ["U"] },
-  { id: "diff-expand", group: "Diff", label: "Expand every unchanged run", keys: ["E"] },
-  { id: "diff-preview", group: "Diff", label: "Preview the file", keys: ["P"] },
-  // The Files view (src/files): read-only; changes go through Journeyman.
-  { id: "quick-open", group: "Files", label: "Go to file (: a line, @ a symbol)", keys: ["Mod+P"] },
-  { id: "find-in-files", group: "Files", label: "Search in files", keys: ["Shift+Mod+F"] },
-  { id: "go-to-line", group: "Files", label: "Go to line", keys: ["Ctrl+G"] },
-];
 
 // ---------- actions ----------
 
@@ -199,7 +142,17 @@ function stepChat(dir: -1 | 1) {
 const needsProject = (fn: () => void) => () => {
   if (app.project) fn();
 };
-const view = (v: View) => needsProject(() => go(v));
+/** The tab at a place in the top row (-1: the last one), as shown now. */
+const tabAt = (i: number) =>
+  needsProject(() => {
+    const tabs = visibleTabs();
+    const t = i < 0 ? tabs.at(-1) : tabs[i];
+    if (t) go(t.view);
+  });
+/** Review's keys: not over the palette, a menu or the sheet. */
+const onChange = (fn: () => void) => () => {
+  if (app.project && !app.paletteOpen && !app.menuOpen && !ui.sheet) fn();
+};
 
 const actions: Record<string, () => void> = {
   "palette": needsProject(togglePalette),
@@ -218,11 +171,14 @@ const actions: Record<string, () => void> = {
   "open-godot": needsProject(() => void openInGodot()),
   "close": () => void closeSomething(),
   "find": needsProject(openFind),
-  "view-chat": view("chat"),
-  "view-review": view("review"),
-  "view-assets": view("assets"),
-  "view-timeline": view("timeline"),
-  "view-files": view("files"),
+  ...Object.fromEntries(Array.from({ length: NUMBERED_TABS }, (_, i) => [`tab-${i + 1}`, tabAt(i)])),
+  "tab-last": tabAt(-1),
+  "review-accept": onChange(() => app.view !== "assets" && void decide(true)),
+  "review-discard": onChange(() => app.view !== "assets" && void decide(false)),
+  "review-undo": onChange(() => void undo()),
+  "go-to-line": needsProject(() => {
+    if (app.view === "files" && files.active) openQuick(":");
+  }),
   "quick-open": needsProject(() => (files.quickOpen ? (files.quickOpen = false) : openQuick())),
   "find-in-files": needsProject(openSearch),
   // In Settings, ⌘[ goes back to the view you came from (there is no Back button).
@@ -235,6 +191,7 @@ const actions: Record<string, () => void> = {
   "diff-next-file": () => stepFile(1),
   "diff-prev-file": () => stepFile(-1),
   "voice": needsProject(toggleVoice),
+  "add-to-chat": needsProject(() => void addSelection()),
 };
 
 const DEDUPE_MS = 300;
@@ -251,61 +208,32 @@ export function run(id: string, from: "key" | "menu" | "ui" = "ui") {
   fn();
 }
 
-/** The ⌘ combo a key press means, if any. */
-function match(e: KeyboardEvent): string | null {
-  const k = e.key.toLowerCase();
-  // ⌥ changes e.key (⌥B is "∫" on a Mac layout), so the panes go by the key's place.
-  if (e.altKey) return e.shiftKey ? null : e.code === "KeyB" ? "toggle-right-pane" : e.code === "KeyV" ? "voice" : e.key === "ArrowDown" ? "diff-next-file" : e.key === "ArrowUp" ? "diff-prev-file" : null;
-  if (e.code === "Backslash" || k === "\\") return "toggle-right-pane";
-  if (e.shiftKey) return k === "n" ? "new-project" : k === "g" ? "open-godot" : k === "r" ? "play-scene" : k === "f" ? "find-in-files" : null;
-  if (k === "p") return "quick-open";
-  const views = ["view-chat", "view-review", "view-assets", "view-files", "view-timeline"];
-  const digit = /^Digit([1-9])$/.exec(e.code)?.[1] ?? (/^[1-9]$/.test(k) ? k : "");
-  if (digit && Number(digit) <= views.length) return views[Number(digit) - 1];
-  switch (k) {
-    case "k": return "palette";
-    case "r": return "play";
-    case ".": return "stop";
-    case ",": return "settings";
-    case "n": return "new-chat";
-    case "o": return "open-project";
-    case "f": return "find";
-    case "w": return "close";
-    case "/": return "shortcuts";
-    case "[": return "chat-back";
-    case "]": return "chat-forward";
-    case "b": return "toggle-sidebar";
-  }
-  switch (e.code) {
-    case "Period": return "stop";
-    case "Comma": return "settings";
-    case "Slash": return "shortcuts";
-    case "BracketLeft": return "chat-back";
-    case "BracketRight": return "chat-forward";
-  }
-  return null;
-}
-
-/** The window's keydown, before App.svelte's plain-letter keymap. True when handled. */
+/** The window's keydown, before App.svelte's list keys. True when handled. */
 export function handleKey(e: KeyboardEvent): boolean {
   if (e.defaultPrevented) return false;
-  // Either modifier, as before (Playwright and some keyboards send Ctrl on macOS too).
   const mod = e.metaKey || e.ctrlKey;
   if (e.key === "Escape" && !mod) {
     if (escape()) {
       e.preventDefault();
       return true;
     }
-    const t = e.target as HTMLElement | null;
-    if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) t.blur();
+    if (isEditable(e.target)) (e.target as HTMLElement).blur();
     return false;
   }
+  // Every shortcut has ⌘ (Ctrl): a plain key is never one.
   if (!mod) return false;
-  const id = match(e);
-  if (!id) return false;
+  const combo = comboOf(e);
+  const id = combo ? commandAt(combo) : undefined;
+  if (!combo || !id || !actions[id]) return false;
+  if (isEditable(e.target) && !firesWhileTyping(id, combo)) return false;
   e.preventDefault();
   run(id, "key");
   return true;
+}
+
+/** Rebuild the menu bar's accelerators and View items (menu.rs `set_menu_bindings`). */
+function syncMenu(spec: ReturnType<typeof menuBindings>) {
+  void invoke("set_menu_bindings", spec).catch(() => {});
 }
 
 let started = false;
@@ -315,6 +243,11 @@ export function initShortcuts() {
   started = true;
   void listen<string>("menu://action", (e) => run(String(e.payload), "menu")).catch(() => {});
   $effect.root(() => {
+    // The menu follows the keymap and the tabs: at start, and on every change.
+    $effect(() => {
+      const spec = menuBindings();
+      untrack(() => syncMenu(spec));
+    });
     $effect(() => {
       const project = app.project?.path ?? "";
       const id = app.chatId;

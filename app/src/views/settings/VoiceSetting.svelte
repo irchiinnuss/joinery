@@ -3,7 +3,7 @@
   // this computer, and how to turn it on when it doesn't (lib/voice.svelte.ts).
   import { onMount } from "svelte";
   import { refreshVoice, voice } from "../../lib/voice.svelte";
-  import { keyLabel } from "../../lib/shortcuts.svelte";
+  import { shortcutLabel } from "../../lib/shortcuts.svelte";
 
   let checked = $state(false);
   let checking = $state(false);
@@ -29,7 +29,7 @@
 <div class="srow" title="Speak into the message box: hold the mic to talk, or click it to start and stop. The words stay editable and are never sent by themselves.">
   <div class="l">
     <b>Voice input</b>
-    {#if summary}<span>{summary}{#if s?.available} Hold the mic or press {keyLabel("Alt+Mod+V")}.{/if}</span>{:else}<span class="skel" aria-label="Checking"></span>{/if}
+    {#if summary}<span>{summary}{#if s?.available} Hold the mic{#if shortcutLabel("voice")} or press {shortcutLabel("voice")}{/if}.{/if}</span>{:else}<span class="skel" aria-label="Checking"></span>{/if}
     {#if s?.reason}<span class="why" role="note">{s.reason}</span>{/if}
   </div>
   <button class="btn sm" disabled={checking} onclick={() => void check()}>{checking ? "Checking…" : "Check again"}</button>

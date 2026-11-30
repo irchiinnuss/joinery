@@ -15,7 +15,7 @@ from typing import Any
 from bridge.connect_errors import ConnectError
 from bridge.instructions import ECONOMY_GUIDE, GAME_GUIDE, REVIEW_GUIDE
 from bridge.protocol import Prompt
-from joinery import clone_guard, memory, scoped_rules
+from joinery import chat_targets, clone_guard, memory, scoped_rules
 from joinery.agents import get
 from joinery.catalog import ROOT
 from joinery.chat_attachments import listed
@@ -91,12 +91,9 @@ def project_map(prompt: Prompt) -> str:
 
 
 def _selected(prompt: Prompt) -> list[str]:
-    """The paths the selection and the open scene name."""
-    selected = [
-        str(entry.get(key, ""))
-        for entry in prompt.target_context
-        for key in ("id", "resource", "source")
-    ]
+    """The paths the selection and the open scene name (a chip's line range and a
+    change chip's id name no file: ``chat_targets.paths``)."""
+    selected = chat_targets.paths(prompt.target_context)
     selected.append(str(prompt.editor_context.get("scene_path", "")))
     return [s for s in selected if s]
 
@@ -108,6 +105,17 @@ def nearby(prompt: Prompt) -> str:
         return ""
     line = near_line(Path(prompt.project_dir), _selected(prompt))
     return "\n" + line if line else ""
+
+
+def picked(prompt: Prompt) -> str:
+    """The lines a chip picked, quoted, and the changes a chip named (the app's line,
+    hunk and change chips), per turn after the selection."""
+    if not prompt.project_dir:
+        return ""
+    try:
+        return chat_targets.turn_block(Path(prompt.project_dir), prompt.target_context)
+    except OSError:
+        return ""
 
 
 def scoped(prompt: Prompt) -> str:
@@ -172,6 +180,7 @@ def turn_part(prompt: Prompt, images_inline: bool = False, agent: str = "") -> s
         + "\nSelection:\n"
         + _json(prompt.target_context)
         + nearby(prompt)
+        + picked(prompt)
         + replay_focus(prompt, agent)
         + scoped(prompt)
         + clone_check(prompt)

@@ -85,6 +85,41 @@ export function setPref<K extends keyof Prefs>(key: K, value: Prefs[K]): boolean
   return true;
 }
 
+// ---------- keyboard shortcuts (Settings › Keyboard shortcuts) ----------
+
+// The user's own bindings, per command id: the key combos that replace the
+// command's defaults ([] = no shortcut). Per machine, not per project; the
+// registry (lib/keymap.svelte.ts) drops ids and combos it doesn't know.
+const KEYS_KEY = "joinery.keys";
+function readKeys(): Record<string, string[]> {
+  const out: Record<string, string[]> = {};
+  try {
+    const raw: unknown = JSON.parse(localStorage.getItem(KEYS_KEY) ?? "{}");
+    if (raw && typeof raw === "object" && !Array.isArray(raw)) {
+      for (const [id, combos] of Object.entries(raw as Record<string, unknown>)) {
+        if (Array.isArray(combos) && combos.every((c) => typeof c === "string")) out[id] = combos as string[];
+      }
+    }
+  } catch {
+    /* unreadable: every default */
+  }
+  return out;
+}
+export const keyPrefs = $state<{ overrides: Record<string, string[]> }>({ overrides: readKeys() });
+/** Replace the saved bindings; false (and the old ones back) when they couldn't be saved. */
+export function setKeyOverrides(overrides: Record<string, string[]>): boolean {
+  const old = keyPrefs.overrides;
+  keyPrefs.overrides = overrides;
+  try {
+    if (Object.keys(overrides).length) localStorage.setItem(KEYS_KEY, JSON.stringify(overrides));
+    else localStorage.removeItem(KEYS_KEY);
+  } catch {
+    keyPrefs.overrides = old;
+    return false;
+  }
+  return true;
+}
+
 // ---------- the model per agent (assistant_<agent> = {mode, model, effort}) ----------
 
 export interface ModelChoice {

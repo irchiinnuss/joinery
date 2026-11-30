@@ -1,6 +1,6 @@
 <script lang="ts">
   // A wide sheet over the chat and inspector showing one change's files: the
-  // file list on the left (j/k), the chosen file's diff on the right. Text gets
+  // file list on the left (⌥⌘↓ / ⌥⌘↑), the chosen file's diff on the right. Text gets
   // a unified or split line diff; pictures a wipe or onion skin; models two
   // views with one orbit; sounds A/B. Esc closes. A pending change keeps Accept
   // and Discard here; a decided one is read-only.
@@ -8,9 +8,13 @@
   import { app, decide, txById } from "../lib/store.svelte";
   import { previewFromDiff } from "../preview/stack.svelte";
   import { splitPath, txStatus } from "../lib/format";
-  import { ui } from "../lib/shortcuts.svelte";
+  import { tip, ui } from "../lib/shortcuts.svelte";
+  import { commandAt, comboOf, firesWhileTyping, isEditable } from "../lib/keymap.svelte";
   import { changeFiles, fileDiff, sideUrl, type ChangeFile, type FileDiff } from "./api";
   import { closeDiff, diffView, setMode, stepFile } from "./state.svelte";
+  // Chat context: each hunk's "Add to chat" adds its after-side lines with the change.
+  import { hunkChip } from "../context/chips";
+  import { addChip } from "../context/state.svelte";
   import TextDiff from "./TextDiff.svelte";
   import ImageDiff from "./ImageDiff.svelte";
   import AudioDiff from "./AudioDiff.svelte";
@@ -84,28 +88,39 @@
     previewFromDiff(diffView.path);
   }
 
-  /** Keys while the sheet is open, ahead of the app's own: plain letters act here, never on the view under it. */
+  /** Keys while the sheet is open, ahead of the app's own: the diff's commands, and
+   *  Accept and Discard on this change (⌘↩, ⌘⌫), act here, never on the view under it.
+   *  Other ⌘ combos (the palette, ⌘W) go on to the shortcuts table. */
+  const KEYS: Record<string, () => void> = {
+    "diff-next-file": () => stepFile(1),
+    "diff-prev-file": () => stepFile(-1),
+    "diff-mode": () => setMode(diffView.mode === "unified" ? "split" : "unified"),
+    "diff-expand": () => textView?.expandAll(),
+    "diff-preview": () => preview(),
+    "review-accept": () => accept(true),
+    "review-discard": () => accept(false),
+  };
   function onkey(e: KeyboardEvent) {
     if (app.paletteOpen || ui.sheet || document.querySelector('[role="menu"]')) return;
-    if (e.metaKey || e.ctrlKey) return; // ⌘ combos (palette, ⌘⌥↓/↑) go to the shortcuts table
-    const t = e.target as HTMLElement | null;
-    if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable) && e.key !== "Escape") return;
-    const keys: Record<string, () => void> = {
-      Escape: closeDiff,
-      j: () => stepFile(1),
-      k: () => stepFile(-1),
-      u: () => setMode(diffView.mode === "unified" ? "split" : "unified"),
-      e: () => textView?.expandAll(),
-      a: () => accept(true),
-      d: () => accept(false),
-      p: preview,
-    };
-    const fn = e.altKey ? undefined : keys[e.key];
-    if (e.key.length === 1 || e.key === "Escape") {
+    const mod = e.metaKey || e.ctrlKey;
+    if (e.key === "Escape" && !mod) {
       e.stopPropagation();
       e.preventDefault();
+      closeDiff();
+      return;
     }
-    fn?.();
+    // Plain arrows scroll the diff; they don't move the list under the sheet.
+    if (!mod) {
+      if (e.key.startsWith("Arrow")) e.stopPropagation();
+      return;
+    }
+    const combo = comboOf(e);
+    const id = combo ? commandAt(combo) : undefined;
+    const fn = id ? KEYS[id] : undefined;
+    if (!combo || !id || !fn || (isEditable(e.target) && !firesWhileTyping(id, combo))) return;
+    e.stopPropagation();
+    e.preventDefault();
+    fn();
   }
   $effect(() => {
     window.addEventListener("keydown", onkey, true);
@@ -123,13 +138,13 @@
       </div>
       {#if diff?.text}
         <span class="num counts"><span class="add">+{diff.text.added}</span> <span class="del">−{diff.text.removed}</span></span>
-        <div class="seg" role="group" aria-label="Layout">
+        <div class="seg" role="group" aria-label="Layout" title={tip("Unified or split", "diff-mode")}>
           <button aria-pressed={diffView.mode === "unified"} onclick={() => setMode("unified")}>Unified</button>
           <button aria-pressed={diffView.mode === "split"} onclick={() => setMode("split")}>Split</button>
         </div>
-        <button class="btn" onclick={() => textView?.expandAll()}>Expand all<span class="kbd">E</span></button>
+        <button class="btn" title={tip("Expand every unchanged run", "diff-expand")} onclick={() => textView?.expandAll()}>Expand all</button>
       {/if}
-      <button class="btn" onclick={preview} disabled={diff?.change === "deleted"}>Preview<span class="kbd">P</span></button>
+      <button class="btn" title={tip("Preview the file", "diff-preview")} onclick={preview} disabled={diff?.change === "deleted"}>Preview</button>
       <button class="icon-btn" aria-label="Close changes" title="Close (Esc)" onclick={closeDiff}><Icon name="x" /></button>
     </header>
     <div class="body">
@@ -142,7 +157,6 @@
             {#if count(f)}<span class="num c"><span class="add">+{f.added}</span> <span class="del">−{f.removed}</span></span>{/if}
           </button>
         {/each}
-        <p class="hint t3"><span class="kbd">J</span> <span class="kbd">K</span> next and previous file</p>
       </nav>
       <section class="pane" aria-busy={loading}>
         {#if error}
@@ -151,7 +165,7 @@
           {#if diff.note}<p class="note">{diff.note}</p>{/if}
           <div class="content">
             {#if diff.text}
-              <TextDiff bind:this={textView} diff={diff.text} path={diff.path} mode={diffView.mode} />
+              <TextDiff bind:this={textView} diff={diff.text} path={diff.path} mode={diffView.mode} onhunk={(from, to) => addChip(hunkChip(diff!.path, from, to, diffView.tx))} />
             {:else if diff.kind === "image" && (diff.before || diff.after)}
               <ImageDiff before={sideUrl(diff.before)} after={sideUrl(diff.after)} />
             {:else if diff.kind === "model" && (diff.before || diff.after)}
@@ -169,14 +183,13 @@
     </div>
     <footer class="foot">
       {#if tx && pending}
-        <button class="btn primary" onclick={() => accept(true)}><Icon name="check" cls="sm" />Accept<span class="kbd">A</span></button>
-        <button class="btn" onclick={() => accept(false)}>Discard<span class="kbd">D</span></button>
+        <button class="btn primary" title={tip("Accept", "review-accept")} onclick={() => accept(true)}><Icon name="check" cls="sm" />Accept</button>
+        <button class="btn" title={tip("Discard", "review-discard")} onclick={() => accept(false)}>Discard</button>
         <span class="t3">Accept or discard the whole change</span>
       {:else if tx}
         <span class="t3 decided" data-state={txStatus(tx.state)}>{txStatus(tx.state) === "accepted" ? "Accepted: read-only" : "Decided: read-only"}</span>
       {/if}
       <span style="flex:1"></span>
-      <span class="t3"><span class="kbd">U</span> unified or split · <span class="kbd">Esc</span> close</span>
     </footer>
   </div>
 </div>
@@ -202,7 +215,6 @@
   .frow .c { font-size: 11px; flex: none; }
   .fg { flex: none; width: 16px; height: 16px; border-radius: var(--r-xs); display: grid; place-items: center; font-style: normal; font-family: var(--mono); font-size: 11px; font-weight: 500; color: var(--pending-text); box-shadow: inset 0 0 0 1px currentColor; }
   .fg.created { color: var(--ok-text); } .fg.deleted { color: var(--bad-text); }
-  .hint { margin: auto 0 0; padding: 12px; font-size: 12px; }
   .pane { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
   .content { flex: 1; min-height: 0; }
   .note { margin: 0; padding: 8px 16px; font-size: 12px; color: var(--text-2); border-bottom: 1px solid var(--line); background: var(--bg-sunk); }

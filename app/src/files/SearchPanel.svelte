@@ -2,7 +2,6 @@
   import Icon from "../components/Icon.svelte";
   import { fileIcon } from "./FileTree.svelte";
   import { FILTERS, files, nameOf, openFile, runSearch } from "./state.svelte";
-  import { keyLabel } from "../lib/shortcuts.svelte";
 
   /** Search in files (⇧⌘F): every line with the words, grouped by file, filtered
    *  to Code, Art, Audio or Recipes. The search runs in the app (files_search). */
@@ -40,7 +39,6 @@
   <div class="field">
     <Icon name="textSearch" cls="sm" />
     <input class="q" bind:this={input} bind:value={files.query} {oninput} onkeydown={(e) => { if (e.key === "Enter") void runSearch(); }} placeholder="Search in files" aria-label="Search in files" data-files-search spellcheck="false" />
-    {#if !files.query}<span class="kbd">{keyLabel("Shift+Mod+F")}</span>{/if}
   </div>
   <div class="filters" role="group" aria-label="Kind of file">
     {#each FILTERS as [f, label] (f)}

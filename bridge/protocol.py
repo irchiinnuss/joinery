@@ -123,6 +123,10 @@ class Trail(_Msg):
     #: The project file the line names (res://), for a link that opens it; "" for a
     #: file outside the project or none. ``file`` stays the name the line shows.
     path: str = ""
+    #: The text an edit writes, as a unified diff (capped, ``bridge.trail.edit_diff``),
+    #: on its running line only: the app's Whiteboard streams it as code being
+    #: written. "" for any other call; readers that don't know it ignore it.
+    diff: str = ""
 
 
 class AssetProgress(_Msg):

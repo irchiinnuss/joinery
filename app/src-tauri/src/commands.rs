@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use joinery_protocol::{Selection, UiMessage, UiPrompt};
 use serde::Serialize;
-use serde_json::Value;
+use serde_json::{Map, Value};
 use tauri::{AppHandle, Emitter, State};
 use tokio::sync::Mutex;
 
@@ -294,7 +294,8 @@ fn valid_tx(id: &str) -> bool {
 
 /// Tauri events: `host://event` (every host line as JSON), `host://status`,
 /// `host://log` (stderr and non-JSON stdout), `editor://action`.
-struct WindowSink(AppHandle);
+/// The window, and the host's id for the live channel (its project folder).
+struct WindowSink(AppHandle, String);
 
 #[derive(Serialize, Clone)]
 struct LogLine {
@@ -304,6 +305,11 @@ struct LogLine {
 
 impl HostSink for WindowSink {
     fn event(&self, event: Value) {
+        // The Whiteboard's live channel reads every host's work (src/live.rs).
+        use tauri::Manager;
+        if let Some(hub) = self.0.try_state::<Arc<crate::live::LiveHub>>() {
+            hub.ingest(&self.1, &event);
+        }
         let _ = self.0.emit("host://event", event);
     }
     fn status(&self, status: HostStatus) {
@@ -334,7 +340,8 @@ pub async fn start_chat(
         old.stop().await;
     }
     let command = Host::chat_command(&repo, &dir, &agent);
-    *slot = Some(Host::spawn(dir, command, Arc::new(WindowSink(app)))?);
+    let sink = Arc::new(WindowSink(app, dir.clone()));
+    *slot = Some(Host::spawn(dir, command, sink)?);
     Ok(())
 }
 
@@ -364,7 +371,14 @@ pub async fn host_status(state: State<'_, AppState>) -> Result<HostStatus, AppEr
 /// The prompt line for a request: the reply mode ("auto" unless it is one the host
 /// knows) and the model chosen for this project's agent ("" = Automatic), as the
 /// addon sends its `selection`. The mode decides the effort, so effort stays "".
-fn prompt_message(text: String, chat_id: Option<String>, mode: Option<String>, model: Option<String>) -> UiMessage {
+/// `targets` are the context chips in the addon's shape (`flat_targets`).
+fn prompt_message(
+    text: String,
+    chat_id: Option<String>,
+    mode: Option<String>,
+    model: Option<String>,
+    targets: Vec<Map<String, Value>>,
+) -> UiMessage {
     let mode = mode
         .filter(|m| matches!(m.as_str(), "auto" | "fast" | "thorough"))
         .unwrap_or_else(|| "auto".to_owned());
@@ -376,8 +390,30 @@ fn prompt_message(text: String, chat_id: Option<String>, mode: Option<String>, m
             model: model.map(|m| m.trim().to_owned()).unwrap_or_default(),
             ..Default::default()
         },
+        targets: flat_targets(targets),
         ..Default::default()
     })
+}
+
+/// The chips as the Godot addon sends them (target_chip.gd, joinery/parts.py
+/// `Part.target`): flat dicts of strings, each with a non-empty `id`. Numbers and
+/// booleans become their text, as the host would make them; anything nested is
+/// dropped, and a chip without an id isn't sent.
+fn flat_targets(targets: Vec<Map<String, Value>>) -> Vec<Map<String, Value>> {
+    targets
+        .into_iter()
+        .map(|t| {
+            t.into_iter()
+                .filter_map(|(k, v)| match v {
+                    Value::String(s) => Some((k, Value::String(s))),
+                    Value::Number(n) => Some((k, Value::String(n.to_string()))),
+                    Value::Bool(b) => Some((k, Value::String(b.to_string()))),
+                    _ => None,
+                })
+                .collect::<Map<String, Value>>()
+        })
+        .filter(|t| t.get("id").and_then(Value::as_str).is_some_and(|id| !id.trim().is_empty()))
+        .collect()
 }
 
 #[tauri::command]
@@ -387,6 +423,7 @@ pub async fn send_message(
     chat_id: Option<String>,
     mode: Option<String>,
     model: Option<String>,
+    targets: Option<Vec<Map<String, Value>>>,
 ) -> Result<(), AppError> {
     if text.trim().is_empty() {
         return Err(AppError::Host("Write what to change first.".into()));
@@ -395,7 +432,7 @@ pub async fn send_message(
     let host = host
         .as_ref()
         .ok_or_else(|| AppError::Host("Connect to the chat host first.".into()))?;
-    host.send(&prompt_message(text, chat_id, mode, model))
+    host.send(&prompt_message(text, chat_id, mode, model, targets.unwrap_or_default()))
 }
 
 #[tauri::command]
@@ -418,6 +455,7 @@ mod tests {
             Some("c1".into()),
             Some("thorough".into()),
             Some("claude-opus-4".into()),
+            vec![],
         ))
         .unwrap();
         assert_eq!(line["kind"], "prompt");
@@ -426,9 +464,55 @@ mod tests {
         assert_eq!(line["selection"]["model"], "claude-opus-4");
         assert_eq!(line["selection"]["effort"], "");
         // An unknown mode is Auto; no model is Automatic.
-        let line = serde_json::to_value(prompt_message("Hi".into(), None, Some("turbo".into()), None)).unwrap();
+        let line = serde_json::to_value(prompt_message("Hi".into(), None, Some("turbo".into()), None, vec![])).unwrap();
         assert_eq!(line["selection"]["mode"], "auto");
         assert_eq!(line["selection"]["model"], "");
+        // No chips: the line still carries an empty list, as the addon's does.
+        assert_eq!(line["targets"], serde_json::json!([]));
+    }
+
+    fn chip(v: Value) -> Map<String, Value> {
+        v.as_object().unwrap().clone()
+    }
+
+    #[test]
+    fn a_prompt_carries_the_chips_as_the_addon_sends_them() {
+        let targets = vec![
+            chip(serde_json::json!({
+                "id": "res://art/sources/alligator.blend", "label": "Alligator", "kind": "Object",
+                "resource": "res://art/sources/alligator.blend", "source": "res://art/sources/alligator.blend",
+                "owner": "blender", "tool": "Blender", "recipe": "res://recipes/a.toml"
+            })),
+            chip(serde_json::json!({
+                "id": "res://game/ui/hud.gd:328-343", "label": "hud.gd", "kind": "Resource",
+                "resource": "res://game/ui/hud.gd", "lines": "328-343"
+            })),
+            chip(serde_json::json!({
+                "id": "change:f47324e8", "label": "Cigarette", "kind": "Change", "transaction_id": "f47324e8"
+            })),
+            // A registry part with non-string values: made text, nested values dropped.
+            chip(serde_json::json!({
+                "id": "res://art/props/alligator.glb#object=Body&material=Belly", "part_kind": "material",
+                "object": "Body", "material": "Belly", "slot": 2, "in_game": true, "extra": {"x": 1}
+            })),
+            // No id: not sent.
+            chip(serde_json::json!({ "label": "nothing" })),
+        ];
+        let line = serde_json::to_value(prompt_message("Make it lighter".into(), Some("c1".into()), None, None, targets)).unwrap();
+        let sent = line["targets"].as_array().unwrap();
+        assert_eq!(sent.len(), 4);
+        assert_eq!(sent[0]["owner"], "blender");
+        assert_eq!(sent[0]["source"], "res://art/sources/alligator.blend");
+        assert_eq!(sent[1]["lines"], "328-343");
+        assert_eq!(sent[2]["transaction_id"], "f47324e8");
+        assert_eq!(sent[3]["slot"], "2");
+        assert_eq!(sent[3]["in_game"], "true");
+        assert!(sent[3].get("extra").is_none());
+        // Every value is a string, as bridge/stdio.py makes them.
+        assert!(sent.iter().all(|t| t.as_object().unwrap().values().all(Value::is_string)));
+        // The line parses back as the protocol's prompt.
+        let back: UiMessage = serde_json::from_value(line).unwrap();
+        assert!(matches!(back, UiMessage::Prompt(p) if p.targets.len() == 4));
     }
 
     #[test]
@@ -598,6 +682,19 @@ fn project_file(project: &str, path: &str) -> Result<PathBuf, AppError> {
         return Err(AppError::Project(format!("{path} isn't in the project.")));
     }
     Ok(full)
+}
+
+/// A model's selectable parts as the registry knows them (`joinery parts <asset>
+/// --json`): its source document, owning tool, and one `Part.target()` dict per
+/// object, material, map or region. Not on the long-lived worker: an asset whose
+/// parts aren't cached yet is inspected in its tool (Blender), which takes a while
+/// and writes the cache, so it runs as its own process.
+#[tauri::command]
+pub async fn asset_parts(project: String, asset: String) -> Result<Value, AppError> {
+    let (dir, repo) = project_and_repo(&project, None)?;
+    let asset = project_relative(&asset)?.to_owned();
+    project_file(&project, &asset)?;
+    run_json(&repo, &["parts", &asset, "--project", &dir, "--json"]).await
 }
 
 /// What the preview shows beside the asset: its size and change time, and its

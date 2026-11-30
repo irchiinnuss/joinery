@@ -57,7 +57,20 @@
   import TextSearch from "@lucide/svelte/icons/text-search";
   import MapIcon from "@lucide/svelte/icons/map";
   import X from "@lucide/svelte/icons/x";
+  // Chat context: "Add to chat", the @ picker, parts, the attachment drawer.
+  import MessageSquarePlus from "@lucide/svelte/icons/message-square-plus";
+  import AtSign from "@lucide/svelte/icons/at-sign";
+  import Layers from "@lucide/svelte/icons/layers";
+  import Paperclip from "@lucide/svelte/icons/paperclip";
+  import GripVertical from "@lucide/svelte/icons/grip-vertical";
+  import Crosshair from "@lucide/svelte/icons/crosshair";
+  import GitCommitHorizontal from "@lucide/svelte/icons/git-commit-horizontal";
   import Zap from "@lucide/svelte/icons/zap";
+  // The Whiteboard prototype (src/whiteboard).
+  import Minus from "@lucide/svelte/icons/minus";
+  import Scan from "@lucide/svelte/icons/scan";
+  import FileDiff from "@lucide/svelte/icons/file-diff";
+  import Presentation from "@lucide/svelte/icons/presentation";
 
   const ICONS: Record<string, typeof Settings> = {
     bolt: Zap,
@@ -120,6 +133,19 @@
     eyeOff: EyeOff,
     textSearch: TextSearch,
     minimap: MapIcon,
+    // Chat context.
+    msgPlus: MessageSquarePlus,
+    at: AtSign,
+    layers: Layers,
+    clip: Paperclip,
+    grip: GripVertical,
+    crosshair: Crosshair,
+    commit: GitCommitHorizontal,
+    // The Whiteboard prototype.
+    minus: Minus,
+    fit: Scan,
+    fileDiff: FileDiff,
+    whiteboard: Presentation,
   };
 </script>
 

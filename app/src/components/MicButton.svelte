@@ -4,7 +4,7 @@
   // Hidden where this computer can't recognise speech on its own.
   import { onMount } from "svelte";
   import Icon from "./Icon.svelte";
-  import { keyLabel } from "../lib/shortcuts.svelte";
+  import { tip } from "../lib/shortcuts.svelte";
   import { initVoice, startVoice, stopVoice, toggleVoice, voice, voiceShown } from "../lib/voice.svelte";
 
   /** A press held this long is hold-to-talk: letting go stops. Shorter is a click. */
@@ -49,7 +49,7 @@
       <span class="meter" role="meter" aria-label="Input level" aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round(voice.level * 100)}>
         {#each BARS as at, i (i)}<span class="bar" class:on={voice.level >= at}></span>{/each}
       </span>
-      <span class="hint">{voice.state === "starting" ? "Starting…" : "Listening"} <span class="kbd">esc</span></span>
+      <span class="hint" title="Esc cancels">{voice.state === "starting" ? "Starting…" : "Listening"}</span>
     {/if}
     <button
       type="button"
@@ -57,7 +57,7 @@
       class:live
       aria-label={label}
       aria-pressed={live}
-      title="{label} ({keyLabel('Alt+Mod+V')}). Hold to talk, or click to start and stop. Stays on this computer."
+      title="{tip(label, 'voice')}. Hold to talk, or click to start and stop. Stays on this computer."
       disabled={voice.state === "stopping"}
       onpointerdown={down}
       onpointerup={up}

@@ -1,10 +1,12 @@
 <script lang="ts">
   import Icon from "./Icon.svelte";
-  import { SHORTCUTS, keyLabel, ui } from "../lib/shortcuts.svelte";
+  import { ui } from "../lib/shortcuts.svelte";
+  import { COMMANDS, GROUPS, applies, bindings, commandLabel, keyLabel } from "../lib/keymap.svelte";
   import { fadeOut, popOut } from "../lib/motion";
 
-  /** Every shortcut, grouped (⌘/, Help → Keyboard Shortcuts). */
-  const groups = [...new Set(SHORTCUTS.map((s) => s.group))].map((name) => ({ name, items: SHORTCUTS.filter((s) => s.group === name) }));
+  /** Every command with its current keys, grouped (⌘/, Help → Keyboard Shortcuts); the
+   *  keys are the user's own where they changed them (Settings › Keyboard shortcuts). */
+  const groups = $derived(GROUPS.map((name) => ({ name, items: COMMANDS.filter((c) => c.group === name).map((c) => ({ c, keys: bindings(c.id) })).filter((r) => r.keys.length && applies(r.c)) })));
   const close = () => (ui.sheet = false);
 </script>
 
@@ -18,10 +20,10 @@
       {#each groups as g (g.name)}
         <section aria-label={g.name}>
           <h3>{g.name}</h3>
-          {#each g.items as s (s.id)}
-            <div class="row" data-shortcut={s.id}>
-              <span class="lbl">{s.label}</span>
-              <span class="keys">{#each s.keys as k, i (k)}{#if i}<span class="or">or</span>{/if}<span class="kbd">{keyLabel(k)}</span>{/each}</span>
+          {#each g.items as { c, keys } (c.id)}
+            <div class="row" data-shortcut={c.id}>
+              <span class="lbl">{commandLabel(c)}</span>
+              <span class="keys">{#each keys as k, i (k)}{#if i}<span class="or">or</span>{/if}<span class="kbd">{keyLabel(k)}</span>{/each}</span>
             </div>
           {/each}
         </section>

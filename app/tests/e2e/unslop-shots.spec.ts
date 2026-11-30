@@ -52,7 +52,7 @@ for (const theme of ["dark", "light"] as const) {
     test("toast", async ({ app, page }) => {
       await open(app, page, { view: "review", pending: ["bfd855c8252849949d21f3e5bf8bb084", CIGARETTE_TX] });
       await expect(page.getByRole("heading", { name: "2 waiting for you" })).toBeVisible();
-      await page.keyboard.press("a");
+      await page.keyboard.press("ControlOrMeta+Enter");
       await expect(page.locator("[data-sonner-toast]").first()).toBeVisible();
       await shot(page, "toast");
     });

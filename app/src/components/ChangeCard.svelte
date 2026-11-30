@@ -6,6 +6,9 @@
   import { ChangePictures } from "../lib/reviewPictures.svelte";
   import { app, decide, openPreview, select } from "../lib/store.svelte";
   import type { Transaction } from "../lib/types";
+  // Chat context (prototype): "Add to chat" on the card while a layout is picked.
+  import AddToChat from "../context/AddToChat.svelte";
+  import { changeChip } from "../context/chips";
 
   let { tx, fallback = "" }: { tx: Transaction | undefined; fallback?: string } = $props();
   const status = $derived(tx ? txStatus(tx.state) : "discarded");
@@ -37,7 +40,7 @@
     tabindex="0"
     aria-pressed={app.focus === "change" && app.selected === tx.id}
     onclick={() => select(tx.id)}
-    onkeydown={(e) => { if ((e.key === "Enter" || e.key === " ") && e.target === e.currentTarget) { e.preventDefault(); select(tx.id); } }}
+    onkeydown={(e) => { if ((e.key === "Enter" || e.key === " ") && !e.metaKey && !e.ctrlKey && e.target === e.currentTarget) { e.preventDefault(); select(tx.id); } }}
   >
     <div class="thumbsc">
       {#if shot && hero}
@@ -57,6 +60,7 @@
         <span class="mono">{tx.id.slice(0, 7)}</span>
         <span class="num">{plural(tx.file_count ?? tx.files?.length ?? 0, "file")}</span>
         <span>{tx.tools.map((t) => toolInfo(t).name).join(" · ")}</span>
+        <AddToChat chip={() => changeChip(tx)} cls="card-add" />
       </div>
       <div class="ccard-a" class:morph>
         {#if status === "pending"}
@@ -73,6 +77,8 @@
 {/if}
 
 <style>
+  .ccard :global(.card-add) { margin-left: auto; width: 22px; height: 22px; opacity: 0; transition: opacity var(--t-fast); }
+  .ccard:hover :global(.card-add), .ccard :global(.card-add:focus-visible) { opacity: 1; }
   .ccard { border: 1px solid var(--line-strong); border-radius: var(--r-xl); background: var(--bg-raised); overflow: hidden; display: grid; grid-template-columns: 200px 1fr; box-shadow: var(--shadow-sm); cursor: pointer; transition: border-color var(--t-fast), box-shadow var(--t-fast), transform var(--t-fast) var(--ease-out); text-align: left; animation: rise-in var(--t-slow) var(--ease-out) var(--enter-delay, 0ms) backwards; }
   .ccard:hover { box-shadow: var(--shadow-md); }
   .ccard:active { transform: scale(.995); }

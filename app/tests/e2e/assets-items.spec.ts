@@ -50,7 +50,9 @@ test.describe("assets as items", () => {
     await expect(card(page, "art/sources/alligator.blend")).toHaveAttribute("aria-pressed", "true");
     const parts = p.getByRole("group", { name: "Parts of Alligator" });
     // The model and its 16 textures; the .blend and the recipe render nothing here, so they aren't tiles.
-    await expect(parts.getByRole("button")).toHaveCount(17);
+    await expect(parts.locator("button.part")).toHaveCount(17);
+    // Each tile has its own "Add to chat".
+    await expect(parts.getByRole("button", { name: "Add to chat" })).toHaveCount(17);
     await expect(parts.getByRole("button", { name: "Model" })).toHaveAttribute("aria-pressed", "true");
     await expect(parts.getByRole("button", { name: "Source" })).toHaveCount(0);
     await expect(parts.getByRole("button", { name: "Tool steps" })).toHaveCount(0);

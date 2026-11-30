@@ -40,6 +40,10 @@ pub mod voice;
 pub mod addons;
 // The Files view (prototype): the file list, search, reveal and open with the system.
 pub mod files;
+// The Whiteboard's live channel: every host's work as `live://work`, frames paced and downscaled.
+pub mod live;
+// The Team tab: `joinery team …` on clicks, streamed progress, refs watching and background fetch.
+pub mod team;
 
 use tauri::{Manager, RunEvent};
 
@@ -51,8 +55,18 @@ pub fn run() {
         .menu(menu::build)
         .on_menu_event(menu::on_event)
         .manage(commands::AppState::default())
+        .setup(|app| {
+            let dir = cache::dir().map(|d| d.join("live"));
+            let hub = std::sync::Arc::new(live::LiveHub::new(std::sync::Arc::new(live::Window(app.handle().clone())), dir));
+            hub.spawn_pacer();
+            app.manage(hub);
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             commands::launch_options,
+            // The keymap's accelerators and the view tabs: the menu bar is rebuilt from them.
+            menu::set_menu_bindings,
+            live::live_visibility,
             commands::perf_mark,
             commands::open_project,
             commands::list_chats,
@@ -98,6 +112,7 @@ pub fn run() {
             // Tool app icons.
             app_icons::app_icon,
             commands::asset_info,
+            commands::asset_parts,
             commands::read_text,
             commands::decide,
             commands::start_chat,
@@ -136,6 +151,10 @@ pub fn run() {
             files::files_search,
             files::files_reveal,
             files::files_open_external,
+            // The Team tab (never a force push: team.rs).
+            team::team_activity,
+            team::team_run,
+            team::team_watch,
         ])
         .build(tauri::generate_context!())
         .expect("error while building the Joinery app");

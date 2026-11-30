@@ -77,7 +77,7 @@ test.describe("error details", () => {
   test("raw words from an older backend are cut to one line, the rest kept for Details", async ({ app, page }) => {
     const raw = "`joinery addons` failed (exit status: 2).\nusage: joinery [-h] [--version]\njoinery: error: argument command: invalid choice: 'addons'";
     await app.open({ view: "review", pending: ["bfd855c8252849949d21f3e5bf8bb084"], fail: { decide: raw } });
-    await page.keyboard.press("a");
+    await page.keyboard.press("ControlOrMeta+Enter");
     const t = toast(page, "Couldn't accept the change");
     await expect(t).toBeVisible();
     await expect(t).not.toContainText("usage:");

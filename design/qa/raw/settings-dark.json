@@ -1,0 +1,1335 @@
+{
+ "820": {
+  "summary": {
+   "target-small": 2,
+   "target-small-spaced": 16,
+   "off-grid": 10
+  },
+  "findings": [
+   {
+    "kind": "target-small",
+    "where": "div > div.app > div.slot.side > div.pane-handle.side[aria-label=\"Resize sidebar\"]",
+    "detail": "6×700px \"Resize sidebar\"",
+    "rect": [
+     49,
+     0,
+     6,
+     700
+    ]
+   },
+   {
+    "kind": "target-small",
+    "where": "main.centre > nav.segnav > div.play-split > button.play-more[aria-label=\"Play scene…\"]",
+    "detail": "20×28px \"Play scene…\"",
+    "rect": [
+     688,
+     6,
+     20,
+     28
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "section > div.card > div.srow > button.link",
+    "detail": "47×19px \"Change\"",
+    "rect": [
+     700,
+     154,
+     47,
+     19
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "section > div.card > div.srow > input[aria-label=\"Accept changes automatically\"]",
+    "detail": "16×16px \"Accept changes automatically\"",
+    "rect": [
+     731,
+     538,
+     16,
+     16
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "section > div.card > div.srow.sub > input[aria-label=\"Hold reviewer warnings\"]",
+    "detail": "16×16px \"Hold reviewer warnings\"",
+    "rect": [
+     731,
+     592,
+     16,
+     16
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "div.card > div.srow > div.swatches > button.swatch[aria-label=\"Brass\"]",
+    "detail": "20×20px \"Brass\"",
+    "rect": [
+     615,
+     799,
+     20,
+     20
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "div.card > div.srow > div.swatches > button.swatch[aria-label=\"Ink\"]",
+    "detail": "20×20px \"Ink\"",
+    "rect": [
+     643,
+     799,
+     20,
+     20
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "div.card > div.srow > div.swatches > button.swatch[aria-label=\"Blue\"]",
+    "detail": "20×20px \"Blue\"",
+    "rect": [
+     671,
+     799,
+     20,
+     20
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "div.card > div.srow > div.swatches > button.swatch[aria-label=\"Green\"]",
+    "detail": "20×20px \"Green\"",
+    "rect": [
+     699,
+     799,
+     20,
+     20
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "div.card > div.srow > div.swatches > button.swatch[aria-label=\"Violet\"]",
+    "detail": "20×20px \"Violet\"",
+    "rect": [
+     727,
+     799,
+     20,
+     20
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "section > div.card > div.srow > input[aria-label=\"Reduce motion\"]",
+    "detail": "16×16px \"Reduce motion\"",
+    "rect": [
+     731,
+     904,
+     16,
+     16
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "section > div.card > div.srow > input[aria-label=\"Remote\"]",
+    "detail": "16×16px \"Remote\"",
+    "rect": [
+     731,
+     3591,
+     16,
+     16
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "section > div.card > div.srow.sub > input[aria-label=\"When Joinery is closed\"]",
+    "detail": "16×16px \"When Joinery is closed\"",
+    "rect": [
+     731,
+     3694,
+     16,
+     16
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "section > div.card > div.srow.sub > input[aria-label=\"Keep this Mac awake\"]",
+    "detail": "16×16px \"Keep this Mac awake\"",
+    "rect": [
+     731,
+     3748,
+     16,
+     16
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "div.srow.device > div.l > div.menu-wrap > button.link[aria-label=\"Projects Pocket can open\"]",
+    "detail": "75×17px \"Projects Pocket can open\"",
+    "rect": [
+     125,
+     3985,
+     75,
+     17
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "section > div.card > div.srow > input[aria-label=\"Timeline\"]",
+    "detail": "16×16px \"Timeline\"",
+    "rect": [
+     731,
+     4113,
+     16,
+     16
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "div.read.settings > section > p.foot > button.link",
+    "detail": "48×17px \"Timeline\"",
+    "rect": [
+     244,
+     4375,
+     48,
+     17
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "section > div.card > div.srow > input[aria-label=\"Include pre-releases\"]",
+    "detail": "16×16px \"Include pre-releases\"",
+    "rect": [
+     731,
+     4569,
+     16,
+     16
+    ]
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.app > div.slot.side > aside.side.rail > button.newchat[aria-label=\"New chat\"]",
+    "detail": "paddingLeft 9px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side.rail > div.threads > button.thread[aria-label=\"can you completely remake raccon with pr\"]",
+    "detail": "paddingLeft 11px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side.rail > div.threads > button.thread[aria-label=\"ok now be creative take a look into enem\"]",
+    "detail": "paddingLeft 11px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side.rail > div.threads > button.thread[aria-label=\"please redesign player models give them \"]",
+    "detail": "paddingLeft 11px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side.rail > div.threads > button.thread[aria-label=\"remove that sound when howering over stu\"]",
+    "detail": "paddingLeft 11px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side.rail > div.threads > button.thread[aria-label=\"hello, opencode · 1d ago · 4 turns\"]",
+    "detail": "paddingLeft 11px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side.rail > div.threads > button.thread[aria-label=\"also terrain can be bumpy I mean lawn ca\"]",
+    "detail": "paddingLeft 11px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side.rail > div.threads > button.thread[aria-label=\"can you improve surface of this hedge it\"]",
+    "detail": "paddingLeft 11px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side.rail > div.threads > button.thread[aria-label=\"smoking cigarettes boosts movement for s\"]",
+    "detail": "paddingLeft 11px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side.rail > div.threads > button.thread[aria-label=\"Build the backyard blockout for M0.1 fro\"]",
+    "detail": "paddingLeft 11px"
+   }
+  ]
+ },
+ "1024": {
+  "summary": {
+   "target-small": 2,
+   "target-small-spaced": 16,
+   "off-grid": 2
+  },
+  "findings": [
+   {
+    "kind": "target-small",
+    "where": "div > div.app > div.slot.side > div.pane-handle.side[aria-label=\"Resize sidebar\"]",
+    "detail": "6×768px \"Resize sidebar\"",
+    "rect": [
+     205,
+     0,
+     6,
+     768
+    ]
+   },
+   {
+    "kind": "target-small",
+    "where": "main.centre > nav.segnav > div.play-split > button.play-more[aria-label=\"Play scene…\"]",
+    "detail": "20×28px \"Play scene…\"",
+    "rect": [
+     841,
+     6,
+     20,
+     28
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "section > div.card > div.srow > button.link",
+    "detail": "47×19px \"Change\"",
+    "rect": [
+     880,
+     154,
+     47,
+     19
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "section > div.card > div.srow > input[aria-label=\"Accept changes automatically\"]",
+    "detail": "16×16px \"Accept changes automatically\"",
+    "rect": [
+     911,
+     538,
+     16,
+     16
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "section > div.card > div.srow.sub > input[aria-label=\"Hold reviewer warnings\"]",
+    "detail": "16×16px \"Hold reviewer warnings\"",
+    "rect": [
+     911,
+     592,
+     16,
+     16
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "div.card > div.srow > div.swatches > button.swatch[aria-label=\"Brass\"]",
+    "detail": "20×20px \"Brass\"",
+    "rect": [
+     795,
+     799,
+     20,
+     20
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "div.card > div.srow > div.swatches > button.swatch[aria-label=\"Ink\"]",
+    "detail": "20×20px \"Ink\"",
+    "rect": [
+     823,
+     799,
+     20,
+     20
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "div.card > div.srow > div.swatches > button.swatch[aria-label=\"Blue\"]",
+    "detail": "20×20px \"Blue\"",
+    "rect": [
+     851,
+     799,
+     20,
+     20
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "div.card > div.srow > div.swatches > button.swatch[aria-label=\"Green\"]",
+    "detail": "20×20px \"Green\"",
+    "rect": [
+     879,
+     799,
+     20,
+     20
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "div.card > div.srow > div.swatches > button.swatch[aria-label=\"Violet\"]",
+    "detail": "20×20px \"Violet\"",
+    "rect": [
+     907,
+     799,
+     20,
+     20
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "section > div.card > div.srow > input[aria-label=\"Reduce motion\"]",
+    "detail": "16×16px \"Reduce motion\"",
+    "rect": [
+     911,
+     904,
+     16,
+     16
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "section > div.card > div.srow > input[aria-label=\"Remote\"]",
+    "detail": "16×16px \"Remote\"",
+    "rect": [
+     911,
+     3591,
+     16,
+     16
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "section > div.card > div.srow.sub > input[aria-label=\"When Joinery is closed\"]",
+    "detail": "16×16px \"When Joinery is closed\"",
+    "rect": [
+     911,
+     3694,
+     16,
+     16
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "section > div.card > div.srow.sub > input[aria-label=\"Keep this Mac awake\"]",
+    "detail": "16×16px \"Keep this Mac awake\"",
+    "rect": [
+     911,
+     3748,
+     16,
+     16
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "div.srow.device > div.l > div.menu-wrap > button.link[aria-label=\"Projects Pocket can open\"]",
+    "detail": "75×17px \"Projects Pocket can open\"",
+    "rect": [
+     305,
+     3985,
+     75,
+     17
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "section > div.card > div.srow > input[aria-label=\"Timeline\"]",
+    "detail": "16×16px \"Timeline\"",
+    "rect": [
+     911,
+     4113,
+     16,
+     16
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "div.read.settings > section > p.foot > button.link",
+    "detail": "48×17px \"Timeline\"",
+    "rect": [
+     424,
+     4375,
+     48,
+     17
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "section > div.card > div.srow > input[aria-label=\"Include pre-releases\"]",
+    "detail": "16×16px \"Include pre-releases\"",
+    "rect": [
+     911,
+     4569,
+     16,
+     16
+    ]
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.app > div.slot.side > aside.side > button.newchat",
+    "detail": "paddingLeft 9px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side > div.threads > button.thread",
+    "detail": "paddingLeft 11px"
+   }
+  ]
+ },
+ "1280": {
+  "summary": {
+   "target-small": 2,
+   "target-small-spaced": 16,
+   "off-grid": 2
+  },
+  "findings": [
+   {
+    "kind": "target-small",
+    "where": "div > div.app > div.slot.side > div.pane-handle.side[aria-label=\"Resize sidebar\"]",
+    "detail": "6×900px \"Resize sidebar\"",
+    "rect": [
+     221,
+     0,
+     6,
+     900
+    ]
+   },
+   {
+    "kind": "target-small",
+    "where": "main.centre > nav.segnav > div.play-split > button.play-more[aria-label=\"Play scene…\"]",
+    "detail": "20×28px \"Play scene…\"",
+    "rect": [
+     1097,
+     6,
+     20,
+     28
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "section > div.card > div.srow > button.link",
+    "detail": "47×19px \"Change\"",
+    "rect": [
+     1016,
+     154,
+     47,
+     19
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "section > div.card > div.srow > input[aria-label=\"Accept changes automatically\"]",
+    "detail": "16×16px \"Accept changes automatically\"",
+    "rect": [
+     1047,
+     538,
+     16,
+     16
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "section > div.card > div.srow.sub > input[aria-label=\"Hold reviewer warnings\"]",
+    "detail": "16×16px \"Hold reviewer warnings\"",
+    "rect": [
+     1047,
+     592,
+     16,
+     16
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "div.card > div.srow > div.swatches > button.swatch[aria-label=\"Brass\"]",
+    "detail": "20×20px \"Brass\"",
+    "rect": [
+     931,
+     799,
+     20,
+     20
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "div.card > div.srow > div.swatches > button.swatch[aria-label=\"Ink\"]",
+    "detail": "20×20px \"Ink\"",
+    "rect": [
+     959,
+     799,
+     20,
+     20
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "div.card > div.srow > div.swatches > button.swatch[aria-label=\"Blue\"]",
+    "detail": "20×20px \"Blue\"",
+    "rect": [
+     987,
+     799,
+     20,
+     20
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "div.card > div.srow > div.swatches > button.swatch[aria-label=\"Green\"]",
+    "detail": "20×20px \"Green\"",
+    "rect": [
+     1015,
+     799,
+     20,
+     20
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "div.card > div.srow > div.swatches > button.swatch[aria-label=\"Violet\"]",
+    "detail": "20×20px \"Violet\"",
+    "rect": [
+     1043,
+     799,
+     20,
+     20
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "section > div.card > div.srow > input[aria-label=\"Reduce motion\"]",
+    "detail": "16×16px \"Reduce motion\"",
+    "rect": [
+     1047,
+     904,
+     16,
+     16
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "section > div.card > div.srow > input[aria-label=\"Remote\"]",
+    "detail": "16×16px \"Remote\"",
+    "rect": [
+     1047,
+     3591,
+     16,
+     16
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "section > div.card > div.srow.sub > input[aria-label=\"When Joinery is closed\"]",
+    "detail": "16×16px \"When Joinery is closed\"",
+    "rect": [
+     1047,
+     3694,
+     16,
+     16
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "section > div.card > div.srow.sub > input[aria-label=\"Keep this Mac awake\"]",
+    "detail": "16×16px \"Keep this Mac awake\"",
+    "rect": [
+     1047,
+     3748,
+     16,
+     16
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "div.srow.device > div.l > div.menu-wrap > button.link[aria-label=\"Projects Pocket can open\"]",
+    "detail": "75×17px \"Projects Pocket can open\"",
+    "rect": [
+     441,
+     3985,
+     75,
+     17
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "section > div.card > div.srow > input[aria-label=\"Timeline\"]",
+    "detail": "16×16px \"Timeline\"",
+    "rect": [
+     1047,
+     4113,
+     16,
+     16
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "div.read.settings > section > p.foot > button.link",
+    "detail": "48×17px \"Timeline\"",
+    "rect": [
+     560,
+     4375,
+     48,
+     17
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "section > div.card > div.srow > input[aria-label=\"Include pre-releases\"]",
+    "detail": "16×16px \"Include pre-releases\"",
+    "rect": [
+     1047,
+     4569,
+     16,
+     16
+    ]
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.app > div.slot.side > aside.side > button.newchat",
+    "detail": "paddingLeft 9px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side > div.threads > button.thread",
+    "detail": "paddingLeft 11px"
+   }
+  ]
+ },
+ "1440": {
+  "summary": {
+   "target-small": 2,
+   "target-small-spaced": 16,
+   "off-grid": 2
+  },
+  "findings": [
+   {
+    "kind": "target-small",
+    "where": "div > div.app > div.slot.side > div.pane-handle.side[aria-label=\"Resize sidebar\"]",
+    "detail": "6×900px \"Resize sidebar\"",
+    "rect": [
+     221,
+     0,
+     6,
+     900
+    ]
+   },
+   {
+    "kind": "target-small",
+    "where": "main.centre > nav.segnav > div.play-split > button.play-more[aria-label=\"Play scene…\"]",
+    "detail": "20×28px \"Play scene…\"",
+    "rect": [
+     1257,
+     6,
+     20,
+     28
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "section > div.card > div.srow > button.link",
+    "detail": "47×19px \"Change\"",
+    "rect": [
+     1096,
+     154,
+     47,
+     19
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "section > div.card > div.srow > input[aria-label=\"Accept changes automatically\"]",
+    "detail": "16×16px \"Accept changes automatically\"",
+    "rect": [
+     1127,
+     538,
+     16,
+     16
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "section > div.card > div.srow.sub > input[aria-label=\"Hold reviewer warnings\"]",
+    "detail": "16×16px \"Hold reviewer warnings\"",
+    "rect": [
+     1127,
+     592,
+     16,
+     16
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "div.card > div.srow > div.swatches > button.swatch[aria-label=\"Brass\"]",
+    "detail": "20×20px \"Brass\"",
+    "rect": [
+     1011,
+     799,
+     20,
+     20
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "div.card > div.srow > div.swatches > button.swatch[aria-label=\"Ink\"]",
+    "detail": "20×20px \"Ink\"",
+    "rect": [
+     1039,
+     799,
+     20,
+     20
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "div.card > div.srow > div.swatches > button.swatch[aria-label=\"Blue\"]",
+    "detail": "20×20px \"Blue\"",
+    "rect": [
+     1067,
+     799,
+     20,
+     20
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "div.card > div.srow > div.swatches > button.swatch[aria-label=\"Green\"]",
+    "detail": "20×20px \"Green\"",
+    "rect": [
+     1095,
+     799,
+     20,
+     20
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "div.card > div.srow > div.swatches > button.swatch[aria-label=\"Violet\"]",
+    "detail": "20×20px \"Violet\"",
+    "rect": [
+     1123,
+     799,
+     20,
+     20
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "section > div.card > div.srow > input[aria-label=\"Reduce motion\"]",
+    "detail": "16×16px \"Reduce motion\"",
+    "rect": [
+     1127,
+     904,
+     16,
+     16
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "section > div.card > div.srow > input[aria-label=\"Remote\"]",
+    "detail": "16×16px \"Remote\"",
+    "rect": [
+     1127,
+     3591,
+     16,
+     16
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "section > div.card > div.srow.sub > input[aria-label=\"When Joinery is closed\"]",
+    "detail": "16×16px \"When Joinery is closed\"",
+    "rect": [
+     1127,
+     3694,
+     16,
+     16
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "section > div.card > div.srow.sub > input[aria-label=\"Keep this Mac awake\"]",
+    "detail": "16×16px \"Keep this Mac awake\"",
+    "rect": [
+     1127,
+     3748,
+     16,
+     16
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "div.srow.device > div.l > div.menu-wrap > button.link[aria-label=\"Projects Pocket can open\"]",
+    "detail": "75×17px \"Projects Pocket can open\"",
+    "rect": [
+     521,
+     3985,
+     75,
+     17
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "section > div.card > div.srow > input[aria-label=\"Timeline\"]",
+    "detail": "16×16px \"Timeline\"",
+    "rect": [
+     1127,
+     4113,
+     16,
+     16
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "div.read.settings > section > p.foot > button.link",
+    "detail": "48×17px \"Timeline\"",
+    "rect": [
+     640,
+     4375,
+     48,
+     17
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "section > div.card > div.srow > input[aria-label=\"Include pre-releases\"]",
+    "detail": "16×16px \"Include pre-releases\"",
+    "rect": [
+     1127,
+     4569,
+     16,
+     16
+    ]
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.app > div.slot.side > aside.side > button.newchat",
+    "detail": "paddingLeft 9px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side > div.threads > button.thread",
+    "detail": "paddingLeft 11px"
+   }
+  ]
+ },
+ "1920": {
+  "summary": {
+   "target-small": 2,
+   "target-small-spaced": 16,
+   "off-grid": 2
+  },
+  "findings": [
+   {
+    "kind": "target-small",
+    "where": "div > div.app > div.slot.side > div.pane-handle.side[aria-label=\"Resize sidebar\"]",
+    "detail": "6×900px \"Resize sidebar\"",
+    "rect": [
+     245,
+     0,
+     6,
+     900
+    ]
+   },
+   {
+    "kind": "target-small",
+    "where": "main.centre > nav.segnav > div.play-split > button.play-more[aria-label=\"Play scene…\"]",
+    "detail": "20×28px \"Play scene…\"",
+    "rect": [
+     1737,
+     6,
+     20,
+     28
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "section > div.card > div.srow > button.link",
+    "detail": "47×19px \"Change\"",
+    "rect": [
+     1348,
+     154,
+     47,
+     19
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "section > div.card > div.srow > input[aria-label=\"Accept changes automatically\"]",
+    "detail": "16×16px \"Accept changes automatically\"",
+    "rect": [
+     1379,
+     538,
+     16,
+     16
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "section > div.card > div.srow.sub > input[aria-label=\"Hold reviewer warnings\"]",
+    "detail": "16×16px \"Hold reviewer warnings\"",
+    "rect": [
+     1379,
+     592,
+     16,
+     16
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "div.card > div.srow > div.swatches > button.swatch[aria-label=\"Brass\"]",
+    "detail": "20×20px \"Brass\"",
+    "rect": [
+     1263,
+     799,
+     20,
+     20
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "div.card > div.srow > div.swatches > button.swatch[aria-label=\"Ink\"]",
+    "detail": "20×20px \"Ink\"",
+    "rect": [
+     1291,
+     799,
+     20,
+     20
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "div.card > div.srow > div.swatches > button.swatch[aria-label=\"Blue\"]",
+    "detail": "20×20px \"Blue\"",
+    "rect": [
+     1319,
+     799,
+     20,
+     20
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "div.card > div.srow > div.swatches > button.swatch[aria-label=\"Green\"]",
+    "detail": "20×20px \"Green\"",
+    "rect": [
+     1347,
+     799,
+     20,
+     20
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "div.card > div.srow > div.swatches > button.swatch[aria-label=\"Violet\"]",
+    "detail": "20×20px \"Violet\"",
+    "rect": [
+     1375,
+     799,
+     20,
+     20
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "section > div.card > div.srow > input[aria-label=\"Reduce motion\"]",
+    "detail": "16×16px \"Reduce motion\"",
+    "rect": [
+     1379,
+     904,
+     16,
+     16
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "section > div.card > div.srow > input[aria-label=\"Remote\"]",
+    "detail": "16×16px \"Remote\"",
+    "rect": [
+     1379,
+     3591,
+     16,
+     16
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "section > div.card > div.srow.sub > input[aria-label=\"When Joinery is closed\"]",
+    "detail": "16×16px \"When Joinery is closed\"",
+    "rect": [
+     1379,
+     3694,
+     16,
+     16
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "section > div.card > div.srow.sub > input[aria-label=\"Keep this Mac awake\"]",
+    "detail": "16×16px \"Keep this Mac awake\"",
+    "rect": [
+     1379,
+     3748,
+     16,
+     16
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "div.srow.device > div.l > div.menu-wrap > button.link[aria-label=\"Projects Pocket can open\"]",
+    "detail": "75×17px \"Projects Pocket can open\"",
+    "rect": [
+     773,
+     3985,
+     75,
+     17
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "section > div.card > div.srow > input[aria-label=\"Timeline\"]",
+    "detail": "16×16px \"Timeline\"",
+    "rect": [
+     1379,
+     4113,
+     16,
+     16
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "div.read.settings > section > p.foot > button.link",
+    "detail": "48×17px \"Timeline\"",
+    "rect": [
+     892,
+     4375,
+     48,
+     17
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "section > div.card > div.srow > input[aria-label=\"Include pre-releases\"]",
+    "detail": "16×16px \"Include pre-releases\"",
+    "rect": [
+     1379,
+     4569,
+     16,
+     16
+    ]
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.app > div.slot.side > aside.side > button.newchat",
+    "detail": "paddingLeft 9px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side > div.threads > button.thread",
+    "detail": "paddingLeft 11px"
+   }
+  ]
+ },
+ "inventory": {
+  "fontSizes": {
+   "13px": {
+    "n": 41,
+    "eg": [
+     "span.ws-name.lbl \"Yard Day\"",
+     "span.lbl \"New chat\"",
+     "span.lbl \"Add-ons\"",
+     "span.tt.lbl \"can you completely remak\""
+    ]
+   },
+   "12px": {
+    "n": 29,
+    "eg": [
+     "span.lbl \"Chats\"",
+     "span.tl.lbl \"Claude Code · 21h ago · \"",
+     "span.tl.lbl \"opencode · 1d ago · 3 tu\"",
+     "span.tl.lbl \"opencode · 1d ago · 3 tu\""
+    ]
+   },
+   "9px": {
+    "n": 1,
+    "eg": [
+     "span.tool-glyph.md \"G\""
+    ]
+   },
+   "15px": {
+    "n": 1,
+    "eg": [
+     "h2. \"Settings\""
+    ]
+   },
+   "11px": {
+    "n": 4,
+    "eg": [
+     "span.tool-glyph.lg \"CC\"",
+     "span.tool-glyph.lg \"Cx\"",
+     "span.tool-glyph.lg \"Ge\"",
+     "span.tool-glyph.lg \"oc\""
+    ]
+   }
+  },
+  "weights": {
+   "400": {
+    "n": 26,
+    "eg": [
+     "span.tl.lbl \"Claude Code · 21h ago · \"",
+     "span.tl.lbl \"opencode · 1d ago · 3 tu\"",
+     "span.tl.lbl \"opencode · 1d ago · 3 tu\"",
+     "span.tl.lbl \"opencode · 1d ago · 1 tu\""
+    ]
+   },
+   "500": {
+    "n": 45,
+    "eg": [
+     "span.ws-name.lbl \"Yard Day\"",
+     "span.lbl \"New chat\"",
+     "span.lbl \"Add-ons\"",
+     "span.lbl \"Chats\""
+    ]
+   },
+   "600": {
+    "n": 5,
+    "eg": [
+     "span.tool-glyph.md \"G\"",
+     "span.tool-glyph.lg \"CC\"",
+     "span.tool-glyph.lg \"Cx\"",
+     "span.tool-glyph.lg \"Ge\""
+    ]
+   }
+  },
+  "buttonHeights": {
+   "19": {
+    "n": 1,
+    "eg": [
+     "button.link \"Change\""
+    ]
+   },
+   "24": {
+    "n": 4,
+    "eg": [
+     "button.btn.sm \"Connect\"",
+     "button.btn.sm \"Use\"",
+     "button.btn.sm \"Use\"",
+     "button.btn.sm \"Use\""
+    ]
+   },
+   "28": {
+    "n": 16,
+    "eg": [
+     "button.ws \"Yard Day\"",
+     "button.agent \"Claude Code\"",
+     "button. \"Chat\"",
+     "button. \"Review\""
+    ]
+   },
+   "32": {
+    "n": 2,
+    "eg": [
+     "button.newchat \"New chat\"",
+     "button.sidebar-addons-row \"Add-ons\""
+    ]
+   },
+   "50": {
+    "n": 9,
+    "eg": [
+     "button.thread \"can you completely remak\"",
+     "button.thread \"ok now be creative take \"",
+     "button.thread \"please redesign player m\"",
+     "button.thread \"remove that sound when h\""
+    ]
+   }
+  },
+  "buttonRadii": {
+   "6px": {
+    "n": 14,
+    "eg": [
+     "button.ws \"Yard Day\"",
+     "button.agent \"Claude Code\"",
+     "button. \"Chat\"",
+     "button. \"Review\""
+    ]
+   },
+   "8px": {
+    "n": 11,
+    "eg": [
+     "button.newchat \"New chat\"",
+     "button.sidebar-addons-row \"Add-ons\"",
+     "button.thread \"can you completely remak\"",
+     "button.thread \"ok now be creative take \""
+    ]
+   },
+   "0px": {
+    "n": 7,
+    "eg": [
+     "button.link \"Change\"",
+     "button. \"Dark\"",
+     "button. \"Light\"",
+     "button. \"Match system\""
+    ]
+   }
+  },
+  "icons": {
+   "20x20 sw1px": {
+    "n": 1,
+    "eg": [
+     "button.ws \"Yard Day\""
+    ]
+   },
+   "12x12 sw1.5px": {
+    "n": 1,
+    "eg": [
+     "button.ws \"Yard Day\""
+    ]
+   },
+   "16x16 sw1.5px": {
+    "n": 8,
+    "eg": [
+     "button.icon-btn.pt",
+     "button.newchat \"New chat\"",
+     "button.sidebar-addons-row \"Add-ons\"",
+     "button.icon-btn"
+    ]
+   },
+   "14x14 sw1.5px": {
+    "n": 3,
+    "eg": [
+     "button.play-main \"Play\"",
+     "button.play-more",
+     "button.srch \"Search\""
+    ]
+   }
+  },
+  "durations": {
+   "200ms": {
+    "n": 25,
+    "eg": [
+     "aside.side \"Yard Day   New chat Add-\"",
+     "span.ws-name.lbl \"Yard Day\"",
+     "svg.lucide.lucide-chevron-down",
+     "span.lbl \"New chat\""
+    ]
+   },
+   "120ms": {
+    "n": 105,
+    "eg": [
+     "button.ws \"Yard Day\"",
+     "button.ws \"Yard Day\"",
+     "button.icon-btn.pt",
+     "button.icon-btn.pt"
+    ]
+   },
+   "160ms": {
+    "n": 3,
+    "eg": [
+     "span.dot.off",
+     "span.dot.off",
+     "div.view-in \"Settings Agent Claude Co\""
+    ]
+   }
+  },
+  "headers": {},
+  "caps": [],
+  "italics": [],
+  "tracking": []
+ },
+ "focus": [],
+ "console": []
+}

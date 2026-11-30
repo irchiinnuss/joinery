@@ -18,27 +18,28 @@ test.describe("review", () => {
     await expect(page.locator(".segnav button", { hasText: "Review" })).toContainText("3");
   });
 
-  test("j/k move the selection; a accepts the selected change", async ({ app, page }) => {
+  test("↑/↓ move the selection; ⌘↩ accepts the selected change", async ({ app, page }) => {
     await app.open({ view: "review", pending: PENDING });
     await expect(page.locator(`main [data-card="${A}"]`)).toHaveAttribute("aria-pressed", "true");
-    await page.keyboard.press("j");
+    await page.keyboard.press("ArrowDown");
     await expect(page.locator(`main [data-card="${B}"]`)).toHaveAttribute("aria-pressed", "true");
-    await page.keyboard.press("j");
-    await page.keyboard.press("k");
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowUp");
     await expect(page.locator(`main [data-card="${B}"]`)).toHaveAttribute("aria-pressed", "true");
-    await page.keyboard.press("a");
+    await page.keyboard.press("ControlOrMeta+Enter");
     await expect(page.locator("[data-sonner-toast]", { hasText: "Accepted" })).toBeVisible();
-    await expect.poll(async () => (await app.calls("decide")).length).toBe(1);
+    // Sent once its Undo window has passed.
+    await expect.poll(async () => (await app.calls("decide")).length, { timeout: 8000 }).toBe(1);
     expect((await app.calls("decide"))[0].args).toEqual({ project: PROJECT, transactionId: B, accept: true });
     await expect(page.getByRole("heading", { name: "2 waiting for you" })).toBeVisible();
   });
 
-  test("d discards optimistically; z within the window calls it off", async ({ app, page }) => {
+  test("⌘⌫ discards optimistically; ⌘Z within the window calls it off", async ({ app, page }) => {
     await app.open({ view: "review", pending: PENDING });
-    await page.keyboard.press("d");
+    await page.keyboard.press("ControlOrMeta+Backspace");
     await expect(page.locator("[data-sonner-toast]", { hasText: "Discarded" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "2 waiting for you" })).toBeVisible();
-    await page.keyboard.press("z");
+    await page.keyboard.press("ControlOrMeta+z");
     await expect(page.locator("[data-sonner-toast]", { hasText: "Discard undone" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "3 waiting for you" })).toBeVisible();
     await page.waitForTimeout(4600);
@@ -48,35 +49,41 @@ test.describe("review", () => {
 
   test("a discard is sent once its Undo window has passed", async ({ app, page }) => {
     await app.open({ view: "review", pending: PENDING });
-    await page.keyboard.press("d");
+    await page.keyboard.press("ControlOrMeta+Backspace");
     expect(await app.calls("decide")).toHaveLength(0);
     await expect.poll(async () => (await app.calls("decide")).length, { timeout: 8000 }).toBe(1);
     expect((await app.calls("decide"))[0].args).toEqual({ project: PROJECT, transactionId: A, accept: false });
   });
 
-  test("z after an accept reverts that change", async ({ app, page }) => {
+  test("⌘Z within the window calls an accept off: the change waits for you again", async ({ app, page }) => {
     await app.open({ view: "review", pending: PENDING });
-    await page.keyboard.press("a");
+    await page.keyboard.press("ControlOrMeta+Enter");
     await expect(page.locator("[data-sonner-toast]", { hasText: "Accepted" })).toBeVisible();
-    await expect.poll(async () => (await app.calls("decide")).length).toBe(1);
-    await page.keyboard.press("z");
-    await expect.poll(async () => (await app.calls("revert_change")).length).toBe(1);
-    expect((await app.calls("revert_change"))[0].args).toEqual({ project: PROJECT, transactionId: A });
-    await expect(page.locator("[data-sonner-toast]", { hasText: "Reverted" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "2 waiting for you" })).toBeVisible();
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect(page.locator("[data-sonner-toast]", { hasText: "Accept undone" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "3 waiting for you" })).toBeVisible();
+    await page.waitForTimeout(4600);
+    expect(await app.calls("decide")).toHaveLength(0);
+    expect(await app.calls("revert_change")).toHaveLength(0);
   });
 
-  test("the toast's Undo reverts too", async ({ app, page }) => {
+  test("the toast's Undo calls an accept off too; once sent, Undo is gone and Revert is the way back", async ({ app, page }) => {
     await app.open({ view: "review", pending: PENDING });
     await page.locator(`main [data-card="${A}"]`).getByRole("button", { name: "Accept" }).click();
-    await expect.poll(async () => (await app.calls("decide")).length).toBe(1);
     await page.locator("[data-sonner-toast]").getByRole("button", { name: /Undo/ }).click();
-    await expect.poll(async () => (await app.calls("revert_change")).length).toBe(1);
+    await expect(page.getByRole("heading", { name: "3 waiting for you" })).toBeVisible();
+    await page.locator(`main [data-card="${A}"]`).getByRole("button", { name: "Accept" }).click();
+    await expect.poll(async () => (await app.calls("decide")).length, { timeout: 8000 }).toBe(1);
+    await page.keyboard.press("ControlOrMeta+z");
+    await page.waitForTimeout(200);
+    expect(await app.calls("revert_change")).toHaveLength(0);
   });
 
   test("a decision that fails says why", async ({ app, page }) => {
     await app.open({ view: "review", pending: PENDING, fail: { decide: "The change's files moved since it was staged." } });
-    await page.keyboard.press("a");
-    await expect(page.locator("[data-sonner-toast]", { hasText: "files moved since it was staged" })).toBeVisible();
+    await page.keyboard.press("ControlOrMeta+Enter");
+    await expect(page.locator("[data-sonner-toast]", { hasText: "files moved since it was staged" })).toBeVisible({ timeout: 8000 });
     // The change comes back to the queue.
     await expect(page.getByRole("heading", { name: "3 waiting for you" })).toBeVisible();
   });

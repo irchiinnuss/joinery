@@ -53,7 +53,7 @@ test.describe("shortcuts", () => {
     await expect(page.locator(".bar h1")).toHaveText("New chat");
   });
 
-  test("plain letters never fire while typing", async ({ app, page }) => {
+  test("plain letters are only typing, in the composer and out of it", async ({ app, page }) => {
     await app.open({ chat: CIGARETTE_CHAT, pending: [CIGARETTE_TX] });
     const box = page.getByLabel("Message");
     await box.click();
@@ -62,10 +62,11 @@ test.describe("shortcuts", () => {
     await expect(page.locator(".bar h1")).toContainText("smoking cigarettes");
     await expect(tab(page, "Chat")).toHaveAttribute("aria-current", "page");
     expect(await app.calls("decide")).toHaveLength(0);
-    // Out of the box, c is a new chat.
+    // Out of the box, c is no longer a new chat: ⌘N is.
     await box.blur();
     await page.keyboard.press("c");
-    await expect(page.locator(".bar h1")).toHaveText("New chat");
+    await page.waitForTimeout(100);
+    await expect(page.locator(".bar h1")).toContainText("smoking cigarettes");
   });
 
   test("⇧⌘N opens the new project wizard from a project", async ({ app, page }) => {
@@ -93,9 +94,9 @@ test.describe("shortcuts", () => {
     await expect(page.getByRole("dialog", { name: "New project" })).toBeVisible();
   });
 
-  test("⌘1–5 switch views", async ({ app, page }) => {
+  test("⌘1–6 switch views", async ({ app, page }) => {
     await app.open({ chat: CIGARETTE_CHAT });
-    for (const [key, name] of [["2", "Review"], ["3", "Assets"], ["4", "Files"], ["5", "Timeline"], ["1", "Chat"]]) {
+    for (const [key, name] of [["2", "Review"], ["3", "Assets"], ["4", "Files"], ["5", "Timeline"], ["6", "Whiteboard"], ["1", "Chat"]]) {
       await page.keyboard.press(`ControlOrMeta+${key}`);
       await expect(tab(page, name)).toHaveAttribute("aria-current", "page");
     }
@@ -202,7 +203,7 @@ test.describe("shortcuts", () => {
     await page.keyboard.press("ControlOrMeta+/");
     const s = sheet(page);
     await expect(s).toBeVisible();
-    for (const g of ["General", "Projects", "Chat", "Views", "Review"]) await expect(s.getByRole("region", { name: g })).toBeVisible();
+    for (const g of ["General", "Window", "Projects", "Chat", "Review", "Diff", "Files", "Whiteboard"]) await expect(s.getByRole("region", { name: g })).toBeVisible();
     await expect(s.locator('[data-shortcut="palette"] .kbd')).toHaveText(/^(⌘K|Ctrl\+K)$/);
     await expect(s.locator('[data-shortcut="new-project"] .kbd')).toHaveText(/^(⇧⌘N|Ctrl\+Shift\+N)$/);
     await page.keyboard.press("ControlOrMeta+/");
@@ -218,16 +219,17 @@ test.describe("shortcuts", () => {
     await expect(sheet(page)).toBeVisible();
   });
 
-  test("the search keycap names the palette shortcut for this platform", async ({ app, page }) => {
+  test("the search button's tooltip names the palette shortcut for this platform; no keycap shows", async ({ app, page }) => {
     await app.open({ chat: CIGARETTE_CHAT });
-    await expect(page.locator(".segnav .srch .kbd")).toHaveText(/^(⌘K|Ctrl\+K)$/);
+    await expect(page.locator(".segnav .srch")).toHaveAttribute("title", /^Search \((⌘K|Ctrl\+K)\)$/);
+    await expect(page.locator(".segnav .srch .kbd")).toHaveCount(0);
   });
 
   test("menu items run the same actions as the keys", async ({ app, page }) => {
     await app.open({ chat: CIGARETTE_CHAT, storage: AGENT });
-    await menu(page, "view-review");
+    await menu(page, "tab-2");
     await expect(tab(page, "Review")).toHaveAttribute("aria-current", "page");
-    await menu(page, "view-chat");
+    await menu(page, "tab-1");
     await expect(tab(page, "Chat")).toHaveAttribute("aria-current", "page");
     await menu(page, "palette");
     await expect(palette(page)).toBeVisible();

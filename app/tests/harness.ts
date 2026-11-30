@@ -27,3 +27,7 @@ if ((window as unknown as { __assetHost?: boolean }).__assetHost) {
 mockIPC((cmd, args) => window.__joineryMock(cmd, args), { shouldMockEvents: true });
 window.__emit = (event, payload) => emit(event, payload);
 await import("../src/main");
+// Tests add a view tab, as a future one (Team) will be: ⌘1–⌘9, the menu and the sheet follow.
+const tabs = await import("../src/lib/tabs.svelte");
+(window as unknown as { __joineryAddTab: (view: string, label: string) => void }).__joineryAddTab = (view, label) =>
+  tabs.addTab({ view: view as import("../src/lib/store.svelte").View, label });

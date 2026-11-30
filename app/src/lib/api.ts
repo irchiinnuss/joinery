@@ -48,6 +48,16 @@ export const paneApps = (project: string) => invoke<PaneApp[]>("pane_apps", { pr
 export const openInApp = (project: string, tool: string, asset: string) =>
   invoke<{ command?: string[]; opened?: boolean }>("open_in_app", { project, tool, asset });
 export const assetInfo = (project: string, path: string) => invoke<AssetInfo>("asset_info", { project, path });
+/** A model's selectable parts as the registry knows them (`joinery parts <asset> --json`):
+ *  the source document, its owning tool, and one Part.target() dict per object, material,
+ *  map, region… (joinery/parts.py as_json). */
+export interface AssetParts {
+  resource: string;
+  source: string;
+  owner: string;
+  parts: Record<string, string>[];
+}
+export const assetParts = (project: string, asset: string) => invoke<AssetParts>("asset_parts", { project, asset });
 export const readText = (project: string, path: string) => invoke<string>("read_text", { project, path });
 export const launchOptions = () => invoke<Launch>("launch_options");
 export const openProject = (path: string) => invoke<ProjectInfo>("open_project", { path });
@@ -86,8 +96,10 @@ export interface PromptSelection {
   mode: string;
   model: string;
 }
-export const sendMessage = (text: string, chatId?: string, selection?: PromptSelection) =>
-  invoke<void>("send_message", { text, chatId: chatId ?? null, mode: selection?.mode ?? null, model: selection?.model ?? null });
+/** A request. `targets` are the context chips, one flat string dict each, in the shape the
+ *  Godot addon's target chips send (src/context/chips.ts toTarget; docs-rs/chat-context.md). */
+export const sendMessage = (text: string, chatId?: string, selection?: PromptSelection, targets: Record<string, string>[] = []) =>
+  invoke<void>("send_message", { text, chatId: chatId ?? null, mode: selection?.mode ?? null, model: selection?.model ?? null, targets });
 export const cancelTurn = () => invoke<void>("cancel_turn");
 export const hostStatus = () => invoke<HostStatus>("host_status");
 

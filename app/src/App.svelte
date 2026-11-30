@@ -21,6 +21,8 @@
     addons: () => import("./addons/AddonsHub.svelte"),
     // The Files view (src/files): the project's files, read-only.
     files: () => import("./files/FilesView.svelte"),
+    // The Whiteboard (src/whiteboard): live work across chats and tools.
+    whiteboard: () => import("./whiteboard/WhiteboardView.svelte"),
     addonsPane: () => import("./addons/AddonsPane.svelte"),
     preview: () => import("./preview/PreviewPane.svelte"),
     connect: () => import("./start/ConnectScreen.svelte"),
@@ -47,12 +49,17 @@
   import { currentScene, openSceneMenu, play, playGame, sceneName, stopGame } from "./lib/play.svelte";
   import ErrorDetails from "./components/ErrorDetails.svelte";
   import { details } from "./lib/details.svelte";
-  import { handleKey, initShortcuts, keyLabel, openFind, run as runShortcut, shortcutHooks, ui, toggleSettings } from "./lib/shortcuts.svelte";
+  import { handleKey, initShortcuts, openFind, run as runShortcut, shortcutHooks, ui, toggleSettings } from "./lib/shortcuts.svelte";
+  // The view tabs in their shown order: the palette's "Go to" and ⌘1–⌘9 follow them.
+  import { visibleTabs } from "./lib/tabs.svelte";
   // Voice input (⌥⌘V, the composer's mic, the Chat menu).
   import { voice, voiceShown } from "./lib/voice.svelte";
+  // The Whiteboard (src/whiteboard): the live channel is listened to from the start,
+  // so work begun while another view shows is on the board; ⌘K "Whiteboard: demo feed".
+  import { startBoard, whiteboardCommands } from "./whiteboard/state.svelte";
 
   /** The Timeline shows the inspector only once a change on it is clicked. */
-  const noInspector = $derived((app.view === "timeline" && !timelineLayout.inspect) || app.view === "settings" || (app.view === "files" && !app.preview));
+  const noInspector = $derived((app.view === "timeline" && !timelineLayout.inspect) || app.view === "settings" || app.view === "whiteboard" || (app.view === "files" && !app.preview));
   /** Whether the current view has a right pane at all (the preview, or the inspector). */
   const hasRight = $derived(!noInspector);
   /** Set once the launch project is open and its first chat shown (tests wait for it). */
@@ -70,6 +77,7 @@
     shortcutHooks.openPalette = openPalette;
     initShortcuts();
     initPanes();
+    void startBoard();
     void startNotifications();
     void (async () => {
       const launch = await launchOptions();
@@ -102,7 +110,7 @@
     app.paletteOpen = true;
   }
 
-  /** Change cards in the current view, in order, for j/k. */
+  /** Change cards in the current view, in order, for ↑ and ↓. */
   function cards(): string[] {
     return [...document.querySelectorAll<HTMLElement>("main [data-card]")].map((el) => el.dataset.card!).filter(Boolean);
   }
@@ -115,21 +123,16 @@
     document.querySelector(`main [data-card="${list[i]}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }
 
-  const keymap: Record<string, () => void> = {
-    j: () => move(1), k: () => move(-1), ArrowDown: () => move(1), ArrowUp: () => move(-1),
-    a: () => app.view !== "assets" && void decide(true),
-    d: () => app.view !== "assets" && void decide(false),
-    z: () => void undo(),
-    c: () => newChat(),
-    "1": () => go("chat"), "2": () => go("review"), "3": () => go("assets"), "4": () => go("files"), "5": () => go("timeline"),
-  };
+  // Plain keys are list navigation only: ↑ and ↓ move through the change cards.
+  // Every shortcut has ⌘ and goes through the keymap (lib/keymap.svelte.ts).
+  const listKeys: Record<string, () => void> = { ArrowDown: () => move(1), ArrowUp: () => move(-1) };
   function onkey(e: KeyboardEvent) {
     if (handleKey(e)) return; // ⌘ combos and Esc (lib/shortcuts.svelte.ts)
     if (!app.project) return;
-    if (app.paletteOpen || app.menuOpen || ui.sheet || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (app.paletteOpen || app.menuOpen || ui.sheet || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
     const t = e.target as HTMLElement | null;
-    if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
-    const fn = keymap[e.key];
+    if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
+    const fn = listKeys[e.key];
     if (fn) {
       e.preventDefault();
       fn();
@@ -139,47 +142,46 @@
   // Change commands only when they'd do something: Accept/Discard for a change
   // waiting for you, Undo when there's a decision to undo.
   const selectedPending = $derived(app.focus === "change" && txById(app.selected)?.state === "review");
+  const TAB_ICONS: Partial<Record<View, string>> = { chat: "chat", review: "inbox", assets: "cube", files: "folder", timeline: "clock", whiteboard: "whiteboard" };
   const commands = $derived.by((): Command[] => [
     ...(selectedPending
       ? [
-          { group: "Change", label: "Accept selected change", icon: "check", keys: ["A"], run: () => void decide(true) },
-          { group: "Change", label: "Discard selected change", icon: "x", keys: ["D"], run: () => void decide(false) },
+          { group: "Change", label: "Accept selected change", icon: "check", shortcut: "review-accept", run: () => void decide(true) },
+          { group: "Change", label: "Discard selected change", icon: "x", shortcut: "review-discard", run: () => void decide(false) },
         ]
       : []),
-    ...(app.undoStack.length ? [{ group: "Change", label: "Undo last decision", icon: "undo", keys: ["Z"], run: () => void undo() }] : []),
-    { group: "Go to", label: "Chat", icon: "chat", keys: ["1"], run: () => go("chat") },
-    { group: "Go to", label: "Review", icon: "inbox", keys: ["2"], run: () => go("review") },
-    { group: "Go to", label: "Assets", icon: "cube", keys: ["3"], run: () => go("assets") },
-    { group: "Go to", label: "Files", icon: "folder", keys: ["4"], run: () => go("files") },
-    { group: "Go to", label: "Timeline", icon: "clock", keys: ["5"], run: () => go("timeline") },
+    ...(app.undoStack.length ? [{ group: "Change", label: "Undo last decision", icon: "undo", shortcut: "review-undo", run: () => void undo() }] : []),
+    // One per tab, in the order shown; the last one is also ⌘9.
+    ...visibleTabs().map((t, i, all) => ({ group: "Go to", label: t.label, icon: TAB_ICONS[t.view] ?? "grid", shortcut: i < 8 ? `tab-${i + 1}` : i === all.length - 1 ? "tab-last" : undefined, run: () => go(t.view) })),
     { group: "Go to", label: "Add-ons", icon: "grid", run: () => go("addons") },
-    { group: "Go to", label: "Settings", icon: "settings", keys: [keyLabel("Mod+,")], run: toggleSettings },
-    { group: "View", label: panes.side ? "Collapse sidebar" : "Expand sidebar", icon: "panelLeft", keys: [keyLabel("Mod+B")], run: () => togglePane("side") },
-    { group: "View", label: panes.right ? "Hide right pane" : "Show right pane", icon: "panelRight", keys: [keyLabel("Alt+Mod+B")], run: () => togglePane("right") },
-    { group: "Chats", label: "New chat", icon: "plus", keys: ["C"], run: newChat },
-    ...(app.busy ? [{ group: "Chats", label: "Stop the running turn", icon: "stop", keys: [keyLabel("Mod+.")], run: () => runShortcut("stop") }] : []),
-    { group: "Chats", label: "Find in chat", icon: "search", keys: [keyLabel("Mod+F")], run: openFind },
-    ...(voiceShown() ? [{ group: "Chats", label: voice.state === "idle" ? "Voice input" : "Stop voice input", icon: "mic", keys: [keyLabel("Alt+Mod+V")], run: () => runShortcut("voice") }] : []),
-    { group: "Chats", label: "Previous chat", icon: "chevR", keys: [keyLabel("Mod+[")], run: () => runShortcut("chat-back") },
-    { group: "Chats", label: "Next chat", icon: "chevR", keys: [keyLabel("Mod+]")], run: () => runShortcut("chat-forward") },
+    { group: "Go to", label: "Settings", icon: "settings", shortcut: "settings", run: toggleSettings },
+    { group: "View", label: panes.side ? "Collapse sidebar" : "Expand sidebar", icon: "panelLeft", shortcut: "toggle-sidebar", run: () => togglePane("side") },
+    { group: "View", label: panes.right ? "Hide right pane" : "Show right pane", icon: "panelRight", shortcut: "toggle-right-pane", run: () => togglePane("right") },
+    { group: "Chats", label: "New chat", icon: "plus", shortcut: "new-chat", run: newChat },
+    ...(app.busy ? [{ group: "Chats", label: "Stop the running turn", icon: "stop", shortcut: "stop", run: () => runShortcut("stop") }] : []),
+    { group: "Chats", label: "Find in chat", icon: "search", shortcut: "find", run: openFind },
+    ...(voiceShown() ? [{ group: "Chats", label: voice.state === "idle" ? "Voice input" : "Stop voice input", icon: "mic", shortcut: "voice", run: () => runShortcut("voice") }] : []),
+    { group: "Chats", label: "Previous chat", icon: "chevR", shortcut: "chat-back", run: () => runShortcut("chat-back") },
+    { group: "Chats", label: "Next chat", icon: "chevR", shortcut: "chat-forward", run: () => runShortcut("chat-forward") },
     ...app.chats.map((c) => ({ group: "Chats", label: `Open chat: ${c.title}`, icon: "chat", run: () => void openChat(c.id) })),
     { group: "Agent", label: app.status.state === "running" ? `Disconnect ${agentName(app.agent)}` : `Connect ${agentName(app.agent)}`, icon: "bolt", run: () => void (app.status.state === "running" ? disconnect() : connect()) },
     { group: "Project", label: "Switch project", icon: "folder", run: () => (app.menuOpen = true) },
-    { group: "Project", label: "New project…", icon: "plus", keys: [keyLabel("Shift+Mod+N")], run: () => closeProject("new") },
-    { group: "Project", label: "Open project…", icon: "folder", keys: [keyLabel("Mod+O")], run: () => closeProject("import") },
+    { group: "Project", label: "New project…", icon: "plus", shortcut: "new-project", run: () => closeProject("new") },
+    { group: "Project", label: "Open project…", icon: "folder", shortcut: "open-project", run: () => closeProject("import") },
     { group: "Project", label: "All projects", icon: "grid", run: () => closeProject() },
-    { group: "Project", label: "Open in Godot", icon: "viewport", keys: [keyLabel("Shift+Mod+G")], run: () => void openInGodot() },
-    { group: "Run", label: "Play", icon: "play", keys: [keyLabel("Mod+R")], run: () => void playGame(null) },
+    { group: "Project", label: "Open in Godot", icon: "viewport", shortcut: "open-godot", run: () => void openInGodot() },
+    { group: "Run", label: "Play", icon: "play", shortcut: "play", run: () => void playGame(null) },
     ...((s) => (s ? [{ group: "Run", label: `Play current scene: ${sceneName(s)}`, icon: "play", run: () => void playGame(s) }] : []))(currentScene()),
-    { group: "Run", label: "Play scene…", icon: "play", keys: [keyLabel("Shift+Mod+R")], run: openSceneMenu },
-    ...(play.running ? [{ group: "Run", label: "Stop the game", icon: "stop", keys: [keyLabel("Mod+.")], run: () => void stopGame() }] : []),
+    { group: "Run", label: "Play scene…", icon: "play", shortcut: "play-scene", run: openSceneMenu },
+    ...(play.running ? [{ group: "Run", label: "Stop the game", icon: "stop", shortcut: "stop", run: () => void stopGame() }] : []),
     ...(app.project?.agents ?? []).filter((a) => a !== app.agent).map((a) => ({ group: "Agent", label: `Use ${agentName(a)} for this project`, icon: "user", run: () => void setAgent(a) })),
     { group: "Agent", label: "Change agent…", icon: "user", run: () => { closeProject(); changeAgent(); } },
     { group: "Project", label: "Refresh changes, assets and timeline", icon: "refresh", run: () => { void refreshTxs(); void loadAssets(true); void loadTimeline(); } },
     { group: "Preferences", label: "Toggle dark / light theme", icon: app.theme === "dark" ? "sun" : "moon", run: toggleTheme },
-    { group: "Help", label: "Keyboard shortcuts", icon: "grid", keys: [keyLabel("Mod+/")], run: () => (ui.sheet = true) },
-    { group: "Files", label: "Go to file", icon: "search", keys: [keyLabel("Mod+P")], run: () => openQuick() },
-    { group: "Files", label: "Search in files", icon: "textSearch", keys: [keyLabel("Shift+Mod+F")], run: openSearch },
+    { group: "Help", label: "Keyboard shortcuts", icon: "grid", shortcut: "shortcuts", run: () => (ui.sheet = true) },
+    { group: "Files", label: "Go to file", icon: "search", shortcut: "quick-open", run: () => openQuick() },
+    { group: "Files", label: "Search in files", icon: "textSearch", shortcut: "find-in-files", run: openSearch },
+    ...whiteboardCommands(),
   ]);
 </script>
 
@@ -195,7 +197,7 @@
   <div class="app" style:--side-w="{panes.sideColumn}px" style:--right-w="{panes.rightWidth}px">
     <div class="slot side">
       <Sidebar />
-      {#if panes.side}<PaneHandle pane="side" label="Resize sidebar" />{/if}
+      <PaneHandle pane="side" label="Resize sidebar" />
     </div>
     <main class="centre">
       <SegNav />
@@ -204,6 +206,7 @@
         <div class="view-in">
           {#if app.view === "chat"}<ChatView />
           {:else if app.view === "addons"}{#await lazy.addons() then m}<m.default />{/await}
+          {:else if app.view === "whiteboard"}{#await lazy.whiteboard() then m}<m.default />{/await}
           {:else}
             {#await lazy[app.view === "files" ? "files" : app.view === "review" ? "review" : app.view === "assets" ? "assets" : app.view === "timeline" ? "timeline" : "settings"]() then m}<m.default />{/await}
           {/if}
@@ -237,6 +240,4 @@
   /* Above the centre: while the sidebar shrinks to the rail it overlaps it. */
   .slot.side { grid-area: side; width: var(--side-w); z-index: 2; }
   .slot.right { grid-area: right; width: var(--right-w); }
-  /* While an edge is dragged: the resize cursor everywhere, and no text selection. */
-  :global(html[data-resizing]) { cursor: col-resize; user-select: none; }
 </style>

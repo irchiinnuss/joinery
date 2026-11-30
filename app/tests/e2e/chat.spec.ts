@@ -57,12 +57,15 @@ test.describe("chat", () => {
     await expect(chips.locator(".ctx.sel")).toHaveCount(0);
     await chips.getByRole("button", { name: "Selected change" }).click();
     await expect(chips.locator(".ctx.sel")).toHaveCount(1);
-    await chips.getByRole("button", { name: "Context" }).click();
+    // "Context" opens the @ picker; "Browse files…" there is the system file picker.
+    await chips.getByRole("button", { name: "Context", exact: true }).click();
+    await page.getByRole("listbox", { name: "Add to the chat" }).getByRole("button", { name: "Browse files…" }).click();
     // Only files inside the project are added, named relative to it.
-    await expect(chips.locator(".ctx", { hasText: "art/bible.md" })).toBeVisible();
+    const bible = chips.locator('.ctx[data-chip="file:art/bible.md"]');
+    await expect(bible).toContainText("bible.md");
     await expect(chips.getByText("notes.txt")).toHaveCount(0);
-    await chips.locator(".ctx", { hasText: "art/bible.md" }).getByRole("button", { name: "Remove" }).click();
-    await expect(chips.getByText("art/bible.md")).toHaveCount(0);
+    await bible.getByRole("button", { name: "Remove" }).click();
+    await expect(bible).toHaveCount(0);
   });
 
   test("composer: tool picker lists the project's tools and narrows the request", async ({ app, page }) => {

@@ -164,21 +164,21 @@ test.describe("timeline", () => {
     await expect(rows.nth(1)).toHaveAttribute("aria-expanded", "false");
     await page.keyboard.press("Space");
     await expect(rows.nth(1)).toHaveAttribute("aria-expanded", "true");
-    // j moves to the next change and the open details follow; k goes back.
-    await page.keyboard.press("j");
+    // ↓ moves to the next change and the open details follow; ↑ goes back.
+    await page.keyboard.press("ArrowDown");
     await expect(rows.nth(2)).toBeFocused();
     await expect(rows.nth(2)).toHaveAttribute("aria-expanded", "true");
     await expect(rows.nth(1)).toHaveAttribute("aria-expanded", "false");
-    await page.keyboard.press("k");
-    await page.keyboard.press("k");
+    await page.keyboard.press("ArrowUp");
+    await page.keyboard.press("ArrowUp");
     await expect(rows.nth(0)).toBeFocused();
     await expect(rows.nth(0)).toHaveAttribute("aria-expanded", "true");
     await page.keyboard.press("Escape");
     await expect(rows.nth(0)).toHaveAttribute("aria-expanded", "false");
     await expect(rows.nth(0)).toBeFocused();
     await expect(page.locator('main button.tl-row[aria-expanded="true"]')).toHaveCount(0);
-    // With nothing open, j only moves the selection.
-    await page.keyboard.press("j");
+    // With nothing open, ↓ only moves the selection.
+    await page.keyboard.press("ArrowDown");
     await expect(rows.nth(1)).toBeFocused();
     await expect(rows.nth(1)).toHaveClass(/\bsel\b/);
     await expect(page.locator('main button.tl-row[aria-expanded="true"]')).toHaveCount(0);
@@ -197,17 +197,20 @@ test.describe("timeline", () => {
     await expect(detail.getByRole("button", { name: "Revert" })).toHaveCount(0);
   });
 
-  test("a change just accepted in Review offers Undo on the Timeline", async ({ app, page }) => {
+  test("a change just accepted in Review offers Undo on the Timeline, which calls the accept off", async ({ app, page }) => {
     await app.open({ view: "review", pending: [CIGARETTE_TX] });
-    await page.keyboard.press("a");
-    await expect.poll(async () => (await app.calls("decide")).map((c) => [c.args.transactionId, c.args.accept])).toEqual([[CIGARETTE_TX, true]]);
-    await page.keyboard.press("5");
+    await page.keyboard.press("ControlOrMeta+Enter");
+    await page.keyboard.press("ControlOrMeta+5");
     const row = page.locator(`main button.tl-row[data-card="${CIGARETTE_TX}"]`);
     await row.click();
     await expect(page.getByRole("complementary", { name: "Inspector" })).toHaveCount(0);
     const detail = page.locator(`#tl-detail-${CIGARETTE_TX}`);
     await detail.getByRole("button", { name: "Undo" }).click();
-    await expect.poll(async () => (await app.calls("revert_change")).map((c) => c.args.transactionId)).toEqual([CIGARETTE_TX]);
+    // Within the Undo window nothing was sent: the change is waiting for you again, so it leaves the Timeline.
+    await expect(row).toHaveCount(0);
+    await page.waitForTimeout(4600);
+    expect(await app.calls("decide")).toHaveLength(0);
+    expect(await app.calls("revert_change")).toHaveLength(0);
   });
 
   test("a reverted change looks distinct", async ({ app, page }) => {

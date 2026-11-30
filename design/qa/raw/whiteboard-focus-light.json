@@ -1,0 +1,457 @@
+{
+ "820": {
+  "summary": {
+   "overflow": 6,
+   "off-window": 1,
+   "target-small": 3,
+   "off-grid": 10
+  },
+  "findings": [
+   {
+    "kind": "overflow",
+    "where": "div",
+    "detail": "content 853px in a 820px box (overflow visible)",
+    "rect": [
+     0,
+     0,
+     820,
+     700
+    ]
+   },
+   {
+    "kind": "overflow",
+    "where": "div > div.app",
+    "detail": "content 853px in a 820px box (overflow visible)",
+    "rect": [
+     0,
+     0,
+     820,
+     700
+    ]
+   },
+   {
+    "kind": "overflow",
+    "where": "div > div.app > main.centre",
+    "detail": "content 801px in a 768px box (overflow visible)",
+    "rect": [
+     52,
+     0,
+     768,
+     700
+    ]
+   },
+   {
+    "kind": "overflow",
+    "where": "div > div.app > main.centre > div.view-in",
+    "detail": "content 801px in a 768px box (overflow visible)",
+    "rect": [
+     52,
+     40,
+     768,
+     660
+    ]
+   },
+   {
+    "kind": "overflow",
+    "where": "div.app > main.centre > div.view-in > div.wb",
+    "detail": "content 801px in a 768px box (overflow visible)",
+    "rect": [
+     52,
+     40,
+     768,
+     660
+    ]
+   },
+   {
+    "kind": "overflow",
+    "where": "main.centre > div.view-in > div.wb > header.wb-head",
+    "detail": "content 801px in a 768px box (overflow visible)",
+    "rect": [
+     52,
+     40,
+     768,
+     44
+    ]
+   },
+   {
+    "kind": "off-window",
+    "where": "div.wb > header.wb-head > div.seg > button",
+    "detail": "control at x 809–852 y 49–75 in a 820×700 window",
+    "rect": [
+     809,
+     49,
+     44,
+     26
+    ]
+   },
+   {
+    "kind": "target-small",
+    "where": "div > div.app > div.slot.side > div.pane-handle.side[aria-label=\"Resize sidebar\"]",
+    "detail": "6×700px \"Resize sidebar\"",
+    "rect": [
+     49,
+     0,
+     6,
+     700
+    ]
+   },
+   {
+    "kind": "target-small",
+    "where": "main.centre > nav.segnav > div.play-split > button.play-more[aria-label=\"Play scene…\"]",
+    "detail": "20×28px \"Play scene…\"",
+    "rect": [
+     688,
+     6,
+     20,
+     28
+    ]
+   },
+   {
+    "kind": "target-small",
+    "where": "section.focus > div.scrub > div.track > input[aria-label=\"How it was made\"]",
+    "detail": "284×16px \"How it was made\"",
+    "rect": [
+     433,
+     456,
+     284,
+     16
+    ]
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.app > div.slot.side > aside.side.rail > button.newchat[aria-label=\"New chat\"]",
+    "detail": "paddingLeft 9px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side.rail > div.threads > button.thread[aria-label=\"can you completely remake raccon with pr\"]",
+    "detail": "paddingLeft 11px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side.rail > div.threads > button.thread[aria-label=\"ok now be creative take a look into enem\"]",
+    "detail": "paddingLeft 11px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side.rail > div.threads > button.thread[aria-label=\"please redesign player models give them \"]",
+    "detail": "paddingLeft 11px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side.rail > div.threads > button.thread[aria-label=\"remove that sound when howering over stu\"]",
+    "detail": "paddingLeft 11px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side.rail > div.threads > button.thread[aria-label=\"hello, opencode · 1d ago · 4 turns\"]",
+    "detail": "paddingLeft 11px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side.rail > div.threads > button.thread[aria-label=\"also terrain can be bumpy I mean lawn ca\"]",
+    "detail": "paddingLeft 11px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side.rail > div.threads > button.thread[aria-label=\"can you improve surface of this hedge it\"]",
+    "detail": "paddingLeft 11px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side.rail > div.threads > button.thread[aria-label=\"smoking cigarettes boosts movement for s\"]",
+    "detail": "paddingLeft 11px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side.rail > div.threads > button.thread[aria-label=\"Build the backyard blockout for M0.1 fro\"]",
+    "detail": "paddingLeft 11px"
+   }
+  ]
+ },
+ "1024": {
+  "summary": {
+   "target-small": 2,
+   "target-small-spaced": 1,
+   "off-grid": 2
+  },
+  "findings": [
+   {
+    "kind": "target-small",
+    "where": "div > div.app > div.slot.side > div.pane-handle.side[aria-label=\"Resize sidebar\"]",
+    "detail": "6×768px \"Resize sidebar\"",
+    "rect": [
+     205,
+     0,
+     6,
+     768
+    ]
+   },
+   {
+    "kind": "target-small",
+    "where": "main.centre > nav.segnav > div.play-split > button.play-more[aria-label=\"Play scene…\"]",
+    "detail": "20×28px \"Play scene…\"",
+    "rect": [
+     841,
+     6,
+     20,
+     28
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "section.focus > div.scrub > div.track > input[aria-label=\"How it was made\"]",
+    "detail": "284×16px \"How it was made\"",
+    "rect": [
+     637,
+     456,
+     284,
+     16
+    ]
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.app > div.slot.side > aside.side > button.newchat",
+    "detail": "paddingLeft 9px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side > div.threads > button.thread",
+    "detail": "paddingLeft 11px"
+   }
+  ]
+ },
+ "1280": {
+  "summary": {
+   "target-small": 3,
+   "off-grid": 2,
+   "contrast": 5
+  },
+  "findings": [
+   {
+    "kind": "target-small",
+    "where": "div > div.app > div.slot.side > div.pane-handle.side[aria-label=\"Resize sidebar\"]",
+    "detail": "6×900px \"Resize sidebar\"",
+    "rect": [
+     221,
+     0,
+     6,
+     900
+    ]
+   },
+   {
+    "kind": "target-small",
+    "where": "main.centre > nav.segnav > div.play-split > button.play-more[aria-label=\"Play scene…\"]",
+    "detail": "20×28px \"Play scene…\"",
+    "rect": [
+     1097,
+     6,
+     20,
+     28
+    ]
+   },
+   {
+    "kind": "target-small",
+    "where": "section.focus > div.scrub > div.track > input[aria-label=\"How it was made\"]",
+    "detail": "284×16px \"How it was made\"",
+    "rect": [
+     893,
+     456,
+     284,
+     16
+    ]
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.app > div.slot.side > aside.side > button.newchat",
+    "detail": "paddingLeft 9px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side > div.threads > button.thread",
+    "detail": "paddingLeft 11px"
+   },
+   {
+    "kind": "contrast",
+    "where": "span.pl",
+    "detail": "3.75:1 (needs 4.5) \"+\" fg rgb(39, 130, 75)"
+   },
+   {
+    "kind": "contrast",
+    "where": "span.pl",
+    "detail": "3.75:1 (needs 4.5) \"+\" fg rgb(39, 130, 75)"
+   },
+   {
+    "kind": "contrast",
+    "where": "span.pl",
+    "detail": "3.75:1 (needs 4.5) \"+\" fg rgb(39, 130, 75)"
+   },
+   {
+    "kind": "contrast",
+    "where": "span.pl",
+    "detail": "3.75:1 (needs 4.5) \"+\" fg rgb(39, 130, 75)"
+   },
+   {
+    "kind": "contrast",
+    "where": "span.pl",
+    "detail": "3.75:1 (needs 4.5) \"+\" fg rgb(39, 130, 75)"
+   }
+  ]
+ },
+ "1440": {
+  "summary": {
+   "target-small": 3,
+   "off-grid": 2,
+   "contrast": 5
+  },
+  "findings": [
+   {
+    "kind": "target-small",
+    "where": "div > div.app > div.slot.side > div.pane-handle.side[aria-label=\"Resize sidebar\"]",
+    "detail": "6×900px \"Resize sidebar\"",
+    "rect": [
+     221,
+     0,
+     6,
+     900
+    ]
+   },
+   {
+    "kind": "target-small",
+    "where": "main.centre > nav.segnav > div.play-split > button.play-more[aria-label=\"Play scene…\"]",
+    "detail": "20×28px \"Play scene…\"",
+    "rect": [
+     1257,
+     6,
+     20,
+     28
+    ]
+   },
+   {
+    "kind": "target-small",
+    "where": "section.focus > div.scrub > div.track > input[aria-label=\"How it was made\"]",
+    "detail": "284×16px \"How it was made\"",
+    "rect": [
+     1053,
+     456,
+     284,
+     16
+    ]
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.app > div.slot.side > aside.side > button.newchat",
+    "detail": "paddingLeft 9px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side > div.threads > button.thread",
+    "detail": "paddingLeft 11px"
+   },
+   {
+    "kind": "contrast",
+    "where": "span.pl",
+    "detail": "3.75:1 (needs 4.5) \"+\" fg rgb(39, 130, 75)"
+   },
+   {
+    "kind": "contrast",
+    "where": "span.pl",
+    "detail": "3.75:1 (needs 4.5) \"+\" fg rgb(39, 130, 75)"
+   },
+   {
+    "kind": "contrast",
+    "where": "span.pl",
+    "detail": "3.75:1 (needs 4.5) \"+\" fg rgb(39, 130, 75)"
+   },
+   {
+    "kind": "contrast",
+    "where": "span.pl",
+    "detail": "3.75:1 (needs 4.5) \"+\" fg rgb(39, 130, 75)"
+   },
+   {
+    "kind": "contrast",
+    "where": "span.pl",
+    "detail": "3.75:1 (needs 4.5) \"+\" fg rgb(39, 130, 75)"
+   }
+  ]
+ },
+ "1920": {
+  "summary": {
+   "target-small": 2,
+   "target-small-spaced": 1,
+   "off-grid": 2,
+   "contrast": 5
+  },
+  "findings": [
+   {
+    "kind": "target-small",
+    "where": "div > div.app > div.slot.side > div.pane-handle.side[aria-label=\"Resize sidebar\"]",
+    "detail": "6×900px \"Resize sidebar\"",
+    "rect": [
+     245,
+     0,
+     6,
+     900
+    ]
+   },
+   {
+    "kind": "target-small",
+    "where": "main.centre > nav.segnav > div.play-split > button.play-more[aria-label=\"Play scene…\"]",
+    "detail": "20×28px \"Play scene…\"",
+    "rect": [
+     1737,
+     6,
+     20,
+     28
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "section.focus > div.scrub > div.track > input[aria-label=\"How it was made\"]",
+    "detail": "284×16px \"How it was made\"",
+    "rect": [
+     1533,
+     456,
+     284,
+     16
+    ]
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.app > div.slot.side > aside.side > button.newchat",
+    "detail": "paddingLeft 9px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side > div.threads > button.thread",
+    "detail": "paddingLeft 11px"
+   },
+   {
+    "kind": "contrast",
+    "where": "span.pl",
+    "detail": "3.75:1 (needs 4.5) \"+\" fg rgb(39, 130, 75)"
+   },
+   {
+    "kind": "contrast",
+    "where": "span.pl",
+    "detail": "3.75:1 (needs 4.5) \"+\" fg rgb(39, 130, 75)"
+   },
+   {
+    "kind": "contrast",
+    "where": "span.pl",
+    "detail": "3.75:1 (needs 4.5) \"+\" fg rgb(39, 130, 75)"
+   },
+   {
+    "kind": "contrast",
+    "where": "span.pl",
+    "detail": "3.75:1 (needs 4.5) \"+\" fg rgb(39, 130, 75)"
+   },
+   {
+    "kind": "contrast",
+    "where": "span.pl",
+    "detail": "3.75:1 (needs 4.5) \"+\" fg rgb(39, 130, 75)"
+   }
+  ]
+ },
+ "console": []
+}

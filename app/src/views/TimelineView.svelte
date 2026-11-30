@@ -100,8 +100,8 @@
     if (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable) return;
     const onRow = t.matches("button.tl-row");
     let dir: 1 | -1 | 0 = 0;
-    if (e.key === "j" || (onRow && e.key === "ArrowDown")) dir = 1;
-    else if (e.key === "k" || (onRow && e.key === "ArrowUp")) dir = -1;
+    if (onRow && e.key === "ArrowDown") dir = 1;
+    else if (onRow && e.key === "ArrowUp") dir = -1;
     if (dir) {
       e.preventDefault();
       e.stopPropagation();
@@ -114,7 +114,7 @@
       rowEl(id)?.focus();
     }
   }
-  // j/k pressed outside the list (App.svelte's keys) select a change: the Timeline follows.
+  // ↑/↓ pressed outside the list (App.svelte's keys) select a change: the Timeline follows.
   let seenSel = untrack(() => app.selected);
   $effect(() => {
     const id = app.selected;

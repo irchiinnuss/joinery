@@ -27,12 +27,12 @@ async function turn(app: AppDriver, page: Page, events: Record<string, unknown>[
 test.describe("toasts", () => {
   test("the kinds: done, discarded, info, failed, each with its icon", async ({ app, page }) => {
     await app.open({ view: "review", pending: PENDING });
-    await page.keyboard.press("a");
+    await page.keyboard.press("ControlOrMeta+Enter");
     await expect(toast(page, "Accepted")).toHaveAttribute("data-type", "success");
     await expect(toast(page, "Accepted").locator("[data-icon] .toast-ico.ok")).toBeVisible();
-    await page.keyboard.press("d");
+    await page.keyboard.press("ControlOrMeta+Backspace");
     await expect(toast(page, "Discarded").locator("[data-icon] .toast-ico.discarded")).toBeVisible();
-    await page.keyboard.press("z");
+    await page.keyboard.press("ControlOrMeta+z");
     await expect(toast(page, "Discard undone")).toHaveAttribute("data-type", "info");
     // The decision's toast gives way to what the undo said.
     await expect(toast(page, /^Discarded/)).toHaveCount(0);
@@ -40,27 +40,29 @@ test.describe("toasts", () => {
 
   test("a failed decision is an error with Retry, which tries again", async ({ app, page }) => {
     await app.open({ view: "review", pending: PENDING, fail: { decide: "The change's files moved since it was staged." } });
-    await page.keyboard.press("a");
+    await page.keyboard.press("ControlOrMeta+Enter");
     const t = toast(page, "files moved since it was staged");
-    await expect(t).toHaveAttribute("data-type", "error");
+    // Sent once the Undo window has passed.
+    await expect(t).toHaveAttribute("data-type", "error", { timeout: 8000 });
     await expect(t.locator("[data-icon] .toast-ico.failed")).toBeVisible();
-    await expect.poll(async () => (await app.calls("decide")).length).toBe(1);
+    await expect.poll(async () => (await app.calls("decide")).length, { timeout: 8000 }).toBe(1);
     await t.getByRole("button", { name: "Retry" }).click();
-    await expect.poll(async () => (await app.calls("decide")).length).toBe(2);
+    await expect.poll(async () => (await app.calls("decide")).length, { timeout: 8000 }).toBe(2);
     expect((await app.calls("decide"))[1].args).toEqual({ project: PROJECT, transactionId: A, accept: true });
   });
 
-  test("Undo on the toast calls undo: an accept is reverted", async ({ app, page }) => {
+  test("Undo on the toast calls an accept off: the change waits for you again", async ({ app, page }) => {
     await app.open({ view: "review", pending: PENDING });
-    await page.keyboard.press("a");
-    await expect.poll(async () => (await app.calls("decide")).length).toBe(1);
+    await page.keyboard.press("ControlOrMeta+Enter");
     const undo = toast(page, "Accepted").getByRole("button", { name: /Undo/ });
     // The button carries the Z keycap, since Z does the same.
     expect(await undo.evaluate((el) => getComputedStyle(el, "::after").content)).toBe('"Z"');
     await undo.click();
-    await expect.poll(async () => (await app.calls("revert_change")).length).toBe(1);
-    expect((await app.calls("revert_change"))[0].args).toEqual({ project: PROJECT, transactionId: A });
-    await expect(toast(page, "Reverted")).toHaveAttribute("data-type", "success");
+    await expect(toast(page, "Accept undone")).toHaveAttribute("data-type", "info");
+    await page.waitForTimeout(4600);
+    // Nothing reached the project: no accept sent, nothing to revert.
+    expect(await app.calls("decide")).toHaveLength(0);
+    expect(await app.calls("revert_change")).toHaveLength(0);
   });
 
   test("a promise toast: loading, then success (Open in app)", async ({ app, page }) => {
@@ -118,7 +120,7 @@ test.describe("toasts", () => {
 
   test("toasts sit in the lower-right corner", async ({ app, page }) => {
     await app.open({ view: "review", pending: PENDING });
-    await page.keyboard.press("a");
+    await page.keyboard.press("ControlOrMeta+Enter");
     const t = toast(page, "Accepted");
     await expect(t).toBeVisible();
     const list = page.locator("[data-sonner-toaster]");

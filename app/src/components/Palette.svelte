@@ -3,7 +3,8 @@
     group: string;
     label: string;
     icon?: string;
-    keys?: string[];
+    /** The keymap command it runs, whose key shows in the right column (lib/keymap.svelte.ts). */
+    shortcut?: string;
     run: () => void;
   }
 </script>
@@ -12,6 +13,7 @@
   import Icon from "./Icon.svelte";
   import { app } from "../lib/store.svelte";
   import { fadeOut, popOut } from "../lib/motion";
+  import { shortcutLabel } from "../lib/keymap.svelte";
   let { commands, context = "" }: { commands: Command[]; context?: string } = $props();
 
   let query = $state("");
@@ -66,7 +68,7 @@
         {#if !query.trim() && (i === 0 || filtered[i - 1].group !== c.group)}<div class="cmdk-group">{c.group}</div>{/if}
         <div class="cmdk-item" role="option" tabindex="-1" aria-selected={i === sel} onmousemove={() => (sel = i)} onclick={() => run(c)} onkeydown={() => {}}>
           <Icon name={c.icon ?? "chevR"} /><span class="label">{c.label}</span>
-          {#each c.keys ?? [] as k (k)}<span class="kbd">{k}</span>{/each}
+          {#if c.shortcut && shortcutLabel(c.shortcut)}<span class="kbd">{shortcutLabel(c.shortcut)}</span>{/if}
         </div>
       {:else}
         <div class="cmdk-empty">No commands match “{query}”</div>

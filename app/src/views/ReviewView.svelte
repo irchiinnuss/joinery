@@ -20,7 +20,6 @@
     {#if pending.length}
       <header class="rhead">
         <h2><span class="num">{pending.length}</span> waiting for you</h2>
-        <span class="keys" title="J and K move, A accepts, D discards, Z undoes (all keys: ⌘/)"><span class="kbd">J</span><span class="kbd">K</span><span class="kbd">A</span><span class="kbd">D</span><span class="kbd">Z</span></span>
       </header>
       <div class="rows" role="list" aria-label="Waiting for you">
         {#each pending as tx, i (tx.id)}
@@ -54,7 +53,6 @@
   .read { max-width: 720px; margin: 0 auto; padding: 24px; display: flex; flex-direction: column; gap: 12px; }
   .rhead { display: flex; align-items: center; gap: 12px; padding: 0 12px; min-height: 28px; }
   .rhead h2 { margin: 0; font-size: 20px; font-weight: 500; }
-  .keys { margin-left: auto; display: inline-flex; gap: 4px; }
   .quiet { margin: 0; padding: 8px 12px; color: var(--text-3); font-size: 13px; animation: fade var(--t-slow) var(--ease-out); }
   .rows { display: flex; flex-direction: column; gap: 2px; }
   .sec { margin: 12px 0 0; padding: 0 12px; font-size: 12px; font-weight: 500; color: var(--text-3); }

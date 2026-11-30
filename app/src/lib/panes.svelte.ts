@@ -24,18 +24,24 @@ const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigat
 
 export type Pane = "side" | "right";
 
-/** Width limits in px (DESIGN.md Layout). */
+/** Width limits in px. The right pane is also held to half the window (rightMax). */
 export const LIMITS: Record<Pane, { min: number; max: number }> = {
-  side: { min: 200, max: 360 },
-  right: { min: 320, max: 560 },
+  side: { min: 200, max: 420 },
+  right: { min: 320, max: 720 },
 };
 /** The collapsed sidebar: an icon rail this wide (DESIGN.md spacing.sidebar-rail). */
 export const RAIL = 52;
+/** Dragging the sidebar's edge in past this (from the window's left) folds it to
+ *  the rail; dragging the rail's edge out past it opens the sidebar again. Between
+ *  it and the sidebar's minimum the edge holds at the minimum, so it never flickers. */
+export const SNAP = 120;
+/** The centre column is never narrower than this while the panes can give way. */
+export const CENTRE_MIN = 480;
 /** Below these window widths a pane collapses by itself. */
 export const NARROW_RIGHT = 1100;
 export const NARROW_SIDE = 860;
 /** One keyboard step on a focused resize handle; Shift moves four. */
-export const STEP = 8;
+export const STEP = 16;
 
 /** The width a pane has until the user drags it (DESIGN.md spacing.sidebar / spacing.inspector). */
 export function defaultWidth(pane: Pane, windowWidth = innerWidth): number {
@@ -67,8 +73,8 @@ function read(): Saved {
       const r = raw as Record<string, unknown>;
       if (typeof r.side === "boolean") out.side = r.side;
       if (typeof r.right === "boolean") out.right = r.right;
-      if (typeof r.sideW === "number") out.sideW = clamp("side", r.sideW);
-      if (typeof r.rightW === "number") out.rightW = clamp("right", r.rightW);
+      if (typeof r.sideW === "number") out.sideW = limit("side", r.sideW);
+      if (typeof r.rightW === "number") out.rightW = limit("right", r.rightW);
     }
   } catch {
     /* unreadable: the defaults */
@@ -76,7 +82,8 @@ function read(): Saved {
   return out;
 }
 
-function clamp(pane: Pane, w: number): number {
+/** Within the pane's fixed limits (what is saved; the window may hold it narrower). */
+function limit(pane: Pane, w: number): number {
   return Math.round(Math.min(LIMITS[pane].max, Math.max(LIMITS[pane].min, w)));
 }
 
@@ -87,7 +94,12 @@ const win = $state({
   /** A toggle made while the window was narrow, until it is widened again. */
   sideOverride: null as boolean | null,
   rightOverride: null as boolean | null,
+  /** Whether the right pane is on screen (its handle is mounted): the current
+   *  view may have none, and then the sidebar has the room. */
+  rightShown: false,
 });
+/** Right-pane handles mounted (one leaving while another arrives counts both). */
+let rightHandles = 0;
 
 function save() {
   try {
@@ -99,6 +111,29 @@ function save() {
 
 const narrow = (pane: Pane) => win.width < (pane === "side" ? NARROW_SIDE : NARROW_RIGHT);
 
+/** The right pane's widest: 720px, and never more than half the window. */
+const rightMax = () => Math.max(LIMITS.right.min, Math.min(LIMITS.right.max, Math.floor(win.width / 2)));
+/** Room the panes share, leaving the centre its minimum. */
+const room = () => win.width - CENTRE_MIN;
+
+/** The widths on screen, worked out from the saved ones and the window: the right
+ *  pane gives way first, down to its minimum, then the sidebar. Saved widths stay
+ *  as they are, so widening the window brings them back. */
+function fit(): { side: number; right: number } {
+  const sideOpen = panes.side;
+  let side = sideOpen ? limit("side", saved.sideW ?? defaultWidth("side", win.width)) : RAIL;
+  let right = Math.min(limit("right", saved.rightW ?? defaultWidth("right", win.width)), rightMax());
+  const shown = win.rightShown ? right : 0;
+  let over = side + shown - room();
+  if (over > 0 && win.rightShown) {
+    const give = Math.min(over, right - LIMITS.right.min);
+    right -= give;
+    over -= give;
+  }
+  if (over > 0 && sideOpen) side -= Math.min(over, side - LIMITS.side.min);
+  return { side, right };
+}
+
 /** Read-only view of the panes for components. */
 export const panes = {
   get side(): boolean {
@@ -107,15 +142,16 @@ export const panes = {
   get right(): boolean {
     return narrow("right") ? (win.rightOverride ?? false) : saved.right;
   },
+  /** The full sidebar's width (also while it is a rail: the width it opens to). */
   get sideWidth(): number {
-    return saved.sideW ?? defaultWidth("side", win.width);
+    return this.side ? fit().side : limit("side", saved.sideW ?? defaultWidth("side", win.width));
   },
   /** The sidebar's column: its width when full, the rail's when collapsed. */
   get sideColumn(): number {
-    return this.side ? this.sideWidth : RAIL;
+    return this.side ? fit().side : RAIL;
   },
   get rightWidth(): number {
-    return saved.rightW ?? defaultWidth("right", win.width);
+    return fit().right;
   },
   /** Whether the top row leaves room for the macOS traffic lights. */
   get inset(): boolean {
@@ -142,10 +178,32 @@ export function revealRight() {
   if (!panes.right) setPane("right", true);
 }
 
-export function setWidth(pane: Pane, w: number) {
-  if (pane === "side") saved.sideW = clamp(pane, w);
-  else saved.rightW = clamp(pane, w);
+/** The widest a pane can be dragged now: its limit, half the window for the right
+ *  pane, and what leaves the centre its minimum beside the other pane. */
+export function maxWidth(pane: Pane): number {
+  if (pane === "side") {
+    const other = win.rightShown ? fit().right : 0;
+    return Math.max(LIMITS.side.min, Math.min(LIMITS.side.max, room() - other));
+  }
+  return Math.max(LIMITS.right.min, Math.min(rightMax(), room() - panes.sideColumn));
+}
+
+/** Set a pane's width (held within its limits and the window's room). `persist`
+ *  false while dragging: the width is saved once, when the drag ends. */
+export function setWidth(pane: Pane, w: number, persist = true) {
+  const v = Math.round(Math.max(LIMITS[pane].min, Math.min(maxWidth(pane), w)));
+  if (pane === "side") saved.sideW = v;
+  else saved.rightW = v;
+  if (persist) save();
+}
+/** Save the panes now (the end of a drag). */
+export function savePanes() {
   save();
+}
+/** The right pane's handle says when the pane is on screen (it is mounted with it). */
+export function setRightShown(shown: boolean) {
+  rightHandles = Math.max(0, rightHandles + (shown ? 1 : -1));
+  win.rightShown = rightHandles > 0;
 }
 /** Back to the default width (double-click on the edge). */
 export function resetWidth(pane: Pane) {

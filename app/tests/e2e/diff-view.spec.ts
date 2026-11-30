@@ -103,8 +103,8 @@ test.describe("diff sheet", () => {
     await expect(pair.locator(".cell.d")).toBeVisible();
     await expect(pair.locator(".cell.a")).toContainText("const SPEED := 6.0");
     await expect(diff.locator(".pair", { hasText: "const RUN" }).locator(".cell.empty")).toHaveCount(1);
-    // The choice is kept; u flips it back.
-    await page.keyboard.press("u");
+    // The choice is kept; ⌥⌘U flips it back.
+    await page.keyboard.press("Alt+ControlOrMeta+u");
     await expect(diff).toHaveClass(/unified/);
   });
 
@@ -161,24 +161,26 @@ test.describe("diff sheet", () => {
     expect(await state()).toEqual([{ paused: true, autoplay: false }, { paused: true, autoplay: false }]);
   });
 
-  test("j/k and ⌥⌘↓ move between files; the list follows; Esc closes", async ({ app, page }) => {
+  test("⌥⌘↓ and ⌥⌘↑ move between files; the list follows; Esc closes", async ({ app, page }) => {
     await app.open(OPTS);
     await openFile(page, "game/player/player.gd");
     const s = sheet(page);
     const current = s.locator('.frow[aria-current="true"]');
     await expect(current).toHaveAttribute("data-path", "game/player/player.gd");
-    await page.keyboard.press("j");
+    await page.keyboard.press("Alt+ControlOrMeta+ArrowDown");
     await expect(current).toHaveAttribute("data-path", "art/textures/texture.png");
     await page.keyboard.press("Alt+ControlOrMeta+ArrowDown");
     await expect(current).toHaveAttribute("data-path", "art/props/cube.glb");
-    await page.keyboard.press("k");
-    await page.keyboard.press("k");
-    await page.keyboard.press("k");
+    await page.keyboard.press("Alt+ControlOrMeta+ArrowUp");
+    await page.keyboard.press("Alt+ControlOrMeta+ArrowUp");
+    await page.keyboard.press("Alt+ControlOrMeta+ArrowUp");
     await expect(current).toHaveAttribute("data-path", "game/player/player.gd");
     await s.locator(".frow", { hasText: "notes.md" }).click();
     await expect(s.getByRole("heading", { level: 2 })).toHaveText("game/notes.md");
-    // Keys act in the sheet only: "2" does not switch the view under it.
+    // Plain keys are no shortcut: "2" and "j" do nothing in the sheet or under it.
     await page.keyboard.press("2");
+    await page.keyboard.press("j");
+    await expect(s.getByRole("heading", { level: 2 })).toHaveText("game/notes.md");
     await expect(page.locator(".segnav button", { hasText: "Chat" })).toHaveAttribute("aria-current", /page|true/);
     await page.keyboard.press("Escape");
     await expect(s).toHaveCount(0);
@@ -197,7 +199,7 @@ test.describe("diff sheet", () => {
     await openFile(page, "game/player/player.gd");
     const s = sheet(page);
     await s.getByRole("button", { name: /Accept/ }).click();
-    await expect.poll(async () => (await app.calls("decide")).length).toBe(1);
+    await expect.poll(async () => (await app.calls("decide")).length, { timeout: 8000 }).toBe(1);
     expect((await app.calls("decide"))[0].args).toEqual({ project: PROJECT, transactionId: CIGARETTE_TX, accept: true });
     await expect(s.getByRole("button", { name: /Accept/ })).toHaveCount(0);
     await expect(s.locator(".decided")).toContainText("read-only");
@@ -207,7 +209,7 @@ test.describe("diff sheet", () => {
     await app.open({ ...OPTS, pending: [] });
     await openFile(page, "game/player/player.gd");
     await expect(sheet(page).getByRole("button", { name: /Accept|Discard/ })).toHaveCount(0);
-    await page.keyboard.press("a");
+    await page.keyboard.press("ControlOrMeta+Enter");
     expect(await app.calls("decide")).toHaveLength(0);
   });
 

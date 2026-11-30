@@ -82,18 +82,21 @@ test.describe("tab bar and palette", () => {
     }
   });
 
-  test("number keys switch views", async ({ app, page }) => {
+  test("⌘ and a number switch views", async ({ app, page }) => {
     await app.open();
-    await page.keyboard.press("5");
+    await page.keyboard.press("ControlOrMeta+5");
     await expect(page.locator(".segnav button", { hasText: "Timeline" })).toHaveAttribute("aria-current", "page");
-    await page.keyboard.press("4");
+    await page.keyboard.press("ControlOrMeta+4");
     await expect(page.locator(".segnav button", { hasText: "Files" })).toHaveAttribute("aria-current", "page");
-    await page.keyboard.press("3");
+    await page.keyboard.press("ControlOrMeta+3");
     await expect(page.locator(".segnav button", { hasText: "Assets" })).toHaveAttribute("aria-current", "page");
-    // 6 is no view.
-    await page.keyboard.press("6");
+    // ⌘6 is the Whiteboard; ⌘7 is no tab.
+    await page.keyboard.press("ControlOrMeta+6");
+    await expect(page.locator(".segnav button", { hasText: "Whiteboard" })).toHaveAttribute("aria-current", "page");
+    await page.keyboard.press("ControlOrMeta+3");
+    await page.keyboard.press("ControlOrMeta+7");
     await expect(page.locator(".segnav button", { hasText: "Assets" })).toHaveAttribute("aria-current", "page");
-    await page.keyboard.press("2");
+    await page.keyboard.press("ControlOrMeta+2");
     await expect(page.locator(".segnav button", { hasText: "Review" })).toHaveAttribute("aria-current", "page");
   });
 

@@ -29,6 +29,11 @@
   --color-status-failed: #d14b4b;
   --color-status-failed-text: #c24444;
   --color-viewport: #1d1f24;
+  --color-syntax-keyword: #a626a4;
+  --color-syntax-string: #3f7f3e;
+  --color-syntax-number: #8f6100;
+  --color-syntax-type: #2f62c9;
+  --color-syntax-section: #866000;
   --color-primary-dark: #efebe4;
   --color-primary-hover-dark: #ffffff;
   --color-on-primary-dark: #12110f;
@@ -58,6 +63,11 @@
   --color-status-failed-dark: #ef6b6b;
   --color-status-failed-text-dark: #ef6b6b;
   --color-viewport-dark: #161616;
+  --color-syntax-keyword-dark: #c678dd;
+  --color-syntax-string-dark: #98c379;
+  --color-syntax-number-dark: #d19a66;
+  --color-syntax-type-dark: #61afef;
+  --color-syntax-section-dark: #e5c07b;
   --color-overlay: #16181c;
   --color-on-overlay: #ffffff;
   --color-on-viewport: #dfe1e6;
@@ -85,6 +95,8 @@
   --spacing-header: 44px;
   --spacing-tabbar: 40px;
   --spacing-sidebar: 224px;
+  --spacing-sidebar-rail: 52px;
+  --spacing-sidebar-rail-item: 36px;
   --spacing-inspector: 360px;
   --spacing-reading: 720px;
   --rounded-xs: 4px;
@@ -140,5 +152,10 @@
   --color-status-failed: var(--color-status-failed-dark);
   --color-status-failed-text: var(--color-status-failed-text-dark);
   --color-viewport: var(--color-viewport-dark);
+  --color-syntax-keyword: var(--color-syntax-keyword-dark);
+  --color-syntax-string: var(--color-syntax-string-dark);
+  --color-syntax-number: var(--color-syntax-number-dark);
+  --color-syntax-type: var(--color-syntax-type-dark);
+  --color-syntax-section: var(--color-syntax-section-dark);
   color-scheme: dark;
 }

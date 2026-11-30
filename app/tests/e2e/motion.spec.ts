@@ -46,7 +46,7 @@ test.describe("motion", () => {
     expect(await motion(card)).toMatchObject({ name: "rise", duration: 0.2 });
 
     await card.click();
-    await page.keyboard.press("a");
+    await page.keyboard.press("ControlOrMeta+Enter");
     await expect(page.locator(".segnav .odo")).toHaveClass(/down/);
     await expect(page.locator(".segnav .odo .n").last()).toHaveText("1");
   });

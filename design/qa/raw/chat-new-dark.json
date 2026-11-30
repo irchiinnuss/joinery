@@ -1,0 +1,468 @@
+{
+ "820": {
+  "summary": {
+   "target-small-spaced": 1,
+   "target-small": 1,
+   "off-grid": 3
+  },
+  "findings": [
+   {
+    "kind": "target-small-spaced",
+    "where": "div > div.app > div.slot.side > div.pane-handle.side[aria-label=\"Resize sidebar\"]",
+    "detail": "6×700px \"Resize sidebar\"",
+    "rect": [
+     49,
+     0,
+     6,
+     700
+    ]
+   },
+   {
+    "kind": "target-small",
+    "where": "main.centre > nav.segnav > div.play-split > button.play-more[aria-label=\"Play scene…\"]",
+    "detail": "20×28px \"Play scene…\"",
+    "rect": [
+     688,
+     6,
+     20,
+     28
+    ]
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.app > div.slot.side > aside.side.rail > button.newchat[aria-label=\"New chat\"]",
+    "detail": "paddingLeft 9px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.view-in > div.scroll > div.read.fill > div.hello",
+    "detail": "marginTop 145.578px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.view-in > div.scroll > div.read.fill > div.hello",
+    "detail": "marginBottom 145.578px"
+   }
+  ]
+ },
+ "1024": {
+  "summary": {
+   "target-small-spaced": 1,
+   "target-small": 1,
+   "off-grid": 3
+  },
+  "findings": [
+   {
+    "kind": "target-small-spaced",
+    "where": "div > div.app > div.slot.side > div.pane-handle.side[aria-label=\"Resize sidebar\"]",
+    "detail": "6×768px \"Resize sidebar\"",
+    "rect": [
+     205,
+     0,
+     6,
+     768
+    ]
+   },
+   {
+    "kind": "target-small",
+    "where": "main.centre > nav.segnav > div.play-split > button.play-more[aria-label=\"Play scene…\"]",
+    "detail": "20×28px \"Play scene…\"",
+    "rect": [
+     841,
+     6,
+     20,
+     28
+    ]
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.app > div.slot.side > aside.side > button.newchat",
+    "detail": "paddingLeft 9px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.view-in > div.scroll > div.read.fill > div.hello",
+    "detail": "marginTop 179.578px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.view-in > div.scroll > div.read.fill > div.hello",
+    "detail": "marginBottom 179.578px"
+   }
+  ]
+ },
+ "1280": {
+  "summary": {
+   "target-small-spaced": 2,
+   "target-small": 1,
+   "off-grid": 3
+  },
+  "findings": [
+   {
+    "kind": "target-small-spaced",
+    "where": "div > div.app > div.slot.side > div.pane-handle.side[aria-label=\"Resize sidebar\"]",
+    "detail": "6×900px \"Resize sidebar\"",
+    "rect": [
+     221,
+     0,
+     6,
+     900
+    ]
+   },
+   {
+    "kind": "target-small",
+    "where": "main.centre > nav.segnav > div.play-split > button.play-more[aria-label=\"Play scene…\"]",
+    "detail": "20×28px \"Play scene…\"",
+    "rect": [
+     788,
+     6,
+     20,
+     28
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "div > div.app > div.slot.right > div.pane-handle.right[aria-label=\"Resize right pane\"]",
+    "detail": "6×900px \"Resize right pane\"",
+    "rect": [
+     917,
+     0,
+     6,
+     900
+    ]
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.app > div.slot.side > aside.side > button.newchat",
+    "detail": "paddingLeft 9px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.view-in > div.scroll > div.read.fill > div.hello",
+    "detail": "marginTop 245.578px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.view-in > div.scroll > div.read.fill > div.hello",
+    "detail": "marginBottom 245.578px"
+   }
+  ]
+ },
+ "1440": {
+  "summary": {
+   "target-small-spaced": 2,
+   "target-small": 1,
+   "off-grid": 3
+  },
+  "findings": [
+   {
+    "kind": "target-small-spaced",
+    "where": "div > div.app > div.slot.side > div.pane-handle.side[aria-label=\"Resize sidebar\"]",
+    "detail": "6×900px \"Resize sidebar\"",
+    "rect": [
+     221,
+     0,
+     6,
+     900
+    ]
+   },
+   {
+    "kind": "target-small",
+    "where": "main.centre > nav.segnav > div.play-split > button.play-more[aria-label=\"Play scene…\"]",
+    "detail": "20×28px \"Play scene…\"",
+    "rect": [
+     897,
+     6,
+     20,
+     28
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "div > div.app > div.slot.right > div.pane-handle.right[aria-label=\"Resize right pane\"]",
+    "detail": "6×900px \"Resize right pane\"",
+    "rect": [
+     1077,
+     0,
+     6,
+     900
+    ]
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.app > div.slot.side > aside.side > button.newchat",
+    "detail": "paddingLeft 9px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.view-in > div.scroll > div.read.fill > div.hello",
+    "detail": "marginTop 245.578px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.view-in > div.scroll > div.read.fill > div.hello",
+    "detail": "marginBottom 245.578px"
+   }
+  ]
+ },
+ "1920": {
+  "summary": {
+   "target-small-spaced": 2,
+   "target-small": 1,
+   "off-grid": 3
+  },
+  "findings": [
+   {
+    "kind": "target-small-spaced",
+    "where": "div > div.app > div.slot.side > div.pane-handle.side[aria-label=\"Resize sidebar\"]",
+    "detail": "6×900px \"Resize sidebar\"",
+    "rect": [
+     245,
+     0,
+     6,
+     900
+    ]
+   },
+   {
+    "kind": "target-small",
+    "where": "main.centre > nav.segnav > div.play-split > button.play-more[aria-label=\"Play scene…\"]",
+    "detail": "20×28px \"Play scene…\"",
+    "rect": [
+     1345,
+     6,
+     20,
+     28
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "div > div.app > div.slot.right > div.pane-handle.right[aria-label=\"Resize right pane\"]",
+    "detail": "6×900px \"Resize right pane\"",
+    "rect": [
+     1525,
+     0,
+     6,
+     900
+    ]
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.app > div.slot.side > aside.side > button.newchat",
+    "detail": "paddingLeft 9px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.view-in > div.scroll > div.read.fill > div.hello",
+    "detail": "marginTop 245.578px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.view-in > div.scroll > div.read.fill > div.hello",
+    "detail": "marginBottom 245.578px"
+   }
+  ]
+ },
+ "inventory": {
+  "fontSizes": {
+   "13px": {
+    "n": 16,
+    "eg": [
+     "span.ws-name.lbl \"Yard Day\"",
+     "span.lbl \"New chat\"",
+     "span.lbl \"Add-ons\"",
+     "button. \"Chat\""
+    ]
+   },
+   "12px": {
+    "n": 7,
+    "eg": [
+     "span.lbl \"Chats\"",
+     "p.none.t3 \"No chats yet\"",
+     "span.an.lbl \"Claude Code\"",
+     "button.more \"More ideas\""
+    ]
+   },
+   "9px": {
+    "n": 1,
+    "eg": [
+     "span.tool-glyph.md \"G\""
+    ]
+   },
+   "14px": {
+    "n": 1,
+    "eg": [
+     "h1. \"New chat\""
+    ]
+   },
+   "15px": {
+    "n": 1,
+    "eg": [
+     "h2. \"Back to Yard Day?\""
+    ]
+   },
+   "0px": {
+    "n": 4,
+    "eg": [
+     "span.tool-glyph.sm \"G\"",
+     "span.tool-glyph.sm \"B\"",
+     "span.tool-glyph.sm \"S\"",
+     "span.tool-glyph.sm \"SC\""
+    ]
+   }
+  },
+  "weights": {
+   "400": {
+    "n": 9,
+    "eg": [
+     "p.none.t3 \"No chats yet\"",
+     "span.an.lbl \"Claude Code\"",
+     "span.tx \"Make a new level\"",
+     "span.tx \"Add a player character\""
+    ]
+   },
+   "500": {
+    "n": 16,
+    "eg": [
+     "span.ws-name.lbl \"Yard Day\"",
+     "span.lbl \"New chat\"",
+     "span.lbl \"Add-ons\"",
+     "span.lbl \"Chats\""
+    ]
+   },
+   "600": {
+    "n": 5,
+    "eg": [
+     "span.tool-glyph.md \"G\"",
+     "span.tool-glyph.sm \"G\"",
+     "span.tool-glyph.sm \"B\"",
+     "span.tool-glyph.sm \"S\""
+    ]
+   }
+  },
+  "buttonHeights": {
+   "24": {
+    "n": 2,
+    "eg": [
+     "button.more \"More ideas\"",
+     "button.ctx-add \"Context\""
+    ]
+   },
+   "26": {
+    "n": 2,
+    "eg": [
+     "button.picker \"Tools: auto\"",
+     "button.picker \"Automatic\""
+    ]
+   },
+   "28": {
+    "n": 14,
+    "eg": [
+     "button.ws \"Yard Day\"",
+     "button.agent \"Claude Code\"",
+     "button. \"Chat\"",
+     "button. \"Review\""
+    ]
+   },
+   "32": {
+    "n": 2,
+    "eg": [
+     "button.newchat \"New chat\"",
+     "button.sidebar-addons-row \"Add-ons\""
+    ]
+   }
+  },
+  "buttonRadii": {
+   "6px": {
+    "n": 14,
+    "eg": [
+     "button.ws \"Yard Day\"",
+     "button.agent \"Claude Code\"",
+     "button. \"Chat\"",
+     "button. \"Review\""
+    ]
+   },
+   "8px": {
+    "n": 2,
+    "eg": [
+     "button.newchat \"New chat\"",
+     "button.sidebar-addons-row \"Add-ons\""
+    ]
+   },
+   "9999px": {
+    "n": 4,
+    "eg": [
+     "button.idea \"G Make a new level\"",
+     "button.idea \"B Add a player character\"",
+     "button.idea \"S Add background music\"",
+     "button.idea \"SC Add ambient sound\""
+    ]
+   }
+  },
+  "icons": {
+   "20x20 sw1px": {
+    "n": 1,
+    "eg": [
+     "button.ws \"Yard Day\""
+    ]
+   },
+   "12x12 sw1.5px": {
+    "n": 1,
+    "eg": [
+     "button.ws \"Yard Day\""
+    ]
+   },
+   "16x16 sw1.5px": {
+    "n": 9,
+    "eg": [
+     "button.icon-btn.pt",
+     "button.newchat \"New chat\"",
+     "button.sidebar-addons-row \"Add-ons\"",
+     "button.icon-btn"
+    ]
+   },
+   "14x14 sw1.5px": {
+    "n": 7,
+    "eg": [
+     "button.play-main \"Play\"",
+     "button.play-more",
+     "button.srch \"Search\"",
+     "button.more \"More ideas\""
+    ]
+   }
+  },
+  "durations": {
+   "200ms": {
+    "n": 12,
+    "eg": [
+     "aside.side \"Yard Day   New chat Add-\"",
+     "span.ws-name.lbl \"Yard Day\"",
+     "svg.lucide.lucide-chevron-down",
+     "span.lbl \"New chat\""
+    ]
+   },
+   "120ms": {
+    "n": 75,
+    "eg": [
+     "button.ws \"Yard Day\"",
+     "button.ws \"Yard Day\"",
+     "button.icon-btn.pt",
+     "button.icon-btn.pt"
+    ]
+   },
+   "160ms": {
+    "n": 3,
+    "eg": [
+     "span.dot.off",
+     "span.dot.off",
+     "div.view-in \"New chat     __________.\""
+    ]
+   }
+  },
+  "headers": {},
+  "caps": [],
+  "italics": [],
+  "tracking": []
+ },
+ "focus": [],
+ "console": []
+}

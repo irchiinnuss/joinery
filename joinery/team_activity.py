@@ -28,6 +28,8 @@ HIDDEN = frozenset({"HEAD", "joinery-claims", "joinery-reviews"})
 ACCEPTED_MARK = "Accepted in Joinery"
 #: Trailer the design adds to name the change behind a commit.
 CHANGE_TRAILER = "Joinery-Change:"
+#: Trailer naming the tools a change used ("Joinery-Tools: blender, krita").
+TOOLS_TRAILER = "Joinery-Tools:"
 MAX_TITLES = 5
 _SEP = "\x1f"
 _END = "\x1e"
@@ -142,6 +144,126 @@ def _base(project: Path, branch: str, names: set[str]) -> str:
     return ""
 
 
+def base_branch(project: Path, branch: str) -> str:
+    """The branch teammates' work is measured against (origin's default, else main)."""
+    return _base(project, branch, {item["name"] for item in _remote_branches(project)})
+
+
+#: Rows the Team view's graph draws at most.
+GRAPH_LIMIT = 80
+#: Files listed per graph row (enough for the tool marks and the overlap warning).
+GRAPH_FILES = 24
+
+
+def _graph(
+    project: Path, refs: list[str], remote_names: set[str], branch: str
+) -> list[dict[str, Any]]:
+    """The commits the graph draws, newest first, with parents and branch tips."""
+    if not refs:
+        return []
+    got = _git(
+        project,
+        "log",
+        "--date-order",
+        f"--max-count={GRAPH_LIMIT}",
+        "--name-only",
+        f"--format={_END}%H{_SEP}%P{_SEP}%an{_SEP}%ae{_SEP}%at{_SEP}%s{_SEP}%b{_SEP}",
+        *refs,
+        "--",
+        check=False,
+    )
+    if not _ok(got):
+        return []
+    tips: dict[str, list[str]] = {}
+    listed = _git(
+        project,
+        "for-each-ref",
+        f"--format=%(objectname){_SEP}%(refname)",
+        "refs/heads/",
+        f"refs/remotes/{REMOTE}/",
+        check=False,
+    )
+    for line in _text(listed).splitlines():
+        sha, _sep, ref = line.partition(_SEP)
+        if ref.startswith("refs/heads/"):
+            name = ref.removeprefix("refs/heads/")
+            if name == branch:
+                tips.setdefault(sha, []).append(name)
+        else:
+            name = ref.removeprefix(f"refs/remotes/{REMOTE}/")
+            if name in remote_names:
+                tips.setdefault(sha, []).append(f"{REMOTE}/{name}")
+    commits: list[dict[str, Any]] = []
+    for record in _text(got).split(_END):
+        if not record.strip():
+            continue
+        fields = record.split(_SEP)
+        if len(fields) < 8:
+            continue
+        sha, parents, name, email, when, subject, body = fields[:7]
+        files = [line for line in fields[7].splitlines() if line.strip()]
+        change = ""
+        tools = ""
+        for line in body.splitlines():
+            if line.startswith(CHANGE_TRAILER):
+                change = line[len(CHANGE_TRAILER) :].strip()
+            elif line.startswith(TOOLS_TRAILER):
+                tools = line[len(TOOLS_TRAILER) :].strip()
+        commits.append(
+            {
+                "commit": sha,
+                "parents": parents.split(),
+                "title": subject,
+                "author": name,
+                "email": email,
+                "time": int(when) if when.isdigit() else 0,
+                "refs": tips.get(sha, []),
+                "files": files[:GRAPH_FILES],
+                "more_files": max(0, len(files) - GRAPH_FILES),
+                "tools": [t.strip() for t in tools.split(",") if t.strip()],
+                "change": change,
+                "joinery": ACCEPTED_MARK in body or bool(change),
+            }
+        )
+    return commits
+
+
+def _set(project: Path, *args: str) -> set[str]:
+    got = _git(
+        project, "rev-list", f"--max-count={GRAPH_LIMIT * 4}", *args, check=False
+    )
+    return set(_text(got).split()) if _ok(got) else set()
+
+
+def _team_extras(project: Path) -> dict[str, Any]:
+    """What the app adds from team.py: saved fetch state, waiting choices, locks."""
+    from joinery import team  # Late: team imports this module for `fetch`.
+
+    saved = team._state(project)
+    try:
+        conflicts = team._conflicts(project)
+    except (OSError, ValueError):
+        conflicts = []
+    try:
+        claims = team.active_claims(project)
+    except (OSError, ValueError):
+        claims = []
+    return {
+        "remote": team.remote_url(project),
+        "last_fetch": float(saved.get("last_fetch", 0) or 0),
+        "fetch_error": str(saved.get("fetch_error", "") or ""),
+        "last_pull": saved.get("last_pull")
+        if isinstance(saved.get("last_pull"), dict)
+        else None,
+        "conflicts": conflicts,
+        "claims": claims,
+        "reviews": team.reviews(project),
+        "settings": team.team_settings(project),
+        "local_branches": team.local_branches(project),
+        **team.cached_locks(project),
+    }
+
+
 def sync_state(ahead: int, behind: int) -> str:
     if ahead and behind:
         return "diverged"
@@ -160,7 +282,14 @@ def activity(project: Path) -> dict[str, Any]:
     branch = _current_branch(project)
     has_remote = _ok(_git(project, "remote", "get-url", REMOTE, check=False))
     if not has_remote:
-        return {"state": "no-remote", "branch": branch, "branches": [], "people": []}
+        return {
+            "state": "no-remote",
+            "sync": "no-remote",
+            "branch": branch,
+            "branches": [],
+            "people": [],
+            "graph": [],
+        }
     remote = _remote_branches(project)
     names = {item["name"] for item in remote}
     base = _base(project, branch, names)
@@ -220,13 +349,55 @@ def activity(project: Path) -> dict[str, Any]:
         if entry["time"] > person["last"]:
             person["last"] = entry["time"]
             person["name"] = entry["author"]
+    refs = (["HEAD"] if _rev(project, "HEAD") else []) + [
+        f"refs/remotes/{REMOTE}/{item['name']}" for item in remote
+    ]
+    graph = _graph(project, refs, names, branch)
+    # Where each row sits: not pulled yet, only here, on the base (or the user's
+    # own pushed branch), or on a teammate's branch.
+    incoming = _set(project, "HEAD.." + upstream) if upstream and behind else set()
+    has_head = refs[:1] == ["HEAD"]
+    local = _set(project, "HEAD", "--not", f"--remotes={REMOTE}") if has_head else set()
+    on_base = _set(project, f"{REMOTE}/{base}") if base else set()
+    if upstream and upstream != f"{REMOTE}/{base}":
+        on_base |= _set(project, upstream)
+    for commit in graph:
+        sha = commit["commit"]
+        if sha in incoming:
+            commit["where"] = "incoming"
+        elif sha in local:
+            commit["where"] = "local"
+        elif sha in on_base:
+            commit["where"] = "base"
+        else:
+            commit["where"] = "branch"
+        commit["branch"] = ""
+    for entry in reversed(branches):  # The newest branch names a shared commit.
+        if entry["name"] == base or not base:
+            continue
+        own = _set(project, f"{REMOTE}/{entry['name']}", "--not", f"{REMOTE}/{base}")
+        for commit in graph:
+            if commit["where"] == "branch" and commit["commit"] in own:
+                commit["branch"] = entry["name"]
+    extras = _team_extras(project)
+    sync = state
+    if extras["conflicts"]:
+        state = "waiting"
+    elif extras["fetch_error"]:
+        state = "offline"
+    name_raw = _text(_git(project, "config", "--get", "user.name", check=False)).strip()
     return {
         "state": state,
+        "sync": sync,
         "branch": branch,
         "base": base,
+        "upstream": upstream,
         "ahead": ahead,
         "behind": behind,
+        "me": {"name": name_raw, "email": me_email.strip()},
         "unpushed_files": sorted(mine_unpushed),
         "branches": branches,
         "people": sorted(people.values(), key=lambda p: -int(p["last"])),
+        "graph": graph,
+        **extras,
     }

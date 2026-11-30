@@ -3,9 +3,23 @@
   // folded behind "expand", unified or split. Only the rows in view are drawn
   // (fixed row height), so a 20,000-line file scrolls like a short one.
   import type { TextDiff } from "./api";
+  import Icon from "../components/Icon.svelte";
   import { allGaps, items as buildItems, segments, type Item, type Seg } from "./rows";
 
-  let { diff, path, mode }: { diff: TextDiff; path: string; mode: "unified" | "split" } = $props();
+  let { diff, path, mode, onhunk }: { diff: TextDiff; path: string; mode: "unified" | "split"; onhunk?: (from: number, to: number) => void } = $props();
+
+  /** Each hunk's after-side lines, by its first row: what "Add to chat" on it adds. A
+   *  hunk with no after-side line (a file's deleted tail) has none. */
+  const hunkLines = $derived.by(() => {
+    const out = new Map<number, [number, number]>();
+    for (const [s, e] of diff.hunks) {
+      const ns = diff.rows.slice(s, e).map((r) => r.n).filter((n): n is number => n !== undefined);
+      if (ns.length) out.set(s, [Math.min(...ns), Math.max(...ns)]);
+    }
+    return out;
+  });
+  const hunkAt = (it: Item): [number, number] | undefined =>
+    it.t === "row" ? hunkLines.get(it.i) : it.t === "pair" ? (hunkLines.get(it.l) ?? hunkLines.get(it.r)) : undefined;
 
   const ROW = 20;
   const OVERSCAN = 12;
@@ -51,6 +65,13 @@
   const width = $derived(String(Math.max(diff.rows.length, 1)).length);
 </script>
 
+{#snippet add(it: Item)}
+  {@const h = onhunk ? hunkAt(it) : undefined}
+  {#if h}
+    <button class="hunk-add" title="Add lines {h[0]}–{h[1]} of this change to the chat" aria-label="Add lines {h[0]}–{h[1]} to chat" onclick={() => onhunk?.(h[0], h[1])}><Icon name="msgPlus" cls="sm" /></button>
+  {/if}
+{/snippet}
+
 {#snippet line(i: number, side: "l" | "r" | "u")}
   {#if i < 0}
     <span class="cell empty" aria-hidden="true"></span>
@@ -85,9 +106,9 @@
             <span class="dots" aria-hidden="true">⋯</span>Expand {(it.to - it.from).toLocaleString()} unchanged {it.to - it.from === 1 ? "line" : "lines"}
           </button>
         {:else if it.t === "row"}
-          <div class="line">{@render line(it.i, "u")}</div>
+          <div class="line">{@render line(it.i, "u")}{@render add(it)}</div>
         {:else}
-          <div class="line pair">{@render line(it.l, "l")}{@render line(it.r, "r")}</div>
+          <div class="line pair">{@render line(it.l, "l")}{@render line(it.r, "r")}{@render add(it)}</div>
         {/if}
       {/each}
     </div>
@@ -101,6 +122,10 @@
   .split .space { width: 100%; }
   .win { position: absolute; left: 0; right: 0; top: 0; will-change: transform; }
   .line, .gap { height: var(--row); line-height: var(--row); display: flex; }
+  /* A hunk's first line: "Add to chat" over its line numbers. */
+  .line { position: relative; }
+  .hunk-add { position: absolute; left: 1px; top: 1px; z-index: 1; width: 20px; height: 18px; display: grid; place-items: center; border-radius: var(--r-xs); background: var(--bg-raised); color: var(--text-2); box-shadow: var(--shadow-sm); opacity: .75; transition: opacity var(--t-fast), color var(--t-fast); }
+  .line:hover .hunk-add, .hunk-add:focus-visible { opacity: 1; color: var(--text); }
   .pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .pair > .cell:first-child { border-right: 1px solid var(--line); }
   .cell { display: flex; min-width: 0; white-space: pre; flex: 1; }

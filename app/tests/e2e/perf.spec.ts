@@ -32,19 +32,19 @@ test.describe("perf", () => {
     expect(ms).toBeLessThan(100);
   });
 
-  test("j/k and a/d respond within a frame or two", async ({ app, page }) => {
+  test("↑/↓ and ⌘↩ respond within a frame or two", async ({ app, page }) => {
     const ids = (await import("../fixtures/transactions.json", { with: { type: "json" } })).default.transactions.map((t: { id: string }) => t.id);
     await app.open({ view: "review", pending: ids });
     await expect(page.locator("main [data-card]").first()).toHaveAttribute("aria-pressed", "true");
     const samples: number[] = [];
     for (let i = 0; i < 10; i++) {
       const before = await page.locator('main [data-card][aria-pressed="true"]').getAttribute("data-card");
-      samples.push(await latency(page, i % 3 === 2 ? "k" : "j", `main [data-card][aria-pressed="true"]:not([data-card="${before}"])`));
+      samples.push(await latency(page, i % 3 === 2 ? "ArrowUp" : "ArrowDown", `main [data-card][aria-pressed="true"]:not([data-card="${before}"])`));
     }
     const jk = samples.sort((a, b) => a - b)[Math.floor(samples.length / 2)];
     report("j-k-median", jk);
     expect(jk).toBeLessThan(50);
-    const decide = await latency(page, "a", "[data-sonner-toast]");
+    const decide = await latency(page, "Meta+Enter", "[data-sonner-toast]");
     report("accept-to-toast", decide);
     expect(decide).toBeLessThan(150);
   });

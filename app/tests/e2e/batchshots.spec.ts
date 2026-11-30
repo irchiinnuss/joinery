@@ -61,5 +61,20 @@ for (const theme of ["dark", "light"] as const) {
       await page.waitForTimeout(300);
       await page.screenshot({ path: `${OUT}/install-notice-${theme}.png` });
     });
+
+    test("keyboard shortcuts settings", async ({ app, page }) => {
+      await app.open({ theme, chat: CIGARETTE_CHAT });
+      await page.keyboard.press("ControlOrMeta+,");
+      const keys = page.getByRole("heading", { name: "Keyboard shortcuts" });
+      await keys.scrollIntoViewIfNeeded();
+      await page.waitForTimeout(400);
+      await page.screenshot({ path: `${OUT}/settings-keys-${theme}.png` });
+    });
+
+    test("chat, no keycaps", async ({ app, page }) => {
+      await app.open({ theme, chat: CIGARETTE_CHAT });
+      await page.waitForTimeout(500);
+      await page.screenshot({ path: `${OUT}/chat-${theme}.png` });
+    });
   });
 }

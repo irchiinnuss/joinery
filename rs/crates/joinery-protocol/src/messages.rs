@@ -116,6 +116,10 @@ pub struct Trail {
     pub picture: String,
     #[serde(default)]
     pub path: String,
+    /// The text an edit writes, as a capped unified diff, on its running line
+    /// (`bridge.trail.edit_diff`); "" otherwise.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub diff: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -134,6 +138,11 @@ pub struct AssetProgress {
     pub source: String,
     #[serde(default)]
     pub transaction_id: String,
+    /// A lane's or another chat's frame: its task and chat (`bridge/crew.py`).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub task_id: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub chat_id: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

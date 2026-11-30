@@ -41,11 +41,14 @@ import contextlib
 import hashlib
 import io
 import json
+import os
+import re
 import struct
 import subprocess
 import sys
 import tempfile
 import time
+import tomllib
 import zipfile
 import zlib
 from collections.abc import Iterator, Sequence
@@ -123,10 +126,25 @@ WORKING = (
     "Journeyman is still making a change. Pull when it is waiting for your review."
 )
 _FETCH_TIMEOUT = 120.0
+#: The branch of the shared remote that holds review requests (ADR 0100 §5).
+REVIEWS_BRANCH = "joinery-reviews"
+REVIEWS_REF = f"refs/remotes/{REMOTE}/{REVIEWS_BRANCH}"
+#: ``[team] lock_binaries`` choices (ADR 0100 §8); "ask" is the default.
+LOCK_CHOICES = ("ask", "always", "never")
+#: Words git prints when a push or fetch would not fast-forward.
+_NOT_FAST_FORWARD = ("rejected", "fetch first", "non-fast-forward")
+#: Progress lines (``--progress``): one JSON object per step, before the result.
+_PROGRESS = {"on": False}
 
 
 class TeamError(TimelineError):
     """A team action could not be done; the message is for people."""
+
+
+def _progress(step: str, text: str) -> None:
+    """Say which step a long action is on, for the app's sync bar (``--progress``)."""
+    if _PROGRESS["on"]:
+        print(json.dumps({"progress": {"step": step, "text": text}}), flush=True)
 
 
 # --- Small helpers ------------------------------------------------------------------
@@ -514,15 +532,31 @@ def last_pulled(project: Path) -> set[str]:
 
 
 def _fetch(project: Path) -> None:
+    """Ask origin for what's new. A failure is kept (the Team view says offline)."""
+    _progress("fetch", "Fetching from origin")
     got = _git(project, "fetch", "--prune", "--quiet", REMOTE, check=False)
     if not _ok(got):
-        raise TeamError(
+        message = (
             "Couldn't reach the shared remote. "
             + timeline._reason(got)
             + ". Your git login is used as it is set up."
         )
-    _save_state(project, last_fetch=time.time())
+        _save_state(project, fetch_error=message, fetch_failed=time.time())
+        raise TeamError(message)
+    _save_state(project, last_fetch=time.time(), fetch_error="")
     refresh_recent(project)
+    refresh_locks(project)
+
+
+def fetch(project: Path) -> dict[str, Any]:
+    """Fetch now and answer with the Team view's data; a failed fetch says offline."""
+    project = _project(project)
+    _ready(project)
+    with _sync_lock(project), contextlib.suppress(TeamError):
+        _fetch(project)
+    from joinery.team_activity import activity  # Late: it imports this module.
+
+    return activity(project)
 
 
 # --- Recent changes by teammates -----------------------------------------------------
@@ -1119,20 +1153,16 @@ def pull(project: Path) -> dict[str, Any]:
             result["message"] = "You have everything your teammates pushed."
             return result
         base = _text(_git(project, "merge-base", "HEAD", theirs, check=False)).strip()
-        overlap = sorted(_dirty(project) & _changed(project, base or old, theirs))
-        approval = _set_aside_approval(project, overlap)
-        overlap = [path for path in overlap if path != APPROVAL]
-        if overlap:
-            _put_back_approval(project, approval)
-            raise TeamError(
-                f"Your own edits to {', '.join(overlap[:3])} aren't in the Timeline yet, "
-                "and your teammates changed "
-                + ("it" if len(overlap) == 1 else "them")
-                + " too. Save or undo those edits, then pull."
-            )
+        approval = _guard_unsaved(project, base or old, theirs, "pull")
         documents = {path: _digest(project / path) for path in SHARED_DOCUMENTS}
         authors = _authors(project, old, theirs)
         conflicts: list[Conflict] = []
+        _progress(
+            "merge",
+            f"Bringing in {len(made) or len(incoming)} "
+            f"change{'s' if (len(made) or len(incoming)) != 1 else ''} "
+            f"from {_names(authors)}",
+        )
         try:
             if base == old:
                 _git(project, "merge", "--ff-only", "-q", theirs)
@@ -1170,7 +1200,29 @@ def pull(project: Path) -> dict[str, Any]:
         return result
 
 
-def _merge(project: Path, theirs: str, authors: list[str], base: str) -> list[Conflict]:
+def _guard_unsaved(project: Path, base: str, theirs: str, verb: str) -> bytes | None:
+    """Stop when the user's unsaved edits touch files the incoming commits change.
+
+    Returns the user's own art approval, set aside for the merge
+    (``_set_aside_approval``); the caller puts it back.
+    """
+    overlap = sorted(_dirty(project) & _changed(project, base, theirs))
+    approval = _set_aside_approval(project, overlap)
+    overlap = [path for path in overlap if path != APPROVAL]
+    if overlap:
+        _put_back_approval(project, approval)
+        raise TeamError(
+            f"Your own edits to {', '.join(overlap[:3])} aren't in the Timeline yet, "
+            "and your teammates changed "
+            + ("it" if len(overlap) == 1 else "them")
+            + f" too. Save or undo those edits, then {verb}."
+        )
+    return approval
+
+
+def _merge(
+    project: Path, theirs: str, authors: list[str], base: str, message: str = ""
+) -> list[Conflict]:
     ident = _me(project)
     mine_touched = _changed(project, base, "HEAD") if base else set()
     got = _git(
@@ -1206,7 +1258,7 @@ def _merge(project: Path, theirs: str, authors: list[str], base: str) -> list[Co
             "--no-verify",
             "-q",
             "-m",
-            f"Bring in {_names(authors)}'s changes",
+            message or f"Bring in {_names(authors)}'s changes",
             identity=ident,
         )
     except BaseException:
@@ -1269,6 +1321,10 @@ def push(project: Path) -> dict[str, Any]:
             ahead = int(
                 _text(_git(project, "rev-list", "--count", "HEAD")).strip() or 0
             )
+        _progress(
+            "push", f"Pushing {ahead} change{'s' if ahead != 1 else ''} to origin"
+        )
+        # Never forced, in any form: a push origin rejects means "Pull, then push".
         got = _git(
             project,
             "push",
@@ -1279,6 +1335,9 @@ def push(project: Path) -> dict[str, Any]:
             check=False,
         )
         if not _ok(got):
+            text = (got.stderr or b"").decode("utf-8", "replace")
+            if any(word in text for word in _NOT_FAST_FORWARD):
+                raise TeamError("Origin has changes you don't. Pull first, then push.")
             raise TeamError(
                 "Couldn't push. "
                 + timeline._reason(got)
@@ -1358,49 +1417,100 @@ def claim_refusal(claim: dict[str, Any]) -> str:
 def _write_claims(project: Path, claims: list[dict[str, Any]], parent: str) -> bool:
     """Commit ``claims`` on top of ``parent`` and push it; False when someone was first."""
     body = json.dumps({"version": 1, "claims": claims}, indent=2, sort_keys=True) + "\n"
-    blob = _text(
-        _git(project, "hash-object", "-w", "--stdin", stdin=body.encode())
-    ).strip()
-    tree = _text(
-        _git(project, "mktree", stdin=f"100644 blob {blob}\t{CLAIMS_FILE}\n".encode())
-    ).strip()
-    args = ["commit-tree", tree, "-m", "Update claims"]
+    done = _write_side_branch(
+        project,
+        CLAIMS_BRANCH,
+        CLAIMS_REF,
+        {CLAIMS_FILE: body},
+        "Update claims",
+        parent,
+        "the claim",
+    )
+    if done:
+        _CLAIM_CACHE.pop(str(project), None)
+    return done
+
+
+def _write_side_branch(
+    project: Path,
+    branch: str,
+    ref: str,
+    files: dict[str, str],
+    message: str,
+    parent: str,
+    what: str,
+) -> bool:
+    """Commit ``files`` on top of ``parent`` with plumbing and push it to ``branch``.
+
+    Nothing is checked out. False when a teammate pushed first (the caller
+    fetches and tries again); the push is never forced.
+    """
+    tree_lines = ""
+    entries: dict[str, str] = {}
+    if parent:
+        listed = _git(project, "ls-tree", "-r", "-z", parent, check=False)
+        for line in _split_z(listed.stdout):
+            meta, _tab, name = line.partition("\t")
+            if name and name not in files:
+                entries[name] = meta
+    for name, body in files.items():
+        blob = _text(
+            _git(project, "hash-object", "-w", "--stdin", stdin=body.encode())
+        ).strip()
+        entries[name] = f"100644 blob {blob}"
+    nested: dict[str, list[str]] = {}
+    for name, meta in sorted(entries.items()):
+        folder, _slash, leaf = name.rpartition("/")
+        if folder:
+            nested.setdefault(folder, []).append(f"{meta}\t{leaf}\n")
+        else:
+            tree_lines += f"{meta}\t{leaf}\n"
+    for folder, lines in nested.items():
+        if "/" in folder:
+            raise TeamError(f"Couldn't write {what}: nested folders aren't supported.")
+        sub = _text(_git(project, "mktree", stdin="".join(lines).encode())).strip()
+        tree_lines += f"040000 tree {sub}\t{folder}\n"
+    tree = _text(_git(project, "mktree", stdin=tree_lines.encode())).strip()
+    args = ["commit-tree", tree, "-m", message]
     if parent:
         args += ["-p", parent]
     commit = _text(_git(project, *args, identity=_me(project))).strip()
     got = _git(
-        project,
-        "push",
-        "-q",
-        REMOTE,
-        f"{commit}:refs/heads/{CLAIMS_BRANCH}",
-        check=False,
+        project, "push", "-q", REMOTE, f"{commit}:refs/heads/{branch}", check=False
     )
     if not _ok(got):
         text = (got.stderr or b"").decode("utf-8", "replace")
-        if "rejected" in text or "fetch first" in text or "non-fast-forward" in text:
+        if any(word in text for word in _NOT_FAST_FORWARD):
             return False
-        raise TeamError("Couldn't share the claim. " + timeline._reason(got) + ".")
-    _git(project, "update-ref", CLAIMS_REF, commit)
-    _CLAIM_CACHE.pop(str(project), None)
+        raise TeamError(f"Couldn't share {what}. " + timeline._reason(got) + ".")
+    _git(project, "update-ref", ref, commit)
     return True
 
 
-def _fetch_claims(project: Path) -> str:
-    got = _git(
-        project,
-        "fetch",
-        "--quiet",
-        REMOTE,
-        f"+refs/heads/{CLAIMS_BRANCH}:{CLAIMS_REF}",
-        check=False,
-    )
+def _fetch_side_branch(project: Path, branch: str, ref: str, what: str) -> str:
+    """Fetch a bookkeeping branch into ``ref``; its tip, or "" when origin has none.
+
+    The refspec is never forced ("+"): when origin's branch no longer follows
+    the local copy, the local copy is dropped and fetched again.
+    """
+    spec = f"refs/heads/{branch}:{ref}"
+    got = _git(project, "fetch", "--quiet", REMOTE, spec, check=False)
     if not _ok(got):
         text = (got.stderr or b"").decode("utf-8", "replace")
-        if "couldn't find remote ref" not in text:
-            raise TeamError("Couldn't read claims. " + timeline._reason(got) + ".")
-        _git(project, "update-ref", "-d", CLAIMS_REF, check=False)
-    return _rev(project, CLAIMS_REF)
+        if "couldn't find remote ref" in text:
+            _git(project, "update-ref", "-d", ref, check=False)
+            return ""
+        if not any(word in text for word in _NOT_FAST_FORWARD):
+            raise TeamError(f"Couldn't read {what}. " + timeline._reason(got) + ".")
+        _git(project, "update-ref", "-d", ref, check=False)
+        got = _git(project, "fetch", "--quiet", REMOTE, spec, check=False)
+        if not _ok(got):
+            raise TeamError(f"Couldn't read {what}. " + timeline._reason(got) + ".")
+    return _rev(project, ref)
+
+
+def _fetch_claims(project: Path) -> str:
+    return _fetch_side_branch(project, CLAIMS_BRANCH, CLAIMS_REF, "claims")
 
 
 def _paths(project: Path, paths: Sequence[str]) -> list[str]:
@@ -1493,6 +1603,449 @@ def claims_list(project: Path, fetch: bool = True) -> dict[str, Any]:
     return {"claims": active_claims(project)}
 
 
+# --- Settings: [team] in joinery.toml --------------------------------------------------------
+
+_TEAM_TABLE = re.compile(
+    r"^\[team\][ \t]*(?:#[^\n]*)?\n(?:(?!\[)[^\n]*(?:\n|$))*", re.MULTILINE
+)
+
+
+def team_settings(project: Path) -> dict[str, Any]:
+    """``[team]``: a branch for each new chat (off) and LFS locks ("ask")."""
+    path = project / "joinery.toml"
+    table: Any = {}
+    if path.is_file():
+        try:
+            table = tomllib.loads(path.read_text(encoding="utf-8")).get("team", {})
+        except tomllib.TOMLDecodeError:
+            table = {}
+    if not isinstance(table, dict):
+        table = {}
+    lock = table.get("lock_binaries", "ask")
+    return {
+        "branch_per_chat": table.get("branch_per_chat", False) is True,
+        "lock_binaries": lock if lock in LOCK_CHOICES else "ask",
+    }
+
+
+def set_team_setting(project: Path, key: str, value: bool | str) -> dict[str, Any]:
+    """Save one ``[team]`` key, keeping everything else in joinery.toml as it is."""
+    project = _project(project)
+    if key == "branch_per_chat" and isinstance(value, bool):
+        literal = "true" if value else "false"
+    elif key == "lock_binaries" and value in LOCK_CHOICES:
+        literal = f'"{value}"'
+    else:
+        raise TeamError("Choose one of the listed settings.")
+    path = project / "joinery.toml"
+    text = path.read_text(encoding="utf-8") if path.is_file() else ""
+    line = f"{key} = {literal}\n"
+    match = _TEAM_TABLE.search(text)
+    if match:
+        block = match.group(0)
+        existing = re.compile(rf"^{key}[ \t]*=[^\n]*(?:\n|$)", re.MULTILINE)
+        if existing.search(block):
+            block = existing.sub(lambda _m: line, block, count=1)
+        else:
+            body = block.rstrip("\n")
+            tail = block[len(body) :]
+            block = body + "\n" + line + tail[1:]
+        updated = text[: match.start()] + block + text[match.end() :]
+    else:
+        lead = text.rstrip("\n") + "\n\n" if text.strip() else ""
+        updated = lead + "[team]\n" + line
+    try:
+        saved = tomllib.loads(updated).get("team", {})
+    except tomllib.TOMLDecodeError as exc:
+        raise TeamError(f"joinery.toml can't be read: {exc}") from None
+    if saved.get(key) != value:
+        raise TeamError("joinery.toml keeps [team] in a form Joinery can't edit.")
+    descriptor, temp = tempfile.mkstemp(prefix=".joinery-", dir=project)
+    try:
+        with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+            handle.write(updated)
+        if path.is_file():
+            os.chmod(temp, path.stat().st_mode & 0o777)
+        os.replace(temp, path)
+    finally:
+        with contextlib.suppress(OSError):
+            os.unlink(temp)
+    return team_settings(project)
+
+
+# --- Branches: main by default, a branch per chat when asked (ADR 0100 §3) ------------------
+
+_BRANCH_SLUG = re.compile(r"[^a-z0-9._/-]+")
+
+
+def branch_name(name: str) -> str:
+    """A branch name Joinery will pass to git: never an option or a forced refspec."""
+    name = name.strip()
+    if (
+        not name
+        or name.startswith(("-", "+", "/", "."))
+        or name.endswith(("/", ".", ".lock"))
+        or ".." in name
+        or "//" in name
+        or "@{" in name
+        or any(ch in name for ch in " ~^:?*[\\\0\t\n\r")
+        or len(name) > 200
+    ):
+        raise TeamError(f"“{name}” can't be a branch name.")
+    if name in {"HEAD", CLAIMS_BRANCH, REVIEWS_BRANCH}:
+        raise TeamError(f"“{name}” is kept for Joinery's own records.")
+    return name
+
+
+def chat_branch(title: str) -> str:
+    """``chat/<slug>`` for a chat's title ("Day-night sky" → ``chat/day-night-sky``)."""
+    slug = _BRANCH_SLUG.sub("-", title.lower().replace("/", "-")).strip("-.")[:60]
+    return f"chat/{slug or 'work'}"
+
+
+def _settled(project: Path) -> None:
+    """Switching branches waits like Pull: nothing being made, nothing to review."""
+    if _still_working(project):
+        raise TeamError(
+            "Journeyman is still making a change. Switch when it is waiting for you."
+        )
+    waiting = [tx for tx in list_transactions(project) if tx.state in PENDING]
+    if waiting:
+        raise TeamError(
+            f"“{waiting[0].summary}” waits for your review. Accept or discard it, "
+            "then switch branches."
+        )
+
+
+def switch_branch(project: Path, name: str, new: bool = False) -> dict[str, Any]:
+    """Check out ``name`` (``new``: start it from here) once nothing is pending."""
+    project = _project(project)
+    current = timeline.state(project)
+    if current["state"] != "ready":
+        raise TeamError(current.get("message") or "This project has no timeline yet.")
+    name = branch_name(name)
+    with _sync_lock(project):
+        _settled(project)
+        exists = bool(_rev(project, f"refs/heads/{name}"))
+        if new and exists:
+            raise TeamError(f"There is a branch called {name} already.")
+        args = ["switch", "-q", "-c", name] if new else ["switch", "-q", name]
+        got = _git(project, *args, check=False)
+        if not _ok(got):
+            raise TeamError(
+                f"Couldn't switch to {name}. " + timeline._reason(got) + "."
+            )
+    return {
+        "branch": name,
+        "started": new,
+        "message": f"Started {name}." if new else f"On {name}.",
+    }
+
+
+def local_branches(project: Path) -> list[str]:
+    got = _git(
+        project,
+        "for-each-ref",
+        "--format=%(refname:strip=2)",
+        "refs/heads/",
+        check=False,
+    )
+    return [line for line in _text(got).splitlines() if line]
+
+
+# --- Shared for review and Accept into main (ADR 0100 §4, §5) --------------------------------
+
+
+def _review_file(branch: str) -> str:
+    return "reviews/" + re.sub(r"[^A-Za-z0-9._-]+", "-", branch).strip("-") + ".json"
+
+
+def reviews(project: Path) -> list[dict[str, Any]]:
+    """Open review requests as last fetched: one per branch, the latest request."""
+    got = _git(project, "ls-tree", "-r", "-z", "--name-only", REVIEWS_REF, check=False)
+    if not _ok(got):
+        return []
+    found: list[dict[str, Any]] = []
+    for name in _split_z(got.stdout):
+        if not name.startswith("reviews/") or not name.endswith(".json"):
+            continue
+        blob = _git(project, "cat-file", "blob", f"{REVIEWS_REF}:{name}", check=False)
+        try:
+            items = json.loads(blob.stdout.decode("utf-8")) if _ok(blob) else []
+        except ValueError:
+            continue
+        if not isinstance(items, list):
+            continue
+        request: dict[str, Any] | None = None
+        comments: list[dict[str, Any]] = []
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+            kind = item.get("kind")
+            if kind == "request":
+                request, comments = dict(item), []
+            elif kind == "comment" and request is not None:
+                comments.append(item)
+            elif kind in {"accepted", "withdrawn"}:
+                request = None
+        if request is not None:
+            request["comments"] = comments
+            found.append(request)
+    return sorted(found, key=lambda item: -float(item.get("time", 0) or 0))
+
+
+def share(
+    project: Path, reviewers: Sequence[str] = (), note: str = ""
+) -> dict[str, Any]:
+    """Share the current branch for review: push it (never forced), then ask."""
+    project = _project(project)
+    _ready(project)
+    name, email = _me(project)
+    with _sync_lock(project):
+        branch = _branch(project)
+        _fetch(project)
+        from joinery.team_activity import base_branch  # Late: it imports this module.
+
+        base = base_branch(project, branch)
+        if branch == base:
+            raise TeamError(
+                f"You're on {base}. Start a branch for this work, then share it."
+            )
+        upstream = f"{REMOTE}/{branch}"
+        if _rev(project, upstream) and _counts(project, upstream)[1]:
+            raise TeamError(f"Origin's {branch} has changes you don't. Pull first.")
+        _progress("push", f"Pushing {branch} to origin")
+        got = _git(
+            project,
+            "push",
+            "-q",
+            "-u",
+            REMOTE,
+            f"HEAD:refs/heads/{branch}",
+            check=False,
+        )
+        if not _ok(got):
+            raise TeamError("Couldn't push. " + timeline._reason(got) + ".")
+        tip = _rev(project, "HEAD")
+        titles = [
+            line
+            for line in _text(
+                _git(
+                    project,
+                    "log",
+                    "--no-merges",
+                    "--format=%s",
+                    f"{REMOTE}/{base}..HEAD",
+                    check=False,
+                )
+            ).splitlines()
+            if line
+        ][:20]
+        request = {
+            "id": hashlib.sha1(f"{branch}{tip}{time.time()}".encode()).hexdigest()[:12],
+            "kind": "request",
+            "branch": branch,
+            "tip": tip,
+            "base": base,
+            "reviewers": [r.strip() for r in reviewers if r.strip()],
+            "titles": titles,
+            "author": name,
+            "email": email,
+            "time": time.time(),
+            "text": note.strip()[:2000],
+        }
+        _progress("review", "Asking for a review")
+        path = _review_file(branch)
+        for _attempt in range(4):
+            parent = _fetch_side_branch(project, REVIEWS_BRANCH, REVIEWS_REF, "reviews")
+            current: list[Any] = []
+            if parent:
+                blob = _git(
+                    project, "cat-file", "blob", f"{parent}:{path}", check=False
+                )
+                with contextlib.suppress(ValueError):
+                    loaded = (
+                        json.loads(blob.stdout.decode("utf-8")) if _ok(blob) else []
+                    )
+                    current = loaded if isinstance(loaded, list) else []
+            body = json.dumps([*current, request], indent=2) + "\n"
+            if _write_side_branch(
+                project,
+                REVIEWS_BRANCH,
+                REVIEWS_REF,
+                {path: body},
+                f"Review {branch}",
+                parent,
+                "the review request",
+            ):
+                return {
+                    "state": "shared",
+                    "branch": branch,
+                    "message": f"Shared {branch} for review.",
+                }
+    raise TeamError("Teammates kept changing the reviews. Try again in a moment.")
+
+
+def accept_branch(project: Path, name: str) -> dict[str, Any]:
+    """**Accept into main**: merge a teammate's branch with ``--no-ff``, as the user.
+
+    Settles files exactly as Pull does: a file both sides changed keeps the
+    user's version, and the teammate's waits in Review. Nothing is rebased and
+    nothing is pushed; Push shares the merge when the user is ready.
+    """
+    project = _project(project)
+    _ready(project)
+    name = branch_name(name)
+    with _sync_lock(project):
+        if _still_working(project):
+            raise TeamError(WORKING)
+        current = _branch(project)
+        if name == current:
+            raise TeamError(f"You're on {name}. Pull brings in what's new on it.")
+        _fetch(project)
+        theirs = _rev(project, f"{REMOTE}/{name}")
+        if not theirs:
+            raise TeamError(f"{name} isn't on origin any more.")
+        old = _rev(project, "HEAD")
+        made = _text(
+            _git(project, "rev-list", "--no-merges", f"HEAD..{theirs}")
+        ).split()
+        if not made:
+            return {
+                "state": "current",
+                "branch": name,
+                "count": 0,
+                "message": f"{current} already has everything on {name}.",
+            }
+        base = _text(_git(project, "merge-base", "HEAD", theirs, check=False)).strip()
+        approval = _guard_unsaved(project, base or old, theirs, "accept it")
+        documents = {path: _digest(project / path) for path in SHARED_DOCUMENTS}
+        authors = _authors(project, old, theirs)
+        _progress("merge", f"Merging {name} into {current}")
+        try:
+            conflicts = _merge(
+                project, theirs, authors, base, message=f"Accept {name} into {current}"
+            )
+        finally:
+            _put_back_approval(project, approval)
+        new = _rev(project, "HEAD")
+        _save_state(
+            project,
+            last_pull={"from": old, "to": new, "time": time.time(), "authors": authors},
+        )
+        refresh_recent(project)
+        result: dict[str, Any] = {
+            "state": "pulled",
+            "accepted": name,
+            "branch": name,
+            "count": len(made),
+            "authors": authors,
+            "commit": new,
+            "conflicts": [],
+            "documents": _flag_documents(project, documents, old, new),
+            "reviews": {"followed": [], "conflicting": []},
+        }
+        review = (
+            _stage_conflicts(project, conflicts, authors[0] if authors else "", theirs)
+            if conflicts
+            else None
+        )
+        if review is not None:
+            result["review_id"] = review.id
+            result["conflicts"] = [{"path": c.path, "kind": c.kind} for c in conflicts]
+        result["reviews"] = _follow_reviews(
+            project, {review.id} if review is not None else set()
+        )
+        line = describe_pull(result).replace("Pulled", "Accepted", 1)
+        result["message"] = line.replace(
+            f"Accepted {len(made)}", f"Accepted {name} into {current}: {len(made)}", 1
+        )
+        result["state"] = "accepted"
+        return result
+
+
+# --- LFS file locks (ADR 0100 §8) ------------------------------------------------------------
+
+
+def _lfs_installed(project: Path) -> bool:
+    return _ok(_git(project, "lfs", "version", check=False))
+
+
+def refresh_locks(project: Path) -> dict[str, Any]:
+    """Ask origin's LFS server for its locks and keep them for the Team view.
+
+    A host without file locking (or no Git LFS) is not an error: the hint is
+    then the claims alone.
+    """
+    if not _lfs_installed(project):
+        _save_state(project, locking=False, locks=[])
+        return {"locking": False, "locks": []}
+    got = _git(project, "lfs", "locks", "--verify", "--json", check=False)
+    data: Any = None
+    if _ok(got):
+        with contextlib.suppress(ValueError):
+            data = json.loads(got.stdout.decode("utf-8") or "null")
+    if data is None:
+        got = _git(project, "lfs", "locks", "--json", check=False)
+        if _ok(got):
+            with contextlib.suppress(ValueError):
+                data = {"theirs": json.loads(got.stdout.decode("utf-8") or "[]")}
+    if not isinstance(data, dict):
+        _save_state(project, locking=False, locks=[])
+        return {"locking": False, "locks": []}
+    locks: list[dict[str, Any]] = []
+    for side in ("ours", "theirs"):
+        for item in data.get(side) or []:
+            if not isinstance(item, dict) or not item.get("path"):
+                continue
+            owner = item.get("owner") if isinstance(item.get("owner"), dict) else {}
+            locks.append(
+                {
+                    "id": str(item.get("id", "")),
+                    "path": str(item["path"]),
+                    "owner": str((owner or {}).get("name", "")),
+                    "locked_at": str(item.get("locked_at", "")),
+                    "mine": side == "ours",
+                }
+            )
+    _save_state(project, locking=True, locks=locks, locks_time=time.time())
+    return {"locking": True, "locks": locks}
+
+
+def cached_locks(project: Path) -> dict[str, Any]:
+    saved = _state(project)
+    locks = saved.get("locks") if isinstance(saved.get("locks"), list) else []
+    return {"locking": saved.get("locking") is True, "locks": locks}
+
+
+def lock(project: Path, path: str) -> dict[str, Any]:
+    """Lock ``path`` on origin's LFS server so teammates know you're on it."""
+    project = _project(project)
+    _ready(project)
+    wanted = _paths(project, [path])[0]
+    if not _lfs_installed(project):
+        raise TeamError("File locks need Git LFS. Install it from git-lfs.com.")
+    got = _git(project, "lfs", "lock", "--json", wanted, check=False)
+    if not _ok(got):
+        raise TeamError(f"Couldn't lock {wanted}. " + timeline._reason(got) + ".")
+    data = refresh_locks(project)
+    return {"locked": wanted, **data, "message": f"Locked {wanted}."}
+
+
+def unlock(project: Path, path: str) -> dict[str, Any]:
+    """Release your own lock on ``path``. Another person's lock is never broken."""
+    project = _project(project)
+    _ready(project)
+    wanted = _paths(project, [path])[0]
+    if not _lfs_installed(project):
+        raise TeamError("File locks need Git LFS. Install it from git-lfs.com.")
+    got = _git(project, "lfs", "unlock", "--json", wanted, check=False)
+    if not _ok(got):
+        raise TeamError(f"Couldn't unlock {wanted}. " + timeline._reason(got) + ".")
+    data = refresh_locks(project)
+    return {"unlocked": wanted, **data, "message": f"Unlocked {wanted}."}
+
+
 # --- Command line ---------------------------------------------------------------------------
 
 
@@ -1527,8 +2080,51 @@ def _describe(action: str, data: dict[str, Any]) -> str:
     return str(data.get("message", "")) or json.dumps(data)
 
 
+def _on_off(value: str) -> bool:
+    if value not in {"on", "off"}:
+        raise TeamError("Use on or off.")
+    return value == "on"
+
+
+def _run_more(project: Path, args: argparse.Namespace) -> dict[str, Any]:
+    """The actions the app's Team tab adds (ADR 0100)."""
+    action = args.action
+    if action == "fetch":
+        return fetch(project)
+    if action == "accept-branch":
+        if not args.remote:
+            raise TeamError("Name the branch: joinery team accept-branch <branch>.")
+        return accept_branch(project, args.remote)
+    if action == "branch":
+        if not args.remote:
+            raise TeamError("Name the branch: joinery team branch <name> [--new].")
+        return switch_branch(project, args.remote, new=args.new)
+    if action == "share":
+        return share(project, args.reviewer or [], args.note)
+    if action == "reviews":
+        return {"reviews": reviews(project)}
+    if action == "settings":
+        data = team_settings(project)
+        if args.branch_per_chat is not None:
+            data = set_team_setting(
+                project, "branch_per_chat", _on_off(args.branch_per_chat)
+            )
+        if args.lock_binaries is not None:
+            data = set_team_setting(project, "lock_binaries", args.lock_binaries)
+        return data
+    if action in {"lock", "unlock"}:
+        if not args.path:
+            raise TeamError("Name the file with --path.")
+        return (lock if action == "lock" else unlock)(project, args.path[0])
+    if action == "locks":
+        _ready(project)
+        return refresh_locks(project) if args.fetch else cached_locks(project)
+    raise TeamError(f"Unknown team action {action}.")
+
+
 def run(args: argparse.Namespace) -> int:
     """Run ``joinery team <action>``. Errors print as JSON and return 1."""
+    _PROGRESS["on"] = bool(getattr(args, "progress", False))
     try:
         data: dict[str, Any]
         if args.action == "clone":
@@ -1565,6 +2161,8 @@ def run(args: argparse.Namespace) -> int:
                 else:
                     refresh_recent(project)
                 data = {"changes": recent(project, args.path or [])}
+            elif args.action != "approve":
+                data = _run_more(project, args)
             else:
                 if not args.path:
                     raise TeamError("Name the document with --path.")
@@ -1574,34 +2172,64 @@ def run(args: argparse.Namespace) -> int:
         if not args.json:
             print(str(exc), file=sys.stderr)
         return 1
+    finally:
+        _PROGRESS["on"] = False
     print(json.dumps(data) if args.json else _describe(args.action, data))
     return 0
 
 
+#: Every ``joinery team`` action. None of them can force a push.
+ACTIONS = (
+    "connect",
+    "status",
+    "activity",
+    "fetch",
+    "pull",
+    "push",
+    "accept-branch",
+    "branch",
+    "share",
+    "reviews",
+    "settings",
+    "lock",
+    "unlock",
+    "locks",
+    "claim",
+    "release",
+    "claims",
+    "recent",
+    "approve",
+    "clone",
+)
+
+
 def register(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Add ``team connect|status|activity|pull|push|claim|release|claims|recent|approve|clone``."""
+    """Add ``team <action>``: sharing, syncing, branches, reviews, claims and locks."""
     parser = subparsers.add_parser(
         "team",
-        help="work together through a shared git remote: connect, pull, push, claims",
+        help="work together through a shared git remote: pull, push, branches, locks",
+    )
+    parser.add_argument("action", choices=list(ACTIONS))
+    parser.add_argument(
+        "remote",
+        nargs="?",
+        default="",
+        help="connect, clone: the remote; accept-branch, branch: the branch",
+    )
+    parser.add_argument("--new", action="store_true", help="branch: start it here")
+    parser.add_argument(
+        "--reviewer", action="append", default=None, help="share: a reviewer's email"
     )
     parser.add_argument(
-        "action",
-        choices=[
-            "connect",
-            "status",
-            "activity",
-            "pull",
-            "push",
-            "claim",
-            "release",
-            "claims",
-            "recent",
-            "approve",
-            "clone",
-        ],
+        "--branch-per-chat", choices=["on", "off"], default=None, help="settings"
     )
     parser.add_argument(
-        "remote", nargs="?", default="", help="connect, clone: the remote"
+        "--lock-binaries", choices=list(LOCK_CHOICES), default=None, help="settings"
+    )
+    parser.add_argument(
+        "--progress",
+        action="store_true",
+        help="print one JSON line per step before the result (the app's sync bar)",
     )
     parser.add_argument("--project", type=Path, default=Path("."))
     parser.add_argument("--target", type=Path, help="clone: the new folder")

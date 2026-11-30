@@ -29,13 +29,13 @@ test.describe("the tab", () => {
   test("Files is ⌘4 between Assets and the Timeline (⌘5)", async ({ app, page }) => {
     await app.open();
     const nav = page.getByRole("navigation", { name: "Views" });
-    await expect(nav.locator("button[aria-current]")).toHaveText(["Chat", /Review/, "Assets", "Files", "Timeline"]);
+    await expect(nav.locator("button[aria-current]")).toHaveText(["Chat", /Review/, "Assets", "Files", "Timeline", "Whiteboard"]);
     await page.keyboard.press("ControlOrMeta+4");
     await expect(nav.getByRole("button", { name: "Files", exact: true })).toHaveAttribute("aria-current", "page");
     await expect(tree(page).getByRole("treeitem", { name: /^game/ })).toBeVisible();
     await page.keyboard.press("ControlOrMeta+5");
     await expect(nav.getByRole("button", { name: "Timeline" })).toHaveAttribute("aria-current", "page");
-    await page.keyboard.press("4");
+    await page.keyboard.press("ControlOrMeta+4");
     await expect(page.getByTestId("files-view")).toBeVisible();
   });
 });
@@ -205,17 +205,18 @@ test.describe("history per file", () => {
 });
 
 test.describe("actions", () => {
-  test("Ask Journeyman adds the file, or the picked lines, as a context chip and sends nothing", async ({ app, page }) => {
+  test("Add to chat adds the file, or the picked lines, as a context chip and sends nothing", async ({ app, page }) => {
     await app.open({ view: "files" });
     await open(page, "raccoon.gd", "class_name Raccoon");
+    await expect(page.getByTestId("ask-journeyman")).toHaveText("Add to chat");
     await page.getByTestId("ask-journeyman").click();
-    await expect(page.locator(".ctx", { hasText: "game/critters/raccoon.gd" })).toBeVisible();
+    await expect(page.locator('.ctx[data-chip="file:game/critters/raccoon.gd"]')).toBeVisible();
     await page.keyboard.press("ControlOrMeta+4");
     await code(page).getByRole("button", { name: "Line 14", exact: true }).click();
     await code(page).getByRole("button", { name: "Line 16", exact: true }).click({ modifiers: ["Shift"] });
-    await expect(page.getByTestId("ask-journeyman")).toHaveText("Ask about lines 14–16");
+    await expect(page.getByTestId("ask-journeyman")).toHaveText("Add lines 14–16 to chat");
     await page.getByTestId("ask-journeyman").click();
-    await expect(page.locator(".ctx", { hasText: "game/critters/raccoon.gd:14-16" })).toBeVisible();
+    await expect(page.locator('.ctx[data-chip="file:game/critters/raccoon.gd:14-16"]')).toContainText("file:14–16");
     expect(await app.calls("send_message")).toEqual([]);
   });
 

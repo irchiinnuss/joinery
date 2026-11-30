@@ -1,0 +1,153 @@
+{
+ "820": {
+  "summary": {
+   "target-small-spaced": 1,
+   "off-grid": 2
+  },
+  "findings": [
+   {
+    "kind": "target-small-spaced",
+    "where": "div > div.start > div.column > button.link.apilink",
+    "detail": "92×19px \"Use an API key\"",
+    "rect": [
+     170,
+     494,
+     92,
+     19
+    ]
+   },
+   {
+    "kind": "off-grid",
+    "where": "div > div.start > div.column",
+    "detail": "marginTop 103.391px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div > div.start > div.column",
+    "detail": "marginBottom 103.375px"
+   }
+  ]
+ },
+ "1024": {
+  "summary": {
+   "target-small-spaced": 1,
+   "off-grid": 3
+  },
+  "findings": [
+   {
+    "kind": "target-small-spaced",
+    "where": "div > div.start > div.column > button.link.apilink",
+    "detail": "92×19px \"Use an API key\"",
+    "rect": [
+     272,
+     524,
+     92,
+     19
+    ]
+   },
+   {
+    "kind": "off-grid",
+    "where": "div > div.start > div.column",
+    "detail": "paddingBottom 92.16px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div > div.start > div.column",
+    "detail": "marginTop 133.312px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div > div.start > div.column",
+    "detail": "marginBottom 133.297px"
+   }
+  ]
+ },
+ "1280": {
+  "summary": {
+   "target-small-spaced": 1,
+   "off-grid": 2
+  },
+  "findings": [
+   {
+    "kind": "target-small-spaced",
+    "where": "div > div.start > div.column > button.link.apilink",
+    "detail": "92×19px \"Use an API key\"",
+    "rect": [
+     400,
+     582,
+     92,
+     19
+    ]
+   },
+   {
+    "kind": "off-grid",
+    "where": "div > div.start > div.column",
+    "detail": "marginTop 191.391px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div > div.start > div.column",
+    "detail": "marginBottom 191.375px"
+   }
+  ]
+ },
+ "1440": {
+  "summary": {
+   "target-small-spaced": 1,
+   "off-grid": 2
+  },
+  "findings": [
+   {
+    "kind": "target-small-spaced",
+    "where": "div > div.start > div.column > button.link.apilink",
+    "detail": "92×19px \"Use an API key\"",
+    "rect": [
+     480,
+     582,
+     92,
+     19
+    ]
+   },
+   {
+    "kind": "off-grid",
+    "where": "div > div.start > div.column",
+    "detail": "marginTop 191.391px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div > div.start > div.column",
+    "detail": "marginBottom 191.375px"
+   }
+  ]
+ },
+ "1920": {
+  "summary": {
+   "target-small-spaced": 1,
+   "off-grid": 2
+  },
+  "findings": [
+   {
+    "kind": "target-small-spaced",
+    "where": "div > div.start > div.column > button.link.apilink",
+    "detail": "92×19px \"Use an API key\"",
+    "rect": [
+     720,
+     582,
+     92,
+     19
+    ]
+   },
+   {
+    "kind": "off-grid",
+    "where": "div > div.start > div.column",
+    "detail": "marginTop 191.391px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div > div.start > div.column",
+    "detail": "marginBottom 191.375px"
+   }
+  ]
+ },
+ "console": []
+}

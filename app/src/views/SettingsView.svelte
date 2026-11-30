@@ -7,6 +7,8 @@
   import RemoteSection from "./settings/RemoteSection.svelte";
   import ProjectSection from "./settings/ProjectSection.svelte";
   import VoiceSetting from "./settings/VoiceSetting.svelte";
+  // Keyboard shortcuts: every command's keys, rebindable, kept on this computer.
+  import KeysSection from "./settings/KeysSection.svelte";
   import { CliSetting, failure } from "./settings/cli.svelte";
   import { runSlash } from "./settings/slash";
   import "./settings/settings.css";
@@ -335,6 +337,8 @@
     </section>
 
     <NotifySettings />
+
+    <KeysSection />
 
     {#if project}
       <RemoteSection {project} />

@@ -7,7 +7,13 @@
   import { noteStopped } from "../lib/notifier.svelte";
   import { agentName, toolInfo } from "../lib/format";
   import { agentModel, agentModels, setAgentModel } from "../lib/prefs.svelte";
-  import { app, send, toast, txById } from "../lib/store.svelte";
+  import { onMount } from "svelte";
+  import { app, data, loadAssets, send, toast, txById } from "../lib/store.svelte";
+  // Chat context (src/context): chips, the "@" picker, drops and pasted res:// paths.
+  import ContextChip from "../context/ContextChip.svelte";
+  import AtPicker from "../context/AtPicker.svelte";
+  import { chipFromRef, fileChip, type Chip } from "../context/chips";
+  import { addChip, assets, chips, ctx, removeChip, selectedChange } from "../context/state.svelte";
 
   /** The rich composer (option C): context chips, a tool picker and a model picker.
    *  The agent itself is changed from the project menu, the palette or Settings. */
@@ -41,16 +47,72 @@
     grow();
     await send(text);
   }
-  async function addContext() {
+  /** "Browse files…" in the picker: project files only, named relative to it as the agent sees them. */
+  async function browseFiles() {
     if (!app.project) return;
     const root = app.project.path.replace(/\/$/, "") + "/";
     for (const path of await pickFiles(app.project.path)) {
-      // Only files in the project: they're named relative to it, as the agent sees them.
-      if (!path.startsWith(root)) continue;
-      const rel = path.slice(root.length);
-      if (!app.context.includes(rel)) app.context = [...app.context, rel];
+      if (path.startsWith(root)) addChip(fileChip(path.slice(root.length)), { quiet: true });
     }
   }
+
+  // ---------- chat context ----------
+  // Chips resolve against the workspace listing (source, owning tool, recipe): have it.
+  onMount(() => {
+    if (!data.assets && !app.assetsLoading) void loadAssets();
+  });
+  let picker: AtPicker | undefined = $state();
+  let dropping = $state(false);
+  const list = $derived(chips());
+  const selChip = $derived(app.contextChange ? selectedChange() : null);
+  /** "@" before the caret opens the picker; what follows it narrows the list. */
+  function atScan() {
+    if (!box) return;
+    const m = /(^|\s)@([^\s@]*)$/.exec(app.draft.slice(0, box.selectionStart));
+    ctx.picker = !!m;
+    ctx.query = m ? m[2] : "";
+  }
+  /** The typed "@query" gives way to the chip. */
+  function pickAt(c: Chip) {
+    addChip(c, { quiet: true });
+    if (!box) return;
+    const at = box.selectionStart;
+    const before = app.draft.slice(0, at).replace(/@([^\s@]*)$/, "");
+    app.draft = before + app.draft.slice(at);
+    requestAnimationFrame(() => { box?.focus(); box?.setSelectionRange(before.length, before.length); grow(); });
+  }
+  function openAt() {
+    ctx.query = "";
+    ctx.picker = !ctx.picker;
+    box?.focus();
+  }
+  /** A res:// path pasted on its own (one per line) becomes a chip. */
+  function onpaste(e: ClipboardEvent) {
+    const t = (e.clipboardData?.getData("text/plain") ?? "").trim();
+    const refs = t.split(/\s+/);
+    if (!t || !refs.every((r) => /^res:\/\/\S+$/.test(r))) return;
+    const found = refs.map((r) => chipFromRef(r, assets())).filter((c): c is Chip => !!c);
+    if (!found.length) return;
+    e.preventDefault();
+    for (const c of found) addChip(c, { quiet: true });
+  }
+  /** Anything with "Add to chat" can be dropped here; so can a res:// path. */
+  function ondrop(e: DragEvent) {
+    dropping = false;
+    if (!e.dataTransfer || e.dataTransfer.types.includes("application/x-joinery-chip-move")) return;
+    const raw = e.dataTransfer.getData("application/x-joinery-chip");
+    let c: Chip | null = null;
+    try {
+      c = raw ? (JSON.parse(raw) as Chip) : chipFromRef(e.dataTransfer.getData("text/plain"), assets());
+    } catch {
+      c = null;
+    }
+    if (!c) return;
+    e.preventDefault();
+    addChip(c, { quiet: true });
+  }
+  const droppable = (e: DragEvent) => !!e.dataTransfer && (e.dataTransfer.types.includes("application/x-joinery-chip") || e.dataTransfer.types.includes("text/plain"));
+
   function toggleTool(id: string) {
     app.toolChoice = app.toolChoice.includes(id) ? app.toolChoice.filter((t) => t !== id) : [...app.toolChoice, id];
   }
@@ -67,19 +129,17 @@
   }
 </script>
 
-<svelte:window onmousedown={(e) => { if (menu && !(e.target as HTMLElement).closest(".pop, .picker")) menu = ""; }} onkeydown={(e) => { if (e.key === "Escape" && menu) menu = ""; }} />
+<svelte:window onmousedown={(e) => { if (menu && !(e.target as HTMLElement).closest(".pop, .picker")) menu = ""; if (ctx.picker && !(e.target as HTMLElement).closest(".at, .composer")) ctx.picker = false; }} onkeydown={(e) => { if (e.key === "Escape" && menu) menu = ""; }} />
 
-<div class="composer-wrap">
+<!-- svelte-ignore a11y_no_static_element_interactions (a drop target; everything that can be dropped also has "Add to chat") -->
+<div class="composer-wrap" class:dropping ondragover={(e) => { if (droppable(e)) { e.preventDefault(); dropping = true; } }} ondragleave={(e) => { if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node)) dropping = false; }} {ondrop}>
   <form class="composer" onsubmit={submit}>
-    <div class="ctx-row">
-      {#if selectedTx && app.contextChange}
-        <span class="ctx sel" title={selectedTx.summary}><Icon name="target" cls="sm" /><span class="cl">{selectedTx.summary || selectedTx.id.slice(0, 7)}</span><button type="button" aria-label="Remove" onclick={() => (app.contextChange = false)}><Icon name="x" cls="sm" /></button></span>
-      {/if}
-      {#each app.context as path (path)}
-        <span class="ctx" title={path}><Icon name="file" cls="sm" /><span class="cl">{path}</span><button type="button" aria-label="Remove" onclick={() => (app.context = app.context.filter((p) => p !== path))}><Icon name="x" cls="sm" /></button></span>
-      {/each}
-      <button type="button" class="ctx-add" onclick={addContext}><Icon name="plus" cls="sm" />Context</button>
-      {#if selectedTx && !app.contextChange}
+    {#if ctx.picker}<AtPicker bind:this={picker} onpick={pickAt} onbrowse={() => { ctx.picker = false; void browseFiles(); }} />{/if}
+    <div class="ctx-row" role="list" aria-label="Chat context">
+      {#if selChip}<ContextChip chip={selChip} index={-1} onremove={() => (app.contextChange = false)} />{/if}
+      {#each list as c, i (c.key)}<ContextChip chip={c} index={i} onremove={() => removeChip(c.key)} />{/each}
+      <button type="button" class="ctx-add" onclick={openAt} title="Add an asset, part, file, scene or change (@)"><Icon name="at" cls="sm" />Context</button>
+      {#if selectedTx && !app.contextChange && !list.some((c) => c.tx === selectedTx.id && !c.lines)}
         <button type="button" class="ctx-add" onclick={() => (app.contextChange = true)}><Icon name="target" cls="sm" />Selected change</button>
       {/if}
     </div>
@@ -89,8 +149,10 @@
       rows="1"
       {placeholder}
       aria-label="Message"
-      oninput={grow}
-      onkeydown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void submit(); } }}
+      oninput={() => { grow(); atScan(); }}
+      onclick={atScan}
+      {onpaste}
+      onkeydown={(e) => { if (ctx.picker && picker?.key(e)) return; if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void submit(); } }}
     ></textarea>
     <div class="cbar">
       <div class="anchor">
@@ -158,11 +220,6 @@
   textarea { width: 100%; border: 0; background: transparent; resize: none; font-size: 14px; min-height: 44px; padding: 12px 12px 4px; line-height: 1.5; outline: none; }
   textarea::placeholder { color: var(--text-3); }
   .ctx-row { display: flex; gap: 6px; flex-wrap: wrap; padding: 8px 12px 0; }
-  .ctx { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 4px 0 8px; border-radius: var(--r-sm); background: var(--bg-sunk); color: var(--text-2); font-size: 12px; font-weight: 500; max-width: 320px; }
-  .ctx.sel { background: var(--accent-soft); color: var(--accent-text); }
-  .cl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-  .ctx button { width: 16px; height: 16px; display: grid; place-items: center; border-radius: var(--r-xs); color: inherit; opacity: .7; flex: none; }
-  .ctx button:hover { opacity: 1; background: var(--bg-active); }
   .ctx-add { height: 24px; padding: 0 8px; border-radius: var(--r-sm); border: 1px dashed var(--line-strong); color: var(--text-3); font-size: 12px; display: inline-flex; align-items: center; gap: 4px; }
   .ctx-add:hover { color: var(--text); background: var(--bg-hover); }
   .ctx-add:active, .picker:active { transform: scale(var(--press)); }
@@ -180,6 +237,9 @@
   .ck { width: 14px; display: inline-grid; place-items: center; }
   .pl { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
   .none { padding: 8px; margin: 0; font-size: 12px; }
+  /* Chat context: the picker opens above the composer; a drop target turns brass. */
+  .composer { position: relative; }
+  .composer-wrap.dropping .composer { border-color: var(--brass); box-shadow: 0 0 0 3px var(--brass-soft), var(--shadow-md); }
   .send { width: 30px; height: 30px; border-radius: var(--r-md); background: var(--accent); color: var(--on-accent); display: grid; place-items: center; transition: background var(--t-fast), transform var(--t-fast), opacity var(--t-fast); }
   .send:hover { background: var(--accent-hover); }
   .send:active:not(:disabled) { transform: scale(var(--press-icon)); }

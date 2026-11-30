@@ -214,7 +214,7 @@ test.describe("desktop notifications", () => {
   test("the Dock badge shows the pending-change count and clears at 0", async ({ app, page }) => {
     await app.open({ chat: CIGARETTE_CHAT, pending: PENDING, view: "review" });
     await expect.poll(async () => (await app.calls("plugin:window|set_badge_count")).at(-1)?.args).toEqual({ label: "main", value: 3 });
-    await page.keyboard.press("a");
+    await page.keyboard.press("ControlOrMeta+Enter");
     await expect.poll(async () => (await app.calls("plugin:window|set_badge_count")).at(-1)?.args).toEqual({ label: "main", value: 2 });
   });
 

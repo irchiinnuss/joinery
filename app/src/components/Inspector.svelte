@@ -12,6 +12,7 @@
   import { app, decide, newChat, openPreview, toast, txById, undo, data } from "../lib/store.svelte";
   import { revertChange } from "../lib/api";
   import { crossfade } from "../lib/motion";
+  import { tip } from "../lib/shortcuts.svelte";
 
   const tx = $derived(app.focus === "change" ? txById(app.selected) : undefined);
   const asset = $derived(app.focus === "asset" ? data.assets?.assets.find((a) => a.path === app.asset) : undefined);
@@ -109,8 +110,8 @@
     </div>
     <div class="insp-foot">
       {#if status === "pending"}
-        <button class="btn primary" onclick={() => decide(true)}><Icon name="check" cls="sm" />Accept<span class="kbd">A</span></button>
-        <button class="btn" onclick={() => decide(false)}>Discard<span class="kbd">D</span></button>
+        <button class="btn primary" title={tip("Accept", "review-accept")} onclick={() => decide(true)}><Icon name="check" cls="sm" />Accept</button>
+        <button class="btn" title={tip("Discard", "review-discard")} onclick={() => decide(false)}>Discard</button>
       {:else}
         <span class="verdict {status}" title={verdictDetail(tx)}><Status {status} />{verdictText(tx)}</span>
         <span style="flex:1"></span>
