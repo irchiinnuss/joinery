@@ -49,6 +49,20 @@ const ICONS = {
   plan: "M8 4h8M6 4h12a1 1 0 0 1 1 1v15a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM9 10h6M9 14h6M9 18h3",
   swap: "M7 7h11l-3-3M17 17H6l3 3",
   file: "M7 3h7l5 5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM14 3v5h5",
+  assets: "M12 3 3 7.5l9 4.5 9-4.5zM3 12l9 4.5 9-4.5M3 16.5 12 21l9-4.5",
+  search: "M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM20 20l-4.8-4.8",
+  compose: "M12 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6M17.5 3.5a2.1 2.1 0 0 1 3 3L13 14l-4 1 1-4z",
+  model: "M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12v9M12 12 4 7.5",
+  image: "M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM9 8.5h.01M20 15l-5-5L5 20",
+  sound: "M3 10v4M7 7v10M11 4v16M15 8v8M19 11v2",
+  material: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 10.5c5 2.6 12 2.6 17 0",
+  scene: "M4 5h16v14H4zM4 9h16M9 5v4M15 5v4",
+  other: "M7 3h7l5 5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM14 3v5h5",
+  ask: "M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H10l-5 4V6a1 1 0 0 1 1-1zM9 10.5h6",
+  "p-claude": "M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6 5.6 18.4",
+  "p-codex": "M8.5 7.5 4 12l4.5 4.5M15.5 7.5 20 12l-4.5 4.5",
+  "p-gemini": "M12 3c.8 4.6 4.4 8.2 9 9-4.6.8-8.2 4.4-9 9-.8-4.6-4.4-8.2-9-9 4.6-.8 8.2-4.4 9-9z",
+  "p-opencode": "M8 4H5v16h3M16 4h3v16h-3",
 };
 
 export function icon(name, cls = "") {
@@ -60,6 +74,27 @@ export function icon(name, cls = "") {
   const path = document.createElementNS(SVG(), "path");
   path.setAttribute("d", ICONS[name] || "");
   svg.append(path);
+  return svg;
+}
+
+// A sound's loudness as bars ([peaks] from 0 to 1), drawn, never fetched as a picture.
+export function waveform(peaks, cls = "waveform") {
+  const svg = document.createElementNS(SVG(), "svg");
+  const count = peaks.length || 1;
+  svg.setAttribute("viewBox", `0 0 ${count * 4} 32`);
+  svg.setAttribute("preserveAspectRatio", "none");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("class", cls);
+  peaks.forEach((peak, index) => {
+    const height = Math.max(1.5, Math.min(1, peak) * 30);
+    const bar = document.createElementNS(SVG(), "rect");
+    bar.setAttribute("x", String(index * 4 + 0.75));
+    bar.setAttribute("y", String((32 - height) / 2));
+    bar.setAttribute("width", "2.5");
+    bar.setAttribute("height", String(height));
+    bar.setAttribute("rx", "1.25");
+    svg.append(bar);
+  });
   return svg;
 }
 
@@ -104,6 +139,10 @@ export function iconButton(name, label, onclick, kind = "", attrs = {}) {
 // Put [nodes] in [parent] in order, moving or removing only what differs, so a node that
 // stays keeps its focus, scroll and running animation.
 export function reconcile(parent, nodes) {
+  // Gone ones first: otherwise every node after one that left would be moved (and a moved
+  // node replays its entrance).
+  const keep = new Set(nodes);
+  for (const child of [...parent.childNodes]) if (!keep.has(child)) child.remove();
   let cursor = parent.firstChild;
   for (const node of nodes) {
     if (node === cursor) {

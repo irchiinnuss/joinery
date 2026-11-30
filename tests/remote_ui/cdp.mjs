@@ -135,6 +135,14 @@ export class Browser {
     await sleep(120);
   }
 
+  // A tap at a point on the screen, whatever is there.
+  async tapAt(x, y) {
+    await this.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+    await sleep(40);
+    await this.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await sleep(120);
+  }
+
   async drag(expression, fromFraction, toFraction) {
     const box = await this.ev(`(() => { const r = (${expression}).getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; })()`);
     const y = box.y + box.h / 2;
@@ -145,6 +153,31 @@ export class Browser {
       await sleep(16);
     }
     await this.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: at(toFraction), y, button: "left", clickCount: 1 });
+  }
+
+  // A finger drag from [from] to [to] ({x, y}) over [ms], in [steps] moves; [lift] false
+  // leaves the finger down (finish with lift()).
+  // Each event carries the time it is meant to happen at, so a busy test machine can't
+  // turn a quick flick into a slow drag.
+  async swipe(from, to, { ms = 240, steps = 12, lift = true } = {}) {
+    const start = Date.now() / 1000;
+    this.touchAt = start;
+    await this.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: from.x, y: from.y }], timestamp: start });
+    for (let i = 1; i <= steps; i += 1) {
+      await sleep(ms / steps);
+      const x = from.x + ((to.x - from.x) * i) / steps;
+      const y = from.y + ((to.y - from.y) * i) / steps;
+      this.touchAt = start + (ms * i) / steps / 1000;
+      await this.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y }], timestamp: this.touchAt });
+    }
+    if (lift) await this.lift();
+  }
+
+  async lift() {
+    const at = this.touchAt ? { timestamp: this.touchAt + 0.008 } : {};
+    this.touchAt = 0;
+    await this.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [], ...at });
+    await sleep(60);
   }
 
   async type(text) {

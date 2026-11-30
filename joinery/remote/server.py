@@ -19,6 +19,9 @@ API (all JSON; mutating requests need ``X-Joinery-Remote: 1`` and a matching Ori
 * ``GET /api/projects/{id}/changes/{tx}``: the change's review; ``POST`` to
   ``/api/projects/{id}/changes/{tx}/open`` returns it too and marks it opened.
 * ``GET /api/projects/{id}/media/{tx}/{index}/{before|after}``.
+* ``GET /api/projects/{id}/assets``: the project's assets, newest first, read-only;
+  ``GET /api/projects/{id}/assets/{key}/{picture|sound|waveform}`` by the item's key
+  (:mod:`joinery.remote.assets`), never by path.
 """
 
 from __future__ import annotations
@@ -43,6 +46,7 @@ from starlette.routing import Route
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from joinery import chats
+from joinery.remote import assets as asset_list
 from joinery.remote import audit
 from joinery.remote.actions import REFUSED, Refused, admit, needs_opening
 from joinery.remote.awake import KeepAwake
@@ -106,6 +110,8 @@ PAGE_FILES = (
     "js/api.js",
     "js/state.js",
     "js/view.js",
+    "js/gestures.js",
+    "js/assets.js",
 )
 TYPES = {
     ".html": "text/html; charset=utf-8",
@@ -231,6 +237,8 @@ class RemoteServer:
         self.on_disabled: Callable[[], None] | None = None
         #: When the server next reads what `tailscale serve` serves (monotonic).
         self._tailnet_due = 0.0
+        #: Each project's assets, as a device sees them, made every few seconds.
+        self.shelf = asset_list.Shelf()
 
     # --- Checks -------------------------------------------------------------------------
 
@@ -676,6 +684,37 @@ class RemoteServer:
             headers={"cache-control": "private, max-age=300"},
         )
 
+    async def assets(self, request: Request) -> Response:
+        """The project's assets, newest first (read-only: watch is enough)."""
+        device = self.device(request)
+        host = self.host_for(device, request.path_params["project"])
+        try:
+            items = await asyncio.to_thread(self.shelf.items, host.project)
+        except (OSError, ValueError) as exc:
+            return JSONResponse({"assets": [], "error": str(exc)[:200]})
+        return JSONResponse({"assets": [asset_list.public(item) for item in items]})
+
+    async def asset_media(self, request: Request) -> Response:
+        """An asset's picture, sound or waveform, by the item's key."""
+        device = self.device(request)
+        host = self.host_for(device, request.path_params["project"])
+        what = request.path_params["what"]
+        try:
+            item = await asyncio.to_thread(
+                self.shelf.find, host.project, request.path_params["key"]
+            )
+            if what == "waveform":
+                path, _ = asset_list.media(host.project, item, "sound")
+                return JSONResponse(await asyncio.to_thread(asset_list.waveform, path))
+            path, media_type = asset_list.media(host.project, item, what)
+        except (OSError, ValueError) as exc:
+            raise NotFound(asset_list.NOT_FOUND) from exc
+        return FileResponse(
+            path,
+            media_type=media_type,
+            headers={"cache-control": "private, max-age=60"},
+        )
+
     async def events(self, request: Request) -> Response:
         device = self.device(request)
         host = self.host_for(device, request.path_params["project"])
@@ -909,6 +948,11 @@ class RemoteServer:
             Route(
                 "/api/projects/{project}/media/{tx}/{index}/{side}",
                 guarded(self.media),
+            ),
+            Route("/api/projects/{project}/assets", guarded(self.assets)),
+            Route(
+                "/api/projects/{project}/assets/{key}/{what}",
+                guarded(self.asset_media),
             ),
         ]
 

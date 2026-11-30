@@ -88,17 +88,22 @@ async function main() {
   await send("Network.enable");
   await send("Network.setCookie", { name: "joinery_remote", value: token, url: base, httpOnly: true, secure: true, sameSite: "Strict" });
   await send("Page.navigate", { url: `${base}/` });
-  check(await until(`document.querySelectorAll(".row").length === 1`), "The open project is listed");
-  check(await evaluate(`document.querySelector(".row-sub").textContent.includes("change waits")`), "It says a change waits");
+  // The only open project's chat opens by itself.
+  check(await until(`!!document.querySelector(".link.live")`, 10000), "The open project's chat opens by itself");
+  check(await evaluate(`document.querySelector(".topbar h1")?.textContent.length > 0`), "The top bar names the project");
+  await evaluate(`document.querySelector('[aria-label="Chats"]').click()`);
+  check(await until(`document.querySelector("#app").dataset.panel === "drawer"`), "The Chats button opens the drawer");
+  await evaluate(`document.querySelector("#drawer .project-switch").click()`);
+  check(await until(`document.querySelectorAll("#project-list .row").length === 1`), "The open project is listed");
+  check(await until(`document.querySelector("#project-list .row-sub").textContent.length > 0`), "It says what the project is doing");
   await shot("projects");
-  await evaluate(`[...document.querySelectorAll("button")].find((b) => b.textContent === "Settings").click()`);
+  await evaluate(`document.querySelector("#drawer .settings-row").click()`);
   check(await until(`!!document.querySelector("dialog[open] #push")`), "Settings offers notifications");
   await shot("settings");
   await evaluate(`document.querySelector("dialog[open]").close()`);
-
-  await evaluate(`document.querySelector(".row").click()`);
+  await sleep(300);
   check(await until(`!!document.querySelector(".change")`), "The change card shows");
-  check(await evaluate(`[...document.querySelectorAll(".you p")].some((p) => p.textContent === "Make the hedge taller")`), "The request is in the transcript");
+  check(await evaluate(`[...document.querySelectorAll(".you .ask")].some((p) => p.textContent === "Make the hedge taller")`), "The request is in the transcript");
   check(await evaluate(`!!document.querySelector(".compare img.after")`), "Before and after compare");
   check(await until(`document.querySelector(".compare img.after").complete && document.querySelector(".compare img.after").naturalWidth > 0`), "The after picture loads by change and index");
   check(await evaluate(`[...document.querySelectorAll(".change button")].some((b) => b.textContent === "Open the change") && ![...document.querySelectorAll(".change button")].some((b) => b.textContent === "Accept")`), "Accept waits until the change with notes is opened");

@@ -238,3 +238,97 @@ export function diffLines(diff) {
       : text.startsWith("-") ? "remove" : "context",
   }));
 }
+
+// --- The drawer and the assets panel (pure, tested in tests/remote_page/state.test.mjs) ---
+
+// Chats whose title has every word typed, in order of the list.
+export function filterChats(chats, query) {
+  const words = String(query || "").toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return [...(chats || [])];
+  return (chats || []).filter((chat) => {
+    const title = String(chat.title || "Untitled chat").toLowerCase();
+    return words.every((word) => title.includes(word));
+  });
+}
+
+// Whether [chat] has news since it was last looked at on this phone. A chat never seen
+// before here is not news (the first look sets the mark), nor is the one on screen.
+export function isUnread(chat, seen, currentId) {
+  if (!chat || chat.id === currentId) return false;
+  const mark = seen && seen[chat.id];
+  return typeof mark === "string" && String(chat.updated || "") > mark;
+}
+
+// The marks after a look at [chats]: new ones start as seen, [opened] is seen now.
+export function markSeen(seen, chats, opened = []) {
+  const next = { ...(seen || {}) };
+  for (const chat of chats || []) {
+    if (!(chat.id in next) || opened.includes(chat.id)) next[chat.id] = String(chat.updated || "");
+  }
+  return next;
+}
+
+// Who Journeyman runs on, by the agent's id: {name, glyph}.
+const PROVIDERS = {
+  claude: { name: "Claude", glyph: "p-claude" },
+  codex: { name: "Codex", glyph: "p-codex" },
+  gemini: { name: "Gemini", glyph: "p-gemini" },
+  opencode: { name: "opencode", glyph: "p-opencode" },
+};
+export function provider(id) {
+  const key = String(id || "").toLowerCase().split(/[^a-z]/)[0];
+  return PROVIDERS[key] || { name: id ? String(id) : "Journeyman", glyph: "chat" };
+}
+
+// A new chat's one line: by the hour, the same all hour for a project.
+export function greeting(date, project = "") {
+  const hour = date.getHours();
+  if (hour >= 22 || hour < 4) return "Working late?";
+  const pick = (date.getDate() + String(project).length) % 3;
+  if (project && pick === 0) return `Back to ${project}?`;
+  if (hour < 12) return "Good morning";
+  if (hour < 18) return "Good afternoon";
+  return "Good evening";
+}
+
+// "Just now", "5 min ago", "3 h ago", "Yesterday", "Mon", "12 Nov".
+export function ago(seconds, now = Date.now() / 1000) {
+  if (!seconds) return "";
+  const gap = Math.max(0, now - seconds);
+  if (gap < 60) return "Just now";
+  if (gap < 3600) return `${Math.floor(gap / 60)} min ago`;
+  const day = (t) => Math.floor((t - new Date(t * 1000).getTimezoneOffset() * 60) / 86400);
+  const days = day(now) - day(seconds);
+  if (days === 0) return `${Math.floor(gap / 3600)} h ago`;
+  if (days === 1) return "Yesterday";
+  const when = new Date(seconds * 1000);
+  if (days < 7) return when.toLocaleDateString([], { weekday: "short" });
+  return when.toLocaleDateString([], { day: "numeric", month: "short" });
+}
+
+// Assets in sections, newest first: Today, Yesterday, This week, Earlier (empty ones go).
+export function assetSections(assets, now = Date.now() / 1000) {
+  const day = (t) => Math.floor((t - new Date(t * 1000).getTimezoneOffset() * 60) / 86400);
+  const order = ["Today", "Yesterday", "This week", "Earlier"];
+  const groups = new Map(order.map((name) => [name, []]));
+  for (const asset of [...(assets || [])].sort((a, b) => (b.changed || 0) - (a.changed || 0))) {
+    const days = asset.changed ? day(now) - day(asset.changed) : 99;
+    const name = days <= 0 ? "Today" : days === 1 ? "Yesterday" : days < 7 ? "This week" : "Earlier";
+    groups.get(name).push(asset);
+  }
+  return order.filter((name) => groups.get(name).length).map((name) => ({ title: name, assets: groups.get(name) }));
+}
+
+// The kinds present, for the filter row, in a fixed order.
+export function assetKinds(assets) {
+  const order = ["model", "image", "material", "sound", "scene", "other"];
+  const present = new Set((assets || []).map((asset) => asset.kind));
+  return order.filter((kind) => present.has(kind));
+}
+
+// A message with the assets it is about named at its end (a device sends text only).
+export function withContext(text, context) {
+  const named = (context || []).filter((item) => item.type === "asset").map((item) => item.path);
+  if (!named.length) return text;
+  return `${text}\n\nAbout: ${named.join(", ")}`;
+}

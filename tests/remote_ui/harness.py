@@ -15,6 +15,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import json
+import math
 import os
 import shutil
 import socket
@@ -23,6 +24,7 @@ import sys
 import tempfile
 import threading
 import time
+import wave
 import zlib
 from pathlib import Path
 from typing import Any
@@ -81,7 +83,8 @@ def change(project: Path, tx: str, summary: str, notes: bool) -> dict[str, Any]:
             if notes
             else []
         ),
-        "diff": "--- a/hedge.gd\n+++ b/hedge.gd\n@@ -1 +1 @@\n-var height := 1.0\n+var height := 1.3",
+        "diff": "--- a/hedge.gd\n+++ b/hedge.gd\n@@ -1,2 +1,2 @@\n-var height := 1.0\n+var height := 1.3\n"
+        ' const LEAVES := preload("res://art/hedge_leaves.png")  # kept at 64 px per metre along the harbour wall',
         "changes": [{"path": "art/hedge.png", "change": "modified"}],
         "media": [
             {
@@ -120,6 +123,116 @@ def session(project: Path) -> list[dict[str, Any]]:
     ]
 
 
+#: Saved chats beside the open one (c1): {id: (title, provider, minutes ago, request, reply)}.
+SAVED = {
+    "20261130-081500-a1b2c3": (
+        "Lamp posts along the quay",
+        "codex",
+        50,
+        "Space the lamp posts every 6 m along the quay",
+        "Moved the lamp posts to 6 m apart and kept the one by the gate.",
+    ),
+    "20261129-171000-d4e5f6": (
+        "A creak for the harbour gate",
+        "claude",
+        60 * 20,
+        "Make a creak for the gate when it opens",
+        "Made a two-second creak in Surge XT and rendered it to audio/gate_creak.wav.",
+    ),
+    "20261126-094200-0a1b2c": (
+        "Brick texture for the wall",
+        "gemini",
+        60 * 24 * 4,
+        "Paint a brick texture for the harbour wall in Krita",
+        "Painted the bricks in Krita at 64 px per metre.",
+    ),
+}
+
+
+def saved_chats(project: Path) -> None:
+    folder = project / ".joinery/chats"
+    folder.mkdir(parents=True, exist_ok=True)
+    now = time.time()
+    for chat_id, (title, provider, minutes, request, reply) in SAVED.items():
+        stamp = time.strftime(
+            "%Y-%m-%dT%H:%M:%S+00:00", time.gmtime(now - minutes * 60)
+        )
+        lines = [
+            {
+                "type": "chat",
+                "version": 1,
+                "id": chat_id,
+                "title": title,
+                "created": stamp,
+                "updated": stamp,
+                "provider": provider,
+            },
+            {"type": "user", "text": request},
+            {"type": "agent", "text": reply},
+        ]
+        (folder / f"{chat_id}.jsonl").write_text(
+            "".join(json.dumps(line) + "\n" for line in lines), encoding="utf-8"
+        )
+
+
+def touch_chat(project: Path, chat_id: str) -> None:
+    """A saved chat got a new turn (at the editor): its updated stamp moves on."""
+    path = project / ".joinery/chats" / f"{chat_id}.jsonl"
+    lines = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+    lines[0]["updated"] = time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime())
+    lines.append({"type": "user", "text": "And one more by the steps"})
+    path.write_text(
+        "".join(json.dumps(line) + "\n" for line in lines), encoding="utf-8"
+    )
+
+
+def creak(path: Path, seconds: float = 1.6, rate: int = 8000) -> None:
+    """A stand-in creak: a wobbling tone that swells and fades (a waveform to draw)."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    frames = bytearray()
+    count = int(seconds * rate)
+    for i in range(count):
+        t = i / rate
+        swell = math.sin(math.pi * i / count) ** 0.6 * (0.55 + 0.45 * math.sin(t * 9))
+        value = int(
+            28000 * swell * math.sin(2 * math.pi * (180 + 40 * math.sin(t * 13)) * t)
+        )
+        frames += struct.pack("<h", value)
+    with wave.open(str(path), "wb") as writer:
+        writer.setnchannels(1)
+        writer.setsampwidth(2)
+        writer.setframerate(rate)
+        writer.writeframes(bytes(frames))
+
+
+def assets(project: Path) -> None:
+    """What the project has made: a model with its render, textures and a sound."""
+    now = time.time()
+    made = [
+        ("audio/gate_creak.wav", 30 * 60),
+        ("art/models/bench.blend", 3 * 3600),
+        ("art/models/bench_render.png", 3 * 3600),
+        ("art/hedge.png", 26 * 3600),
+        ("art/bricks.png", 4 * 86400),
+        ("art/lamp_post.blend", 9 * 86400),
+    ]
+    picture(project / "art/hedge.png", (60, 110, 60), 128)
+    picture(project / "art/bricks.png", (150, 70, 50), 128)
+    picture(project / "art/models/bench_render.png", (120, 92, 64), 160)
+    (project / "art/models/bench.blend").write_bytes(b"BLENDER-v300")
+    (project / "art/lamp_post.blend").write_bytes(b"BLENDER-v300")
+    (project / "recipes").mkdir(exist_ok=True)
+    (project / "recipes/bench.py").write_text("# bench\n")
+    (project / "recipes/bench.toml").write_text(
+        'tool = "blender"\nscript = "recipes/bench.py"\n'
+        'outputs = ["art/models/bench.blend", "art/models/bench_render.png"]\n'
+        'renders = ["art/models/bench_render.png"]\n'
+    )
+    creak(project / "audio/gate_creak.wav")
+    for rel, ago in made:
+        os.utime(project / rel, (now - ago, now - ago))
+
+
 REPLY = "Darkened the top row to match the palette, and re-rendered the before and after so you can compare."
 
 
@@ -130,6 +243,9 @@ class Harness:
         self.project = self.work / "Harbour"
         self.home.mkdir(mode=0o700, parents=True, exist_ok=True)
         self.project.mkdir(exist_ok=True)
+        assets(self.project)
+        saved_chats(self.project)
+        self.chat_id = "c1"
         self.mailbox = self.work / "mailbox"
         self.mailbox.mkdir(exist_ok=True)
         self.port = free_port()
@@ -283,6 +399,17 @@ class Harness:
             elif kind == "prompt":
                 if self.streaming is not None and not self.streaming.done():
                     self.streaming.cancel()
+                if action.get("chat_id") == "":
+                    # New chat: the host opens a fresh one before the request.
+                    self.chat_id = f"c{len(self.actions) + 1}"
+                    channel.publish(
+                        {
+                            "kind": "chat",
+                            "chat_id": self.chat_id,
+                            "mode": "fresh",
+                            "message": "Started a new chat.",
+                        }
+                    )
                 self.streaming = asyncio.create_task(self._reply(action["text"]))
             elif kind == "cancel":
                 if self.streaming is not None and not self.streaming.done():
@@ -296,7 +423,7 @@ class Harness:
     async def _reply(self, text: str) -> None:
         assert self.channel is not None
         channel = self.channel
-        channel.publish({"kind": "request", "chat_id": "c1", "text": text})
+        channel.publish({"kind": "request", "chat_id": self.chat_id, "text": text})
         channel.publish({"kind": "execution", "name": "Claude"})
         channel.publish(
             {"kind": "trail", "text": "Opening hedge.kra in Krita", "state": "running"}
@@ -361,6 +488,16 @@ class Harness:
             return event["transaction_id"]
         if op == "actions":
             return self.actions
+        if op == "idle":
+            # The scripted host's reply, if one is still streaming, has ended.
+            for _ in range(300):
+                if self.streaming is None or self.streaming.done():
+                    return True
+                time.sleep(0.05)
+            return False
+        if op == "touch_chat":
+            touch_chat(self.project, asked["chat_id"])
+            return True
         if op == "stop_web":
             self._call(self._stop_web())
             return True

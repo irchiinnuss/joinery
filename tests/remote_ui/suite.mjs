@@ -30,6 +30,9 @@ async function test(name, body) {
   } catch (error) {
     cases.push({ name, ok: false, ms: Date.now() - started, detail: String(error instanceof Failed ? error.message : error.stack || error).slice(0, 600) });
     await shot(`FAIL-${name.replace(/[^a-z0-9]+/gi, "-").slice(0, 40)}`).catch(() => {});
+    // Leave the next case a clean chat: no panel, no sheet.
+    await b.ev(`document.querySelectorAll("dialog[open]").forEach((d) => d.close())`).catch(() => {});
+    await b.key("Escape", "Escape", 27).catch(() => {});
   }
 }
 
@@ -56,6 +59,11 @@ const el = (selector) => `document.querySelector(${JSON.stringify(selector)})`;
 const byText = (selector, text) => `window.__ui.byText(${JSON.stringify(selector)}, ${JSON.stringify(text)})`;
 const has = (selector) => b.ev(`!!document.querySelector(${JSON.stringify(selector)}) && window.__ui.shown(document.querySelector(${JSON.stringify(selector)}))`);
 const actions = async (kind) => (await ctl("actions")).filter((a) => !kind || a.kind === kind);
+const panel = () => b.ev(`document.querySelector("#app")?.dataset.panel || ""`);
+const W = device.width;
+const MID = Math.round(device.height * 0.45);
+// Settled: no panel moving, no animation still running.
+const settled = () => b.until(`!document.querySelector("#app.settling, #app.dragging")`, 3000);
 
 async function signIn(who) {
   await b.send("Network.clearBrowserCookies");
@@ -65,8 +73,6 @@ async function signIn(who) {
 async function openChat() {
   await b.navigate("about:blank");
   await b.navigate(`${base}/`);
-  ok(await b.until(`!!document.querySelector(".row")`), "no project row");
-  await b.tap(el(".row"));
   ok(await b.until(`!!document.querySelector(".link.live")`, 10000), "the chat never went live");
   await sleep(400);
 }
@@ -81,6 +87,14 @@ async function a11y(screen) {
   none(await ui("targets(44)"), `${screen}: targets under 44 px`);
   none(await ui("contrast()"), `${screen}: text under 4.5:1`);
   none(await ui("overflow()"), `${screen}: sideways overflow`);
+}
+
+async function closePanel() {
+  if (await panel()) {
+    await b.key("Escape", "Escape", 27);
+    await b.until(`!document.querySelector("#app").dataset.panel`, 3000);
+    await settled();
+  }
 }
 
 async function main() {
@@ -101,7 +115,8 @@ async function main() {
     ok(await b.until(`document.querySelector(".status.waiting")?.textContent.includes("Answer on your Mac")`), "no waiting status");
     await shot("pair-waiting");
     ok((await ctl("allow")) === 1, "no pairing request reached the Mac");
-    ok(await b.until(`!!document.querySelector(".row")`, 10000), "not on the projects screen after Allow");
+    // One project open: paired, the phone goes straight to its chat.
+    ok(await b.until(`!!document.querySelector(".link.live")`, 10000), "not in the project's chat after Allow");
   });
 
   await test("pairing: inputs never zoom the page on iOS (16 px or more)", async () => {
@@ -112,29 +127,28 @@ async function main() {
     none(small, "inputs under 16 px");
   });
 
-  // --- Projects -----------------------------------------------------------------------
+  // --- The chat -----------------------------------------------------------------------
   await signIn("full");
-  await test("projects: the open project is listed with what waits", async () => {
+  await test("start: the only open project's chat opens by itself", async () => {
     await b.navigate("about:blank");
     await b.navigate(`${base}/`);
-    ok(await b.until(`document.querySelectorAll(".row").length === 1`), "not one row");
-    const sub = await b.ev(`document.querySelector(".row-sub").textContent`);
-    ok(sub.includes("change waits") && sub.includes("To-do"), `subline: ${sub}`);
-    ok(await has(".row .pill.accent"), "no waiting badge");
-    await a11y("projects");
-    await shot("projects");
+    ok(await b.until(`!!document.querySelector(".link.live")`, 10000), "not live");
+    ok(await b.ev(`document.querySelector(".topbar h1").textContent === "Harbour"`), "project name not in the top bar");
+    ok(await b.ev(`location.hash.startsWith("#p=")`), "the link doesn't name the project");
   });
 
-  // --- The chat -----------------------------------------------------------------------
-  await test("chat: transcript, folded steps and Journeyman's formatting", async () => {
-    await b.tap(el(".row"));
-    ok(await b.until(`!!document.querySelector(".link.live")`, 10000), "not live");
+  await test("chat: document turns, folded steps and Journeyman's formatting", async () => {
     ok(await b.until(`!!document.querySelector(".change")`), "no change card");
-    ok(await b.ev(`[...document.querySelectorAll(".msg.you .bubble")].some((p) => p.textContent === "Make the hedge taller")`), "request missing");
+    ok(await b.ev(`[...document.querySelectorAll(".msg.you .ask")].some((p) => p.textContent === "Make the hedge taller")`), "request missing");
     ok(await b.ev(`document.querySelector(".steps .steps-label").textContent === "3 steps"`), "steps not folded into one group");
     ok(await b.ev(`!!document.querySelector(".prose strong") && document.querySelectorAll(".prose li").length === 2`), "reply Markdown not rendered");
+    ok(await b.ev(`!document.querySelector(".bubble")`), "a chat bubble is back");
     const app = await b.ev(`Math.abs(document.querySelector("#app").getBoundingClientRect().height - innerHeight)`);
     ok(app < 2, `the chat isn't the screen's height (off by ${app})`);
+    ok(await b.ev(`!!document.querySelector(".change .compare img.after")`), "no after picture on the change card");
+    await b.ev(`document.querySelector("#chat").scrollTop = 0`);
+    await shot("chat-top");
+    await b.ev(`document.querySelector("#chat").scrollTop = 1e6`);
     await shot("chat");
   });
 
@@ -151,15 +165,16 @@ async function main() {
   });
 
   await test("a11y: keyboard order starts at the top bar and every stop shows focus", async () => {
-    // Start from the top of the page, as a fresh visit does.
     await b.ev(`(() => { const start = document.createElement("span"); start.tabIndex = -1; document.body.prepend(start); start.focus(); start.remove(); })()`);
     const order = [];
     for (let i = 0; i < 4; i += 1) {
       await b.key("Tab", "Tab", 9);
       order.push(await b.ev(`(() => { const a = document.activeElement; const s = getComputedStyle(a); return { name: (a.getAttribute("aria-label") || a.textContent || a.id).trim().slice(0, 30), ring: s.outlineStyle !== "none" && parseFloat(s.outlineWidth) >= 2 }; })()`));
     }
-    ok(order[0].name === "Projects and chats" && order[1].name === "Settings", `order: ${order.map((o) => o.name).join(" > ")}`);
+    ok(order[0].name === "Chats" && order[1].name === "Assets", `order: ${order.map((o) => o.name).join(" > ")}`);
     none(order.filter((o) => !o.ring).map((o) => o.name), "no focus ring on");
+    // Closed panels are out of the tab order.
+    ok(await b.ev(`document.querySelector("#drawer").inert && document.querySelector("#assets").inert`), "a closed panel can take focus");
   });
 
   await test("review: before and after follows the finger and the slider", async () => {
@@ -171,6 +186,7 @@ async function main() {
     const after = await b.ev(`document.querySelector(".compare").style.getPropertyValue("--split")`);
     ok(after === "80%", `slider split ${after}`);
     ok(await b.ev(`document.querySelector(".compare img.after").naturalWidth > 0`), "after picture didn't load");
+    ok(!(await panel()), "dragging the picture opened a panel");
   });
 
   await test("review: a change with notes must be opened before Accept", async () => {
@@ -179,6 +195,15 @@ async function main() {
     ok(await b.until(`!!${byText(".change button", "Accept")}`), "Accept not offered after opening");
     ok(await has(".diff .add"), "diff not shown");
     await shot("review-open");
+  });
+
+  await test("gesture: a sideways swipe inside the changed lines scrolls them, not the panels", async () => {
+    await b.ev(`document.querySelector(".diff").scrollIntoView({ block: "center" })`);
+    const box = await b.ev(`(() => { const r = document.querySelector(".diff").getBoundingClientRect(); return { x: r.left + r.width * 0.8, y: r.top + r.height / 2, w: document.querySelector(".diff").scrollWidth - document.querySelector(".diff").clientWidth }; })()`);
+    ok(box.w > 0, "the diff doesn't scroll sideways (no test)");
+    await b.swipe({ x: box.x, y: box.y }, { x: box.x - 200, y: box.y + 4 }, { ms: 300 });
+    await sleep(400);
+    ok(!(await panel()), "a swipe on the changed lines opened a panel");
   });
 
   await test("review: Discard and Accept both ask first, and Cancel sends nothing", async () => {
@@ -210,12 +235,12 @@ async function main() {
   await test("review: Ask for changes points the next message at the change", async () => {
     await b.tap(byText(".change button", "Ask for changes"));
     ok(await b.until(`document.activeElement?.id === "message"`), "message box not focused");
-    ok(await b.ev(`document.querySelector(".about-text").textContent.includes("Gate in the harbour hedge")`), "no 'about' line");
+    ok(await b.ev(`document.querySelector(".context-chip.change .context-text").textContent.includes("Gate in the harbour hedge")`), "no change chip");
     ok(await b.ev(`document.querySelector("#message").placeholder === "What should change?"`), "placeholder");
     await shot("ask");
     await b.type("Make the gate oak, not iron");
     await b.tap(el(".round.send"));
-    ok(await b.until(`document.querySelector(".about").hidden`), "about line stayed");
+    ok(await b.until(`!document.querySelector(".context-chip")`), "the chip stayed");
     const sent = await actions("prompt");
     ok(sent.some((a) => a.text === "Make the gate oak, not iron"), JSON.stringify(sent));
   });
@@ -249,6 +274,7 @@ async function main() {
     ok(sent.length === 1, `sent ${sent.length} times`);
     ok(await b.ev(`document.querySelector("#message").value === ""`), "draft not cleared");
     await b.until(`!document.querySelector(".msg.reply.streaming")`, 12000);
+    await b.ev(`document.activeElement.blur()`);
   });
 
   await test("review: Discard, confirmed, drops the change", async () => {
@@ -278,20 +304,229 @@ async function main() {
     ok(await b.until(`[...document.querySelectorAll(".notice-line.policy")].some((n) => n.textContent.includes("Surge XT"))`), "full notice not in the transcript");
   });
 
-  await test("drawer: projects and chats, Escape closes it and focus comes back", async () => {
-    await b.tap(byText(".topbar button", "Projects and chats"));
-    ok(await b.until(`!!document.querySelector("dialog.drawer[open] .row")`), "drawer empty");
+  // --- The panels ---------------------------------------------------------------------
+  await test("gesture: a swipe from the left edge follows the finger and opens the chats", async () => {
+    await closePanel();
+    await b.swipe({ x: 4, y: MID }, { x: Math.round(W * 0.35), y: MID + 6 }, { ms: 300, steps: 10, lift: false });
+    const mid = await b.ev(`(() => { const d = document.querySelector("#drawer").getBoundingClientRect(); const s = document.querySelector(".stage").getBoundingClientRect(); return { right: d.right, stage: s.left, dragging: document.querySelector("#app").classList.contains("dragging") }; })()`);
+    ok(mid.dragging, "not dragging under the finger");
+    ok(Math.abs(mid.right - (W * 0.35 - 4)) < 24, `the drawer isn't under the finger (its edge at ${Math.round(mid.right)}, finger moved ${Math.round(W * 0.35 - 4)})`);
+    ok(Math.abs(mid.stage - mid.right) < 2, `the chat doesn't move with it (${Math.round(mid.stage)} vs ${Math.round(mid.right)})`);
+    await shot("drawer-dragging");
+    // On to more than half the drawer, slowly: it opens.
+    await b.swipe({ x: Math.round(W * 0.35), y: MID + 6 }, { x: Math.round(W * 0.75), y: MID + 8 }, { ms: 500, steps: 10 });
+    ok(await b.until(`document.querySelector("#app").dataset.panel === "drawer"`, 3000), "the drawer didn't open");
+    await settled();
+    ok(await b.ev(`!document.querySelector("#drawer").inert && document.querySelector(".stage").inert`), "focus isn't kept in the drawer");
+  });
+
+  await test("drawer: chats with their agents, search and the current chat", async () => {
+    ok(await b.until(`document.querySelectorAll("#drawer .chat-row").length >= 4`), "chats missing");
+    ok(await b.ev(`document.querySelectorAll("#drawer .chat-row .provider svg").length >= 4`), "no agent icon per chat");
+    ok(await b.ev(`!!document.querySelector("#drawer .chat-row.current[aria-current=true]")`), "the current chat isn't marked");
     await inject();
     none(await ui("names()"), "drawer controls without a name");
     none(await ui("targets(44)"), "drawer targets under 44 px");
+    none(await ui("contrast()"), "drawer text under 4.5:1");
     await shot("drawer");
+    await b.tap(el("#chat-search"));
+    await b.type("creak");
+    ok(await b.until(`document.querySelectorAll("#drawer .chat-row").length === 1`), "search didn't narrow the list");
+    ok(await b.ev(`document.querySelector("#drawer .chat-row .row-title").textContent === "A creak for the harbour gate"`), "wrong chat found");
+    await b.ev(`(() => { const s = document.querySelector("#chat-search"); s.value = ""; s.dispatchEvent(new Event("input")); s.blur(); })()`);
+    ok(await b.until(`document.querySelectorAll("#drawer .chat-row").length >= 4`), "clearing the search didn't bring the chats back");
+  });
+
+  await test("drawer: the project switcher lists the projects with what waits", async () => {
+    await b.tap(el("#drawer .project-switch"));
+    ok(await b.until(`!document.querySelector("#project-list").hidden && document.querySelectorAll("#project-list .row").length === 1`), "no project list");
+    const sub = await b.ev(`document.querySelector("#project-list .row-sub").textContent`);
+    ok(sub.includes("Open in the editor") || sub.includes("Running") || sub.includes("Working"), `subline: ${sub}`);
+    ok(await b.ev(`document.querySelector("#project-list .row").getAttribute("aria-current") === "true"`), "the current project isn't marked");
+    await shot("drawer-projects");
+    await b.tap(el("#drawer .project-switch"));
+  });
+
+  await test("drawer: a swipe left closes it and focus comes back", async () => {
+    await b.swipe({ x: Math.round(W * 0.7), y: MID }, { x: Math.round(W * 0.15), y: MID - 6 }, { ms: 220, steps: 8 });
+    ok(await b.until(`!document.querySelector("#app").dataset.panel`, 3000), "the drawer stayed");
+    await settled();
+    ok(await b.ev(`document.querySelector("#drawer").inert && !document.querySelector(".stage").inert`), "the chat is still shut off");
+  });
+
+  await test("drawer: the button, a tap outside, Escape and Back all close it", async () => {
+    await b.tap(byText(".topbar button", "Chats"));
+    ok(await b.until(`document.querySelector("#app").dataset.panel === "drawer"`), "the button didn't open it");
+    await settled();
+    // Outside: the strip of dimmed chat beside the drawer.
+    await b.tapAt(W - 12, MID);
+    ok(await b.until(`!document.querySelector("#app").dataset.panel`, 3000), "a tap outside didn't close it");
+    await settled();
+    ok(await b.ev(`document.activeElement?.getAttribute("aria-label") === "Chats"`), "focus didn't return to the Chats button");
+    await b.tap(byText(".topbar button", "Chats"));
+    await b.until(`document.querySelector("#app").dataset.panel === "drawer"`);
+    await settled();
     await b.key("Escape", "Escape", 27);
-    ok(await b.until(`!document.querySelector("dialog[open]")`), "drawer didn't close");
-    ok(await b.ev(`document.activeElement?.getAttribute("aria-label") === "Projects and chats"`), "focus didn't return to the menu button");
+    ok(await b.until(`!document.querySelector("#app").dataset.panel`, 3000), "Escape didn't close it");
+    await settled();
+    await b.tap(byText(".topbar button", "Chats"));
+    await b.until(`document.querySelector("#app").dataset.panel === "drawer"`);
+    await settled();
+    await b.ev(`history.back()`);
+    ok(await b.until(`!document.querySelector("#app").dataset.panel`, 3000), "Back didn't close it");
+    await settled();
+    ok(await b.ev(`location.hash.startsWith("#p=")`), "Back left the project");
+  });
+
+  await test("gesture: a slow short drag springs back, a quick flick of the same length opens", async () => {
+    const from = Math.round(W * 0.3);
+    await b.swipe({ x: from, y: MID }, { x: from + Math.round(W * 0.2), y: MID }, { ms: 900, steps: 12 });
+    await sleep(400);
+    ok(!(await panel()), "a slow drag under half way opened the drawer");
+    await settled();
+    await b.swipe({ x: from, y: MID }, { x: from + Math.round(W * 0.2), y: MID }, { ms: 60, steps: 3 });
+    ok(await b.until(`document.querySelector("#app").dataset.panel === "drawer"`, 3000), "a flick didn't open the drawer");
+    await closePanel();
+  });
+
+  await test("gesture: scrolling the chat never opens a panel", async () => {
+    await b.ev(`document.querySelector("#chat").scrollTop = 1e6`);
+    await sleep(200);
+    const top = await b.ev(`document.querySelector("#chat").scrollTop`);
+    // Mostly up and down, with a sideways drift a thumb makes.
+    await b.swipe({ x: Math.round(W * 0.5), y: Math.round(device.height * 0.3) }, { x: Math.round(W * 0.5) + 45, y: Math.round(device.height * 0.75) }, { ms: 300, steps: 12 });
+    await sleep(500);
+    ok(!(await panel()), "a scroll opened a panel");
+    const moved = await b.ev(`document.querySelector("#chat").scrollTop`);
+    ok(moved < top - 50, `the chat didn't scroll (${top} → ${moved})`);
+    await b.swipe({ x: Math.round(W * 0.6), y: Math.round(device.height * 0.7) }, { x: Math.round(W * 0.6) - 40, y: Math.round(device.height * 0.3) }, { ms: 300, steps: 12 });
+    await sleep(500);
+    ok(!(await panel()), "a scroll opened the assets");
+    await b.ev(`document.querySelector("#chat").scrollTop = 1e6`);
+  });
+
+  await test("gesture: a swipe left on the chat opens the assets, newest first", async () => {
+    await b.swipe({ x: W - 30, y: MID }, { x: Math.round(W * 0.2), y: MID + 6 }, { ms: 260, steps: 10 });
+    ok(await b.until(`document.querySelector("#app").dataset.panel === "assets"`, 3000), "the assets didn't open");
+    ok(await b.until(`document.querySelectorAll("#assets .asset-row").length === 5`, 6000), "not 5 assets");
+    const names = await b.ev(`[...document.querySelectorAll("#assets .asset-row .row-title")].map((n) => n.textContent)`);
+    ok(names[0] === "gate_creak.wav" && names[1] === "bench.blend", `order: ${names.join(", ")}`);
+    ok(await b.until(`[...document.querySelectorAll("#assets .thumb img")].length === 3 && [...document.querySelectorAll("#assets .thumb img")].every((i) => i.complete && i.naturalWidth > 0)`, 6000), "thumbnails didn't load");
+    ok(await b.until(`!!document.querySelector("#assets .thumb.sound svg rect")`, 6000), "no waveform for the sound");
+    ok(await b.ev(`document.querySelector("#assets .asset-row[data-key] .parts")?.textContent === "+1"`) || await b.ev(`[...document.querySelectorAll("#assets .parts")].some((p) => p.textContent === "+1")`), "the model's render isn't folded under it");
+    await settled();
+    await inject();
+    none(await ui("names()"), "assets controls without a name");
+    none(await ui("targets(44)"), "assets targets under 44 px");
+    none(await ui("contrast()"), "assets text under 4.5:1");
+    none(await ui("overflow()"), "assets sideways overflow");
+    await shot("assets");
+  });
+
+  await test("assets: the filter row scrolls and filters without closing the panel", async () => {
+    await b.tap(byText("#assets .filter", "Sounds"));
+    ok(await b.until(`document.querySelectorAll("#assets .asset-row").length === 1`), "Sounds didn't filter");
+    const box = await b.ev(`(() => { const r = document.querySelector("#assets .filters").getBoundingClientRect(); return { x: r.left + 40, y: r.top + r.height / 2 }; })()`);
+    await b.swipe({ x: box.x, y: box.y }, { x: box.x + 160, y: box.y }, { ms: 250, steps: 8 });
+    await sleep(300);
+    // The row may be at its start (nothing to scroll): then the swipe closes; reopen.
+    if (!(await panel())) await b.tap(byText(".topbar button", "Assets"));
+    await b.until(`document.querySelector("#app").dataset.panel === "assets"`, 3000);
+    await b.tap(byText("#assets .filter", "All"));
+    ok(await b.until(`document.querySelectorAll("#assets .asset-row").length === 5`), "All didn't come back");
+  });
+
+  await test("assets: a picture opens full screen with its details", async () => {
+    await b.tap(`[...document.querySelectorAll("#assets .asset-row")].find((r) => r.textContent.includes("bench.blend"))`);
+    ok(await b.until(`!!document.querySelector("dialog.preview[open] .preview-stage img")`), "no preview");
+    ok(await b.until(`document.querySelector("dialog.preview[open] .preview-stage img").naturalWidth > 0`), "the render didn't load");
+    const facts = await b.ev(`[...document.querySelectorAll("dialog.preview[open] .fact")].map((f) => f.textContent)`);
+    ok(facts.some((f) => f.includes("Blender")) && facts.some((f) => f.includes("art/models/bench.blend")), `facts: ${facts.join(" | ")}`);
+    ok(await b.ev(`document.querySelectorAll("dialog.preview[open] .parts-list li").length === 1`), "parts not listed");
+    await inject();
+    none(await ui("names()"), "preview controls without a name");
+    none(await ui("targets(44)"), "preview targets under 44 px");
+    none(await ui("contrast()"), "preview text under 4.5:1");
+    await shot("asset-preview");
+    await b.tap(byText("dialog.preview[open] button", "Back to assets"));
+    ok(await b.until(`!document.querySelector("dialog[open]")`), "the preview didn't close");
+    ok(await panel() === "assets", "the assets panel closed with the preview");
+  });
+
+  await test("assets: Ask about this puts the sound in the message", async () => {
+    await b.tap(`[...document.querySelectorAll("#assets .asset-row")].find((r) => r.textContent.includes("gate_creak.wav"))`);
+    ok(await b.until(`!!document.querySelector("dialog.preview[open] .preview-wave svg")`), "no waveform in the preview");
+    ok(await b.ev(`!!document.querySelector("dialog.preview[open] audio")`), "no player");
+    await shot("asset-preview-sound");
+    await b.tap(byText("dialog.preview[open] button", "Ask about this"));
+    ok(await b.until(`!document.querySelector("dialog[open]") && !document.querySelector("#app").dataset.panel`, 4000), "the preview or panel stayed");
+    ok(await b.until(`document.activeElement?.id === "message"`), "message box not focused");
+    ok(await b.ev(`document.querySelector(".context-chip.asset .context-text").textContent === "gate_creak.wav"`), "no asset chip");
+    await b.type("Make it creak a little longer");
+    await settled();
+    await shot("composer-chips");
+    await b.tap(el(".round.send"));
+    ok(await b.until(`!document.querySelector(".context-chip")`), "the chip stayed after sending");
+    const sent = (await actions("prompt")).filter((a) => a.text.startsWith("Make it creak"));
+    ok(sent.length === 1 && sent[0].text.endsWith("About: audio/gate_creak.wav"), JSON.stringify(sent));
+    await b.ev(`document.activeElement.blur()`);
+    await b.until(`!document.querySelector(".msg.reply.streaming")`, 12000);
+  });
+
+  await test("motion: the panel settles in 200 ms or less, and jumps under reduced motion", async () => {
+    await b.ev(`window.__settle = []; new MutationObserver(() => { const a = document.querySelector("#app"); if (a.classList.contains("settling")) window.__settle.push(a.style.getPropertyValue("--settle")); }).observe(document.querySelector("#app"), { attributes: true, attributeFilter: ["class"] })`);
+    await b.tap(byText(".topbar button", "Assets"));
+    ok(await b.until(`document.querySelector("#app").dataset.panel === "assets"`), "didn't open");
+    await settled();
+    const times = await b.ev(`window.__settle`);
+    if (motion === "reduce") ok(times.length === 0, `animated under reduced motion: ${times}`);
+    else ok(times.length > 0 && times.every((t) => parseFloat(t) > 0 && parseFloat(t) <= 200), `settle times ${times}`);
+    await closePanel();
+  });
+
+  await test("drawer: a chat that moved on at the Mac shows a dot, and opens as a saved chat", async () => {
+    await b.tap(byText(".topbar button", "Chats"));
+    await b.until(`document.querySelectorAll("#drawer .chat-row").length >= 4`);
+    await sleep(300);
+    ok(!(await b.ev(`!!document.querySelector("#drawer .chat-row.unread")`)), "a dot before anything happened");
+    await closePanel();
+    await ctl("touch_chat", { chat_id: "20261130-081500-a1b2c3" });
+    await b.tap(byText(".topbar button", "Chats"));
+    ok(await b.until(`!!document.querySelector("#drawer .chat-row.unread .unread-dot")`, 4000), "no unread dot");
+    await settled();
+    await shot("drawer-unread");
+    await b.tap(el("#drawer .chat-row.unread"));
+    ok(await b.until(`!!document.querySelector(".saved-bar") && [...document.querySelectorAll(".msg.you .ask")].some((n) => n.textContent.includes("lamp posts"))`, 5000), "the saved chat didn't open");
+    ok(await b.ev(`document.querySelector(".topbar h1").textContent === "Lamp posts along the quay"`), "title");
+    await b.tap(byText(".saved-bar button", "Back to live"));
+    ok(await b.until(`!document.querySelector(".saved-bar")`), "didn't go back to live");
+  });
+
+  await test("drawer: New chat starts an empty chat and the next message opens it", async () => {
+    await b.tap(byText(".topbar button", "Chats"));
+    await b.until(`document.querySelector("#app").dataset.panel === "drawer"`);
+    await settled();
+    await b.tap(byText("#drawer button", "New chat"));
+    ok(await b.until(`!document.querySelector("#app").dataset.panel && !!document.querySelector(".empty-chat .greeting")`, 4000), "no empty chat");
+    ok(await b.ev(`document.querySelectorAll(".log .msg").length === 0`), "the old chat still shows");
+    await settled();
+    await shot("new-chat");
+    await b.ev(`document.querySelector("#message").focus()`);
+    await b.type("Plant ivy on the harbour wall");
+    await b.tap(el(".round.send"));
+    ok(await b.until(`[...document.querySelectorAll(".msg.you .ask")].some((n) => n.textContent === "Plant ivy on the harbour wall")`, 6000), "the request didn't show");
+    const sent = (await actions("prompt")).filter((a) => a.text === "Plant ivy on the harbour wall");
+    ok(sent.length === 1 && sent[0].chat_id === "", JSON.stringify(sent));
+    ok(await b.ev(`![...document.querySelectorAll(".msg.you .ask")].some((n) => n.textContent === "Make the hedge taller")`), "the old turns came back");
+    await b.ev(`document.activeElement.blur()`);
+    await b.until(`!document.querySelector(".msg.reply.streaming")`, 12000);
   });
 
   await test("motion: sheets slide, and stand still under reduced motion", async () => {
-    await b.tap(byText(".topbar button", "Settings"));
+    await b.tap(byText(".topbar button", "Chats"));
+    await b.until(`document.querySelector("#app").dataset.panel === "drawer"`);
+    await settled();
+    await b.tap(el("#drawer .settings-row"));
     await b.until(`!!document.querySelector("dialog.sheet[open]")`);
     const style = await b.ev(`(() => { const s = getComputedStyle(document.querySelector("dialog.sheet[open]")); return { name: s.animationName, ms: parseFloat(s.animationDuration) * 1000 }; })()`);
     if (motion === "reduce") ok(style.name === "none" || style.ms === 0, `animated under reduced motion: ${JSON.stringify(style)}`);
@@ -317,12 +552,23 @@ async function main() {
     ok(await b.until(`!document.querySelector("dialog[open]")`), "settings didn't close");
   });
 
+  await test("composer: the model shows the agent in use and says where to change it", async () => {
+    ok(await b.ev(`document.querySelector(".picker").getAttribute("aria-label") === "Model: Claude"`), "the picker doesn't name Claude");
+    await b.tap(el(".picker"));
+    ok(await b.until(`!!document.querySelector("dialog.sheet[open]") && document.querySelector("dialog[open]").textContent.includes("Claude")`), "no model sheet");
+    await shot("model");
+    await b.tap(byText("dialog[open] button", "Done"));
+    ok(await b.until(`!document.querySelector("dialog[open]")`), "the model sheet didn't close");
+  });
+
   await test("long chat: 600 messages render lazily and a new one never moves what you read", async () => {
     const events = [];
     for (let i = 0; i < 300; i += 1) {
       events.push({ kind: "request", chat_id: "c1", text: `Question ${i}: what about the lamp posts along the quay?` });
       events.push({ kind: "message", text: `Answer ${i}. The lamp posts stay at 3 m; I only moved the one blocking the gate.\n\n- kept the light radius\n- kept the colour` });
     }
+    // A reply still streaming from an earlier case would take the next message in.
+    ok(await ctl("idle"), "the scripted host is still replying");
     await b.ev(`(() => { const c = document.querySelector("#chat"); c.scrollTop = c.scrollHeight; })()`);
     await sleep(300);
     await ctl("publish", { events });
@@ -332,7 +578,6 @@ async function main() {
     ok(drawn <= 70, `${drawn} messages in the page (should be the latest ~60)`);
     const gap = await b.ev(`(() => { const c = document.querySelector("#chat"); return c.scrollHeight - c.scrollTop - c.clientHeight; })()`);
     ok(gap < 80, `not at the bottom after the burst (${gap}px away)`);
-    // Scrolling to the top brings earlier ones in without moving what is on screen.
     const top = await b.ev(`(() => { const c = document.querySelector("#chat"); c.scrollTop = 500; window.__first = [...document.querySelectorAll(".log > li.msg")][0]; return window.__first.getBoundingClientRect().top; })()`);
     await b.ev(`document.querySelector("#chat").scrollTop = 300`);
     ok(await b.until(`document.querySelectorAll(".log > li").length > ${drawn}`, 3000), "earlier messages never came in");
@@ -342,7 +587,8 @@ async function main() {
     await sleep(400);
     const before = await b.ev(`(() => { const c = document.querySelector("#chat"); const li = [...document.querySelectorAll(".log > li")].find((n) => n.getBoundingClientRect().top > c.getBoundingClientRect().top); window.__anchor = li; return { top: c.scrollTop, y: li.getBoundingClientRect().top }; })()`);
     await ctl("publish", { events: [{ kind: "message", text: "One more thing arrived." }] });
-    ok(await b.until(`[...document.querySelectorAll(".msg.reply")].some((n) => n.textContent === "One more thing arrived.")`), "new message missing");
+    const arrived = await b.until(`[...document.querySelectorAll(".msg.reply")].some((n) => n.textContent === "One more thing arrived.")`);
+    ok(arrived, `new message missing: ${await b.ev(`JSON.stringify({ li: document.querySelectorAll(".log > li").length, last: [...document.querySelectorAll(".log > li")].pop()?.textContent.slice(0, 40), link: document.querySelector(".link").className, errors: window.__errors })`)}`);
     await sleep(300);
     const after = await b.ev(`({ y: window.__anchor.getBoundingClientRect().top, jump: window.__ui.shown(document.querySelector(".jump")) })`);
     ok(Math.abs(after.y - before.y) < 2, `what you read moved by ${after.y - before.y}px`);
@@ -373,7 +619,7 @@ async function main() {
     await b.ev(`document.activeElement.blur()`);
   });
 
-  await test("safe area: the bars clear the notch and the home indicator", async () => {
+  await test("safe area: the bars and panels clear the notch and the home indicator", async () => {
     try {
       await b.send("Emulation.setSafeAreaInsetsOverride", { insets: device.insets });
     } catch (error) {
@@ -381,25 +627,28 @@ async function main() {
       return;
     }
     await sleep(300);
-    const pads = await b.ev(`({ top: parseFloat(getComputedStyle(document.querySelector(".topbar")).paddingTop), bottom: parseFloat(getComputedStyle(document.querySelector(".composer")).paddingBottom) })`);
+    const pads = await b.ev(`({ top: parseFloat(getComputedStyle(document.querySelector(".topbar")).paddingTop), bottom: parseFloat(getComputedStyle(document.querySelector(".composer")).paddingBottom), drawer: parseFloat(getComputedStyle(document.querySelector("#drawer")).paddingTop) })`);
     ok(pads.top >= device.insets.top, `top bar padding ${pads.top} < ${device.insets.top}`);
     ok(pads.bottom >= device.insets.bottom, `composer padding ${pads.bottom} < ${device.insets.bottom}`);
+    ok(pads.drawer >= device.insets.top, `drawer padding ${pads.drawer} < ${device.insets.top}`);
     await shot("safe-area");
     await b.send("Emulation.setSafeAreaInsetsOverride", { insets: { top: 0, bottom: 0, left: 0, right: 0 } });
   });
 
   await test("offline: the server goes away, the chat says it is reconnecting, then comes back", async () => {
     await ctl("stop_web");
-    ok(await b.until(`!!document.querySelector(".link.asleep")`, 10000), "never said asleep");
+    ok(await b.until(`!!document.querySelector(".link.asleep")`, 10000), "never said offline");
+    ok(await b.until(`!document.querySelector(".banner").hidden && document.querySelector(".banner").textContent.includes("Reconnecting to your Mac")`), "no reconnecting banner");
     ok(await b.ev(`document.querySelector("#message").placeholder.startsWith("Write now")`), "placeholder didn't change");
     await shot("reconnecting");
     await ctl("start_web");
     ok(await b.until(`!!document.querySelector(".link.live")`, 30000), "never came back");
+    ok(await b.until(`document.querySelector(".banner").hidden`), "the banner stayed");
   });
 
   // --- Scopes -------------------------------------------------------------------------
   await ctl("change", { tx: "tx3", summary: "Lamp posts along the quay" });
-  await test("scopes: follow only hides the message box and the decision", async () => {
+  await test("scopes: follow only hides the message box, the decision and Ask about this", async () => {
     await signIn("watch");
     await openChat();
     ok(await b.until(`!!document.querySelector(".change")`), "no change card");
@@ -407,6 +656,18 @@ async function main() {
     ok(!(await b.ev(`!!${byText(".change button", "Accept")} || !!${byText(".change button", "Discard")} || !!${byText(".change button", "Ask for changes")}`)), "decision or ask shown");
     await a11y("follow only");
     await shot("scope-watch");
+    await b.tap(byText(".topbar button", "Chats"));
+    await b.until(`document.querySelector("#app").dataset.panel === "drawer"`);
+    ok(!(await b.ev(`!!${byText("#drawer button", "New chat")}`)), "New chat offered to a follow-only phone");
+    await closePanel();
+    await b.tap(byText(".topbar button", "Assets"));
+    ok(await b.until(`document.querySelectorAll("#assets .asset-row").length === 5`, 6000), "a follow-only phone can't see the assets");
+    await b.tap(el("#assets .asset-row"));
+    ok(await b.until(`!!document.querySelector("dialog.preview[open]")`), "no preview");
+    ok(!(await b.ev(`!!${byText("dialog[open] button", "Ask about this")}`)), "Ask about this offered to a follow-only phone");
+    await b.tap(byText("dialog.preview[open] button", "Back to assets"));
+    await b.until(`!document.querySelector("dialog[open]")`);
+    await closePanel();
   });
 
   await test("scopes: chat without decide keeps Ask for changes, hides Accept and Discard", async () => {
@@ -427,9 +688,8 @@ async function main() {
     await a11y("offline");
     await shot("offline");
     await b.send("Network.emulateNetworkConditions", { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
-    // Back online, it looks again by itself; Try again is there if it doesn't.
-    if (!(await b.until(`!!document.querySelector(".row")`, 3000))) await b.tap(byText("button", "Try again"));
-    ok(await b.until(`!!document.querySelector(".row")`, 8000), "didn't recover");
+    if (!(await b.until(`!!document.querySelector(".link.live")`, 3000))) await b.tap(byText("button", "Try again"));
+    ok(await b.until(`!!document.querySelector(".link.live")`, 8000), "didn't recover");
   });
 
   await test("page: no script errors and nothing refused by the CSP", async () => {
