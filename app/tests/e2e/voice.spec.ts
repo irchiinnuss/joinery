@@ -182,7 +182,7 @@ test.describe("voice input", () => {
     expect(await app.calls("voice_start")).toHaveLength(0);
 
     await page.keyboard.press("ControlOrMeta+,");
-    await page.getByRole("button", { name: "Advanced" }).click();
+    await page.getByRole("tab", { name: "Advanced" }).click();
     const row = page.locator(".srow", { hasText: "Voice input" });
     await expect(row).toContainText("Unavailable");
     await expect(row.getByRole("note")).toContainText("never sends your voice to a server");
@@ -197,7 +197,7 @@ test.describe("voice input", () => {
   test("Settings shows that recognition runs on this computer", async ({ app, page }) => {
     await open(app);
     await page.keyboard.press("ControlOrMeta+,");
-    await page.getByRole("button", { name: "Advanced" }).click();
+    await page.getByRole("tab", { name: "Advanced" }).click();
     const row = page.locator(".srow", { hasText: "Voice input" });
     await expect(row).toContainText("On this computer, with Apple speech recognition (en-GB). Nothing is sent anywhere.");
     const before = (await app.calls("voice_status")).length;

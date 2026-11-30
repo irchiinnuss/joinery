@@ -21,6 +21,7 @@ async function menuBindings(app: AppDriver) {
 }
 async function openSettings(page: Page) {
   await page.keyboard.press("ControlOrMeta+,");
+  await page.getByRole("tab", { name: "Keyboard shortcuts" }).click();
   await expect(keys(page)).toBeVisible();
 }
 /** Click a command's keys in Settings and press a new combo. */
@@ -126,7 +127,8 @@ test.describe("keymap", () => {
     await expect(quick.locator(".cmdk-item").first()).toBeVisible({ timeout: 10_000 });
     await page.keyboard.press("Enter");
     await expect(page.getByTestId("code-view")).toBeVisible();
-    await page.getByTestId("code-view").getByRole("button", { name: /^Line \d+$/ }).first().click();
+    // Typing in the editor: the tab keys still switch tabs.
+    await page.getByTestId("code-view").locator(".cm-content").click();
     await page.keyboard.press("ControlOrMeta+2");
     await expect(tab(page, "Review")).toHaveAttribute("aria-current", "page");
     // The menu bar has one item per tab, in that order.

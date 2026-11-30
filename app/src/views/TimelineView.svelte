@@ -133,32 +133,40 @@
   const originWord = (o: string) => (o === "tool-created" ? "made in tools" : o === "human-import" ? "imported" : o === "custom-tool" ? "from your own tools" : o);
 </script>
 
-<div class="tl">
-  <header class="tl-head">
-    <h2>Timeline</h2>
-    {#if !loading && all.length}<span class="sub num">{plural(ranged.length, "change")} · {rangeWords}</span>{/if}
-    <span class="sp"></span>
-    <div class="seg tl-range" role="radiogroup" aria-label="Range">
+{#snippet toolbar()}
+  <!-- The view's own toolbar (no title bar): the range, how many changes it holds, and the actions. -->
+  <div class="tl-tools" role="toolbar" aria-label="Timeline">
+    <div class="seg sm tl-range" role="radiogroup" aria-label="Range">
       {#each RANGES as r (r)}<button role="radio" aria-checked={range === r} onclick={() => (range = r)}>{RANGE_LABEL[r]}</button>{/each}
     </div>
+    {#if !loading && all.length}<span class="sub num">{plural(ranged.length, "change")} · {rangeWords}</span>{/if}
+    <span class="sp"></span>
     {#if timelineLayout.inspect}<button class="btn sm ghost" onclick={() => (timelineLayout.inspect = false)}><Icon name="panel" cls="sm" />Hide change</button>{/if}
-    <button class="btn sm" onclick={loadTimeline}><Icon name="refresh" cls="sm" />Refresh</button>
-  </header>
+    <button class="btn sm ghost" onclick={loadTimeline}><Icon name="refresh" cls="sm" />Refresh</button>
+  </div>
+{/snippet}
+
+<div class="tl">
+  <h2 class="sr-only">Timeline</h2>
 
   {#if loading}
     <div class="scroll"><div class="pad">
+      {@render toolbar()}
       <div class="skel-list" role="status" aria-label="Loading the timeline…">
         {#each [72, 58, 80, 46, 66, 52] as w, k (k)}<div class="skel-row tl-skel"><span class="skel dot"></span><span class="skel" style:width="{w}%"></span><span class="sp"></span><span class="skel" style:width="48px"></span><span class="skel" style:width="56px"></span></div>{/each}
       </div>
     </div></div>
   {:else if !all.length && data.timeline && data.timeline.state !== "ready"}
+    <div class="pad flat">{@render toolbar()}</div>
     <div class="empty"><Icon name="clock" /><h4>No timeline yet</h4><p>{data.timeline.message}</p></div>
   {:else if !all.length}
+    <div class="pad flat">{@render toolbar()}</div>
     <div class="empty"><Icon name="clock" /><h4>Nothing accepted yet</h4><p>Accepted changes appear here, each one a point you can go back to</p></div>
   {:else}
     <div class="split">
       <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
       <div class="scroll list-col" role="region" aria-label="Changes" bind:this={listEl} onkeydown={onListKey}><div class="pad">
+        {@render toolbar()}
         <div class="day-head">
           <h3>{day ? dayTitle(day) : `Every day, ${rangeWords}`}</h3>
           {#if day}
@@ -188,9 +196,12 @@
 
 <style>
   .tl { display: flex; flex-direction: column; flex: 1; min-height: 0; container-type: inline-size; }
-  .tl-head { display: flex; align-items: center; gap: 8px; height: var(--header); padding: 0 24px; border-bottom: 1px solid var(--line); flex: none; }
-  .tl-head h2 { margin: 0; font-size: 14px; font-weight: 500; }
-  .tl-head .sub { color: var(--text-3); font-size: 12px; }
+  /* The toolbar row at the top of the list column: 24px controls on one centre line. */
+  .tl-tools { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 8px 8px; flex-wrap: wrap; }
+  .tl-tools .sub { color: var(--text-3); font-size: 12px; white-space: nowrap; }
+  .pad.flat { padding-bottom: 0; flex: none; }
+  /* Narrow: the count gives way so the range and the actions keep one row. */
+  @container (max-width: 960px) { .tl-tools .sub { display: none; } }
   .sp { flex: 1; }
   .pad { padding: 16px 24px 32px; display: flex; flex-direction: column; max-width: 920px; margin: 0 auto; width: 100%; }
   .tl-skel { border-bottom: 1px solid var(--line); }

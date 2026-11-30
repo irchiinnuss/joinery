@@ -1,10 +1,8 @@
 <script lang="ts">
-  // Project: timeline, kept versions, history size, sharing, and the look's approval.
+  // Settings › Project: timeline, kept versions, history size and the look's approval.
+  // Sharing is Settings › Team (TeamSection.svelte).
   import { onMount } from "svelte";
   import { listTransactions, settingsWrite } from "../../lib/api";
-  import { go } from "../../lib/store.svelte";
-  // The Team tab's own settings ([team] in joinery.toml) and "Share with a team…".
-  import { loadTeam, runTeam, shared, team as teamTab } from "../../lib/team.svelte";
   import { CliSetting, failure, size } from "./cli.svelte";
   import { runSlash } from "./slash";
 
@@ -13,19 +11,11 @@
   type Policy = { keep: number; max_mb: number; preset: string; label: string };
   const timeline = new CliSetting<{ state: string; message: string; auto_commit: boolean }>("timeline", "timeline");
   const history = new CliSetting<{ total_bytes: number; restore_bytes: number; policy: Policy }>("history", "history");
-  const team = new CliSetting<{
-    state: string;
-    message: string;
-    connected: boolean;
-    remote: string;
-    teammates: { name: string; email?: string }[];
-  }>("team", "sharing");
   let bible = $state<{ state?: string; by?: string } | null | undefined>(undefined);
 
   onMount(() => {
     void timeline.load(project);
     void history.load(project);
-    void team.load(project);
     listTransactions(project)
       .then((t) => (bible = t.art_bible ?? null))
       .catch(() => (bible = null));
@@ -140,28 +130,9 @@
     }
   }
 
-  // ---------- sharing ----------
-  let remote = $state("");
-  let connecting = $state(false);
-  async function share() {
-    connecting = true;
-    try {
-      const out = await settingsWrite<Record<string, unknown>>(project, "team_connect", remote);
-      team.error = typeof out.message === "string" && out.connected === false ? out.message : "";
-      await team.load(project);
-      void loadTeam();
-    } catch (e) {
-      team.error = failure(e, "sharing", "change");
-    } finally {
-      connecting = false;
-    }
-  }
-  const mates = $derived((team.value?.teammates ?? []).map((t) => t.name || t.email || "").filter(Boolean));
 </script>
 
-<section aria-labelledby="project-h">
-  <h3 id="project-h">Project</h3>
-  <div class="card">
+<div class="card">
     <div class="srow" title="Each accepted change becomes an entry">
       <div class="l">
         <b>Timeline</b>
@@ -234,47 +205,6 @@
       </div>
     {/if}
 
-    {#if team.value?.connected}
-      <div class="srow">
-        <div class="l">
-          <b>Shared with <span class="mono">{team.value.remote}</span></b>
-          <span>{mates.length ? `Teammates in the history: ${mates.join(", ")}` : "No teammates in the history yet."}</span>
-        </div>
-      </div>
-      {#if teamTab.data?.settings}
-        <div class="srow">
-          <div class="l">
-            <b>A branch for each new chat</b>
-            <span>Off: accepted changes land on the branch you're on. A chat can still choose "Work on a branch"</span>
-          </div>
-          <input type="checkbox" role="switch" aria-label="A branch for each new chat" checked={teamTab.data.settings.branch_per_chat} disabled={!!teamTab.running} onchange={(e) => void runTeam({ kind: "branch_per_chat", value: e.currentTarget.checked })} />
-        </div>
-        <div class="srow">
-          <div class="l">
-            <b>Lock models and paintings</b>
-            <span>With Git LFS file locking on origin, before one opens in its tool</span>
-          </div>
-          <select class="input" aria-label="Lock models and paintings" value={teamTab.data.settings.lock_binaries} disabled={!!teamTab.running} onchange={(e) => void runTeam({ kind: "lock_binaries", value: e.currentTarget.value })}>
-            <option value="ask">Ask each time</option>
-            <option value="always">Always</option>
-            <option value="never">Never</option>
-          </select>
-        </div>
-      {/if}
-    {:else}
-      <div class="srow">
-        <div class="l">
-          <b>Share with a team</b>
-          {#if team.error}<span class="err">{team.error}</span>{:else if !team.value}<span class="skel" aria-label="Checking"></span>{:else}<span>Work on this game with others through a git remote</span>{/if}
-        </div>
-        <div class="ctl">
-          <input class="input sm share" placeholder="git@host:team/game.git" aria-label="Git remote" bind:value={remote} disabled={connecting} />
-          <button class="btn sm" disabled={!remote.trim() || connecting} onclick={() => void share()}>{connecting ? "Connecting…" : "Connect"}</button>
-          <button class="btn sm ghost" onclick={() => (teamTab.shareOpen = true)}>Share with a team…</button>
-        </div>
-      </div>
-    {/if}
-
     <div class="srow">
       <div class="l">
         <b>Art direction</b>
@@ -287,19 +217,12 @@
       <button class="btn sm" onclick={() => runSlash("/art")}>Review the look</button>
     </div>
   </div>
-  {#if shared()}
-    <p class="foot">Pull and Push are in the <button class="link" onclick={() => go("team")}>Team</button> tab, with your own git login.</p>
-  {:else}
-    <p class="foot">Pull and Push are in the Team tab once the project is shared, with your own git login.</p>
-  {/if}
-</section>
 
 <style>
   .srow-in { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; width: 100%; }
   .custom { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 13px; color: var(--text-2); }
   .custom label { display: flex; align-items: center; gap: 6px; }
   .custom .input { width: 80px; }
-  .share { width: 220px; }
   .menu-wrap { position: relative; }
   .menu-wrap .menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 10; min-width: 180px; }
 </style>

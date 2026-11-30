@@ -191,7 +191,8 @@ export function totals(changes: TlChange[], assets: Asset[] = []): Totals {
     }
     const touched = new Set<string>();
     for (const f of c.paths) {
-      const area = f.path.includes("/") ? f.path.split("/")[0] + "/" : "project root";
+      const area = areaOf(f.path);
+      if (!area) continue;
       const s = areas.get(area) ?? { key: area, count: 0, changes: 0 };
       s.count++;
       if (!touched.has(area)) s.changes++;
@@ -214,6 +215,25 @@ export function totals(changes: TlChange[], assets: Asset[] = []): Totals {
   t.assetsMade = [...made.values()].sort(byCount);
   return t;
 }
+
+/** The top-level project folder a path is in ("art/"), "project root" for a file at the
+ *  top, or "" for a path that names no real folder: a `res://` or `user://` URL kept as
+ *  a path ("res:/…"), an absolute or empty path, or "." and "..". */
+export function areaOf(path: string): string {
+  if (!path || path.startsWith("/") || /^[a-z]+:/i.test(path)) return "";
+  if (!path.includes("/")) return "project root";
+  const top = path.split("/")[0];
+  return !top || top === "." || top === ".." || top.endsWith(":") ? "" : top + "/";
+}
+
+/** The first `n` shares, the rest folded into one "Other" (kept only when it has any). */
+export function topShares(rows: Share[], n: number): Share[] {
+  if (rows.length <= n) return rows;
+  const rest = rows.slice(n - 1);
+  return [...rows.slice(0, n - 1), { key: OTHER, count: rest.reduce((a, r) => a + r.count, 0), changes: rest.reduce((a, r) => a + r.changes, 0) }];
+}
+/** The key of the folded share. */
+export const OTHER = "__other__";
 
 /** The project's assets by tool and origin (joinery.lock), items only. */
 export function assetOrigins(assets: Asset[]): { tools: Share[]; origins: Share[]; total: number } {

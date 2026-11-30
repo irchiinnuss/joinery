@@ -49,7 +49,7 @@ test.describe("timeline", () => {
     await expect(list.locator(".day-head h3")).toHaveText("Every day, all time");
     await expect(rows).toHaveCount(56);
     await expect(list.locator(".tl-group-head")).toHaveText(["Today27", "Yesterday21", "This week8"]);
-    await expect(page.locator("main .tl-head .sub")).toHaveText("56 changes · all time");
+    await expect(page.locator("main .tl-tools .sub")).toHaveText("56 changes · all time");
     await expect(list.getByText("Older entries are on the project's timeline")).toBeVisible();
     // Choosing a day again shows it alone.
     await page.getByRole("gridcell", { name: "Thursday 26 November: 7 changes" }).click();
@@ -85,7 +85,7 @@ test.describe("timeline", () => {
     // Two days on: the week leaves out 24 November and the reverted hedge (18 November).
     await page.clock.setFixedTime(new Date("2026-12-01T20:00:00Z"));
     await app.open({ view: "timeline", reverted: true });
-    const head = page.locator("main .tl-head");
+    const head = page.locator("main .tl-tools");
     const panel = page.getByRole("complementary", { name: "Timeline details" });
     const total = (k: string) => panel.locator(`[data-total="${k}"] dd`);
     await expect(head.locator(".sub")).toHaveText("57 changes · all time");
@@ -121,8 +121,9 @@ test.describe("timeline", () => {
     await expect(row).toHaveAttribute("aria-expanded", "true");
     await expect(detail).toBeVisible();
     await expect(inspector).toHaveCount(0);
-    // The summary, compact Checks, the files with their counts, the tools as icons, the actions.
-    await expect(detail.locator(".sum")).toContainText("Throw a lit cigarette");
+    // Compact Checks, the files with their counts, the tools as icons, the actions. The
+    // summary is the row's own title, so it isn't said again (lib/sameText.ts).
+    await expect(detail.locator(".sum")).toHaveCount(0);
     await expect(detail.locator("[data-checks]")).toBeVisible();
     await expect(detail.locator(".file", { hasText: "fire_field.gd" })).toContainText("+12 −3");
     await expect(detail.getByRole("region", { name: "Tools" }).locator(".tool-glyph")).toHaveCount(1);

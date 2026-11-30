@@ -177,6 +177,12 @@ _USER_ADDONS = re.compile(
 _ADDON_ACTS = frozenset({"install", "remove", "enable", "disable", "configure"})
 
 
+#: Saving a file edited by hand is the user's own act, in the Files view (joinery.
+#: user_edit): it is accepted at once. An agent changes files with its own tools, as
+#: a change the user reviews; `joinery edit check` only reads.
+_USER_EDIT = re.compile(r"\bjoinery\b(?:\s+\S+)*?\s+edit\s+save\b")
+
+
 #: A playtest is the user's choice (joinery.playtest_gate): an agent asked for one
 #: calls the gated ``playtest`` tool, never ``joinery playtest`` in its shell. Reading
 #: the recent runs' heatmap plays nothing.
@@ -254,6 +260,11 @@ _MESSAGES = {
         "choice, in the Add-ons hub. You may say which add-ons are installed "
         "(`joinery addons list`), never install, enable or suggest one."
     ),
+    "edit": (
+        "Saving a file edited by hand is the user's own act, in the Files view, and "
+        "is accepted at once. Change files with your own tools instead: the user "
+        "reviews the change."
+    ),
 }
 
 
@@ -283,6 +294,8 @@ def _guard(argv: tuple[str, ...]) -> str | None:
         return "approve"
     if _follows(args, "addons", _ADDON_ACTS):
         return "addons"
+    if _follows(args, "edit", frozenset({"save"})):
+        return "edit"
     return None
 
 
@@ -298,6 +311,7 @@ def _guard_text(segment: str) -> str | None:
         ("playtest", _USER_PLAYTEST),
         ("approve", _USER_APPROVE),
         ("addons", _USER_ADDONS),
+        ("edit", _USER_EDIT),
     ):
         if pattern.search(segment):
             return name

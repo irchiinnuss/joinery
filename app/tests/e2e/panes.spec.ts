@@ -463,24 +463,32 @@ test.describe("title bar", () => {
   test("on macOS the row leaves room for the traffic lights, except in full screen", async ({ app, page }) => {
     await page.addInitScript(() => Object.defineProperty(navigator, "platform", { get: () => "MacIntel" }));
     await app.open({ chat: CIGARETTE_CHAT });
-    // Sidebar open: the lights sit over the sidebar's title row.
+    // Sidebar open: the lights sit over the sidebar's title row, the toggle right after them.
     await expect(page.locator(".side-title")).toBeVisible();
+    const before = (await sideToggle(page).boundingBox())!;
+    await page.evaluate(() => ((window as unknown as { __toggle: Element | null }).__toggle = document.querySelector('[data-pane-toggle="side"]')));
     await expect(page.locator(".segnav")).not.toHaveClass(/\binset\b/);
     // The rail: they sit over its top (kept clear) and overhang into the top bar,
-    // which keeps the rest of their 78px clear before the sidebar toggle.
+    // which keeps the rest of their 82px (--titlebar-inset) clear before the sidebar toggle.
     await sideToggle(page).click();
     await isRail(page);
     await expect(page.locator(".side-title")).toBeVisible();
     await expect(page.locator(".side-title").getByRole("button")).toHaveCount(0);
+    // Folding to the rail neither moves nor remounts the toggle.
+    expect(await page.evaluate(() => document.querySelector('[data-pane-toggle="side"]') === (window as unknown as { __toggle: Element }).__toggle)).toBe(true);
+    expect(await sideToggle(page).count()).toBe(1);
+    expect((await sideToggle(page).boundingBox())!).toEqual(before);
     await expect(page.locator(".segnav")).toHaveClass(/\binset\b/);
     const lights = (await page.locator(".segnav .lights").boundingBox())!;
-    const toggle = (await page.locator(".segnav").getByRole("button", { name: "Toggle sidebar" }).boundingBox())!;
+    const toggle = (await sideToggle(page).boundingBox())!;
     const mark = (await sidebar(page).getByRole("button", { name: /^Switch project/ }).boundingBox())!;
     expect(lights.x).toBe(52);
-    expect(lights.x + lights.width).toBe(78);
-    expect(toggle.x).toBeGreaterThanOrEqual(lights.x + lights.width);
-    // The project mark sits below the lights' row.
-    expect(mark.y).toBeGreaterThanOrEqual(40);
+    // The lights' inset (82px) and the toggle's 32px are kept clear; the toggle sits right
+    // after the lights, one fixed element whichever way the sidebar is.
+    expect(lights.x + lights.width).toBe(82 + 32);
+    expect(toggle.x).toBe(82);
+    // The project mark sits below the lights' 52px row.
+    expect(mark.y).toBeGreaterThanOrEqual(52);
     // Full screen hides the lights, and the inset goes with them.
     await page.evaluate(() => {
       (window as unknown as { __fullscreen: boolean }).__fullscreen = true;
@@ -490,6 +498,31 @@ test.describe("title bar", () => {
     await expect(page.locator(".segnav .lights")).toHaveCount(0);
     await sideToggle(page).click();
     await expect(page.locator(".side-title")).toHaveCount(0);
+  });
+
+  test("on macOS the rail's right edge starts below the traffic lights' row", async ({ app, page }) => {
+    await page.addInitScript(() => Object.defineProperty(navigator, "platform", { get: () => "MacIntel" }));
+    await app.open({ chat: CIGARETTE_CHAT });
+    await sideToggle(page).click();
+    await isRail(page);
+    await expect(page.locator(".segnav")).toHaveClass(/\binset\b/);
+    const side = sidebar(page);
+    await expect(side).toHaveClass(/\binset\b/);
+    // No border on the rail itself; the edge is a 1px ::after from the title row down
+    // (macOS's 52px row, --titlebar-h).
+    await expect(side).toHaveCSS("border-right-width", "0px");
+    const edge = await side.evaluate((el) => {
+      const s = getComputedStyle(el, "::after");
+      return { content: s.content, top: s.top, bottom: s.bottom, right: s.right, width: s.width };
+    });
+    expect(edge).toEqual({ content: '""', top: "53px", bottom: "0px", right: "0px", width: "1px" });
+    // The title row is 52px over its hairline, its controls 32px on its centre line (26px,
+    // the lights'), the lights' inset kept.
+    await expect(page.locator(".segnav")).toHaveCSS("height", "53px");
+    const toggle = (await sideToggle(page).boundingBox())!;
+    expect(toggle.height).toBe(32);
+    expect(toggle.y + toggle.height / 2).toBe(26);
+    expect(toggle.x).toBe(82);
   });
 });
 
@@ -506,10 +539,12 @@ test.describe("sidebar rail", () => {
       side.getByRole("button", { name: "Add-ons", exact: true }),
       side.getByRole("button", { name: /^smoking cigarettes.*, Claude Code · .+ · \d+ turns?$/ }),
       side.getByRole("button", { name: /^also terrain can be bumpy.*, opencode · .+ · \d+ turns?$/ }),
-      side.getByRole("button", { name: /^Claude Code, not connected$/ }),
-      side.getByRole("button", { name: "Toggle theme" }),
+      // The agent's state is a status, not a button (the footer's agent name).
+      side.getByRole("status", { name: /^Claude Code, not connected$/ }),
       side.getByRole("button", { name: "Settings" }),
     ];
+    // The theme lives in Settings → Appearance, not in the footer.
+    await expect(side.getByRole("button", { name: "Toggle theme" })).toHaveCount(0);
     for (const item of items) {
       await expect(item).toBeInViewport();
       const b = (await item.boundingBox())!;
@@ -558,7 +593,8 @@ test.describe("sidebar rail", () => {
 
     // Add-ons and Settings open from the rail too, and leave it a rail.
     await sidebar(page).getByRole("button", { name: "Add-ons", exact: true }).click();
-    await expect(page.locator(".hub-head h1")).toHaveText("Add-ons");
+    // The hub has no title bar; its heading is for assistive tech.
+    await expect(page.locator("main").getByRole("heading", { name: "Add-ons", exact: true })).toBeAttached();
     await sidebar(page).getByRole("button", { name: "Settings" }).click();
     await expect(sidebar(page).getByRole("button", { name: "Settings" })).toHaveAttribute("aria-pressed", "true");
     await isRail(page);

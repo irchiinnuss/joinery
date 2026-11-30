@@ -235,8 +235,7 @@
   }
 </script>
 
-<section aria-labelledby="remote-h">
-  <h3 id="remote-h">Remote</h3>
+<div class="remote-section">
   <div class="card">
     <div class="srow">
       <div class="l">
@@ -348,7 +347,7 @@
             <select class="input" aria-label={`What ${d.name} may do`} title="Everything includes Accept and Discard" value={scopeOf(d)} disabled={status.busy} onchange={(e) => void setScopes(d, e.currentTarget.value)}>
               {#each SCOPES as [label, value] (value)}<option {value}>{label}</option>{/each}
             </select>
-            <button class="btn sm" aria-label={`Revoke ${d.name}`} disabled={status.busy} onclick={() => void revoke(d)}>Revoke</button>
+            <button class="btn" aria-label={`Revoke ${d.name}`} disabled={status.busy} onclick={() => void revoke(d)}>Revoke</button>
           </div>
         </div>
       {:else}
@@ -375,7 +374,7 @@
       </div>
     {/if}
   {/if}
-</section>
+</div>
 
 <style>
   .pairing { align-items: flex-start; padding-block: 12px; }

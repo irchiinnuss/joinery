@@ -114,7 +114,7 @@ const TIDY_FLAGS: &[&str] = &["--remove", "--yes", "--keep", "--unkeep", "--clea
 const IMPORT_FLAGS: &[&str] = &["--reference", "--design-doc"];
 
 /// Each guard's message, in the order they are judged.
-pub const MESSAGES: [(&str, &str); 8] = [
+pub const MESSAGES: [(&str, &str); 9] = [
     (
         "tidy",
         "Removing unused content is a reviewed change: call tidy_remove with \
@@ -162,6 +162,12 @@ its look, so only the user passes them: in the new-project wizard, or \
         "Approving a stopped generative call is the user's own choice: they run \
 `joinery approve generation <target> --by <name>` in their own terminal. \
 Tell them the target the stop named; agents never approve.",
+    ),
+    (
+        "edit",
+        "Saving a file edited by hand is the user's own act, in the Files view, and \
+is accepted at once. Change files with your own tools instead: the user \
+reviews the change.",
     ),
 ];
 
@@ -228,6 +234,9 @@ fn guard(argv: &[String]) -> Option<&'static str> {
     if follows(args, "approve", &["generation"]) {
         return Some("approve");
     }
+    if follows(args, "edit", &["save"]) {
+        return Some("edit");
+    }
     None
 }
 
@@ -263,12 +272,13 @@ lazy_re!(
     user_approve,
     r"\bjoinery\b(?:\s+\S+)*?\s+approve\s+generation\b"
 );
+lazy_re!(user_edit, r"\bjoinery\b(?:\s+\S+)*?\s+edit\s+save\b");
 
 /// A guard's name and its raw-text pattern.
 type TextGuard = (&'static str, fn() -> &'static crate::pyre::Regex);
 
 fn guard_text(segment: &str) -> Option<&'static str> {
-    let checks: [TextGuard; 8] = [
+    let checks: [TextGuard; 9] = [
         ("tidy", user_tidy),
         ("publish", user_publish),
         ("timeline", user_timeline),
@@ -277,6 +287,7 @@ fn guard_text(segment: &str) -> Option<&'static str> {
         ("answers", user_answers),
         ("playtest", user_playtest),
         ("approve", user_approve),
+        ("edit", user_edit),
     ];
     checks
         .iter()
@@ -512,6 +523,10 @@ mod tests {
             .starts_with("Removing unused"));
         assert!(deny("butler push x y").unwrap().starts_with("Publishing"));
         assert!(user_only_violation("sudo X=1").is_err());
+        assert!(deny("uv run joinery edit save --project . --path a.gd < x")
+            .unwrap()
+            .contains("Files view"));
+        assert!(deny("joinery edit check --project . --path a.gd").is_none());
     }
 
     #[test]

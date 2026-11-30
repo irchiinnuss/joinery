@@ -2213,6 +2213,7 @@ name = "joinery-app"
 version = "1.0.0"
 dependencies = [
  "block2",
+ "hex",
  "image",
  "joinery-protocol",
  "objc2",
@@ -2221,6 +2222,7 @@ dependencies = [
  "objc2-speech",
  "serde",
  "serde_json",
+ "sha2 0.10.9",
  "similar",
  "tauri",
  "tauri-build",

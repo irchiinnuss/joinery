@@ -51,8 +51,11 @@ test.describe("timeline", () => {
 test.describe("settings", () => {
   test("agents, the install in use, theme", async ({ app, page }) => {
     await app.open({ view: "settings" });
+    // The Joinery copy in use is under Advanced; the agents under Agent (Settings' categories).
+    await page.getByRole("tab", { name: "Advanced", exact: true }).click();
     await expect(page.getByText("/home/dev/joinery")).toBeVisible();
     await expect(page.getByText("The copy this project already uses")).toBeVisible();
+    await page.getByRole("tab", { name: "Agent", exact: true }).click();
     await page.locator(".card-row", { hasText: "Codex CLI" }).getByRole("button", { name: "Use" }).click();
     expect(await page.evaluate((k) => localStorage.getItem(k), `joinery.agent:${PROJECT}`)).toBe("codex");
     await page.locator(".card-row", { hasText: "Codex CLI" }).getByRole("button", { name: "Connect" }).click();
@@ -62,10 +65,11 @@ test.describe("settings", () => {
     await expect.poll(async () => (await app.calls("stop_chat")).length).toBe(1);
   });
 
-  test("theme toggle switches and is remembered", async ({ app, page }) => {
+  test("the Appearance theme switches and is remembered", async ({ app, page }) => {
     await app.open({ view: "settings", theme: "dark" });
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-    await page.getByRole("button", { name: "Toggle theme" }).first().click();
+    await page.getByRole("tab", { name: "Appearance", exact: true }).click();
+    await page.getByRole("radiogroup", { name: "Theme" }).getByRole("radio", { name: "Light" }).click();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
     await page.reload();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "light");

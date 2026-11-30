@@ -220,14 +220,7 @@
 
 <svelte:window onkeydown={onkey} />
 
-<header class="a-head">
-  <h2>Assets</h2>
-  {#if data.assets}<span class="sub num">{items.length.toLocaleString("en-GB")} {items.length === 1 ? "asset" : "assets"}</span>{/if}
-  <span class="sp"></span>
-  {#if data.assets && items.length}
-    <button class="btn sm" title="List the assets afresh" onclick={refresh} disabled={app.assetsLoading}><Icon name="refresh" cls="sm" />{app.assetsLoading ? "Listing…" : "Refresh"}</button>
-  {/if}
-</header>
+<h2 class="sr-only">Assets</h2>
 <div class="scroll" bind:this={scroller} onscroll={() => (top = scroller?.scrollTop ?? 0)}>
   <div class="read">
     {#if !data.assets}
@@ -245,6 +238,8 @@
         <label class="asearch"><Icon name="search" cls="sm" /><input class="input sm" type="search" placeholder="Search assets" aria-label="Search assets" bind:value={query} /></label>
         <button class="chip" aria-pressed={!tool} onclick={() => (tool = "")}>All<span class="cn num">{items.length}</span></button>
         {#each tools as t (t.id)}<button class="chip" aria-pressed={tool === t.id} onclick={() => (tool = tool === t.id ? "" : t.id)}>{t.label}<span class="cn num">{t.n}</span></button>{/each}
+        <span class="sp"></span>
+        <button class="icon-btn sm" aria-label="Refresh" title={app.assetsLoading ? "Listing…" : "List the assets afresh"} onclick={refresh} disabled={app.assetsLoading}><Icon name="refresh" cls="sm" /></button>
       </div>
       {#if kindTags.length}
         <div class="atags" role="group" aria-label="Tags">
@@ -281,16 +276,14 @@
 </div>
 
 <style>
+  /* The view's title is for screen readers only; on the type scale all the same. */
+  .sr-only { font-size: 14px; font-weight: 500; }
   /* The view header every view has (DESIGN.md Layout: 44px, title and count); Refresh lives here, not among the filters. */
-  .a-head { display: flex; align-items: center; gap: 8px; height: var(--header); padding: 0 16px 0 24px; border-bottom: 1px solid var(--line); flex: none; min-width: 0; }
-  .a-head h2 { margin: 0; font-size: 14px; font-weight: 500; }
-  .a-head .sub { color: var(--text-3); font-size: 12px; white-space: nowrap; }
-  .a-head .sp { flex: 1; }
   .read { max-width: 1040px; margin: 0 auto; padding: 24px 32px; display: flex; flex-direction: column; gap: 12px; }
   .afilter, .atags { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
   .asearch { position: relative; display: flex; align-items: center; margin-right: 4px; }
   .asearch :global(.ico) { position: absolute; left: 8px; color: var(--text-3); pointer-events: none; }
-  .asearch .input { width: 180px; padding-left: 28px; }
+  .asearch .input { width: 180px; height: 24px; padding-left: 28px; font-size: 12px; }
   .cn { color: var(--text-3); }
   .chip[aria-pressed="true"] .cn { color: inherit; }
   .sp { flex: 1; }

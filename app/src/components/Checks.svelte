@@ -7,11 +7,12 @@
   import { checksModel, type CheckItem } from "../lib/checks";
   import type { Transaction } from "../lib/types";
 
-  let { tx }: { tx: Transaction } = $props();
+  /** `shown`: what the panel already says above (title, request); not repeated here. */
+  let { tx, shown = [] }: { tx: Transaction; shown?: (string | undefined)[] } = $props();
 
   /** A section longer than this shows its first items and "Show all (n)". */
   const FIRST = 3;
-  const model = $derived(checksModel(tx));
+  const model = $derived(checksModel(tx, shown));
   let open: Record<string, boolean> = $state({});
   // Another change starts folded; a refresh of the same change keeps what was opened.
   let shownId = "";

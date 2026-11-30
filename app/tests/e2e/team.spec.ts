@@ -68,8 +68,9 @@ test.describe("team tab", () => {
     expect((menus.at(-1)!.args as { tabs: string[] }).tabs).toContain("Team");
   });
 
-  test("Settings → Project: Share with a team… opens the same dialog", async ({ app, page }) => {
+  test("Settings → Team: Share with a team… opens the same dialog", async ({ app, page }) => {
     await openTeam(app, page, "none", { view: "settings" });
+    await page.getByRole("tab", { name: "Team", exact: true }).click();
     await page.getByRole("button", { name: "Share with a team…" }).click();
     await expect(page.getByRole("dialog", { name: "Share with a team" })).toBeVisible();
     await page.keyboard.press("Escape");
@@ -203,8 +204,9 @@ test.describe("team tab", () => {
     expect((await app.calls("team_run")).at(-1)!.args).toEqual({ project: PROJECT, action: { kind: "lock", value: "art/sources/cube.blend" } });
   });
 
-  test("Settings → Project: a branch per chat (off) and locks (ask each time)", async ({ app, page }) => {
+  test("Settings → Team: a branch per chat (off) and locks (ask each time)", async ({ app, page }) => {
     await openTeam(app, page, "review", { view: "settings", settings: { "read:team": { state: "ready", connected: true, remote: "git@example.org:studio/yard-day.git", teammates: [] } }, run: { branch_per_chat: { branch_per_chat: true, lock_binaries: "ask" } } });
+    await page.getByRole("tab", { name: "Team", exact: true }).click();
     const perChat = page.getByRole("switch", { name: "A branch for each new chat" });
     await expect(perChat).not.toBeChecked();
     await expect(page.getByRole("combobox", { name: "Lock models and paintings" })).toHaveValue("ask");

@@ -36,14 +36,15 @@
   async function openSidebar() {
     togglePane("side");
     await tick();
-    document.querySelector<HTMLElement>('.side [data-pane-toggle="side"]')?.focus();
+    document.querySelector<HTMLElement>('[data-pane-toggle="side"]')?.focus();
   }
 </script>
 
 <nav class="segnav" class:inset={panes.inset && !panes.side} aria-label="Views" data-tauri-drag-region>
   <!-- The rail is narrower than the traffic lights: the rest of their inset is here. -->
-  {#if panes.inset && !panes.side}<span class="lights" style:width="calc(var(--titlebar-inset, 78px) - {RAIL}px)" aria-hidden="true" data-tauri-drag-region></span>{/if}
-  {#if !panes.side}
+  <!-- With the lights, the sidebar toggle is the Sidebar's fixed title-row button; this keeps its place. -->
+  {#if panes.inset && !panes.side}<span class="lights" style:width="calc(var(--titlebar-inset) + var(--titlebar-btn) - {RAIL}px)" aria-hidden="true" data-tauri-drag-region></span>{/if}
+  {#if !panes.side && !panes.inset}
     <button class="pt" data-pane-toggle="side" aria-label="Toggle sidebar" aria-expanded="false" aria-controls="sidebar" title={tip("Expand sidebar", "toggle-sidebar")} onclick={openSidebar}><Icon name="panelLeft" /></button>
   {/if}
   <button class="pt" aria-label="Previous chat" title={tip("Previous chat", "chat-back")} disabled={!chatNav.back} onclick={() => run("chat-back")}><Icon name="chevL" /></button>
@@ -66,12 +67,16 @@
      the row clips rather than scroll the window sideways. */
   .segnav { min-width: 0; overflow: hidden; container-type: inline-size; }
   @container (max-width: 760px) { .srch-words { display: none; } }
-  /* Icon buttons in the row: 28px square (DESIGN.md icon-button). */
-  .segnav .pt { width: 28px; padding: 0; justify-content: center; color: var(--text-3); flex: none; }
+  /* Icon buttons in the row: square, the row's control size (28px; 32px with 18px icons
+     on macOS, beside the traffic lights, in text-2 like the system's own). */
+  .segnav .pt { width: var(--titlebar-btn); padding: 0; justify-content: center; color: var(--text-3); flex: none; }
+  .segnav .pt :global(.ico) { width: var(--titlebar-icon); height: var(--titlebar-icon); }
+  :global(:root[data-platform="mac"]) .segnav .pt { color: var(--text-2); }
   .segnav .pt:disabled { opacity: .5; pointer-events: none; }
   .segnav .gap { width: 8px; flex: none; align-self: stretch; }
   /* The macOS traffic lights overhang the rail into this row while the sidebar is
      collapsed (titleBarStyle Overlay); full screen hides them and the inset with them. */
   .segnav.inset { padding-left: 0; }
-  .lights { flex: none; align-self: stretch; }
+  /* The row's 2px gap is taken back, so the toggle starts at the inset, as in the sidebar. */
+  .lights { flex: none; align-self: stretch; margin-right: -2px; }
 </style>

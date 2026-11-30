@@ -1,6 +1,6 @@
 // Play: the game run from the app (src-tauri/src/play.rs, lib/play.svelte.ts). The top
-// bar's Play runs the main scene; its ▾ picks the current scene, a recent one or any
-// scene by search; running, it is Stop with the elapsed time. ⌘R, ⇧⌘R, ⌘., the Run
+// bar's Play runs the main scene; its ▾ opens the scene picker, a centred overlay like
+// ⌘K, with the current scene, recent ones and any scene by search; running, it is Stop with the elapsed time. ⌘R, ⇧⌘R, ⌘., the Run
 // menu and ⌘K reach the same actions. The backend is mocked: no game ever starts.
 import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -12,7 +12,7 @@ const SHOTS = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "d
 const bar = (page: Page) => page.locator(".segnav .play-split");
 const playBtn = (page: Page) => bar(page).getByRole("button", { name: "Play", exact: true });
 const more = (page: Page) => bar(page).getByRole("button", { name: "Play scene…" });
-const menu = (page: Page) => page.getByRole("menu", { name: "Play a scene" });
+const menu = (page: Page) => page.getByRole("dialog", { name: "Play a scene" });
 const starts = async (app: import("./mock").AppDriver) => (await app.calls("play_start")).map((c) => c.args);
 
 test.describe("play", () => {
@@ -43,12 +43,12 @@ test.describe("play", () => {
     await more(page).click();
     await expect(menu(page)).toBeVisible();
     await expect.poll(async () => (await app.calls("play_scenes")).map((c) => c.args)).toEqual([{ project: PROJECT }]);
-    await expect(menu(page).getByRole("menuitem", { name: /Main scene/ })).toContainText("game/main.tscn");
-    await expect(menu(page).getByRole("menuitem")).toHaveCount(6);
+    await expect(menu(page).getByRole("option", { name: /Main scene/ })).toContainText("game/main.tscn");
+    await expect(menu(page).getByRole("option")).toHaveCount(6);
     // The search is focused; typing filters every scene.
     await expect(menu(page).getByLabel("Find a scene")).toBeFocused();
     await page.keyboard.type("titl");
-    await expect(menu(page).getByRole("menuitem")).toHaveCount(1);
+    await expect(menu(page).getByRole("option")).toHaveCount(1);
     await page.keyboard.type("zzz");
     await expect(menu(page)).toContainText("No scene matches");
     await menu(page).getByLabel("Find a scene").fill("title");
@@ -59,8 +59,8 @@ test.describe("play", () => {
     await expect(playBtn(page)).toBeVisible();
     // Played once, it is under Recent.
     await more(page).click();
-    await expect(menu(page).locator(".menu-label", { hasText: "Recent" })).toBeVisible();
-    await expect(menu(page).locator('.menu-item[data-scene="game/menus/title.tscn"]')).toHaveCount(1);
+    await expect(menu(page).locator(".cmdk-group", { hasText: "Recent scenes" })).toBeVisible();
+    await expect(menu(page).locator('.cmdk-item[data-scene="game/menus/title.tscn"]')).toHaveCount(1);
     await page.keyboard.press("Escape");
     await expect(menu(page)).toHaveCount(0);
   });
@@ -68,10 +68,49 @@ test.describe("play", () => {
   test("the current scene is the one in the preview", async ({ app, page }) => {
     await app.open({ previewFiles: true, previewPath: "game/level.tscn" });
     await more(page).click();
-    const current = menu(page).getByRole("menuitem", { name: /Current scene: level/ });
+    const current = menu(page).getByRole("option", { name: /Current scene: level/ });
     await expect(current).toBeVisible();
     await current.click();
     await expect.poll(() => starts(app)).toEqual([{ project: PROJECT, scene: "game/level.tscn" }]);
+  });
+
+  test("the ▾ and ⇧⌘R open one centred picker over the window; it filters, ↵ plays, Esc closes", async ({ app, page }) => {
+    await app.open({ chat: CIGARETTE_CHAT });
+    // The caret is a real half of the split control: as tall as Play, on its centre line.
+    const p = (await playBtn(page).boundingBox())!;
+    const c = (await more(page).boundingBox())!;
+    expect(c.width).toBeGreaterThanOrEqual(24);
+    expect(Math.abs(c.height - p.height)).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(c.y + c.height / 2 - (p.y + p.height / 2))).toBeLessThanOrEqual(0.5);
+    await more(page).click();
+    await expect(more(page)).toHaveAttribute("aria-expanded", "true");
+    const box = (await menu(page).boundingBox())!;
+    const vw = page.viewportSize()!.width;
+    // Centred across the window, well below the top bar: not a dropdown off the button.
+    expect(Math.abs(box.x + box.width / 2 - vw / 2)).toBeLessThanOrEqual(1);
+    expect(box.width).toBeGreaterThan(480);
+    expect(box.y).toBeGreaterThan(80);
+    for (const g of ["Main scene", "All scenes"]) await expect(menu(page).locator(".cmdk-group", { hasText: g })).toBeVisible();
+    await expect(menu(page).getByLabel("Find a scene")).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(menu(page)).toHaveCount(0);
+    // ⇧⌘R: the same picker; typing filters, ↓ and ↵ play the chosen one.
+    await page.keyboard.press("ControlOrMeta+Shift+R");
+    await expect(menu(page)).toBeVisible();
+    await page.keyboard.type("tscn");
+    const n = await menu(page).getByRole("option").count();
+    expect(n).toBeGreaterThan(1);
+    await page.keyboard.press("ArrowDown");
+    await expect(menu(page).getByRole("option").nth(1)).toHaveAttribute("aria-selected", "true");
+    const scene = await menu(page).getByRole("option").nth(1).getAttribute("data-scene");
+    await page.keyboard.press("Enter");
+    await expect(menu(page)).toHaveCount(0);
+    await expect.poll(() => starts(app)).toEqual([{ project: PROJECT, scene }]);
+    // A click on the scrim closes it too.
+    await page.keyboard.press("ControlOrMeta+Shift+R");
+    await expect(menu(page)).toBeVisible();
+    await page.mouse.click(20, page.viewportSize()!.height - 20);
+    await expect(menu(page)).toHaveCount(0);
   });
 
   test("a crash shows a short toast whose View log has the end of the log", async ({ app, page }) => {
@@ -156,10 +195,10 @@ test.describe("play", () => {
       const clip = { x: 440, y: 0, width: 1000, height: 420 };
       await page.screenshot({ path: join(SHOTS, `play-idle-${theme}.png`), clip: { ...clip, height: 48 } });
       await more(page).click();
-      await expect(menu(page).getByRole("menuitem")).toHaveCount(6);
+      await expect(menu(page).getByRole("option")).toHaveCount(6);
       await page.mouse.move(700, 600);
       await page.waitForTimeout(300);
-      await page.screenshot({ path: join(SHOTS, `play-menu-${theme}.png`), clip });
+      await page.screenshot({ path: join(SHOTS, `play-menu-${theme}.png`) });
       await page.keyboard.press("Escape");
       await playBtn(page).click();
       await expect(bar(page).getByRole("button", { name: /^Stop/ })).toBeVisible();

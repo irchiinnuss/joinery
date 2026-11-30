@@ -70,13 +70,12 @@
 
 <svelte:window onkeydowncapture={onkey} />
 
-<section aria-labelledby="keys-h" class="keys-section">
-  <h3 id="keys-h">Keyboard shortcuts</h3>
+<div class="keys-section" role="region" aria-label="Keyboard shortcuts">
   <div class="card">
     <div class="srow">
       <input class="input sm find" type="search" placeholder="Search shortcuts" aria-label="Search shortcuts" bind:value={query} />
       <span class="sp"></span>
-      <button class="btn sm" disabled={!anyCustom} onclick={() => { clash = null; saved(resetAll()); }}>Reset all</button>
+      <button class="btn" disabled={!anyCustom} onclick={() => { clash = null; saved(resetAll()); }}>Reset all</button>
     </div>
     {#each groups as g (g.name)}
       <div class="grp" role="group" aria-label={g.name}>
@@ -112,7 +111,7 @@
   </div>
   {#if error}<p class="err" role="alert">{error}</p>{/if}
   <p class="foot">Every shortcut uses {isMac ? "⌘" : "Ctrl"}. Kept on this computer for every project.</p>
-</section>
+</div>
 
 <style>
   .find { width: 240px; }

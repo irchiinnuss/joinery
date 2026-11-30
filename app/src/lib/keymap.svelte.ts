@@ -64,11 +64,16 @@ export const COMMANDS: KeyCommand[] = [
   { id: "diff-mode", group: "Changes", label: "Unified or split", keys: ["Mod+Alt+U"], editing: false },
   { id: "diff-expand", group: "Changes", label: "Expand every unchanged run", keys: ["Mod+Alt+E"], editing: false },
   { id: "diff-preview", group: "Changes", label: "Preview the file", keys: ["Mod+Alt+P"], editing: false },
-  // The Files view (src/files): read-only; changes go through Journeyman.
+  // The Files view (src/files): code and text files are editable; a save is your own change.
   { id: "quick-open", group: "Files", label: "Go to file (: a line, @ a symbol)", keys: ["Mod+P"] },
   { id: "find-in-files", group: "Files", label: "Search in files", keys: ["Mod+Shift+F"] },
   { id: "go-to-line", group: "Files", label: "Go to line", keys: ["Mod+G"] },
   { id: "files-move", group: "Files", label: "Move through the files, assets or timeline", keys: ["ArrowDown", "ArrowUp"], fixed: true, info: true },
+  // The editor's own keys (files/Editor.svelte): shown in the sheet, handled in the editor.
+  { id: "files-save", group: "Files", label: "Save your edit (a change on the Timeline)", keys: ["Mod+S"], fixed: true, info: true },
+  { id: "files-find", group: "Files", label: "Find in the file", keys: ["Mod+F"], fixed: true, info: true },
+  { id: "files-replace", group: "Files", label: "Find and replace in the file", keys: ["Mod+Alt+F"], fixed: true, info: true },
+  { id: "files-undo", group: "Files", label: "Undo, redo an edit", keys: ["Mod+Z", "Mod+Shift+Z"], fixed: true, info: true },
   // The Whiteboard (src/whiteboard): only while it shows.
   { id: "board-fit", group: "Whiteboard", label: "Fit everything", keys: ["Mod+0"], editing: false },
   { id: "board-zoom-in", group: "Whiteboard", label: "Zoom in", keys: ["Mod+=", "Mod+Shift+="], editing: false },

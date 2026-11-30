@@ -8,6 +8,7 @@
   import ReviewActions from "./ReviewActions.svelte";
   import { go, openChat } from "../lib/store.svelte";
   import { agentName, toolInfo } from "../lib/format";
+  import { sameText } from "../lib/sameText";
   import { reduced } from "../lib/motion";
   import { board, chatOf, closeFocus, elapsed, workEnd } from "./state.svelte";
   import { STATE_STATUS, STATE_WORD } from "./words";
@@ -98,7 +99,8 @@
     {#if work.state === "live"}<div class="progress"><i style:transform="scaleX({work.progress < 0 ? 0.3 : Math.max(0.04, work.progress)})"></i></div>{/if}
     <div class="who">
       <ProviderMark agent={c.agent} size={14} />
-      <span class="chat" title={c.title}>{agentName(c.agent)} · {c.title}</span>
+      <!-- The chat's title only when the step above doesn't already say it. -->
+      <span class="chat" title={c.title}>{agentName(c.agent)}{#if c.title && !sameText(c.title, shownStep)} · {c.title}{/if}</span>
       <span class="num t3">{elapsed(work.startedAt, workEnd(work))}</span>
     </div>
     <div class="acts">

@@ -29,7 +29,7 @@
 {/if}
 
 <style>
-  .godot-open { position: relative; width: 28px; padding: 0 !important; justify-content: center; }
+  .godot-open { position: relative; width: var(--titlebar-btn, 28px); flex: none; padding: 0 !important; justify-content: center; }
   .godot-open:disabled { opacity: .5; }
   /* The link dot: filled when an editor is open on the project, a hollow ring when not. */
   .link-dot { position: absolute; right: 3px; bottom: 4px; width: 7px; height: 7px; border-radius: var(--r-full); background: var(--bg-side); box-shadow: inset 0 0 0 1.5px var(--text-3), 0 0 0 1.5px var(--bg-side); transition: background var(--t-fast), box-shadow var(--t-fast); }

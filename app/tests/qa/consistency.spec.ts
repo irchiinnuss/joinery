@@ -129,18 +129,24 @@ test.describe("one system across screens", () => {
     expect(new Set(Object.values(heights).flat()).size).toBe(1);
   });
 
-  test("every view header is the 44px view-header", async ({ app, page }) => {
-    const got: Record<string, number> = {};
+  test("no view has a title bar: the sidebar names the view", async ({ app, page }) => {
+    const got: Record<string, string> = {};
     await app.open({ previewFiles: true });
     for (const [key, name] of [["3", "assets"], ["4", "files"], ["5", "timeline"], ["6", "whiteboard"]] as const) {
       await page.keyboard.press(`ControlOrMeta+${key}`);
       await page.waitForTimeout(250);
       got[name] = await page.evaluate(() => {
-        const h = [...document.querySelectorAll("main header, main [class*='head']")].find((e) => { const r = e.getBoundingClientRect(); return r.top >= 39 && r.top <= 41 && r.width > 300; });
-        return h ? Math.round(h.getBoundingClientRect().height) : -1;
+        // A title bar: a visible heading (or a header holding one) along the top of main.
+        const main = document.querySelector("main")!.getBoundingClientRect();
+        const bar = [...document.querySelectorAll("main h1, main h2, main header")].find((e) => {
+          const r = e.getBoundingClientRect();
+          const s = getComputedStyle(e);
+          return r.width > 2 && r.height > 2 && s.visibility !== "hidden" && r.top - main.top < 60 && (e.tagName !== "HEADER" || !!e.querySelector("h1, h2"));
+        });
+        return bar ? `${bar.tagName.toLowerCase()}.${[...bar.classList].filter((c) => !c.startsWith("svelte-")).join(".")} "${bar.textContent!.trim().slice(0, 40)}"` : "";
       });
     }
-    test.info().annotations.push({ type: "view headers", description: JSON.stringify(got) });
-    expect(Object.entries(got).filter(([, v]) => v !== 44)).toEqual([]);
+    test.info().annotations.push({ type: "view title bars", description: JSON.stringify(got) });
+    expect(Object.entries(got).filter(([, v]) => v)).toEqual([]);
   });
 });

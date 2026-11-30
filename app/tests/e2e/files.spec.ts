@@ -1,5 +1,5 @@
 // The Files view (src/files): yard-day's real tree (tests/fixtures/yard-tree.json) and
-// real files (tests/fixtures/yard-files), read-only. The Rust side (listing with
+// real files (tests/fixtures/yard-files). Editing and saving: files-edit.spec.ts. The Rust side (listing with
 // .gitignore, search, reveal, open) has its own unit tests in src-tauri/src/files.rs.
 import { expect, test } from "./mock";
 import type { Page } from "@playwright/test";
@@ -161,19 +161,32 @@ test.describe("viewer", () => {
     await app.open({ view: "files" });
     await open(page, "fire_field.gd", "class_name FireField");
     await quick(page, ":166");
-    await code(page).getByRole("button", { name: "res://game/fire/fire_steam.gd" }).click();
+    // In the editor a click puts the cursor; ⌘-click opens the path.
+    await code(page).locator('[data-res="res://game/fire/fire_steam.gd"]').click({ modifiers: ["ControlOrMeta"] });
     await expect(page.getByRole("tab", { name: /fire_steam\.gd/ })).toHaveAttribute("aria-selected", "true");
     await expect(code(page)).toContainText("class_name FireSteam");
     await expect(page.getByRole("tab")).toHaveCount(2);
   });
 
-  test("a scene shows its nodes; text is read-only", async ({ app, page }) => {
+  test("a scene shows its nodes, and its text is editable", async ({ app, page }) => {
     await app.open({ view: "files" });
     await open(page, "raccoon.tscn", "[gd_scene");
     await expect(page.getByTestId("outline").locator("button .n")).toHaveText(["Raccoon", "Model", "HitShape"]);
     await expect(status(page)).toContainText("Scene");
-    await expect(status(page)).toContainText("Read-only");
-    await expect(page.getByTestId("files-view").locator("textarea, [contenteditable='true']")).toHaveCount(0);
+    await expect(status(page)).not.toContainText("Read-only");
+    await expect(code(page).locator(".cm-content")).toHaveAttribute("contenteditable", "true");
+  });
+
+  test("a file Joinery or Godot writes stays read-only and says why", async ({ app, page }) => {
+    const reason = "raccoon.tscn is written by Joinery or Godot; it isn't edited by hand.";
+    await app.open({ view: "files", answers: { files_read: { text: "[gd_scene format=3]\n", sha256: "0".repeat(64), editable: false, reason } } });
+    await open(page, "raccoon.tscn", "[gd_scene");
+    await expect(status(page).getByText("Read-only")).toHaveAttribute("title", reason);
+    await expect(code(page).locator(".cm-content")).toHaveAttribute("aria-readonly", "true");
+    await code(page).locator(".cm-content").click();
+    await page.keyboard.type("x");
+    await expect(code(page)).not.toContainText("x[gd_scene");
+    await expect(page.getByTestId("dirty-dot")).toHaveCount(0);
   });
 });
 
@@ -212,8 +225,9 @@ test.describe("actions", () => {
     await page.getByTestId("ask-journeyman").click();
     await expect(page.locator('.ctx[data-chip="file:game/critters/raccoon.gd"]')).toBeVisible();
     await page.keyboard.press("ControlOrMeta+4");
-    await code(page).getByRole("button", { name: "Line 14", exact: true }).click();
-    await code(page).getByRole("button", { name: "Line 16", exact: true }).click({ modifiers: ["Shift"] });
+    const num = (n: number) => code(page).locator(".cm-lineNumbers .cm-gutterElement", { hasText: new RegExp(`^${n}$`) });
+    await num(14).click();
+    await num(16).click({ modifiers: ["Shift"] });
     await expect(page.getByTestId("ask-journeyman")).toHaveText("Add lines 14–16 to chat");
     await page.getByTestId("ask-journeyman").click();
     await expect(page.locator('.ctx[data-chip="file:game/critters/raccoon.gd:14-16"]')).toContainText("file:14–16");

@@ -23,7 +23,7 @@
   }
 </script>
 
-<article class="tile" class:selected data-state={work.state} data-work={work.id} in:rise>
+<article class="tile" class:selected class:scribe={selected} data-state={work.state} data-work={work.id} in:rise>
   <button class="hit" aria-label="Focus {fileName(work.target)}" aria-pressed={selected} onclick={() => focusWork(work.id)}></button>
   <div class="view">
     <LiveFrame {work} lines={8} />
@@ -50,8 +50,9 @@
 <style>
   .tile { position: relative; display: flex; flex-direction: column; min-width: 0; height: 100%; background: var(--bg-raised); border: 1px solid var(--line-strong); border-radius: var(--r-xl); box-shadow: var(--shadow-sm); overflow: hidden; transition: box-shadow var(--t-fast) var(--ease-out), border-color var(--t-fast); }
   .tile:hover { box-shadow: var(--shadow-md); }
-  /* Focus is the brass scribe line on the left edge, as on a selected change card. */
-  .tile.selected { box-shadow: inset 3px 0 0 var(--brass), var(--shadow-md); }
+  /* Focus is the brass scribe line on the left edge (theme.css .scribe), as on a selected change card. */
+  .tile { --scribe-inset: var(--r-xl); }
+  .tile.selected { box-shadow: var(--shadow-md); }
   /* Settle: done work rings once in brass, the colour of what is yours to decide. */
   .tile[data-state="review"] { animation: settle var(--t-slow) var(--ease-out); }
   @keyframes settle { from { box-shadow: 0 0 0 3px var(--brass-line), var(--shadow-md); } to { box-shadow: 0 0 0 0 transparent, var(--shadow-sm); } }

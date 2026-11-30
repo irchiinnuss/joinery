@@ -163,6 +163,14 @@ function backend(data: {
   const txs = data.tx.transactions.map((t) => ({ ...t, ...(opts.txPatch?.[t.id as string] ?? {}), state: (opts.pending ?? []).includes(t.id as string) ? "review" : t.state }));
   let alive = false;
   const later = (ms: number, fn: () => void) => setTimeout(fn, ms);
+  /** A fixture file's text as read_text answers it, without recording a read_text call. */
+  const fixtureText = async (project: unknown, path: string) => {
+    const at = w.__calls.length;
+    const text = String(await answer("read_text", { project, path }));
+    w.__calls.splice(at, 1);
+    return text;
+  };
+  const sha = async (t: string) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)))].map((b) => b.toString(16).padStart(2, "0")).join("");
   const status = (s: unknown) => w.__emit("host://status", s);
   // Every answer is a fresh copy, as real IPC (JSON over the bridge) gives.
   w.__joineryMock = async (cmd: string, args: Record<string, unknown>) => {
@@ -461,6 +469,27 @@ function backend(data: {
         }
         return { matches, files_searched: searched, files_matched: new Set(matches.map((m) => m.path)).size, truncated: false, elapsed_ms: 3 };
       }
+      // ---- the editor (files_read / files_save / files_check): the fixture text, with
+      // window.__disk[path] standing for a newer copy on disk and saves written there ----
+      case "files_read": {
+        const p = String(args.path).replace(/^res:\/\//, "");
+        const disk = (w as unknown as { __disk?: Record<string, string> }).__disk ?? {};
+        const text = p in disk ? disk[p] : await fixtureText(args.project, p);
+        const ro = /^(\.godot|\.joinery|\.git)\//.test(p) || /(^|\/)joinery\.lock$|\.(import|uid)$/.test(p);
+        return { text, sha256: await sha(text), editable: !ro, reason: ro ? `${p.split("/").pop()} is written by Joinery or Godot; it isn't edited by hand.` : "" };
+      }
+      case "files_save": {
+        const p = String(args.path);
+        const g = w as unknown as { __disk?: Record<string, string> };
+        g.__disk ??= {};
+        const now = p in g.__disk ? g.__disk[p] : await fixtureText(args.project, p);
+        const nowSha = await sha(now);
+        if (args.base && args.base !== nowSha) return { conflict: true, sha256: nowSha };
+        g.__disk[p] = String(args.text);
+        return { transaction_id: "e".repeat(32), summary: `You edited ${p}`, state: "accepted", sha256: await sha(String(args.text)), changes: [p], pending: [] };
+      }
+      case "files_check":
+        return { checked: false, problems: [], note: "" };
       case "files_reveal":
       case "files_open_external":
         return null;

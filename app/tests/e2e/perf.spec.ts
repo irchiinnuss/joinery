@@ -156,7 +156,8 @@ test.describe("perf", () => {
     await expect(code).toContainText("func step_0");
     report("files-dom-lines", await code.locator("[data-line]").count(), "count");
     expect(await code.locator("[data-line]").count()).toBeLessThan(150);
-    const frames = await code.evaluate(async (el) => {
+    // The editor's own scroller (CodeMirror draws only the lines in sight).
+    const frames = await code.locator(".cm-scroller").evaluate(async (el) => {
       const times: number[] = [];
       let last = performance.now();
       for (let i = 0; i < 120; i++) {

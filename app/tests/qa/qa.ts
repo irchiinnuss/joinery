@@ -483,6 +483,88 @@ export async function audit(page: Page, scope = "body"): Promise<Finding[]> {
   }, scope);
 }
 
+/** Toolbar rows: controls side by side in one row (buttons, icon buttons, segmented
+ *  controls, chips, selects, inputs) share one height and one vertical centre (±0.5px),
+ *  DESIGN.md's one control size per row (24, 28 or 32). A plain wrapper (.actions, a
+ *  menu's anchor) is looked through; controls on another line of a wrapping row are
+ *  their own row. */
+export async function toolbarRows(page: Page, scope = "body"): Promise<Finding[]> {
+  return page.evaluate((scopeSel) => {
+    const out: { kind: string; where: string; detail: string; rect?: [number, number, number, number] }[] = [];
+    const root = document.querySelector(scopeSel) ?? document.body;
+    const CONTROL = ".btn, .icon-btn, .seg, .segnav, .chip, .pend-chip, select, input.input, .toggle, [data-control]";
+    const name = (e: Element) => {
+      let s = e.tagName.toLowerCase();
+      const cls = [...e.classList].filter((c) => !c.startsWith("svelte-")).slice(0, 2);
+      if (cls.length) s += "." + cls.join(".");
+      const al = e.getAttribute("aria-label");
+      if (al) s += `[aria-label="${al.slice(0, 30)}"]`;
+      return s;
+    };
+    const path = (el: Element) => {
+      const parts: string[] = [];
+      for (let e: Element | null = el; e && e !== document.body && parts.length < 3; e = e.parentElement) parts.unshift(name(e));
+      return parts.join(" > ");
+    };
+    const shown = (el: Element) => {
+      for (let e: Element | null = el; e; e = e.parentElement) {
+        const s = getComputedStyle(e);
+        if (s.display === "none" || s.visibility === "hidden" || Number(s.opacity) < 0.05) return false;
+      }
+      const r = el.getBoundingClientRect();
+      return r.width > 1 && r.height > 1;
+    };
+    /** A wrapper with no box of its own (no border, fill or padding of note): looked through. */
+    const plain = (el: Element) => {
+      if (el.matches(CONTROL)) return false;
+      const s = getComputedStyle(el);
+      return s.display === "contents" || (/flex|inline|block/.test(s.display) && s.borderTopWidth === "0px" && s.backgroundColor === "rgba(0, 0, 0, 0)" && el.children.length > 0 && el.children.length <= 8);
+    };
+    const itemsOf = (row: Element) => {
+      const items: Element[] = [];
+      for (const k of row.children) {
+        if (!shown(k)) continue;
+        if (k.matches(CONTROL)) items.push(k);
+        else if (plain(k)) for (const kk of k.children) if (shown(kk) && kk.matches(CONTROL)) items.push(kk);
+      }
+      return items;
+    };
+    const rows = [...root.querySelectorAll("*")].filter((e) => {
+      if (e instanceof SVGElement || e.matches(CONTROL)) return false;
+      const s = getComputedStyle(e);
+      return s.display.includes("flex") && !s.flexDirection.startsWith("column");
+    });
+    for (const row of rows) {
+      if (!shown(row) || row.closest(".world, [data-world]")) continue;
+      const items = itemsOf(row);
+      if (items.length < 2) continue;
+      // One line of a wrapping row at a time: items whose boxes share some height.
+      const lines: Element[][] = [];
+      for (const it of items) {
+        const r = it.getBoundingClientRect();
+        const line = lines.find((l) => { const q = l[0].getBoundingClientRect(); return r.top < q.bottom && q.top < r.bottom; });
+        if (line) line.push(it); else lines.push([it]);
+      }
+      for (const line of lines) {
+        if (line.length < 2) continue;
+        const rs = line.map((e) => e.getBoundingClientRect());
+        const hs = rs.map((r) => Math.round(r.height * 2) / 2);
+        const cs = rs.map((r) => r.top + r.height / 2);
+        const dh = Math.max(...hs) - Math.min(...hs);
+        const dc = Math.max(...cs) - Math.min(...cs);
+        if (dh > 0.5 || dc > 0.5) {
+          out.push({
+            kind: "toolbar-row",
+            where: path(row),
+            detail: line.map((e, i) => `${name(e)} ${hs[i]}px@${(cs[i] - cs[0]).toFixed(1)}`).join(", "),
+          });
+        }
+      }
+    }
+    return out;
+  }, scope);
+}
+
 /** WCAG AA text contrast against the composited background (the app's own approach, tests/e2e/contrast.spec.ts). */
 export async function lowContrast(page: Page): Promise<Finding[]> {
   return page.evaluate(() => {

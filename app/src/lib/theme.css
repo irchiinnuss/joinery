@@ -132,6 +132,8 @@ button { cursor: pointer; background: none; border: 0; padding: 0; }
   color: var(--text-3); transition: background var(--t-fast), color var(--t-fast), transform var(--t-fast);
 }
 .icon-btn:hover { background: var(--bg-hover); color: var(--text); }
+/* 24px, in a row of .btn.sm, chips or a .seg.sm. */
+.icon-btn.sm { width: 24px; height: 24px; }
 .icon-btn:active { transform: scale(var(--press-icon)); }
 
 .kbd {
@@ -314,9 +316,21 @@ button { cursor: pointer; background: none; border: 0; padding: 0; }
 .btn:disabled { opacity: .5; cursor: default; }
 .cmdk-ctx .tag { max-width: 100%; overflow: hidden; text-overflow: ellipsis; display: inline-block; line-height: 18px; }
 
+/* ---------- the title row ----------
+   The top row is the window's title bar. On macOS (data-platform="mac", lib/panes) it
+   is 52px like the system's own apps: the traffic lights sit centred in it, 20px from
+   the left edge (tauri.conf.json trafficLightPosition), the sidebar toggle and ‹ › follow
+   them on the same centre line, and every control in the row is 32px with 18px icons.
+   Elsewhere the system draws its own title bar and the row is 40px with 28px controls.
+   --titlebar-inset clears the lights and the gap after them: the lights end at 80px
+   and are 9px apart, so the toggle's 18px icon (7px into its 32px button) starts 9px on. */
+:root { --titlebar-h: 40px; --titlebar-rule: 0px; --titlebar-btn: 28px; --titlebar-icon: 16px; --titlebar-inset: 78px; }
+/* 52px above the top bar's hairline, so its centre is the lights' (26px). */
+:root[data-platform="mac"] { --titlebar-h: 52px; --titlebar-rule: 1px; --titlebar-btn: 32px; --titlebar-icon: 18px; --titlebar-inset: 82px; }
+
 /* ---------- top tab bar (sidebar option C: chats only) ---------- */
-.segnav { display: flex; align-items: center; gap: 2px; height: 40px; padding: 0 16px; border-bottom: 1px solid var(--line); flex: none; background: var(--bg-side); }
-.segnav button { height: 28px; padding: 0 10px; border-radius: var(--r-sm); color: var(--text-2); font-weight: 500; font-size: 13px; display: inline-flex; align-items: center; gap: 6px; transition: background var(--t-fast), color var(--t-fast); }
+.segnav { display: flex; align-items: center; gap: 2px; height: calc(var(--titlebar-h) + var(--titlebar-rule)); padding: 0 16px; border-bottom: 1px solid var(--line); flex: none; background: var(--bg-side); }
+.segnav button { height: var(--titlebar-btn); padding: 0 10px; border-radius: var(--r-sm); color: var(--text-2); font-weight: 500; font-size: 13px; display: inline-flex; align-items: center; gap: 6px; transition: background var(--t-fast), color var(--t-fast); }
 .segnav button:hover { background: var(--bg-hover); color: var(--text); }
 .segnav button:active { transform: scale(var(--press)); }
 .segnav button[aria-current="page"] { background: var(--bg-active); color: var(--text); }
@@ -396,12 +410,13 @@ select.input { padding-right: 8px; }
 
 /* The signature, the scribe line: a 2px brass rule down the left edge of the
    one change being decided, like a marking-gauge line on wood (DESIGN.md
-   Signature). It follows the item's own corner and draws down when it lands.
-   Only one item carries it at a time; nothing else uses it. */
+   Signature). A straight bar inside the item, held clear of its rounded corners
+   (--scribe-inset, the item's radius) so no corner bends or cuts it; it draws
+   down when it lands. Only one item carries it at a time; nothing else uses it. */
 .scribe { position: relative; }
 .scribe::before {
-  content: ""; position: absolute; inset: 0 auto 0 0; width: 12px; pointer-events: none; z-index: 1;
-  border-left: 2px solid var(--brass); border-radius: inherit; border-top-right-radius: 0; border-bottom-right-radius: 0;
+  content: ""; position: absolute; left: 0; top: var(--scribe-inset, var(--r-md)); bottom: var(--scribe-inset, var(--r-md));
+  width: 2px; pointer-events: none; z-index: 1; background: var(--brass); border-radius: 0 var(--r-full) var(--r-full) 0;
   transform-origin: top; animation: scribe-in var(--t-slow) var(--ease-out);
 }
 @keyframes scribe-in { from { transform: scaleY(0); } }
@@ -410,9 +425,13 @@ select.input { padding-right: 8px; }
 .pressable { transition: transform var(--t-fast) var(--ease-out); }
 .pressable:active { transform: scale(var(--press)); }
 
-/* Segmented control. */
-.seg { display: inline-flex; border: 1px solid var(--line-strong); border-radius: var(--r-sm); overflow: hidden; flex: none; }
-.seg button { height: 28px; padding: 0 12px; font-size: 13px; color: var(--text-2); transition: background var(--t-fast), color var(--t-fast); }
+/* Segmented control: 28px, like the buttons beside it (.sm: 24px, beside .btn.sm,
+   chips and .icon-btn.sm). Segments fill its whole height; its hairline is an inset
+   outline drawn over them, so a segment is as tall as the chip or button next to it. */
+.seg { display: inline-flex; align-items: stretch; height: 28px; outline: 1px solid var(--line-strong); outline-offset: -1px; border-radius: var(--r-sm); overflow: hidden; flex: none; }
+.seg.sm { height: 24px; }
+.seg button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: auto; padding: 0 12px; font-size: 13px; color: var(--text-2); transition: background var(--t-fast), color var(--t-fast); }
+.seg.sm button { padding: 0 8px; font-size: 12px; }
 .seg button:hover { background: var(--bg-hover); color: var(--text); }
 .seg button[aria-checked="true"], .seg button[aria-pressed="true"] { background: var(--bg-active); color: var(--text); font-weight: 500; }
 
@@ -431,3 +450,7 @@ select.input { padding-right: 8px; }
 :root[data-accent="ink"] { --tint: var(--color-primary); } :root[data-accent="blue"] { --tint: #1c64a0; } :root[data-accent="green"] { --tint: #2a7044; }
 :root[data-theme="dark"][data-accent="blue"] { --tint: #6aaee0; } :root[data-theme="dark"][data-accent="green"] { --tint: #79c48f; }
 :root[data-accent] .prose a { color: var(--tint); }
+
+/* A view's title for screen readers and landmarks only: views carry no visible
+   title bar (design/proposals/no-view-header.DESIGN.md); the sidebar names them. */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; text-overflow: ellipsis; clip: rect(0 0 0 0); white-space: nowrap; border: 0; font-size: 14px; font-weight: 500; }

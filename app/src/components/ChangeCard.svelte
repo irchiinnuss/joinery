@@ -84,6 +84,7 @@
   .ccard:active { transform: scale(.995); }
   /* Selected: the border stays; the scribe line (theme.css .scribe) marks it. */
   .ccard[aria-pressed="true"] { box-shadow: var(--shadow-md); }
+  .ccard { --scribe-inset: var(--r-xl); }
   .ccard.gone { grid-template-columns: 1fr; cursor: default; }
   .thumbsc { position: relative; border-right: 1px solid var(--line); min-height: 120px; background: var(--bg-sunk); }
   .picbtn { position: absolute; inset: 0; padding: 0; cursor: zoom-in; }

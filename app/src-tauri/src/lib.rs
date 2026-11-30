@@ -151,6 +151,9 @@ pub fn run() {
             files::files_search,
             files::files_reveal,
             files::files_open_external,
+            files::files_read,
+            files::files_save,
+            files::files_check,
             // The Team tab (never a force push: team.rs).
             team::team_activity,
             team::team_run,

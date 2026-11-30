@@ -60,6 +60,7 @@ from joinery import (
     tidy_cli,
     timeline,
     update_cli,
+    user_edit,
 )
 from joinery.agents import all_agents
 from joinery.agents import get as get_agent
@@ -1375,6 +1376,10 @@ def _parser() -> argparse.ArgumentParser:
         "tidy", help="find what the game never uses; remove it as one reviewed change"
     )
     tidy_cli.add_arguments(tidy_cmd)
+    edit_cmd = commands.add_parser(
+        "edit", help="save the user's own edit of a text file as a change (Files view)"
+    )
+    user_edit.add_arguments(edit_cmd)
     cut_cmd = commands.add_parser(
         "cut",
         help="one polish list from every check, with proposed cuts; written as one reviewed change",
@@ -2186,6 +2191,8 @@ def main(argv: list[str] | None = None) -> int:
         return design_cli.main(args)
     if args.command == "tidy":
         return tidy_cli.main(args)
+    if args.command == "edit":
+        return user_edit.main(args)
     if args.command == "cut":
         return cut.main(args)
     if args.command == "update-core":

@@ -116,7 +116,7 @@ test.describe("add-ons hub", () => {
     expect(Math.round(box!.height)).toBe(32);
     await rowBtn.click();
     await expect(rowBtn).toHaveClass(/sidebar-addons-row-active/);
-    await expect(page.locator(".hub-head h1")).toHaveText("Add-ons");
+    await expect(page.getByRole("heading", { name: "Add-ons", exact: true })).toBeAttached();
   });
 
   test("no count when every installed add-on is fine", async ({ app, page }) => {
@@ -130,7 +130,7 @@ test.describe("add-ons hub", () => {
 
   test("the hub lists installed add-ons and local manifests", async ({ app, page }) => {
     await openHub(app, page);
-    await expect(page.locator(".hub-head .sub")).toHaveText("3 installed · 1 available");
+    await expect(page.locator(".hub-tools .sub")).toHaveText("3 installed · 1 available");
     await expect(row(page, "ambientCG textures")).toContainText("Library");
     await expect(row(page, "ambientCG textures").locator(".state")).toHaveText("On");
     // A generative row says what it sends, to whom and its cost, with the outlined label.
@@ -284,7 +284,7 @@ test.describe("add-ons hub", () => {
     expect((await app.calls("addons_remove")).map((c) => c.args)).toEqual([{ project: "/home/dev/yard-day", id: TOOL.id }]);
     // Its manifest is still a local file, so it stays listed as available.
     await expect(row(page, "Aseprite sheets").locator(".state")).toHaveCount(0);
-    await expect(page.locator(".hub-head .sub")).toHaveText("2 installed · 2 available");
+    await expect(page.locator(".hub-tools .sub")).toHaveText("2 installed · 2 available");
   });
 
   test("library import: the user chooses, the app imports within writes and records your import", async ({ app, page }) => {

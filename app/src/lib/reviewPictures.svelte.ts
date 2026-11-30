@@ -34,6 +34,10 @@ export interface Shot {
   after: string | null;
   before: string | null;
   path: string;
+  /** The model itself (glTF/GLB URLs), when the picture is a render of one: the
+   *  inspector turns it in 3D (ModelOrbit). */
+  afterModel?: string | null;
+  beforeModel?: string | null;
 }
 
 /** A material map, shown as a small labelled swatch. */
@@ -139,7 +143,8 @@ export function fromLive(project: string, media: ReviewMedia[]): Pictures {
     if (mediaKind(i) === "image" && isMaterialMap(i.path)) {
       swatches.push({ name: baseName(i.path), path: relative(project, i.path), url: after ?? before });
     } else if (after || before) {
-      shots.push({ after, before, path: relative(project, i.path) });
+      const model = (p?: string) => (p && RENDERABLE.test(p) ? convertFileSrc(p) : null);
+      shots.push({ after, before, path: relative(project, i.path), afterModel: model(i.after_model), beforeModel: model(i.before_model) });
     }
   }
   return { shots, swatches };
@@ -198,7 +203,7 @@ async function buildFromFiles(project: string, tx: Transaction): Promise<Picture
       rendered++;
       const after = a ? await modelThumbnail(project, a) : null;
       const before = b ? await modelThumbnail(project, b) : null;
-      if (after || before) shots.push({ after, before, path: f.path });
+      if (after || before) shots.push({ after, before, path: f.path, afterModel: a ? fileUrl(project, a) : null, beforeModel: b ? fileUrl(project, b) : null });
     } else {
       shots.push({ after: a ? fileUrl(project, a) : null, before: b ? fileUrl(project, b) : null, path: f.path });
     }
@@ -227,7 +232,7 @@ export class ChangePictures {
     for (const s of this.pics?.shots ?? []) {
       const after = s.after && !this.bad.has(s.after) ? s.after : null;
       const before = s.before && !this.bad.has(s.before) ? s.before : null;
-      if (after || before) return { after, before, path: s.path };
+      if (after || before) return { after, before, path: s.path, afterModel: s.afterModel ?? null, beforeModel: s.beforeModel ?? null };
     }
     return null;
   });

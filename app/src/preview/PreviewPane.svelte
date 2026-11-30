@@ -301,8 +301,8 @@
   .full :global(.model .tools) { top: 52px; }
   .full :global(.model .picktools) { top: 84px; }
   .float-close { position: absolute; top: 8px; left: 8px; z-index: 5; background: var(--bg-raised); box-shadow: var(--shadow-md); }
-  .float-open { position: absolute; top: 8px; right: 8px; z-index: 5; display: flex; gap: 6px; }
-  .float-open :global(.add-to-chat) { background: var(--bg-raised); box-shadow: var(--shadow-md); }
+  .float-open { position: absolute; top: 8px; right: 8px; z-index: 5; display: flex; align-items: center; gap: 8px; }
+  .float-open :global(.add-to-chat) { height: 28px; padding: 0 10px; font-size: 13px; background: var(--bg-raised); box-shadow: var(--shadow-md); }
   /* Chat context: each part's "Add to chat" sits on its tile's right edge. */
   .part-cell { position: relative; flex: none; display: flex; }
   .part-cell .part { padding-right: 34px; }

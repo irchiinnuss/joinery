@@ -3,6 +3,7 @@
   import type { Material, Mesh, MeshStandardMaterial, Object3D } from "three";
   import Icon from "../components/Icon.svelte";
   import { gltfBase } from "../lib/modelThumb";
+  import { addFloorGrid, addStudioLights, disposeModel, placeFitted } from "../lib/modelStudio";
 
   /** A 3D model (glTF/GLB): orbit and zoom, a neutral lit studio, wireframe.
    *  three.js loads with this component only (its own chunk). The camera shows on
@@ -37,14 +38,8 @@
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       host.appendChild(renderer.domElement);
       const scene = new THREE.Scene();
-      // A neutral studio: soft sky/ground fill, a key and a rim light, a floor grid.
-      scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8a8a, 1.6));
-      const key = new THREE.DirectionalLight(0xffffff, 2.2);
-      key.position.set(3, 5, 4);
-      scene.add(key);
-      const rim = new THREE.DirectionalLight(0xffffff, 0.8);
-      rim.position.set(-4, 2, -3);
-      scene.add(rim);
+      // A neutral studio (lib/modelStudio, shared with the inspector's viewer), a floor grid.
+      addStudioLights(THREE, scene);
       const camera = new THREE.PerspectiveCamera(40, 1, 0.01, 1000);
       const controls = new OrbitControls(camera, renderer.domElement);
       controls.enableDamping = true;
@@ -70,16 +65,7 @@
         renderer.render(scene, camera);
         frame = requestAnimationFrame(loop);
       };
-      const dispose = (root: { traverse: (fn: (o: unknown) => void) => void }) =>
-        root.traverse((o) => {
-          const mesh = o as Mesh;
-          if (!mesh.isMesh) return;
-          mesh.geometry?.dispose();
-          for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
-            for (const v of Object.values(m ?? {})) if (v && typeof v === "object" && (v as { isTexture?: boolean }).isTexture) (v as { dispose: () => void }).dispose();
-            m?.dispose();
-          }
-        });
+      const dispose = disposeModel;
       stop = () => {
         cancelAnimationFrame(frame);
         ro.disconnect();
@@ -100,22 +86,10 @@
         scene.add(model);
         const box = new THREE.Box3().setFromObject(model);
         const size = box.getSize(new THREE.Vector3());
-        const centre = box.getCenter(new THREE.Vector3());
-        const radius = Math.max(size.x, size.y, size.z) || 1;
-        const grid = new THREE.GridHelper(radius * 4, 16, 0x888888, 0x555555);
-        (grid.material as Material).transparent = true;
-        (grid.material as Material).opacity = 0.35;
-        grid.position.y = box.min.y;
-        scene.add(grid);
+        addFloorGrid(THREE, scene, box);
         // Fit the bounding sphere in both the vertical and horizontal field of view.
-        const sphere = size.length() / 2 || 1;
         reset = () => {
-          const v = THREE.MathUtils.degToRad(camera.fov) / 2;
-          const h = Math.atan(Math.tan(v) * camera.aspect);
-          const dist = (sphere / Math.sin(Math.min(v, h))) * 1.05;
-          const dir = new THREE.Vector3(1.4, 0.9, 1.8).normalize();
-          camera.position.copy(centre).addScaledVector(dir, dist);
-          controls.target.copy(centre);
+          placeFitted(THREE, camera, controls.target, box);
           controls.update();
           showCamera();
         };
@@ -221,7 +195,7 @@
     <div class="picktools">
       <button class="toggle pickbtn" aria-pressed={picking} title="Pick a part to add to the chat" onclick={() => (picking = !picking)}><Icon name="crosshair" cls="sm" />Pick a part</button>
       {#if picking}
-        <span class="seg" role="group" aria-label="Pick by"><button class:on={by === "object"} onclick={() => (by = "object")}>Object</button><button class:on={by === "material"} onclick={() => (by = "material")}>Material</button></span>
+        <span class="pickby" role="group" aria-label="Pick by"><button aria-pressed={by === "object"} onclick={() => (by = "object")}>Object</button><button aria-pressed={by === "material"} onclick={() => (by = "material")}>Material</button></span>
       {/if}
     </div>
   {/if}
@@ -238,13 +212,15 @@
   .model :global(canvas) { width: 100% !important; height: 100% !important; display: block; cursor: grab; }
   .status { position: absolute; inset: 0; margin: 0; display: grid; place-items: center; color: var(--on-viewport-2); font-size: 13px; padding: 16px; text-align: center; }
   .tools { position: absolute; top: 8px; right: 8px; display: flex; gap: 8px; align-items: center; }
-  .toggle { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 8px; border-radius: var(--r-sm); background: color-mix(in srgb, var(--overlay) 70%, transparent); color: var(--on-overlay); font-size: 12px; }
+  .toggle { display: inline-flex; align-items: center; gap: 6px; height: 24px; line-height: 1; padding: 0 8px; border-radius: var(--r-sm); background: color-mix(in srgb, var(--overlay) 70%, transparent); color: var(--on-overlay); font-size: 12px; }
   .model.picking :global(canvas) { cursor: crosshair; }
   .picktools { position: absolute; top: 40px; right: 8px; display: flex; gap: 8px; align-items: center; }
   .pickbtn[aria-pressed="true"] { background: var(--brass); color: var(--on-accent); }
-  .seg { display: inline-flex; height: 24px; border-radius: var(--r-sm); overflow: hidden; background: color-mix(in srgb, var(--overlay) 70%, transparent); }
-  .seg button { padding: 0 8px; font-size: 12px; color: var(--on-overlay); opacity: .7; }
-  .seg button.on { opacity: 1; background: color-mix(in srgb, var(--on-overlay) 18%, transparent); }
+  /* The overlay controls are one 24px row, centred: Pick a part and Object | Material. */
+  .pickby { display: inline-flex; align-items: stretch; height: 24px; border-radius: var(--r-sm); overflow: hidden; background: color-mix(in srgb, var(--overlay) 70%, transparent); }
+  .pickby button { display: inline-flex; align-items: center; height: 100%; padding: 0 8px; font-size: 12px; line-height: 1; color: var(--on-overlay); opacity: .7; transition: opacity var(--t-fast), background var(--t-fast); }
+  .pickby button:hover { opacity: 1; }
+  .pickby button[aria-pressed="true"] { opacity: 1; background: color-mix(in srgb, var(--on-overlay) 18%, transparent); }
   .hover-tag { position: absolute; z-index: 3; pointer-events: none; display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 8px; border-radius: var(--r-sm); background: var(--bg-raised); color: var(--text); border: 1px solid var(--brass); box-shadow: var(--shadow-md); font-size: 12px; font-weight: 500; white-space: nowrap; }
   .hover-tag .hm { color: var(--text-2); font-weight: 400; }
   .hover-tag .hk { color: var(--text-3); font-weight: 400; font-size: 11px; margin-left: 4px; }

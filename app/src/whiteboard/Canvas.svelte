@@ -76,6 +76,8 @@
   const clampZoom = (z: number) => Math.min(MAX_Z, Math.max(MIN_Z, z));
   /** The zoom bar and minimap float over the canvas's bottom edge; a fitted board keeps clear of them. */
   const HUD = 120 + 16 + 16 + 8;
+  /** The board's own toolbar (filters) floats over the top left; a fitted board starts below it. */
+  const TOP = 12 + 32 + 12;
   /** How much of the board always stays in view, in screen px: about one tile. */
   const KEEP = 160;
   $effect(() => {
@@ -133,10 +135,10 @@
   export function fit(animate = true) {
     if (animate) ease();
     const m = 40;
-    const room = Math.max(vh / 2, vh - m - HUD);
+    const room = Math.max(vh / 2, vh - TOP - HUD);
     const z = clampZoom(Math.max(READABLE, Math.min((vw - m * 2) / world.w, room / world.h, 1)));
     zoom = z;
-    pan = { x: Math.max(m, (vw - world.w * z) / 2), y: Math.max(m * 0.75, (room + m - world.h * z) / 2) };
+    pan = { x: Math.max(m, (vw - world.w * z) / 2), y: Math.max(TOP, TOP + (room - world.h * z) / 2) };
   }
   export function resetMoved() {
     moved = false;
@@ -165,7 +167,7 @@
     if (!r) return;
     moved = true;
     const room = Math.max(vh / 2, vh - HUD + 32);
-    pan = { x: vw / 2 - (r.x + TILE_W / 2) * zoom, y: Math.max(16 - r.y * zoom, room / 2 - (r.y + TILE_H / 2) * zoom) };
+    pan = { x: vw / 2 - (r.x + TILE_W / 2) * zoom, y: Math.max(TOP - r.y * zoom, room / 2 - (r.y + TILE_H / 2) * zoom) };
   }
   // Focus: the tile slides to the middle of what's left of the canvas.
   let lastFocus = "";

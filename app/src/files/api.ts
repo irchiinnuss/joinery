@@ -27,3 +27,37 @@ export const listFiles = (project: string, show: string[]) => invoke<FileRow[]>(
 export const searchFiles = (project: string, query: string, exts: string[]) => invoke<SearchResult>("files_search", { project, query, exts });
 export const revealFile = (project: string, path: string) => invoke<void>("files_reveal", { project, path });
 export const openFileExternally = (project: string, path: string) => invoke<void>("files_open_external", { project, path });
+
+/** A file as the editor opens it (files.rs `FileText`). */
+export interface FileText {
+  text: string;
+  /** sha256 of the bytes on disk when read: a save over a newer file is a conflict. */
+  sha256: string;
+  editable: boolean;
+  /** Why it is read-only ("" when editable). */
+  reason: string;
+}
+export interface SaveResult {
+  conflict?: boolean;
+  unchanged?: boolean;
+  transaction_id?: string;
+  summary?: string;
+  sha256: string;
+  /** Changes waiting for review that touch the same file. */
+  pending?: { id: string; summary: string }[];
+}
+export interface Problem {
+  line: number;
+  severity: "error" | "warning";
+  message: string;
+}
+export interface CheckResult {
+  checked: boolean;
+  problems: Problem[];
+  note?: string;
+}
+export const readFile = (project: string, path: string) => invoke<FileText>("files_read", { project, path });
+/** The user's own edit, saved as an accepted change (`joinery edit save`); `base` is the hash it was opened at. */
+export const saveFile = (project: string, path: string, text: string, base: string) => invoke<SaveResult>("files_save", { project, path, text, base });
+/** Godot's check of a saved script or shader (`joinery edit check`); never blocks a save. */
+export const checkFile = (project: string, path: string) => invoke<CheckResult>("files_check", { project, path });

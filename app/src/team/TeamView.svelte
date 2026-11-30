@@ -95,10 +95,7 @@
   {:else if team.resolving}
     <AssetChooser id={team.resolving} />
   {:else}
-    <header class="thead">
-      <h2>Team</h2>
-      {#if d}<span class="sub num">{plural(mates, "teammate")}{#if d.last_fetch}{` · fetched ${ago(d.last_fetch, team.now)}`}{/if}</span>{/if}
-    </header>
+    <h2 class="sr-only">Team</h2>
     {#if !d}
       <div class="pad"><div class="skel-list" role="status" aria-label="Loading the team…">{#each [0, 1, 2, 3] as i (i)}<span class="skel" style:height="36px"></span>{/each}</div></div>
     {:else}
@@ -120,6 +117,7 @@
         {:else}
           <span class="state" class:pending={status.tone === "pending"} role="status"><TeamIcon name={status.icon} size={13} /><span>{status.words}</span>{#if status.note}<span class="note">{status.note}</span>{/if}</span>
         {/if}
+        <span class="sub num">{plural(mates, "teammate")}{#if d.last_fetch}{` · fetched ${ago(d.last_fetch, team.now)}`}{/if}</span>
         <span class="sp"></span>
         {#if d.state !== "offline"}<button class="btn sm ghost" disabled={busy} onclick={() => void runTeam({ kind: "fetch" })}><TeamIcon name="fetch" size={13} />Fetch</button>{/if}
         {#if shareable}<button class="btn sm" disabled={busy} onclick={() => (sharing = !sharing)}><TeamIcon name="shareBranch" size={13} />Share for review…</button>{/if}
@@ -165,10 +163,10 @@
 </div>
 
 <style>
+  /* The view's title is for screen readers only; on the type scale all the same. */
+  .sr-only { font-size: 14px; font-weight: 500; }
   .team { display: flex; flex-direction: column; min-height: 0; height: 100%; }
-  .thead { display: flex; align-items: center; gap: 8px; height: var(--header); padding: 0 20px; border-bottom: 1px solid var(--line); flex: none; }
-  .thead h2 { margin: 0; font-size: 14px; font-weight: 500; }
-  .thead .sub { color: var(--text-3); font-size: 12px; }
+  .sync .sub { color: var(--text-3); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
   .sync { display: flex; align-items: center; gap: 8px; height: 48px; padding: 0 20px; border-bottom: 1px solid var(--line); flex: none; }
   .state { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; color: var(--text); min-width: 0; white-space: nowrap; }
   .state.pending { color: var(--pending-text); }

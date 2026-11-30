@@ -79,8 +79,9 @@ test.describe("ways in", () => {
     await row.getByRole("button", { name: "Add to chat" }).click();
     const code = page.getByTestId("code-view");
     await expect(code).toContainText("class_name Raccoon");
-    await code.getByRole("button", { name: "Line 14", exact: true }).click();
-    await code.getByRole("button", { name: "Line 16", exact: true }).click({ modifiers: ["Shift"] });
+    // Lines are picked from the editor's line numbers.
+    await code.locator(".cm-lineNumbers .cm-gutterElement", { hasText: /^14$/ }).click();
+    await code.locator(".cm-lineNumbers .cm-gutterElement", { hasText: /^16$/ }).click({ modifiers: ["Shift"] });
     await page.keyboard.press("ControlOrMeta+l");
     await page.keyboard.press("ControlOrMeta+1");
     await expect(chip(page, "file:game/critters/raccoon.gd")).toContainText(/raccoon\.gd\s*file/);

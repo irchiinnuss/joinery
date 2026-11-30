@@ -48,7 +48,12 @@ def test_the_service_worker_keeps_only_the_page() -> None:
 @pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
 def test_the_page_state_model() -> None:
     done = subprocess.run(
-        ["node", "--test", str(ROOT / "tests/remote_page/state.test.mjs")],
+        [
+            "node",
+            "--test",
+            str(ROOT / "tests/remote_page/state.test.mjs"),
+            str(ROOT / "tests/remote_page/panels.test.mjs"),
+        ],
         capture_output=True,
         text=True,
         timeout=120,

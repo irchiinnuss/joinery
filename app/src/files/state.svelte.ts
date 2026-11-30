@@ -1,16 +1,25 @@
-// The Files view: the project's files, read-only. The tree (or search in files) on
-// the left, open files as tabs over the code in the middle, the outline on the
-// right. Nothing here writes to the project: changes go through Journeyman and
-// review. The commands are in src-tauri/src/files.rs (files/api.ts).
-import { app, data, go, openPreview, pendingTxs, toast } from "../lib/store.svelte";
+// The Files view: the project's files. The tree (or search in files) on the left,
+// open files as tabs over the editor in the middle, the outline on the right.
+// Code and text files are editable; ⌘S saves the user's own edit through the
+// change system (`joinery edit save`: a change titled "You edited <path>",
+// accepted at once, on the Timeline, revertible). Nothing else here writes to the
+// project. The commands are in src-tauri/src/files.rs (files/api.ts).
+import { app, data, go, openPreview, pendingTxs, refreshTxs, select, toast } from "../lib/store.svelte";
 import { readText } from "../lib/api";
 import type { Transaction } from "../lib/types";
 import * as api from "./api";
 import { fileChip, linesChip } from "../context/chips";
 import { addChip } from "../context/state.svelte";
-import type { FileRow, SearchMatch } from "./api";
+import type { FileRow, Problem, SearchMatch } from "./api";
+import { openDiff } from "../diff/state.svelte";
 
-export type { FileRow, SearchMatch };
+export type { FileRow, Problem, SearchMatch };
+/** A question the Files view asks before it saves or closes (EditPrompt.svelte). */
+export interface Prompt {
+  title: string;
+  body: string;
+  actions: { label: string; kind?: "primary" | "danger" | "ghost"; run: () => void | Promise<void> }[];
+}
 export type Filter = "all" | "code" | "art" | "audio" | "recipes";
 export const FILTERS: [Filter, string][] = [["all", "All"], ["code", "Code"], ["art", "Art"], ["audio", "Audio"], ["recipes", "Recipes"]];
 /** The folders hidden by default, each with its own toggle. */
@@ -83,13 +92,33 @@ export const files = $state({
   elapsed: 0,
   minimap: false,
   outline: true,
+  /** Open files with edits not saved yet. */
+  dirty: [] as string[],
+  /** The question being asked (save on close, a conflict, a change waiting for you). */
+  prompt: null as Prompt | null,
+  /** The file being saved, if any. */
+  saving: "",
+  /** Godot's problems in each saved file (its check after a save), by path. */
+  problems: {} as Record<string, Problem[]>,
+  /** Files Godot is checking now. */
+  checking: [] as string[],
 });
+
+/** The editor's side of an open file (Editor.svelte registers it): its text now, and
+ *  putting new text in as saved (after a save, or the disk's copy after a conflict). */
+export const editorDocs: { text: (path: string) => string | undefined; replace: (path: string, text: string) => void; forget: (path: string) => void } = {
+  text: () => undefined,
+  replace: () => {},
+  forget: () => {},
+};
 
 /** The big lists, replaced whole (thousands of rows; no proxies). */
 class Lists {
   rows = $state.raw<FileRow[]>([]);
-  /** Text of open files, by path. */
+  /** Text of open files as last read or saved, by path. */
   text = $state.raw<Record<string, string>>({});
+  /** Each open file's hash when read or saved, and whether it may be edited. */
+  meta = $state.raw<Record<string, { sha256: string; editable: boolean; reason: string }>>({});
 }
 export const lists = new Lists();
 
@@ -99,13 +128,17 @@ export async function loadFiles(force = false) {
   if (!project) return;
   const key = `${project}\u0000${files.show.join(",")}`;
   if (!force && loadedFor === key && lists.rows.length) return;
-  if (!loadedFor.startsWith(`${project}\u0000`)) resetFor(project);
+  if (!loadedFor.startsWith(`${project}\u0000`)) resetFor(project, !!loadedFor);
   files.loading = true;
   files.error = "";
   try {
     lists.rows = await api.listFiles(project, [...files.show]);
     loadedFor = key;
-    if (!files.expanded.length) files.expanded = lists.rows.some((r) => r.path.startsWith("game/")) ? ["game"] : [];
+    if (!files.expanded.length) {
+      files.expanded = lists.rows.some((r) => r.path.startsWith("game/")) ? ["game"] : [];
+      // A kind picked before the list came keeps these as the folders to go back to.
+      if (expandedBefore && !expandedBefore.length) expandedBefore = files.expanded;
+    }
   } catch (e) {
     files.error = String(e);
   } finally {
@@ -113,10 +146,14 @@ export async function loadFiles(force = false) {
   }
 }
 
-/** Another project: nothing of the last one stays open. */
-function resetFor(project: string) {
-  lists.text = {};
-  Object.assign(files, { tabs: [], active: "", sel: null, expanded: [], results: [], query: "", panel: "tree" });
+/** Another project: nothing of the last one stays open. The first load keeps what was
+ *  asked before it finished (⇧⌘F pressed as the view opens). */
+function resetFor(project: string, another = true) {
+  if (another) {
+    lists.text = {};
+    lists.meta = {};
+    Object.assign(files, { tabs: [], active: "", sel: null, expanded: [], results: [], query: "", panel: "tree", dirty: [], problems: {}, prompt: null });
+  }
   try {
     files.recent = JSON.parse(localStorage.getItem(recentKey(project)) ?? "[]");
   } catch {
@@ -153,6 +190,14 @@ export function revealInTree(path: string) {
   files.expanded = [...new Set([...files.expanded, ...dirs])];
 }
 
+/** Forget an open file's edits (its tab closes, or they're discarded). */
+function dropEdits(path: string) {
+  setDirty(path, false);
+  const { [path]: _t, ...text } = lists.text;
+  lists.text = text;
+  editorDocs.forget(path);
+}
+
 function remember(path: string) {
   files.recent = [path, ...files.recent.filter((p) => p !== path)].slice(0, 12);
   const project = app.project?.path;
@@ -184,15 +229,145 @@ export async function openFile(path: string, line = 0) {
   const project = app.project?.path;
   if (!project) return;
   try {
-    const text = await readText(project, path);
-    lists.text = { ...lists.text, [path]: text };
+    const f = await api.readFile(project, path);
+    lists.meta = { ...lists.meta, [path]: { sha256: f.sha256, editable: f.editable, reason: f.reason } };
+    lists.text = { ...lists.text, [path]: f.text };
   } catch (e) {
-    toast.error(`Couldn't read ${nameOf(path)}`, { id: `files:${path}`, description: String(e) });
-    lists.text = { ...lists.text, [path]: "" };
+    // An older app side without files_read: the file reads as before, not editable.
+    try {
+      const text = await readText(project, path);
+      lists.meta = { ...lists.meta, [path]: { sha256: "", editable: false, reason: "This file couldn't be opened for editing." } };
+      lists.text = { ...lists.text, [path]: text };
+    } catch {
+      toast.error(`Couldn't read ${nameOf(path)}`, { id: `files:${path}`, description: String(e) });
+      lists.meta = { ...lists.meta, [path]: { sha256: "", editable: false, reason: "This file couldn't be read." } };
+      lists.text = { ...lists.text, [path]: "" };
+    }
   }
 }
 
-export function closeTab(path: string) {
+// ---------- editing ----------
+
+export const isDirty = (path: string) => files.dirty.includes(path);
+export const isEditable = (path: string) => !!lists.meta[path]?.editable;
+
+/** The editor says whether its text differs from the saved file. */
+export function setDirty(path: string, dirty: boolean) {
+  if (dirty === files.dirty.includes(path)) return;
+  files.dirty = dirty ? [...files.dirty, path] : files.dirty.filter((p) => p !== path);
+}
+
+function ask(prompt: Prompt) {
+  files.prompt = prompt;
+}
+
+/** ⌘S: save the user's edit as a change of their own, on the Timeline. Before it
+ *  saves: a change waiting for you that changes the same file is named (open its
+ *  diff instead, or save anyway), and a file changed on disk since it was opened is
+ *  a choice (keep yours, or take the disk's). True when saved. */
+export async function saveFile(path = files.active, opts: { overwrite?: boolean; pendingOk?: boolean } = {}): Promise<boolean> {
+  const project = app.project?.path;
+  const text = editorDocs.text(path);
+  if (!project || !path || text === undefined || files.saving) return false;
+  const meta = lists.meta[path];
+  if (!meta?.editable) return false;
+  if (!isDirty(path) && !opts.overwrite) return true;
+  const waiting = pendingChange(path);
+  if (waiting && !opts.pendingOk) {
+    return await new Promise<boolean>((done) =>
+      ask({
+        title: `${nameOf(path)} is in a change waiting for you`,
+        body: `“${waiting.summary || "A change"}” changes this file too. Saving your edit now means that change can't be accepted as it is.`,
+        actions: [
+          { label: "Cancel", kind: "ghost", run: () => done(false) },
+          { label: "Open its changes", run: () => { select(waiting.id, false); openDiff(waiting.id, path, (waiting.files ?? []).map((f) => f.path)); done(false); } },
+          { label: "Save anyway", kind: "primary", run: async () => done(await saveFile(path, { ...opts, pendingOk: true })) },
+        ],
+      }),
+    );
+  }
+  files.saving = path;
+  try {
+    const r = await api.saveFile(project, path, text, opts.overwrite ? "" : meta.sha256);
+    if (r.conflict) {
+      files.saving = "";
+      return await new Promise<boolean>((done) =>
+        ask({
+          title: `${nameOf(path)} changed on disk`,
+          body: "Someone or something changed this file since you opened it. Keep your version (the other one stays on the Timeline as it was), or take the file as it is on disk and lose your edit.",
+          actions: [
+            { label: "Cancel", kind: "ghost", run: () => done(false) },
+            { label: "Use the disk version", kind: "danger", run: async () => { await reload(path); done(false); } },
+            { label: "Keep mine", kind: "primary", run: async () => done(await saveFile(path, { overwrite: true, pendingOk: true })) },
+          ],
+        }),
+      );
+    }
+    lists.text = { ...lists.text, [path]: text };
+    lists.meta = { ...lists.meta, [path]: { ...meta, sha256: r.sha256 } };
+    editorDocs.replace(path, text);
+    setDirty(path, false);
+    if (!r.unchanged) {
+      toast.success(`Saved ${nameOf(path)}`, { id: `files:save:${path}`, description: "On the Timeline as your own change; revert it there." });
+      void refreshTxs();
+      void check(path);
+    }
+    return true;
+  } catch (e) {
+    toast.error(`Couldn't save ${nameOf(path)}`, { id: `files:save:${path}`, description: String(e) });
+    return false;
+  } finally {
+    if (files.saving === path) files.saving = "";
+  }
+}
+
+/** Read the file again from disk, dropping unsaved edits. */
+export async function reload(path: string) {
+  const project = app.project?.path;
+  if (!project) return;
+  try {
+    const f = await api.readFile(project, path);
+    lists.meta = { ...lists.meta, [path]: { sha256: f.sha256, editable: f.editable, reason: f.reason } };
+    lists.text = { ...lists.text, [path]: f.text };
+    editorDocs.replace(path, f.text);
+    setDirty(path, false);
+  } catch (e) {
+    toast.error(`Couldn't read ${nameOf(path)}`, { id: `files:${path}`, description: String(e) });
+  }
+}
+
+/** Godot's own check of a saved script, shader or scene (`joinery edit check`, in the
+ *  offline worker). Problems show on their lines; nothing blocks the save. */
+const CHECKED = /\.(gd|gdshader|tscn|tres)$/;
+export async function check(path: string) {
+  const project = app.project?.path;
+  if (!project || !CHECKED.test(path) || files.checking.includes(path)) return;
+  files.checking = [...files.checking, path];
+  try {
+    const r = await api.checkFile(project, path);
+    files.problems = { ...files.problems, [path]: r.checked ? r.problems : [] };
+  } catch {
+    /* the check is a help, never a gate */
+  } finally {
+    files.checking = files.checking.filter((p) => p !== path);
+  }
+}
+
+/** Close a tab; one with unsaved edits asks first (Save, Don't save, Cancel). */
+export function closeTab(path: string, force = false) {
+  if (!force && isDirty(path)) {
+    ask({
+      title: `Save your changes to ${nameOf(path)}?`,
+      body: "Your edits are lost if you don't save them.",
+      actions: [
+        { label: "Cancel", kind: "ghost", run: () => {} },
+        { label: "Don't save", kind: "danger", run: () => { dropEdits(path); closeTab(path, true); } },
+        { label: "Save", kind: "primary", run: async () => { if (await saveFile(path)) closeTab(path, true); } },
+      ],
+    });
+    return;
+  }
+  dropEdits(path);
   const i = files.tabs.indexOf(path);
   files.tabs = files.tabs.filter((p) => p !== path);
   if (files.active === path) {

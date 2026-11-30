@@ -5,6 +5,7 @@
   // Each file with its +/− counts; a click opens the diff sheet, as from the inspector.
   import FilesList from "../../diff/FilesList.svelte";
   import { plural } from "../../lib/format";
+  import { newText } from "../../lib/sameText";
   import { app, decide, revert, txById, undo } from "../../lib/store.svelte";
   import type { TlChange } from "../../lib/timelineData";
 
@@ -13,12 +14,14 @@
   let { c, oninspect }: { c: TlChange; oninspect: (c: TlChange) => void } = $props();
   const tx = $derived(txById(c.txId));
   const canUndo = $derived(app.undoStack.at(-1)?.id === c.txId);
+  // The row above already shows the title: each line here says something new or nothing.
+  const summary = $derived(newText(tx?.summary, c.title));
 </script>
 
 {#if tx}
   <div class="ex" data-detail={c.txId}>
-    <p class="sum">{tx.summary || c.title}</p>
-    <section aria-label="Checks"><h4>Checks</h4><div class="checks-c"><Checks {tx} /></div></section>
+    {#if summary}<p class="sum">{summary}</p>{/if}
+    <section aria-label="Checks"><h4>Checks</h4><div class="checks-c"><Checks {tx} shown={[c.title, summary]} /></div></section>
     <section aria-label="Files"><h4>Files <span class="num n">{plural(c.files, "file")}</span></h4><FilesList {tx} /></section>
     {#if c.tools.length}
       <section aria-label="Tools"><h4>Tools</h4><div class="tools">{#each c.tools as tool (tool)}<ToolGlyph {tool} named />{/each}</div></section>
@@ -36,8 +39,6 @@
       <button class="link" onclick={() => oninspect(c)}>Open in inspector</button>
     </div>
   </div>
-{:else}
-  <div class="ex"><p class="sum">{c.title}</p></div>
 {/if}
 
 <style>

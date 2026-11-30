@@ -4,6 +4,7 @@
   import Status from "../Status.svelte";
   import ToolGlyph from "../ToolGlyph.svelte";
   import { txStatus, verdictDetail, verdictText } from "../../lib/format";
+  import { sameText } from "../../lib/sameText";
   import { ChangePictures } from "../../lib/reviewPictures.svelte";
   import { app, decide, openPreview, select, type Ask } from "../../lib/store.svelte";
   import type { Transaction } from "../../lib/types";
@@ -41,7 +42,7 @@
   <span class="lead" title={word}><Status {status} /></span>
   <span class="txt">
     <span class="ttl">{tx.summary || tx.id}</span>
-    {#if ask?.text && !dense}<span class="ask">“{ask.text}”</span>{/if}
+    {#if ask?.text && !dense && !sameText(ask.text, tx.summary || tx.id)}<span class="ask">“{ask.text}”</span>{/if}
   </span>
   {#if shot && hero}
     <button class="pic" title="Preview {shot.path}" aria-label="Preview {shot.path}" onclick={(e) => { e.stopPropagation(); openPreview(shot.path); }}><img src={hero} alt="" onerror={() => pictures?.fail(hero)} /></button>
@@ -51,7 +52,7 @@
     <time class="when num">{when}</time>
     {#if status === "pending"}
       <span class="acts">
-        <AddToChat chip={() => changeChip(tx)} />
+        <AddToChat chip={() => changeChip(tx)} cls="sm" />
         <button class="btn sm" title="Discard (D)" onclick={(e) => { e.stopPropagation(); void decide(false, tx.id); }}>Discard</button>
         <button class="btn primary sm" title="Accept (A)" onclick={(e) => { e.stopPropagation(); void decide(true, tx.id); }}><Icon name="check" cls="sm" />Accept</button>
       </span>

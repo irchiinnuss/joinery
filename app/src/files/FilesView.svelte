@@ -5,17 +5,20 @@
   import { tip } from "../lib/shortcuts.svelte";
   import Breadcrumbs from "./Breadcrumbs.svelte";
   import FileActions from "./FileActions.svelte";
+  import EditPrompt from "./EditPrompt.svelte";
   import FileBody, { language } from "./FileBody.svelte";
   import FileMeta from "./FileMeta.svelte";
   import FileTree from "./FileTree.svelte";
   import Outline from "./Outline.svelte";
   import SearchPanel from "./SearchPanel.svelte";
   import { outline, symbolAt } from "./outline";
-  import { FILTERS, HIDDEN, closeTab, files, lists, loadFiles, nameOf, openFile, openQuick, pendingPaths, setTreeFilter, toggleShown } from "./state.svelte";
+  import { detectIndent } from "./indent";
+  import { FILTERS, HIDDEN, closeTab, files, goToLine, isDirty, lists, loadFiles, nameOf, openFile, openQuick, pendingPaths, setTreeFilter, toggleShown } from "./state.svelte";
 
-  /** The Files view: the project's files, read-only. The tree (or search in files)
-   *  on the left, open files as tabs over the code in the middle, the outline on the
-   *  right, a status line under the code. */
+  /** The Files view: the project's files. The tree (or search in files) on the left,
+   *  open files as tabs over the editor in the middle (a dot on a tab with unsaved
+   *  edits), the file's toolbar over it, the outline on the right, a status line under
+   *  the code. No title bar: the sidebar names the view. */
   onMount(() => void loadFiles());
   let top = $state(1);
   let symFilter = $state("");
@@ -24,7 +27,9 @@
   const sym = $derived(symbolAt(syms, top));
   const lineCount = $derived((lists.text[files.active] ?? "").split("\n").length);
   const waiting = $derived(pendingPaths());
-  const fileCount = $derived(lists.rows.length);
+  const meta = $derived(files.active ? lists.meta[files.active] : undefined);
+  const indent = $derived(files.active && meta?.editable ? detectIndent(lists.text[files.active] ?? "", files.active).label : "");
+  const problems = $derived(files.active ? (files.problems[files.active] ?? []) : []);
 
 </script>
 
@@ -32,10 +37,7 @@
 <svelte:window onclick={(e) => { if (showMenu && !(e.target as Element | null)?.closest?.(".show-wrap")) showMenu = false; }} />
 
 <div class="fv">
-<header class="fv-head">
-  <h2>Files</h2>
-  {#if fileCount}<span class="sub num">{fileCount.toLocaleString("en-GB")} {fileCount === 1 ? "file" : "files"} · read-only</span>{/if}
-</header>
+<h2 class="sr-only">Files</h2>
 <div class="files" class:no-outline={!files.outline || !files.active} data-testid="files-view">
   <aside class="left" aria-label="Explorer">
     <div class="head">
@@ -46,7 +48,7 @@
       <span class="title">{files.panel === "tree" ? "Files" : "Search"}</span>
       {#if files.panel === "tree"}
         <div class="show-wrap">
-          <button class="icon-btn" class:pressed={files.show.length > 0} aria-label="Show hidden folders" title="Show hidden folders" aria-haspopup="menu" aria-expanded={showMenu} onclick={() => (showMenu = !showMenu)}><Icon name={files.show.length ? "eye" : "eyeOff"} cls="sm" /></button>
+          <button class="icon-btn sm" class:pressed={files.show.length > 0} aria-label="Show hidden folders" title="Show hidden folders" aria-haspopup="menu" aria-expanded={showMenu} onclick={() => (showMenu = !showMenu)}><Icon name={files.show.length ? "eye" : "eyeOff"} cls="sm" /></button>
           {#if showMenu}
             <div class="menu show-menu" role="menu" tabindex="-1" onkeydown={(e) => { if (e.key === "Escape") showMenu = false; }}>
               {#each HIDDEN as h (h)}
@@ -72,15 +74,15 @@
   <section class="editor">
     <div class="tabs" role="tablist" aria-label="Open files">
       {#each files.tabs as t (t)}
-        <div class="tab" class:on={t === files.active} role="tab" tabindex="0" aria-selected={t === files.active} title={t} onclick={() => void openFile(t)} onauxclick={(e) => { if (e.button === 1) closeTab(t); }} onkeydown={(e) => { if (e.key === "Enter") void openFile(t); }}>
+        {@const dirty = isDirty(t)}
+        <div class="tab" class:on={t === files.active} class:dirty role="tab" tabindex="0" aria-selected={t === files.active} aria-label={dirty ? `${nameOf(t)}, unsaved edits` : nameOf(t)} title={dirty ? `${t} · not saved` : t} onclick={() => void openFile(t)} onauxclick={(e) => { if (e.button === 1) closeTab(t); }} onkeydown={(e) => { if (e.key === "Enter") void openFile(t); }} data-tab={t}>
           <span class="name">{nameOf(t)}</span>
           {#if waiting.has(t)}<span class="pend" title="Changed in a change waiting for you"></span>{/if}
-          <button class="x" aria-label="Close {nameOf(t)}" onclick={(e) => { e.stopPropagation(); closeTab(t); }}><Icon name="x" cls="sm" /></button>
+          <button class="x" aria-label="Close {nameOf(t)}" title={dirty ? "Unsaved edits: close" : "Close"} onclick={(e) => { e.stopPropagation(); closeTab(t); }}>
+            {#if dirty}<span class="dot" data-testid="dirty-dot" aria-hidden="true"></span>{/if}<Icon name="x" cls="sm" />
+          </button>
         </div>
       {/each}
-      <span class="sp"></span>
-      <button class="icon-btn" aria-label="Minimap" title="Minimap" aria-pressed={files.minimap} class:pressed={files.minimap} onclick={() => (files.minimap = !files.minimap)}><Icon name="minimap" cls="sm" /></button>
-      <button class="icon-btn" aria-label="Outline" title="Outline" aria-pressed={files.outline} class:pressed={files.outline} onclick={() => (files.outline = !files.outline)}><Icon name="listTree" cls="sm" /></button>
     </div>
     {#if files.active}
       <div class="bar">
@@ -94,11 +96,18 @@
         <FileMeta path={files.active} />
         <span class="sp"></span>
         <button class="ln num" title="Go to line ({isMacKey('Ctrl+G')})" onclick={() => openQuick(":")}>Ln {files.sel?.from ?? top}{files.sel && files.sel.to !== files.sel.from ? `–${files.sel.to}` : ""} of {lineCount.toLocaleString("en-GB")}</button>
+        {#if files.checking.includes(files.active)}<span class="checking"><span class="spinner" aria-hidden="true"></span>Checking…</span>{/if}
+        {#if problems.length}
+          {@const errs = problems.filter((p) => p.severity === "error").length}
+          <button class="probs" class:bad={errs > 0} title="Go to the first problem Godot found" onclick={() => goToLine(problems[0].line)} data-testid="problems">{problems.length} {problems.length === 1 ? "problem" : "problems"}</button>
+        {/if}
+        {#if indent}<span title="Indentation, as the file already does it">{indent}</span>{/if}
         <span>{language(files.active)}</span>
-        <span>Read-only</span>
+        {#if meta && !meta.editable}<span class="ro" title={meta.reason}>Read-only</span>{:else if isDirty(files.active)}<span class="unsaved">Not saved</span>{/if}
       </footer>
     {/if}
   </section>
+  <EditPrompt />
 
   {#if files.outline && files.active}
     <aside class="right" aria-label="Outline">
@@ -116,11 +125,7 @@
 </script>
 
 <style>
-  /* The view header every view has (DESIGN.md Layout: 44px, title and count). */
-  .fv { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; container-type: inline-size; }
-  .fv-head { display: flex; align-items: center; gap: 8px; height: var(--header); padding: 0 24px; border-bottom: 1px solid var(--line); flex: none; min-width: 0; }
-  .fv-head h2 { margin: 0; font-size: 14px; font-weight: 500; }
-  .fv-head .sub { color: var(--text-3); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .fv { position: relative; flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; container-type: inline-size; }
   .files { flex: 1; display: grid; grid-template-columns: 264px minmax(0, 1fr) 232px; min-height: 0; }
   .files.no-outline { grid-template-columns: 264px minmax(0, 1fr); }
   .left, .right { display: flex; flex-direction: column; min-height: 0; background: var(--bg-side); }
@@ -129,7 +134,8 @@
   .head { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 4px 0 8px; flex: none; }
   .head .title { font-size: 12px; font-weight: 500; color: var(--text-2); flex: 1; }
   .head .count { color: var(--text-3); font-size: 12px; padding-right: 8px; }
-  .head .seg button { height: 24px; padding: 0 6px; display: inline-grid; place-items: center; }
+  .head .seg { height: 24px; }
+  .head .seg button { padding: 0 6px; }
   .kinds { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 4px 6px; flex: none; }
   .kinds .chip { padding: 0 8px; }
   .show-wrap { position: relative; }
@@ -137,19 +143,23 @@
   .show-menu .box { width: 16px; display: inline-grid; place-items: center; }
   .filter { margin: 0 8px 4px; width: auto; }
   .list { flex: 1; min-height: 0; overflow: auto; }
-  .editor { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  .editor { display: flex; flex-direction: column; min-width: 0; min-height: 0; container: editor / inline-size; }
   .tabs { display: flex; align-items: stretch; height: 36px; flex: none; background: var(--bg-side); border-bottom: 1px solid var(--line); padding-right: 4px; overflow-x: auto; }
-  .tabs .sp { flex: 1; }
-  .tabs .icon-btn { align-self: center; }
   .icon-btn.pressed { color: var(--text); background: var(--bg-active); }
   .tab { display: flex; align-items: center; gap: 6px; padding: 0 6px 0 12px; border-right: 1px solid var(--line); color: var(--text-3); font-size: 13px; white-space: nowrap; cursor: default; transition: background var(--t-fast), color var(--t-fast); }
   .tab:hover { color: var(--text); }
   .tab.on { background: var(--bg); color: var(--text); box-shadow: inset 0 -1px 0 var(--bg); }
-  .tab .x { width: 20px; height: 20px; display: inline-grid; place-items: center; border-radius: var(--r-xs); color: var(--text-3); opacity: 0; transition: opacity var(--t-fast), background var(--t-fast); }
-  .tab.on .x, .tab:hover .x, .tab:focus-visible .x { opacity: 1; }
+  .tab .x { position: relative; width: 20px; height: 20px; display: inline-grid; place-items: center; border-radius: var(--r-xs); color: var(--text-3); opacity: 0; transition: opacity var(--t-fast), background var(--t-fast); }
+  .tab.on .x, .tab:hover .x, .tab:focus-visible .x, .tab.dirty .x { opacity: 1; }
   .tab .x:hover { background: var(--bg-hover); color: var(--text); }
+  /* Unsaved edits: a dot where the close button is; hovering it shows the ×. */
+  .tab .x .dot { position: absolute; inset: 0; margin: auto; width: 8px; height: 8px; border-radius: var(--r-full); background: var(--text-2); transition: opacity var(--t-fast); }
+  .tab.dirty .x :global(.ico) { opacity: 0; transition: opacity var(--t-fast); }
+  .tab.dirty .x:hover .dot, .tab.dirty .x:focus-visible .dot { opacity: 0; }
+  .tab.dirty .x:hover :global(.ico), .tab.dirty .x:focus-visible :global(.ico) { opacity: 1; }
+  .tab.dirty .name { font-style: normal; color: var(--text); }
   .pend { width: 6px; height: 6px; border-radius: var(--r-full); background: var(--pending); flex: none; }
-  .bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 36px; padding: 0 8px 0 10px; flex: none; border-bottom: 1px solid var(--line); }
+  .bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 40px; padding: 0 8px 0 12px; flex: none; border-bottom: 1px solid var(--line); }
   .body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
   .body > :global(*) { flex: 1; min-height: 0; }
   .status { display: flex; align-items: center; gap: 16px; height: 28px; padding: 0 12px; flex: none; border-top: 1px solid var(--line); background: var(--bg-side); font-size: 12px; color: var(--text-3); white-space: nowrap; overflow: hidden; }
@@ -164,6 +174,17 @@
     .files, .files.no-outline { grid-template-columns: 220px minmax(0, 1fr); }
     .right { display: none; }
   }
+  /* A narrow editor column: Add to chat keeps its icon and gives its words to the breadcrumbs. */
+  @container editor (max-width: 780px) {
+    .bar :global(.ask .lbl) { display: none; }
+    .bar :global(.ask) { width: 28px; padding: 0; justify-content: center; }
+  }
   .status .ln { color: inherit; font-size: 12px; height: 20px; padding: 0 4px; margin: 0 -4px; border-radius: var(--r-xs); transition: background var(--t-fast), color var(--t-fast); }
   .status .ln:hover { background: var(--bg-hover); color: var(--text); }
+  .status .unsaved { color: var(--text-2); }
+  .status .checking { display: inline-flex; align-items: center; gap: 6px; }
+  .status .checking .spinner { width: 10px; height: 10px; }
+  .status .probs { color: var(--pending-text); font-size: 12px; height: 20px; padding: 0 4px; margin: 0 -4px; border-radius: var(--r-xs); }
+  .status .probs.bad { color: var(--bad-text); }
+  .status .probs:hover { background: var(--bg-hover); }
 </style>

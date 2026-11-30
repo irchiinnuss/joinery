@@ -1,6 +1,8 @@
-//! The Files view: the project's file list, full-text search over it, and
-//! reveal / open-with-the-system for one file. Read-only: nothing here writes to
-//! the project; changes go through Journeyman and review.
+//! The Files view: the project's file list, full-text search over it, reading a
+//! file for the editor, reveal / open-with-the-system for one file, and saving
+//! the user's own edit. Nothing here writes to the project itself: a save is
+//! `joinery edit save` (joinery/user_edit.py), the user's edit recorded as an
+//! accepted change, so it lands on the Timeline and reverts like any other.
 //!
 //! The list is what git sees (`git ls-files --cached --others --exclude-standard`,
 //! so .gitignore applies), with a walk of the folder as the fallback outside git.
@@ -308,6 +310,106 @@ pub fn files_open_external(project: String, path: String) -> Result<(), AppError
     spawn(&mut open_command(&inside(&dir, &path)?))
 }
 
+// ---------- reading and saving one file for the editor ----------
+
+/// The most the editor opens for editing; a bigger file is shown, read-only.
+pub const MAX_EDIT_BYTES: usize = 8 * 1024 * 1024;
+
+/// A file as the editor opens it: its text, its hash (to tell on save whether it
+/// changed on disk meanwhile), and whether the user may edit it.
+#[derive(Debug, Serialize, Clone, PartialEq)]
+pub struct FileText {
+    pub text: String,
+    pub sha256: String,
+    pub editable: bool,
+    /// Why it is read-only ("" when editable).
+    pub reason: String,
+}
+
+pub fn sha256_hex(bytes: &[u8]) -> String {
+    use sha2::{Digest, Sha256};
+    hex::encode(Sha256::digest(bytes))
+}
+
+/// Why a project path isn't edited by hand ("" when it is): Joinery's and Godot's
+/// own folders and the files they write (joinery/user_edit.py says the same).
+pub fn read_only_reason(rel: &str) -> String {
+    let first = rel.split('/').next().unwrap_or("");
+    if [".git", ".godot", ".joinery", "__pycache__", ".pytest_cache", ".venv"].contains(&first) {
+        return format!("{first}/ is Joinery's and Godot's own; it isn't edited by hand.");
+    }
+    let name = rel.rsplit('/').next().unwrap_or(rel);
+    if name == "joinery.lock" || name.ends_with(".import") || name.ends_with(".uid") {
+        return format!("{name} is written by Joinery or Godot; it isn't edited by hand.");
+    }
+    String::new()
+}
+
+pub fn read_for_edit(full: &Path, rel: &str) -> Result<FileText, AppError> {
+    let bytes = std::fs::read(full).map_err(|e| AppError::Project(e.to_string()))?;
+    let sha256 = sha256_hex(&bytes);
+    let binary = bytes[..bytes.len().min(8192)].contains(&0);
+    let (text, mut reason) = match std::str::from_utf8(&bytes) {
+        Ok(t) if !binary => (t.to_owned(), String::new()),
+        _ => (String::from_utf8_lossy(&bytes[..bytes.len().min(400_000)]).into_owned(), "This file isn't plain text; it is shown, not edited.".to_owned()),
+    };
+    if reason.is_empty() && bytes.len() > MAX_EDIT_BYTES {
+        reason = "This file is too big to edit here.".to_owned();
+    }
+    if reason.is_empty() {
+        reason = read_only_reason(rel);
+    }
+    Ok(FileText { text, sha256, editable: reason.is_empty(), reason })
+}
+
+/// A project file's whole text for the editor, with its hash and whether it may be edited.
+#[tauri::command]
+pub fn files_read(project: String, path: String) -> Result<FileText, AppError> {
+    let dir = resolve_project(&project)?;
+    let rel = path.trim_start_matches("res://").to_owned();
+    read_for_edit(&inside(&dir, &rel)?, &rel)
+}
+
+/// Save the user's edit: `joinery edit save`, the text on stdin, refused when the file
+/// changed on disk since `base` (its hash when opened). The answer is the CLI's
+/// (`transaction_id`, `summary`, `sha256`, `pending`), or `{conflict: true, sha256}`
+/// with the file's hash on disk now.
+#[tauri::command]
+pub async fn files_save(project: String, path: String, text: String, base: String) -> Result<serde_json::Value, AppError> {
+    let dir = resolve_project(&project)?;
+    let rel = path.trim_start_matches("res://").to_owned();
+    let full = inside(&dir, &rel)?;
+    let reason = read_only_reason(&rel);
+    if !reason.is_empty() {
+        return Err(AppError::Project(reason));
+    }
+    let now = sha256_hex(&std::fs::read(&full).map_err(|e| AppError::Project(e.to_string()))?);
+    if !base.is_empty() && now != base {
+        return Ok(serde_json::json!({ "conflict": true, "sha256": now }));
+    }
+    let (repo, _) = crate::tools::repo_for(Some(&dir), None);
+    let p = dir.to_string_lossy().into_owned();
+    match crate::cli::run_json_stdin(&repo, &["edit", "save", "--project", &p, "--path", &rel, "--expect", &now], Some(&text)).await {
+        Err(AppError::Cli(message)) if message.contains("changed on disk") => {
+            let now = std::fs::read(&full).map(|b| sha256_hex(&b)).unwrap_or_default();
+            Ok(serde_json::json!({ "conflict": true, "sha256": now }))
+        }
+        other => other,
+    }
+}
+
+/// Godot's check of a saved file (`joinery edit check`): `{checked, problems: [{line,
+/// severity, message}], note}`. Never blocks a save; slow the first time (the worker).
+#[tauri::command]
+pub async fn files_check(project: String, path: String) -> Result<serde_json::Value, AppError> {
+    let dir = resolve_project(&project)?;
+    let rel = path.trim_start_matches("res://").to_owned();
+    inside(&dir, &rel)?;
+    let (repo, _) = crate::tools::repo_for(Some(&dir), None);
+    let p = dir.to_string_lossy().into_owned();
+    crate::cli::run_json(&repo, &["edit", "check", "--project", &p, "--path", &rel]).await
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -459,4 +561,40 @@ mod tests {
             assert_eq!(open.get_args().collect::<Vec<_>>(), ["/p/game/a.gd"]);
         }
     }
+
+#[test]
+fn reads_text_for_editing_with_its_hash() {
+    let d = project();
+    let full = d.path().join("game/player.gd");
+    let f = read_for_edit(&full, "game/player.gd").unwrap();
+    assert!(f.editable, "{}", f.reason);
+    assert!(f.text.starts_with("extends Node"));
+    assert_eq!(f.sha256, sha256_hex(&std::fs::read(&full).unwrap()));
+    assert_eq!(f.sha256.len(), 64);
+}
+
+#[test]
+fn binary_generated_and_hidden_files_stay_read_only() {
+    let d = project();
+    let png = read_for_edit(&d.path().join("art/tex.png"), "art/tex.png").unwrap();
+    assert!(!png.editable && png.reason.contains("plain text"));
+    let manifest = read_for_edit(&d.path().join(".joinery/game-manifest.json"), ".joinery/game-manifest.json").unwrap();
+    assert!(!manifest.editable);
+    for rel in ["joinery.lock", "art/tex.png.import", "game/player.gd.uid", ".godot/x.cfg", ".git/config"] {
+        assert!(!read_only_reason(rel).is_empty(), "{rel}");
+    }
+    for rel in ["game/player.gd", "game/level.tscn", "project.godot", "joinery.toml", "README.md"] {
+        assert_eq!(read_only_reason(rel), "", "{rel}");
+    }
+}
+
+#[tokio::test]
+async fn a_save_over_a_file_changed_on_disk_is_a_conflict_without_running_anything() {
+    let d = project();
+    let p = d.path().to_string_lossy().into_owned();
+    let answer = files_save(p, "game/player.gd".into(), "mine\n".into(), "0".repeat(64)).await.unwrap();
+    assert_eq!(answer["conflict"], true);
+    assert_eq!(answer["sha256"], sha256_hex(&std::fs::read(d.path().join("game/player.gd")).unwrap()));
+    assert!(std::fs::read_to_string(d.path().join("game/player.gd")).unwrap().starts_with("extends Node"));
+}
 }

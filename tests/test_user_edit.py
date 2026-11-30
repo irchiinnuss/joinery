@@ -1,0 +1,164 @@
+"""`joinery edit save`: the user's own edit, saved as an accepted, revertible change."""
+
+from __future__ import annotations
+
+import io
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+from joinery import cli, user_edit
+from joinery.policy import user_only_violation
+from joinery.transactions import FileTransaction, list_transactions
+
+SCRIPT = "extends Node\n\nfunc _ready() -> void:\n\tpass\n"
+
+
+@pytest.fixture
+def game(tmp_path: Path) -> Path:
+    (tmp_path / "project.godot").write_text("config_version=5\n")
+    (tmp_path / "game" / "player").mkdir(parents=True)
+    (tmp_path / "game" / "player" / "hud.gd").write_text(SCRIPT)
+    (tmp_path / "joinery.lock").write_text("{}\n")
+    return tmp_path
+
+
+@pytest.fixture(autouse=True)
+def as_user(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The tests run under an agent's shell; the save is the user's."""
+    from joinery import agents
+
+    for agent in agents.all_agents():
+        for name in agent.shell_env:
+            monkeypatch.delenv(name, raising=False)
+    for name in agents.JOINERY_AGENT_ENV:
+        monkeypatch.delenv(name, raising=False)
+
+
+def run(
+    game: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    *args: str,
+    stdin: bytes = b"",
+) -> tuple[int, dict[str, object]]:
+    monkeypatch.setattr(sys, "stdin", io.TextIOWrapper(io.BytesIO(stdin)))
+    code = cli.main(["edit", *args, "--project", str(game)])
+    return code, json.loads(capsys.readouterr().out.strip().splitlines()[-1])
+
+
+def test_save_is_an_accepted_change_on_the_timeline_that_reverts(
+    game: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    new = SCRIPT.replace("pass", 'print("hi")')
+    before = user_edit.sha256_bytes(SCRIPT.encode())
+    code, out = run(
+        game,
+        monkeypatch,
+        capsys,
+        "save",
+        "--path",
+        "game/player/hud.gd",
+        "--expect",
+        before,
+        stdin=new.encode(),
+    )
+    assert code == 0, out
+    assert out["summary"] == "You edited game/player/hud.gd"
+    assert out["state"] == "accepted"
+    assert out["changes"] == ["game/player/hud.gd"]
+    assert out["sha256"] == user_edit.sha256_bytes(new.encode())
+    assert (game / "game/player/hud.gd").read_text() == new
+    [tx] = list_transactions(game)
+    assert (
+        tx.id == out["transaction_id"]
+        and tx.state == "accepted"
+        and tx.tools == ["code"]
+    )
+    FileTransaction.load(game, tx.id).revert()
+    assert (game / "game/player/hud.gd").read_text() == SCRIPT
+
+
+def test_a_file_changed_on_disk_since_it_was_opened_is_a_conflict(
+    game: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    opened = user_edit.sha256_bytes(SCRIPT.encode())
+    (game / "game/player/hud.gd").write_text(SCRIPT + "# theirs\n")
+    code, out = run(
+        game,
+        monkeypatch,
+        capsys,
+        "save",
+        "--path",
+        "game/player/hud.gd",
+        "--expect",
+        opened,
+        stdin=b"mine\n",
+    )
+    assert code == 1
+    assert out["conflict"] is True and "changed on disk" in str(out["error"])
+    assert (game / "game/player/hud.gd").read_text() == SCRIPT + "# theirs\n"
+    assert list_transactions(game) == []
+
+
+def test_saving_the_same_text_changes_nothing(game: Path) -> None:
+    out = user_edit.save(game, "game/player/hud.gd", SCRIPT.encode())
+    assert out["unchanged"] is True
+    assert list_transactions(game) == []
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "joinery.lock",
+        ".godot/x.gd",
+        ".joinery/a.json",
+        "../outside.gd",
+        "/etc/passwd",
+        "game/missing.gd",
+        "art/x.png.import",
+    ],
+)
+def test_only_project_text_files_are_saved(game: Path, path: str) -> None:
+    with pytest.raises(user_edit.EditError):
+        user_edit.save(game, path, b"x")
+
+
+def test_an_agent_never_saves_this_way(
+    game: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv("JOINERY_AGENT_ROLE", "journeyman")
+    code, out = run(
+        game,
+        monkeypatch,
+        capsys,
+        "save",
+        "--path",
+        "game/player/hud.gd",
+        stdin=b"agent\n",
+    )
+    assert code == 1 and "Only the user" in str(out["error"])
+    assert (game / "game/player/hud.gd").read_text() == SCRIPT
+    verdict = user_only_violation(
+        f"uv run joinery edit save --project {game} --path game/player/hud.gd < x"
+    )
+    assert verdict is not None and "user's own act" in verdict.reason
+    assert (
+        user_only_violation(f"joinery edit check --project {game} --path a.gd") is None
+    )
+
+
+def test_a_change_waiting_for_review_on_the_same_file_is_named(game: Path) -> None:
+    tx = FileTransaction(game)
+    tx.begin("Agent's change")
+    (tx.stage / "game/player/hud.gd").write_text("agent\n")
+    tx.review()
+    out = user_edit.save(game, "game/player/hud.gd", b"mine\n")
+    assert out["pending"] == [{"id": tx.id, "summary": "Agent's change"}]
+
+
+def test_check_says_when_godot_does_not_check_the_kind(game: Path) -> None:
+    (game / "notes.md").write_text("# hi\n")
+    assert user_edit.check(game, "notes.md")["checked"] is False

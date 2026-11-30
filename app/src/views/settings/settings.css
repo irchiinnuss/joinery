@@ -26,3 +26,11 @@
 .settings .fold:hover { color: var(--text); }
 .settings .fold .chev { display: inline-block; transition: transform var(--t-fast) var(--ease-out); }
 .settings .fold[aria-expanded="true"] .chev { transform: rotate(90deg); }
+/* Rows wrap their control under the words only when the pane is too narrow for both. */
+.settings .card-row, .settings .srow { flex-wrap: wrap; }
+.settings .l { flex: 1 1 220px; }
+.settings .ctl { flex: 0 1 auto; flex-wrap: wrap; min-width: 0; max-width: 100%; }
+/* Search hides rows, cards and groups that don't match (SettingsView.svelte). */
+.settings [hidden] { display: none !important; }
+.settings .row-hit { animation: row-hit 1.6s var(--ease-out); }
+@keyframes row-hit { from { background: var(--brass-soft); } to { background: transparent; } }

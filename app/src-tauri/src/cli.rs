@@ -28,17 +28,30 @@ pub async fn run_json(repo: &Path, args: &[&str]) -> Result<Value, AppError> {
             }
         }
     }
+    run_json_stdin(repo, args, None).await
+}
+
+/// `run_json` with `stdin` written to the command and closed (text that must never
+/// go on argv: a file's contents, settings).
+pub async fn run_json_stdin(repo: &Path, args: &[&str], stdin: Option<&str>) -> Result<Value, AppError> {
+    use tokio::io::AsyncWriteExt;
     let mut command = joinery_command(repo, args);
     command
-        .stdin(Stdio::null())
+        .stdin(if stdin.is_some() { Stdio::piped() } else { Stdio::null() })
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .kill_on_drop(true);
     let typed = command_line(args);
-    let output = tokio::time::timeout(TIMEOUT, command.output())
+    let couldnt = |e: std::io::Error| AppError::failed("Couldn't run Joinery's command line (uv).", &typed, None, &e.to_string());
+    let mut child = command.spawn().map_err(couldnt)?;
+    if let (Some(text), Some(mut pipe)) = (stdin, child.stdin.take()) {
+        pipe.write_all(text.as_bytes()).await.map_err(couldnt)?;
+        drop(pipe);
+    }
+    let output = tokio::time::timeout(TIMEOUT, child.wait_with_output())
         .await
         .map_err(|_| AppError::failed(format!("`joinery {}` took too long.", subcommand(args)), &typed, None, ""))?
-        .map_err(|e| AppError::failed("Couldn't run Joinery's command line (uv).", &typed, None, &e.to_string()))?;
+        .map_err(couldnt)?;
     let stdout = String::from_utf8_lossy(&output.stdout);
     let parsed = last_json_object(&stdout);
     if let Some(Value::String(error)) = parsed.as_ref().and_then(|v| v.get("error")) {

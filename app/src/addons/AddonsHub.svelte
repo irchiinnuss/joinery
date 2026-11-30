@@ -90,17 +90,13 @@
       {/if}
     </div>
   {:else}
-    <header class="bar hub-head">
-      <h1>Add-ons</h1>
-      <span class="sub num">{installed} installed · {available} available</span>
-      <span class="sp"></span>
-      <label class="search">
-        <Icon name="search" cls="sm" />
-        <input type="search" placeholder="Search add-ons" aria-label="Search add-ons" bind:value={hub.query} />
-      </label>
-    </header>
+    <h1 class="sr-only">Add-ons</h1>
     <div class="hub-body">
-      <div class="hub-tools">
+      <div class="hub-tools" role="toolbar" aria-label="Add-ons">
+        <label class="search sm">
+          <Icon name="search" cls="sm" />
+          <input type="search" placeholder="Search add-ons" aria-label="Search add-ons" bind:value={hub.query} />
+        </label>
         <div class="chips" role="group" aria-label="Filter add-ons">
           {#each FILTERS as [f, label] (f)}
             <button class="chip" aria-pressed={hub.filter === f} onclick={() => (hub.filter = f)}>
@@ -108,6 +104,7 @@
             </button>
           {/each}
         </div>
+        <span class="sub num">{installed} installed · {available} available</span>
         <button class="btn sm" onclick={() => void installFromFile()}><Icon name="file" cls="sm" />Install from file…</button>
       </div>
       {#if hub.error && !hub.selected}<ErrorNotice text={hub.error} failure={hub.detail?.line === hub.error ? hub.detail.failure : null} retry={app.project ? () => void loadHub(app.project!.path, true) : undefined} />{/if}
@@ -144,6 +141,8 @@
 </section>
 
 <style>
+  /* The view's title is for screen readers only; on the type scale all the same. */
+  .sr-only { font-size: 14px; font-weight: 500; }
   .hub { display: flex; flex-direction: column; min-height: 0; height: 100%; }
   .hub-head { gap: 10px; padding: 0 20px; }
   .hub-head h1 { font-size: 15px; font-weight: 500; flex: none; }
@@ -155,9 +154,13 @@
   .search input::placeholder { color: var(--text-3); }
   .search input::-webkit-search-cancel-button { display: none; }
   .hub-body { flex: 1; min-height: 0; overflow: auto; padding: 20px 24px 32px; display: flex; flex-direction: column; gap: 14px; }
-  .hub-tools { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .hub-tools { display: flex; align-items: flex-start; gap: 8px 12px; flex-wrap: wrap; }
+  .hub-tools > .sub { line-height: 24px; }
   .chips { display: flex; gap: 6px; flex-wrap: wrap; flex: none; }
   .hub-tools .chips { flex: 1; }
+  .search.sm { height: 24px; width: min(220px, 40%); padding: 0 6px 0 8px; }
+  .search.sm input { font-size: 12px; }
+  .hub-tools .sub { color: var(--text-3); font-size: 12px; white-space: nowrap; }
   /* Filter chips are the one 24px chip (theme.css), as on every screen. */
   .chip .n { color: var(--text-3); margin-left: 2px; }
   .chip :global(.ico) { color: var(--pending); }

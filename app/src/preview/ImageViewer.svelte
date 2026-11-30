@@ -86,8 +86,8 @@
   .sp { flex: 1; }
   .size:empty { display: none; }
   .size { position: absolute; left: 8px; bottom: 48px; height: 24px; padding: 0 8px; display: grid; place-items: center; font-size: 12px; border-radius: var(--r-sm); background: color-mix(in srgb, var(--overlay) 70%, transparent); color: var(--on-overlay); pointer-events: none; }
-  .seg { display: inline-flex; border: 1px solid var(--line-strong); border-radius: var(--r-sm); overflow: hidden; }
-  .seg button { height: 24px; padding: 0 8px; font-size: 12px; font-weight: 500; transition: background var(--t-fast); }
+  .seg { height: 24px; }
+  .seg button { padding: 0 8px; font-size: 12px; font-weight: 500; transition: background var(--t-fast); }
   .seg button:hover { background: var(--bg-hover); }
   .seg button[aria-checked="true"] { background: var(--bg-active); }
 </style>

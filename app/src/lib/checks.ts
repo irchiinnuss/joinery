@@ -3,6 +3,7 @@
 // the agent's assumptions, the reviewer's notes, and how the change was kept.
 // The same sentence from two sources (a guess the auto-accept notes repeat as
 // "Guessed: ...") shows once.
+import { sameText } from "./sameText";
 import type { Transaction } from "./types";
 
 export type CheckGroupId = "eye" | "assume" | "note" | "kept";
@@ -59,19 +60,22 @@ function reviewSummary(tx: Transaction): ReviewSummary | undefined {
   return message ? { tone: "ok", text: message } : undefined;
 }
 
-export function checksModel(tx: Transaction | undefined): ChecksModel {
+/** `shown`: text the panel already shows above the checks (the change's title, the
+ *  request); a check that only repeats it is left out. */
+export function checksModel(tx: Transaction | undefined, shown: (string | undefined)[] = []): ChecksModel {
   if (!tx) return { groups: [] };
-  const seen = new Set<string>();
+  const seen = new Set<string>(shown.filter(Boolean).map((s) => normalise(s!)));
   const groups: Record<CheckGroupId, CheckItem[]> = { eye: [], assume: [], note: [], kept: [] };
   const add = (id: CheckGroupId, raw: string | undefined, lead?: string) => {
     const text = strip(raw ?? "");
     const key = normalise(text);
-    if (!key || seen.has(key)) return;
+    if (!key || seen.has(key) || shown.some((s) => sameText(s, text))) return;
     seen.add(key);
     groups[id].push(lead ? { text, lead } : { text });
   };
 
-  const summary = reviewSummary(tx);
+  let summary = reviewSummary(tx);
+  if (summary && summary.tone === "ok" && shown.some((s) => sameText(s, summary!.text))) summary = undefined;
   if (summary) seen.add(normalise(summary.text));
 
   // What needs the user's eye comes first, so a later duplicate stays there.

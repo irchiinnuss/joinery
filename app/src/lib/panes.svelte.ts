@@ -21,6 +21,8 @@ import { MS, reduced } from "./motion";
 
 /** macOS (the same test as shortcuts.svelte.ts, kept here so the store can import this file). */
 const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+// The title row's metrics follow the platform (theme.css --titlebar-*): macOS's 52px row.
+if (isMac && typeof document !== "undefined") document.documentElement.dataset.platform = "mac";
 
 export type Pane = "side" | "right";
 

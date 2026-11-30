@@ -7,7 +7,7 @@
   import SidebarAddonsRow from "../addons/SidebarAddonsRow.svelte";
   import { ago, agentName, plural } from "../lib/format";
   import { unread } from "../lib/notifier.svelte";
-  import { app, newChat, openChat, pendingInChat, refreshChats, toggleTheme } from "../lib/store.svelte";
+  import { app, newChat, openChat, pendingInChat, refreshChats } from "../lib/store.svelte";
   import { panes, togglePane } from "../lib/panes.svelte";
   import { tip } from "../lib/shortcuts.svelte";
 
@@ -61,7 +61,7 @@
   /** Collapse the sidebar to its rail; the toggle in the top bar takes the focus. */
   function hide() {
     togglePane("side");
-    requestAnimationFrame(() => document.querySelector<HTMLElement>('.segnav [data-pane-toggle="side"]')?.focus());
+    requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-pane-toggle="side"]')?.focus());
   }
 
   function openMenu(e: MouseEvent) {
@@ -75,12 +75,12 @@
 <!-- Full or rail, the same elements: every icon sits on one column 26px from the
      left edge, so collapsing only narrows the sidebar and fades the labels (.lbl).
      In the rail each item names itself in a tooltip (title) and its accessible name. -->
-<aside class="side" class:rail id="sidebar" aria-label="Sidebar">
+<aside class="side" class:rail class:inset={panes.inset} id="sidebar" aria-label="Sidebar">
   <!-- The title bar's sidebar half (macOS, windowed): the traffic lights, then the
        toggle. Elsewhere the toggle sits at the end of the project row. In the rail
        the lights overhang into the top bar, and the toggle sits there. -->
   {#if panes.inset}
-    <div class="side-title" data-tauri-drag-region>{#if !rail}{@render toggle()}{/if}</div>
+    <div class="side-title" data-tauri-drag-region></div>
   {/if}
   <div class="side-top" data-tauri-drag-region={panes.inset ? undefined : ""}>
     <button class="ws" aria-haspopup="menu" title={rail ? `Switch project (${app.project?.name})` : undefined} aria-label={rail ? `Switch project (${app.project?.name})` : undefined} onclick={openMenu}>
@@ -127,10 +127,9 @@
   <div class="side-foot">
     <!-- The agent's state is the dot alone: ring = not connected, pulsing = starting or
          working, solid = ready, red = error. The words are in the tooltip and label. -->
-    <button class="agent" onclick={toggleSettings} title="{agentLabel} · {DOT_WORD[dot]}" aria-label="{agentLabel}, {DOT_WORD[dot]}">
+    <span class="agent" role="status" title="{agentLabel} · {DOT_WORD[dot]}" aria-label="{agentLabel}, {DOT_WORD[dot]}">
       <span class="dot {dot}" class:busy={dot === "ok" && app.busy} aria-hidden="true"></span><span class="an lbl">{agentLabel}</span>
-    </button>
-    <button class="icon-btn" title="Toggle theme" aria-label="Toggle theme" onclick={toggleTheme}><Icon name={app.theme === "dark" ? "sun" : "moon"} /></button>
+    </span>
     <button class="icon-btn" title="Settings" aria-label="Settings" aria-pressed={app.view === "settings"} onclick={toggleSettings}><Icon name="cog" /></button>
   </div>
 </aside>
@@ -138,6 +137,13 @@
 {#snippet toggle()}
   <button class="icon-btn pt" data-pane-toggle="side" aria-label="Toggle sidebar" aria-expanded="true" aria-controls="sidebar" title={tip("Collapse sidebar", "toggle-sidebar")} onclick={hide}><Icon name="panelLeft" /></button>
 {/snippet}
+
+<!-- Beside the macOS traffic lights the toggle is one element for both states, fixed in
+     the title row right after the lights: it never moves, unmounts or restyles when the
+     sidebar folds to its rail or opens again (so it can't blink under the pointer). -->
+{#if panes.inset}
+  <button class="pt title-toggle" data-pane-toggle="side" aria-label="Toggle sidebar" aria-expanded={!rail} aria-controls="sidebar" title={tip(rail ? "Expand sidebar" : "Collapse sidebar", "toggle-sidebar")} onclick={() => togglePane("side")}><Icon name="panelLeft" /></button>
+{/if}
 
 {#if app.menuOpen}<ProjectMenu x={menuAt.x} y={menuAt.y} />{/if}
 
@@ -147,6 +153,11 @@
      centre while it shrinks. Nothing inside lays out beyond the sidebar (contain). */
   .side { position: absolute; inset: 0 auto 0 0; width: var(--side-w); overflow: hidden; contain: strict; background: var(--bg-side); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; transition: width var(--t-slow) var(--ease-io); }
   :global(html[data-resizing]) .side { transition: none; }
+  /* Collapsed under the macOS traffic lights: the lights overhang into the top bar, so the
+     rail's edge starts below the title row instead of cutting through them. */
+  .side.rail.inset { border-right: 0; }
+  .side.rail.inset::after { content: ""; position: absolute; top: calc(var(--titlebar-h) + var(--titlebar-rule)); bottom: 0; right: 0; width: 1px; background: var(--line); pointer-events: none; }
+  .side.rail.inset .side-title { border-bottom: 1px solid var(--line); }
   /* Labels fade: out quickly as the rail closes in, in a beat after it opens. */
   .side :global(.lbl) { transition: opacity var(--t-slow) var(--ease-out) 60ms; }
   .rail :global(.lbl) { opacity: 0; pointer-events: none; transition: opacity var(--t-fast) var(--ease-io); }
@@ -156,13 +167,23 @@
   .side :global(.pip) { position: absolute; top: -3px; right: -4px; width: 7px; height: 7px; border-radius: var(--r-full); background: var(--accent); box-shadow: 0 0 0 1.5px var(--bg-side); opacity: 0; transition: opacity var(--t-fast); }
   .side :global(.pip.waiting) { background: var(--pending); }
   .rail :global(.pip) { opacity: 1; }
-  /* 40px, level with the top bar; the traffic lights take the left (titleBarStyle Overlay). */
-  .side-title { display: flex; align-items: center; justify-content: flex-end; height: 40px; padding: 0 8px 0 var(--titlebar-inset, 78px); flex: none; }
+  /* The title row's sidebar half, level with the top bar (--titlebar-h): the traffic
+     lights on the left (titleBarStyle Overlay), then the toggle, on their centre line. */
+  .side-title { display: flex; align-items: center; justify-content: flex-start; height: calc(var(--titlebar-h) + var(--titlebar-rule)); padding: 0 8px 0 var(--titlebar-inset); flex: none; }
+  .title-toggle {
+    position: fixed; z-index: 30; left: var(--titlebar-inset); top: calc((var(--titlebar-h) - var(--titlebar-btn)) / 2);
+    width: var(--titlebar-btn); height: var(--titlebar-btn); display: grid; place-items: center; border-radius: var(--r-sm);
+    color: var(--text-2); transition: background var(--t-fast), color var(--t-fast);
+  }
+  .title-toggle:hover { background: var(--bg-hover); color: var(--text); }
+  .title-toggle :global(.ico) { width: var(--titlebar-icon); height: var(--titlebar-icon); }
+  /* Without the lights (full screen, Linux, Windows) the project row is the top row. */
+  .side:not(.inset) .side-top { height: calc(var(--titlebar-h) + var(--titlebar-rule)); }
   .pt { flex: none; color: var(--text-3); }
   .side-top { display: flex; align-items: center; gap: 8px; padding: 8px; height: 40px; flex: none; }
   .ws { flex: 1; display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 4px 0 8px; border-radius: var(--r-sm); min-width: 0; overflow: hidden; transition: background var(--t-fast), transform var(--t-fast); }
   .ws:hover { background: var(--bg-hover); }
-  .ws:active, .thread:active, .agent:active { transform: scale(var(--press)); }
+  .ws:active, .thread:active { transform: scale(var(--press)); }
   /* The workspace tile is the Joinery mark in brass (design/logo/guidelines.html). */
   .ws :global(.jmark) { color: var(--brass); }
   .ws-name { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -191,12 +212,11 @@
   .none { padding: 4px 8px; margin: 0; font-size: 12px; }
   .side-foot .icon-btn[aria-pressed="true"] { background: var(--bg-active); color: var(--text); }
   .side-foot { margin-top: auto; padding: 8px; border-top: 1px solid var(--line); display: flex; align-items: center; gap: 4px; flex: none; }
-  /* The rail stacks the footer: the agent's dot, the theme, the cog. */
+  /* The rail stacks the footer: the agent's dot, then the cog. The theme lives in Settings → Appearance. */
   .rail .side-foot { flex-direction: column; align-items: stretch; }
   .rail .side-foot .icon-btn { align-self: flex-start; margin-left: 4px; }
   .rail .agent { flex: none; }
   .agent { flex: 1; display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 8px 0 14px; overflow: hidden; border-radius: var(--r-sm); font-size: 12px; color: var(--text-2); min-width: 0; transition: background var(--t-fast), transform var(--t-fast); }
-  .agent:hover { background: var(--bg-hover); color: var(--text); }
   .an { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   /* Not connected: a hollow ring. Ready: solid. Starting or working: pulsing. Error: red. */
   .dot { width: 8px; height: 8px; border-radius: var(--r-full); flex: none; box-sizing: border-box; border: 1.5px solid var(--muted); background: transparent; transition: background var(--t-med), border-color var(--t-med); }

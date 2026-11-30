@@ -517,8 +517,7 @@
   .note { color: var(--text-2); font-size: 12px; }
   .steam { margin: 8px 0 0 24px; display: flex; flex-direction: column; gap: 8px; }
   .seg-field { display: flex; align-items: center; gap: 12px; font-size: 13px; }
-  .seg { display: inline-flex; border: 1px solid var(--line-strong); border-radius: var(--r-sm); overflow: hidden; }
-  .seg button { height: 28px; padding: 0 12px; font-size: 13px; transition: background var(--t-fast); }
+  .seg button { padding: 0 12px; font-size: 13px; transition: background var(--t-fast); }
   .seg button:hover { background: var(--bg-hover); }
   .seg button[aria-checked="true"] { background: var(--bg-active); font-weight: 500; }
   .apps-sum { display: flex; gap: 12px; align-items: baseline; justify-content: space-between; }

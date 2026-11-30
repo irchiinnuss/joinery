@@ -3,6 +3,7 @@
   import Status from "./Status.svelte";
   import ToolGlyph from "./ToolGlyph.svelte";
   import BeforeAfter from "./BeforeAfter.svelte";
+  import ModelOrbit from "./ModelOrbit.svelte";
   import Checks from "./Checks.svelte";
   // The Files tab: glyphs and line counts; a click opens the diff sheet (src/diff).
   import FilesList from "../diff/FilesList.svelte";
@@ -12,6 +13,7 @@
   import { app, decide, newChat, openPreview, toast, txById, undo, data } from "../lib/store.svelte";
   import { revertChange } from "../lib/api";
   import { crossfade } from "../lib/motion";
+  import { sameText } from "../lib/sameText";
   import { tip } from "../lib/shortcuts.svelte";
 
   const tx = $derived(app.focus === "change" ? txById(app.selected) : undefined);
@@ -78,7 +80,12 @@
     <div class="scroll">
       <div class="insp-body" bind:this={body}>
         {#if app.itab === "change"}
-          {#if shot?.after && shot.before}
+          {#if shot && (shot.afterModel || shot.beforeModel)}
+            <!-- A model: turned in 3D, the render under it until it's in; a new one per change. -->
+            {#key `${tx.id}\n${shot.path}`}
+              <div class="stage" data-hero={shot.path}><ModelOrbit after={shot.afterModel ?? null} before={shot.afterModel ? (shot.beforeModel ?? null) : null} placeholder={shot.after ?? shot.before} onfail={(u) => pictures.fail(u)} /></div>
+            {/key}
+          {:else if shot?.after && shot.before}
             <div class="stage" data-hero={shot.path}><BeforeAfter before={shot.before} after={shot.after} onfail={(u) => pictures.fail(u)} /></div>
           {:else if shot}
             {@const one = (shot.after ?? shot.before)!}
@@ -95,8 +102,9 @@
               </ul>
             </div>
           {/if}
-          {#if ask?.text}<div><h3>You asked</h3><p class="ask">“{ask.text}”</p></div>{/if}
-          <div><h3>Checks</h3><Checks {tx} /></div>
+          <!-- Said once: "You asked" only when the request isn't the change's own title. -->
+          {#if ask?.text && !sameText(ask.text, tx.summary || tx.id)}<div><h3>You asked</h3><p class="ask">“{ask.text}”</p></div>{/if}
+          <div><h3>Checks</h3><Checks {tx} shown={[tx.summary, ask?.text]} /></div>
         {:else if app.itab === "files"}
           <FilesList {tx} />
         {:else}
