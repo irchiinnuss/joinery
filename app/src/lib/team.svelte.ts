@@ -160,9 +160,19 @@ export async function runTeam(action: TeamAction): Promise<Record<string, unknow
 export async function settleConflict(id: string, useTheirs: boolean) {
   const project = app.project?.path;
   if (!project) return;
-  // Through Review's own decision (with its Undo) when Review lists it; else sent at once.
-  if (txById(id)?.state === "review") await decide(useTheirs, id);
-  else {
+  // Through Review's own decision, like any Accept: held for the Undo window, then sent
+  // (Undo re-stages it). Review's list is refreshed first if it doesn't hold the choice yet;
+  // only a choice Review can't list is sent at once.
+  if (txById(id)?.state !== "review") await refreshTxs().catch(() => {});
+  if (txById(id)?.state === "review") {
+    await decide(useTheirs, id);
+    if (team.data?.conflicts) team.data.conflicts = team.data.conflicts.filter((c) => c.id !== id);
+    team.resolving = "";
+    team.selected = { kind: "none" };
+    // After the Undo window the choice is sent (or undone): show what the project holds then.
+    setTimeout(() => void loadTeam(), 5000);
+    return;
+  } else {
     try {
       await sendDecision(project, id, useTheirs);
       void refreshTxs();

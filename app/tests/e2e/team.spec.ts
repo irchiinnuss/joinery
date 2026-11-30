@@ -7,7 +7,7 @@ import { mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Page } from "@playwright/test";
-import { expect, PROJECT, test, type AppDriver, type MockOptions } from "./mock";
+import { CIGARETTE_TX, expect, PROJECT, test, type AppDriver, type MockOptions } from "./mock";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const fixture = (name: string) => JSON.parse(readFileSync(join(HERE, "..", "fixtures", "team", `${name}.json`), "utf8"));
@@ -15,7 +15,7 @@ const CHOSEN = join(HERE, "..", "..", "..", "design", "collab");
 /** The fixtures' clock: 2026-11-30 13:04 UTC. */
 const NOW = 1796043840;
 
-async function openTeam(app: AppDriver, page: Page, state: string, opts: MockOptions & { run?: Record<string, unknown>; after?: Record<string, unknown> } = {}) {
+async function openTeam(app: AppDriver, page: Page, state: string, opts: MockOptions & { run?: Record<string, unknown>; after?: Record<string, unknown>; team?: unknown } = {}) {
   await page.clock.setFixedTime(new Date(NOW * 1000));
   await page.addInitScript(
     ([team, run, after]) => {
@@ -24,7 +24,7 @@ async function openTeam(app: AppDriver, page: Page, state: string, opts: MockOpt
       w.__teamRun = run;
       w.__teamAfter = after;
     },
-    [state === "none" ? undefined : fixture(state), opts.run ?? {}, opts.after ?? {}] as const,
+    [opts.team ?? (state === "none" ? undefined : fixture(state)), opts.run ?? {}, opts.after ?? {}] as const,
   );
   await app.open(opts);
 }
@@ -145,6 +145,21 @@ test.describe("team tab", () => {
     await expect(page.getByText("Working offline. Accepted changes still commit here.")).toBeVisible();
     await bar(page).getByRole("button", { name: "Try again" }).click();
     expect((await app.calls("team_run")).at(-1)!.args).toEqual({ project: PROJECT, action: { kind: "fetch" } });
+  });
+
+  test("choosing a version Review lists goes through Review's Accept: held for Undo, then sent", async ({ app, page }) => {
+    const waiting = fixture("waiting");
+    waiting.conflicts[0].id = CIGARETTE_TX;
+    await openTeam(app, page, "waiting", { view: "team", team: waiting, pending: [CIGARETTE_TX] });
+    await page.getByRole("button", { name: /Mira's beehive.png or yours/ }).click();
+    await pane(page).getByRole("button", { name: "Use Mira's" }).click();
+    // Settled in the Team tab at once, with Review's Undo toast; nothing sent yet.
+    await expect(page.getByRole("button", { name: /Mira's beehive.png or yours/ })).toHaveCount(0);
+    await expect(page.locator("[data-sonner-toast]", { hasText: "Accepted" }).getByRole("button", { name: "Undo" })).toBeVisible();
+    expect(await app.calls("decide")).toHaveLength(0);
+    // After the Undo window it is sent like any accepted change.
+    await expect.poll(async () => (await app.calls("decide")).length, { timeout: 10_000 }).toBe(1);
+    expect((await app.calls("decide"))[0].args).toEqual({ project: PROJECT, transactionId: CIGARETTE_TX, accept: true });
   });
 
   test("a teammate's version waits: Use Mira's, Keep mine, or Resolve myself", async ({ app, page }) => {
