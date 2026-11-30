@@ -69,8 +69,29 @@ def overrides(project: Path) -> dict[str, DesktopOverride]:
     return {key: DesktopOverride.model_validate(value) for key, value in raw.items()}
 
 
+def project_relative(relative: str) -> str:
+    """``relative`` as a path inside the project folder.
+
+    Godot names project files ``res://art/x.png``; joined onto the folder as it is,
+    that is ``<project>/res:/art/x.png``, a folder literally named ``res:`` whose files
+    Godot can't open ("Cannot open file from path 'res://res:/art/x.png'"). So the
+    ``res://`` prefix is dropped, and any other scheme (``user://``, ``uid://``) or a
+    path through a ``res:`` folder is refused: neither is a file Godot opens.
+    """
+    relative = relative.removeprefix("res://")
+    if "://" in relative:
+        raise ValueError(f"not a project file: {relative}")
+    first = relative.replace("\\", "/").split("/", 1)[0]
+    if first.endswith(":") and len(first) > 2:  # "res:", not a Windows drive
+        raise ValueError(
+            f"Godot can't open files in a folder named {first!r}: {relative}"
+        )
+    return relative
+
+
 def project_file(project: Path, relative: str) -> Path:
     """Refuse absolute paths, traversal and symlinks outside this project."""
+    relative = project_relative(relative)
     root = project.resolve()
     path = (root / relative).resolve()
     if Path(relative).is_absolute() or not path.is_relative_to(root):

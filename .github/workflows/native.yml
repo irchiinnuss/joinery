@@ -356,9 +356,16 @@ jobs:
           rustup toolchain install stable --profile minimal --no-self-update
           rustup default stable
           npm ci
-          npm run build:app
-          app="rs/target/release-app/joinery-app${{ runner.os == 'Windows' && '.exe' || '' }}"
-          test -f "../$app"
+          if [ "$RUNNER_OS" = macOS ]; then
+            # Its own Joinery.app (dev.joinery.app), shipped inside the editor's bundle.
+            npm run bundle:mac
+            app="rs/target/release-app/bundle/macos/Joinery.app"
+            test -d "../$app"
+          else
+            npm run build:app
+            app="rs/target/release-app/joinery-app${{ runner.os == 'Windows' && '.exe' || '' }}"
+            test -f "../$app"
+          fi
           echo "JOINERY_APP_ARTIFACT=$app" >> "$GITHUB_ENV"
       - name: Save the desktop app's Rust build
         if: ${{ always() && inputs.app && steps.app_build.outcome == 'success' && steps.app_cache.outputs.cache-hit != 'true' }}

@@ -169,6 +169,21 @@ def test_outside_project_paths_refused(project: Path, relative: str) -> None:
         desktop.project_file(project, relative)
 
 
+def test_godot_paths_name_the_project_file(project: Path) -> None:
+    # res://art/x.kra is art/x.kra, never a folder literally named "res:".
+    (project / "art/painting.kra").write_bytes(b"source")
+    assert desktop.project_file(project, "res://art/painting.kra") == (
+        project.resolve() / "art/painting.kra"
+    )
+    assert open_asset(project, "res://art/painting.kra", "krita", dry_run=True) == [
+        "/apps/krita",
+        str(project.resolve() / "art/painting.kra"),
+    ]
+    for bad in ("user://save.kra", "uid://c8x1", "res:/art/painting.kra"):
+        with pytest.raises(ValueError):
+            desktop.project_file(project, bad)
+
+
 def test_symlink_cannot_escape_project(
     project: Path, tmp_path_factory: pytest.TempPathFactory
 ) -> None:

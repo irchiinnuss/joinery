@@ -25,7 +25,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 # Built by `joinery notifier build` and packaged by `joinery package --notifier`.
 NOTIFIER = "Contents/Helpers/JoineryNotifier.app"
-# Packaged by `joinery package --app`; the launcher opens it.
+# Packaged by `joinery package --app`; the launcher opens it. On macOS it is its own
+# bundle (app/scripts/bundle-macos.sh), so it keeps its icon and notification identity;
+# a bare executable beside the editor is the older layout.
+DESKTOP_APP_BUNDLE = "Contents/Helpers/Joinery.app"
 DESKTOP_APP = "Contents/MacOS/joinery-app"
 
 MACOS_SECRETS = (
@@ -149,8 +152,11 @@ def sign_macos(archive: Path, *, identity: str, notarize: bool) -> None:
             _run([*common, str(notifier)])
         # The desktop app (Tauri) runs its webview out of process, so it needs
         # none of the editor's JIT or library entitlements either.
+        desktop_bundle = app / DESKTOP_APP_BUNDLE
         desktop_app = app / DESKTOP_APP
-        if desktop_app.is_file():
+        if desktop_bundle.is_dir():
+            _run([*common, str(desktop_bundle)])
+        elif desktop_app.is_file():
             _run([*common, str(desktop_app)])
         _run([*common, "--entitlements", str(entitlements), str(app)])
         _run(["codesign", "--verify", "--deep", "--strict", "--verbose=2", str(app)])

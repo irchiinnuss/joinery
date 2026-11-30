@@ -144,7 +144,21 @@ def verify(
         if app is not None:
             assert app.is_file() and os.access(app, os.X_OK), manifest["app"]
             assert binary_target(app) == manifest["target"]
-            if "Joinery.app" in runtime.parts:
+            if app.parents[2].suffix == ".app" and app.parents[3].name == "Helpers":
+                # Its own bundle, so the Dock and notifications show Joinery's icon.
+                contents = app.parents[1]
+                assert contents.parent.parent == binary.parent.parent / "Helpers"
+                info = plistlib.loads((contents / "Info.plist").read_bytes())
+                assert info["CFBundleIdentifier"] == "dev.joinery.app", info
+                assert info["CFBundleExecutable"] == app.name
+                icon = str(info.get("CFBundleIconFile", ""))
+                icon_file = (
+                    contents
+                    / "Resources"
+                    / (icon if icon.endswith(".icns") else icon + ".icns")
+                )
+                assert icon and icon_file.read_bytes()[:4] == b"icns", icon_file
+            elif "Joinery.app" in runtime.parts:
                 assert app.parent == binary.parent, "the app sits beside the editor"
             else:
                 assert app.parent == runtime / "bin", "the app sits in bin/"

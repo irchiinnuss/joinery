@@ -425,6 +425,45 @@ def test_macos_bundle_carries_the_app_beside_the_editor(
         assert "--editor" in launcher
 
 
+def test_macos_bundle_carries_the_app_as_its_own_bundle(
+    source: Path, tmp_path: Path
+) -> None:
+    # A bare executable beside the editor would show the editor's identity; its own
+    # Joinery.app (dev.joinery.app) keeps its Dock icon and notification identity.
+    binary = executable(source / "engine", "macos-arm64")
+    bundle = tmp_path / "Joinery.app/Contents"
+    (bundle / "Resources").mkdir(parents=True)
+    (bundle / "MacOS").mkdir()
+    app = executable(bundle / "MacOS/joinery-app", "macos-arm64")
+    (bundle / "Resources/icon.icns").write_bytes(b"icns-fake")
+    (bundle / "Info.plist").write_bytes(
+        plistlib.dumps(
+            {
+                "CFBundleIdentifier": "dev.joinery.app",
+                "CFBundleExecutable": "joinery-app",
+                "CFBundleIconFile": "icon.icns",
+            }
+        )
+    )
+    output = tmp_path / "Joinery.zip"
+    distribution.package(output, desktop=True, binary=binary, app=bundle.parent)
+    nested = "Joinery.app/Contents/Helpers/Joinery.app/Contents/"
+    with zipfile.ZipFile(output) as archive:
+        assert archive.read(nested + "MacOS/joinery-app") == app.read_bytes()
+        assert archive.getinfo(nested + "MacOS/joinery-app").external_attr >> 16 & 0o111
+        assert nested + "Resources/icon.icns" in archive.namelist()
+        assert "Joinery.app/Contents/MacOS/joinery-app" not in archive.namelist()
+        manifest = json.loads(
+            archive.read("Joinery.app/Contents/Resources/joinery/manifest.json")
+        )
+        assert manifest["app"] == nested + "MacOS/joinery-app"
+        launcher = archive.read("Joinery.app/Contents/MacOS/Joinery").decode()
+    assert '"$launcher_dir/../Helpers/Joinery.app/Contents/MacOS/joinery-app"' in launcher
+    (bundle / "Info.plist").write_bytes(plistlib.dumps({"CFBundleIdentifier": "other"}))
+    with pytest.raises(ValueError, match="not the Joinery desktop app bundle"):
+        distribution.package(output, desktop=True, binary=binary, app=bundle.parent)
+
+
 def test_the_app_must_match_the_editor_and_needs_a_desktop_bundle(
     source: Path, tmp_path: Path
 ) -> None:

@@ -14,7 +14,14 @@ from pydantic import TypeAdapter
 
 from joinery import asset_tags, kits, readiness, references
 from joinery.catalog import load_catalog, load_project_tools, selection_ids
-from joinery.desktop import TOOLS, launch, launcher, overrides, project_file
+from joinery.desktop import (
+    TOOLS,
+    launch,
+    launcher,
+    overrides,
+    project_file,
+    project_relative,
+)
 from joinery.lockfile import (
     ASSET_DIRS,
     KITS_DIR,
@@ -75,6 +82,7 @@ class Confined:
         known = self._files.get(relative)
         if known is not None:
             return known
+        key, relative = relative, project_relative(relative)
         pure = PurePosixPath(relative)
         if pure.is_absolute() or Path(relative).is_absolute() or ".." in pure.parts:
             raise ValueError(f"path is outside the project: {relative}")
@@ -88,7 +96,7 @@ class Confined:
             path.is_symlink() and not path.resolve().is_relative_to(self.root)
         ):
             raise ValueError(f"path is outside the project: {relative}")
-        self._files[relative] = path
+        self._files[key] = path
         return path
 
 
@@ -587,6 +595,7 @@ def open_asset(
     project: Path, asset_path: str, tool: str, *, dry_run: bool = False
 ) -> list[str]:
     """Resolve again at click time, never trust a UI-supplied executable or source."""
+    asset_path = project_relative(asset_path)
     data = index(project)
     for raw in data["assets"]:
         if raw["path"] != asset_path:

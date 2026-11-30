@@ -46,6 +46,12 @@ def engine_binary() -> Path:
 
 
 APP_NAME = "joinery-app"
+# On macOS the desktop app ships as its own bundle (dev.joinery.app, built by
+# app/scripts/bundle-macos.sh) inside the editor's Joinery.app: run from its own
+# bundle it gets its own Dock icon and notification identity, where a bare
+# executable beside the editor would borrow the editor's.
+APP_BUNDLE = "Helpers/Joinery.app"
+APP_BUNDLE_ID = "dev.joinery.app"
 
 
 def app_binary() -> Path | None:
@@ -62,7 +68,10 @@ def app_binary() -> Path | None:
         return Path(override).resolve()
     candidates = [ROOT / "bin" / name]
     if ROOT.parent.name == "Resources" and ROOT.parent.parent.name == "Contents":
-        candidates.insert(0, ROOT.parent.parent / "MacOS" / name)
+        candidates[:0] = [
+            ROOT.parent.parent / APP_BUNDLE / "Contents/MacOS" / name,
+            ROOT.parent.parent / "MacOS" / name,
+        ]
     candidates += [
         ROOT / "rs/target" / profile / name
         for profile in ("release-app", "release")
@@ -277,7 +286,9 @@ def _icon(name: str) -> Path:
     return path
 
 
-def _launcher(binary: str, *, macos: bool = False, app: bool = False) -> bytes:
+def _launcher(
+    binary: str, *, macos: bool = False, app: bool = False, app_bundle: bool = False
+) -> bytes:
     """The POSIX launcher: no arguments (or a project path) opens the desktop app;
     ``--editor`` and any other option go to the Godot editor, as before 1.0."""
     root = '"$launcher_dir/../Resources/joinery"' if macos else '"$launcher_dir"'
@@ -285,7 +296,9 @@ def _launcher(binary: str, *, macos: bool = False, app: bool = False) -> bytes:
         '"$launcher_dir/Godot"' if macos else '"$JOINERY_HOME/bin/' + binary + '"'
     )
     desktop_app = (
-        '"$launcher_dir/' + APP_NAME + '"'
+        '"$launcher_dir/../' + APP_BUNDLE + "/Contents/MacOS/" + APP_NAME + '"'
+        if macos and app_bundle
+        else '"$launcher_dir/' + APP_NAME + '"'
         if macos
         else '"$JOINERY_HOME/bin/' + APP_NAME + '"'
     )
@@ -396,10 +409,19 @@ def package(
         raise ValueError(f"Requested {target}, but the executable is {actual_target}.")
     if notifier is not None and not (desktop and actual_target.startswith("macos-")):
         raise ValueError("The notifier goes only into a macOS desktop bundle.")
+    app_bundle: Path | None = None
     if app is not None:
         app = app.resolve()
         if not desktop:
             raise ValueError("The desktop app goes only into a desktop bundle.")
+        if app.is_dir():
+            # A built Joinery.app (app/scripts/bundle-macos.sh): shipped whole.
+            if not actual_target.startswith("macos-"):
+                raise ValueError("A desktop app bundle goes only into a macOS bundle.")
+            info = plistlib.loads((app / "Contents/Info.plist").read_bytes())
+            if info.get("CFBundleIdentifier") != APP_BUNDLE_ID:
+                raise ValueError(f"{app} is not the Joinery desktop app bundle.")
+            app_bundle, app = app, app / "Contents/MacOS" / APP_NAME
         if binary_target(app) != actual_target:
             raise ValueError(
                 f"The desktop app is {binary_target(app)}, but the editor is {actual_target}."
@@ -419,7 +441,16 @@ def package(
         for name, path in _source_files().items()
     }
     entries[executable_name] = _Entry(binary, True)
-    if app is not None:
+    if app_bundle is not None:
+        for path in sorted(app_bundle.rglob("*")):
+            if path.is_symlink():
+                raise ValueError(f"The desktop app bundle has a link: {path}")
+            if path.is_file():
+                inside = path.relative_to(app_bundle).as_posix()
+                entries[f"Joinery.app/Contents/{APP_BUNDLE}/{inside}"] = _Entry(
+                    path, os.access(path, os.X_OK)
+                )
+    elif app is not None:
         app_name = APP_NAME + (".exe" if actual_target.startswith("windows-") else "")
         entries[
             "Joinery.app/Contents/MacOS/" + app_name
@@ -436,7 +467,13 @@ def package(
             entries[root + "licenses/" + notice.name] = _Entry(notice)
     if desktop and actual_target.startswith("macos-"):
         entries["Joinery.app/Contents/MacOS/Joinery"] = _Entry(
-            _launcher(binary.name, macos=True, app=app is not None), True
+            _launcher(
+                binary.name,
+                macos=True,
+                app=app is not None,
+                app_bundle=app_bundle is not None,
+            ),
+            True,
         )
         entries["Joinery.app/Contents/Resources/Joinery.icns"] = _Entry(
             _icon("joinery.icns")
