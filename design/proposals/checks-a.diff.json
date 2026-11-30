@@ -1,0 +1,54 @@
+{
+  "tokens": {
+    "colors": {
+      "added": [],
+      "removed": [],
+      "modified": []
+    },
+    "typography": {
+      "added": [],
+      "removed": [],
+      "modified": []
+    },
+    "rounded": {
+      "added": [],
+      "removed": [],
+      "modified": []
+    },
+    "spacing": {
+      "added": [],
+      "removed": [],
+      "modified": []
+    },
+    "components": {
+      "added": [
+        "inspector-check-section",
+        "inspector-check-attention",
+        "inspector-check-section-dark",
+        "inspector-check-attention-dark"
+      ],
+      "removed": [],
+      "modified": [
+        "inspector-check-row",
+        "inspector-check-row-dark"
+      ]
+    }
+  },
+  "findings": {
+    "before": {
+      "errors": 0,
+      "warnings": 0,
+      "infos": 1
+    },
+    "after": {
+      "errors": 0,
+      "warnings": 0,
+      "infos": 1
+    },
+    "delta": {
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "regression": false
+}

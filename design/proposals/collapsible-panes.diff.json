@@ -1,0 +1,69 @@
+{
+  "tokens": {
+    "colors": {
+      "added": [],
+      "removed": [],
+      "modified": []
+    },
+    "typography": {
+      "added": [],
+      "removed": [],
+      "modified": []
+    },
+    "rounded": {
+      "added": [],
+      "removed": [],
+      "modified": []
+    },
+    "spacing": {
+      "added": [
+        "sidebar-min",
+        "sidebar-max",
+        "inspector-min",
+        "inspector-max",
+        "titlebar-inset"
+      ],
+      "removed": [],
+      "modified": []
+    },
+    "components": {
+      "added": [
+        "titlebar-inset",
+        "pane-toggle",
+        "pane-toggle-hover",
+        "sidebar-resizable",
+        "sidebar-resizable-max",
+        "inspector-resizable",
+        "inspector-resizable-max",
+        "pane-resize-handle",
+        "pane-resize-handle-active",
+        "inspector-empty-line",
+        "titlebar-inset-dark",
+        "pane-toggle-dark",
+        "pane-toggle-hover-dark",
+        "pane-resize-handle-dark",
+        "pane-resize-handle-active-dark",
+        "inspector-empty-line-dark"
+      ],
+      "removed": [],
+      "modified": []
+    }
+  },
+  "findings": {
+    "before": {
+      "errors": 0,
+      "warnings": 0,
+      "infos": 1
+    },
+    "after": {
+      "errors": 0,
+      "warnings": 0,
+      "infos": 1
+    },
+    "delta": {
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "regression": false
+}

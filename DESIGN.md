@@ -1,61 +1,63 @@
 ---
 version: alpha
 name: Joinery
-description: "Chat-driven game-dev studio. Design v2 Conversation: monochrome chrome, default density, tool-coloured identity only where a tool is named."
+description: "Chat-driven game-dev studio. Unslop workshop: polish and brass on a graphite ramp warmed toward bench wood, with a brass scribe line on the change being decided."
 colors:
-  primary: "#1b1c22"
-  primary-hover: "#34353d"
+  primary: "#1f1d1a"
+  primary-hover: "#38352f"
   on-primary: "#ffffff"
-  primary-soft: "#eeefef"
-  surface: "#fafafa"
-  surface-sidebar: "#f3f3f3"
+  primary-soft: "#efede9"
+  surface: "#faf9f7"
+  surface-sidebar: "#f3f2ef"
   surface-raised: "#ffffff"
-  surface-sunk: "#ececec"
-  surface-hover: "#f4f4f5"
-  surface-sidebar-hover: "#e9e9e9"
-  surface-selected: "#e2e2e3"
-  surface-selected-raised: "#ededee"
-  line: "#eaeaeb"
-  line-strong: "#dbdcdd"
-  divider: "#d5d5d7"
-  on-surface: "#1b1c22"
-  on-surface-variant: "#50525d"
-  on-surface-muted: "#62646e"
-  status-pending: "#b7791f"
-  status-pending-text: "#905f18"
-  status-pending-soft: "#f1e9de"
+  surface-sunk: "#ecebe7"
+  surface-hover: "#f4f3f0"
+  surface-sidebar-hover: "#e9e7e3"
+  surface-selected: "#e3e1dc"
+  surface-selected-raised: "#edebe7"
+  line: "#ebe9e5"
+  line-strong: "#dcdad5"
+  divider: "#d6d4cf"
+  on-surface: "#1f1d1a"
+  on-surface-variant: "#53504a"
+  on-surface-muted: "#64605a"
+  status-pending: "#b07d36"
+  status-pending-text: "#8a5f22"
+  status-pending-soft: "#f3ebdf"
+  accent: "#8a5f22"
   status-making: "#50525d"
   status-accepted: "#2f9e5b"
   status-accepted-text: "#27824b"
-  status-discarded: "#8a8c96"
+  status-discarded: "#8c8880"
   status-failed: "#d14b4b"
   status-failed-text: "#c24444"
   viewport: "#1d1f24"
-  primary-dark: "#ededed"
+  primary-dark: "#efebe4"
   primary-hover-dark: "#ffffff"
-  on-primary-dark: "#111111"
-  primary-soft-dark: "#2c2c2c"
-  surface-dark: "#101010"
-  surface-sidebar-dark: "#0b0b0b"
-  surface-raised-dark: "#171717"
-  surface-sunk-dark: "#080808"
-  surface-hover-dark: "#212121"
-  surface-sidebar-hover-dark: "#161616"
-  surface-selected-dark: "#1d1d1d"
-  surface-selected-raised-dark: "#282828"
-  line-dark: "#2a2a2a"
-  line-strong-dark: "#373737"
-  divider-dark: "#404040"
-  on-surface-dark: "#e8e9ed"
-  on-surface-variant-dark: "#a9abb5"
-  on-surface-muted-dark: "#868893"
-  status-pending-dark: "#e0a43a"
-  status-pending-text-dark: "#e0a43a"
-  status-pending-soft-dark: "#2b2315"
-  status-making-dark: "#c9c9c9"
+  on-primary-dark: "#12110f"
+  primary-soft-dark: "#2d2b28"
+  surface-dark: "#121110"
+  surface-sidebar-dark: "#0d0c0b"
+  surface-raised-dark: "#181715"
+  surface-sunk-dark: "#090908"
+  surface-hover-dark: "#22211e"
+  surface-sidebar-hover-dark: "#171614"
+  surface-selected-dark: "#1f1d1b"
+  surface-selected-raised-dark: "#2a2826"
+  line-dark: "#2b2927"
+  line-strong-dark: "#383633"
+  divider-dark: "#423f3b"
+  on-surface-dark: "#ece9e3"
+  on-surface-variant-dark: "#ada89f"
+  on-surface-muted-dark: "#8b867d"
+  status-pending-dark: "#e6b66b"
+  status-pending-text-dark: "#e6b66b"
+  status-pending-soft-dark: "#2a2318"
+  accent-dark: "#e6b66b"
+  status-making-dark: "#cbc7c0"
   status-accepted-dark: "#4cc27c"
   status-accepted-text-dark: "#4cc27c"
-  status-discarded-dark: "#7f818a"
+  status-discarded-dark: "#827d75"
   status-failed-dark: "#ef6b6b"
   status-failed-text-dark: "#ef6b6b"
   viewport-dark: "#161616"
@@ -72,36 +74,35 @@ colors:
   tool-audio: "#2f63b8"
   on-tool: "#ffffff"
   avatar-user: "#39836b"
-  avatar-journeyman: "#5b5d67"
+  avatar-journeyman: "#5d5a54"
 typography:
   title-lg:
     fontFamily: Inter
     fontSize: 20px
-    fontWeight: 600
+    fontWeight: 500
     lineHeight: 1.3
-    letterSpacing: -0.015em
     fontFeature: "'cv11', 'ss01', 'ss03'"
   title-md:
     fontFamily: Inter
     fontSize: 15px
-    fontWeight: 600
+    fontWeight: 500
     lineHeight: 1.35
     fontFeature: "'cv11', 'ss01', 'ss03'"
   title-sm:
     fontFamily: Inter
     fontSize: 14px
-    fontWeight: 600
+    fontWeight: 500
     lineHeight: 1.35
     fontFeature: "'cv11', 'ss01', 'ss03'"
   title-xs:
     fontFamily: Inter
-    fontSize: 13.5px
-    fontWeight: 600
+    fontSize: 14px
+    fontWeight: 500
     lineHeight: 1.35
     fontFeature: "'cv11', 'ss01', 'ss03'"
   body-lg:
     fontFamily: Inter
-    fontSize: 13.5px
+    fontSize: 14px
     fontWeight: 400
     lineHeight: 1.55
     fontFeature: "'cv11', 'ss01', 'ss03'"
@@ -125,7 +126,7 @@ typography:
     fontFeature: "'cv11', 'ss01', 'ss03'"
   label-md:
     fontFamily: Inter
-    fontSize: 12.5px
+    fontSize: 13px
     fontWeight: 500
     lineHeight: 1.2
     fontFeature: "'cv11', 'ss01', 'ss03'"
@@ -137,7 +138,7 @@ typography:
     fontFeature: "'cv11', 'ss01', 'ss03'"
   caption:
     fontFamily: Inter
-    fontSize: 11.5px
+    fontSize: 12px
     fontWeight: 500
     lineHeight: 1.2
     fontFeature: "'cv11', 'ss01', 'ss03'"
@@ -161,9 +162,8 @@ typography:
   glyph:
     fontFamily: Inter
     fontSize: 9px
-    fontWeight: 700
+    fontWeight: 600
     lineHeight: 1
-    letterSpacing: -0.02em
     fontFeature: "'cv11', 'ss01', 'ss03'"
 rounded:
   xs: 4px
@@ -291,7 +291,7 @@ components:
     padding: 10px
   selection-chip:
     backgroundColor: "{colors.primary-soft}"
-    textColor: "{colors.primary}"
+    textColor: "{colors.accent}"
     typography: "{typography.label-sm}"
     rounded: "{rounded.sm}"
     height: 24px
@@ -330,13 +330,20 @@ components:
     backgroundColor: "{colors.surface-raised}"
     textColor: "{colors.on-surface}"
   inspector-tab-indicator:
-    backgroundColor: "{colors.primary}"
+    backgroundColor: "{colors.accent}"
     height: 2px
   inspector-check-row:
     backgroundColor: "{colors.surface-raised}"
-    textColor: "{colors.on-surface}"
+    textColor: "{colors.on-surface-variant}"
+    typography: "{typography.body-md}"
+  inspector-check-section:
+    backgroundColor: "{colors.surface-raised}"
+    textColor: "{colors.on-surface-muted}"
+    typography: "{typography.caption}"
+  inspector-check-attention:
+    backgroundColor: "{colors.surface-raised}"
+    textColor: "{colors.status-pending-text}"
     typography: "{typography.label-md}"
-    height: "{spacing.row}"
   inspector-footer:
     backgroundColor: "{colors.surface-raised}"
     textColor: "{colors.on-surface}"
@@ -359,7 +366,7 @@ components:
     height: 24px
   context-chip-selection:
     backgroundColor: "{colors.primary-soft}"
-    textColor: "{colors.primary}"
+    textColor: "{colors.accent}"
     typography: "{typography.label-sm}"
     rounded: "{rounded.sm}"
     height: 24px
@@ -612,6 +619,191 @@ components:
     typography: "{typography.body-sm}"
     rounded: "{rounded.lg}"
     padding: "{spacing.3}"
+  turn-ask:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.on-surface}"
+    typography: "{typography.title-md}"
+  turn-ask-label:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.on-surface-muted}"
+    typography: "{typography.label-md}"
+  review-header:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.on-surface}"
+    typography: "{typography.title-lg}"
+  review-empty:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.on-surface-muted}"
+    typography: "{typography.body-md}"
+    padding: 12px
+  review-section-title:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.on-surface-muted}"
+    typography: "{typography.label-md}"
+    padding: 12px
+  review-row-decided:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.on-surface-variant}"
+    typography: "{typography.body-md}"
+    rounded: "{rounded.md}"
+    height: "{spacing.row}"
+    padding: 12px
+  review-row-selected:
+    backgroundColor: "{colors.surface-selected}"
+    textColor: "{colors.on-surface}"
+    rounded: "{rounded.md}"
+  review-row:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.on-surface}"
+    typography: "{typography.title-xs}"
+    rounded: "{rounded.md}"
+    height: 44px
+    padding: 12px
+  review-row-thumb:
+    backgroundColor: "{colors.surface-sunk}"
+    textColor: "{colors.on-surface}"
+    rounded: "{rounded.sm}"
+    width: 56px
+    height: 42px
+  timeline-header:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.on-surface}"
+    typography: "{typography.title-sm}"
+    height: "{spacing.header}"
+  timeline-day-title:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.on-surface}"
+    typography: "{typography.title-md}"
+  timeline-group-header:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.on-surface-variant}"
+    typography: "{typography.label-sm}"
+    height: 28px
+  timeline-group-count:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.on-surface-muted}"
+    typography: "{typography.caption}"
+  timeline-row:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.on-surface}"
+    typography: "{typography.label-lg}"
+    rounded: "{rounded.sm}"
+    height: "{spacing.row}"
+  timeline-row-hover:
+    backgroundColor: "{colors.surface-hover}"
+    textColor: "{colors.on-surface}"
+  timeline-row-selected:
+    backgroundColor: "{colors.surface-selected}"
+    textColor: "{colors.on-surface}"
+  timeline-row-discarded:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.on-surface-variant}"
+    typography: "{typography.body-md}"
+  timeline-row-reverted:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.on-surface-muted}"
+    typography: "{typography.body-md}"
+  timeline-row-meta:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.on-surface-muted}"
+    typography: "{typography.body-sm}"
+  timeline-details-panel:
+    backgroundColor: "{colors.surface-sidebar}"
+    textColor: "{colors.on-surface-variant}"
+    width: 372px
+  timeline-calendar-day:
+    backgroundColor: "{colors.surface-sidebar}"
+    textColor: "{colors.on-surface-muted}"
+    typography: "{typography.caption}"
+    rounded: "{rounded.sm}"
+    height: 44px
+  timeline-calendar-day-selected:
+    backgroundColor: "{colors.surface-sidebar}"
+    textColor: "{colors.on-surface}"
+    typography: "{typography.caption}"
+    rounded: "{rounded.sm}"
+  timeline-calendar-discarded:
+    backgroundColor: "{colors.status-discarded}"
+    size: 5px
+  timeline-stat:
+    backgroundColor: "{colors.surface-sidebar}"
+    textColor: "{colors.on-surface}"
+    typography: "{typography.title-lg}"
+  timeline-stat-label:
+    backgroundColor: "{colors.surface-sidebar}"
+    textColor: "{colors.on-surface-muted}"
+    typography: "{typography.caption}"
+  timeline-share-bar:
+    backgroundColor: "{colors.on-surface-variant}"
+    rounded: "{rounded.full}"
+    height: 4px
+  new-chat-greeting:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.on-surface}"
+    typography: "{typography.title-md}"
+  new-chat-saw:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.on-surface-muted}"
+    typography: "{typography.code-md}"
+  new-chat-idea-chip:
+    backgroundColor: "{colors.surface-raised}"
+    textColor: "{colors.on-surface-variant}"
+    typography: "{typography.label-md}"
+    rounded: "{rounded.full}"
+    height: 28px
+  new-chat-more:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.on-surface-muted}"
+    typography: "{typography.label-md}"
+    rounded: "{rounded.sm}"
+    height: 24px
+  sidebar-addons-row:
+    backgroundColor: "{colors.surface-sidebar}"
+    textColor: "{colors.on-surface-variant}"
+    typography: "{typography.label-md}"
+    rounded: "{rounded.md}"
+    height: 32px
+  sidebar-addons-row-active:
+    backgroundColor: "{colors.surface-selected}"
+    textColor: "{colors.on-surface}"
+  addon-row:
+    backgroundColor: "{colors.surface-raised}"
+    textColor: "{colors.on-surface}"
+    typography: "{typography.label-lg}"
+    padding: 10px
+  addon-row-selected:
+    backgroundColor: "{colors.surface-selected-raised}"
+    textColor: "{colors.on-surface}"
+  addon-row-detail:
+    backgroundColor: "{colors.surface-raised}"
+    textColor: "{colors.on-surface-muted}"
+    typography: "{typography.body-sm}"
+  generative-label:
+    backgroundColor: "{colors.surface-raised}"
+    textColor: "{colors.status-pending-text}"
+    typography: "{typography.caption}"
+    rounded: "{rounded.full}"
+    height: 20px
+  addon-sends:
+    backgroundColor: "{colors.status-pending-soft}"
+    textColor: "{colors.on-surface}"
+    typography: "{typography.body-sm}"
+    rounded: "{rounded.md}"
+  addon-permission-row:
+    backgroundColor: "{colors.surface-raised}"
+    textColor: "{colors.on-surface}"
+    typography: "{typography.body-sm}"
+    padding: 9px
+  command-row:
+    backgroundColor: "{colors.surface-sunk}"
+    textColor: "{colors.on-surface}"
+    typography: "{typography.code-md}"
+    rounded: "{rounded.md}"
+  import-thumb:
+    backgroundColor: "{colors.surface-raised}"
+    textColor: "{colors.on-surface}"
+    typography: "{typography.label-md}"
+    rounded: "{rounded.lg}"
   app-dark:
     backgroundColor: "{colors.surface-dark}"
     textColor: "{colors.on-surface-dark}"
@@ -713,7 +905,7 @@ components:
     padding: 10px
   selection-chip-dark:
     backgroundColor: "{colors.primary-soft-dark}"
-    textColor: "{colors.primary-dark}"
+    textColor: "{colors.accent-dark}"
     typography: "{typography.label-sm}"
     rounded: "{rounded.sm}"
     height: 24px
@@ -752,13 +944,20 @@ components:
     backgroundColor: "{colors.surface-raised-dark}"
     textColor: "{colors.on-surface-dark}"
   inspector-tab-indicator-dark:
-    backgroundColor: "{colors.primary-dark}"
+    backgroundColor: "{colors.accent-dark}"
     height: 2px
   inspector-check-row-dark:
     backgroundColor: "{colors.surface-raised-dark}"
-    textColor: "{colors.on-surface-dark}"
+    textColor: "{colors.on-surface-variant-dark}"
+    typography: "{typography.body-md}"
+  inspector-check-section-dark:
+    backgroundColor: "{colors.surface-raised-dark}"
+    textColor: "{colors.on-surface-muted-dark}"
+    typography: "{typography.caption}"
+  inspector-check-attention-dark:
+    backgroundColor: "{colors.surface-raised-dark}"
+    textColor: "{colors.status-pending-text-dark}"
     typography: "{typography.label-md}"
-    height: "{spacing.row}"
   inspector-footer-dark:
     backgroundColor: "{colors.surface-raised-dark}"
     textColor: "{colors.on-surface-dark}"
@@ -781,7 +980,7 @@ components:
     height: 24px
   context-chip-selection-dark:
     backgroundColor: "{colors.primary-soft-dark}"
-    textColor: "{colors.primary-dark}"
+    textColor: "{colors.accent-dark}"
     typography: "{typography.label-sm}"
     rounded: "{rounded.sm}"
     height: 24px
@@ -1012,6 +1211,191 @@ components:
     typography: "{typography.body-sm}"
     rounded: "{rounded.lg}"
     padding: "{spacing.3}"
+  turn-ask-dark:
+    backgroundColor: "{colors.surface-dark}"
+    textColor: "{colors.on-surface-dark}"
+    typography: "{typography.title-md}"
+  turn-ask-label-dark:
+    backgroundColor: "{colors.surface-dark}"
+    textColor: "{colors.on-surface-muted-dark}"
+    typography: "{typography.label-md}"
+  review-header-dark:
+    backgroundColor: "{colors.surface-dark}"
+    textColor: "{colors.on-surface-dark}"
+    typography: "{typography.title-lg}"
+  review-empty-dark:
+    backgroundColor: "{colors.surface-dark}"
+    textColor: "{colors.on-surface-muted-dark}"
+    typography: "{typography.body-md}"
+    padding: 12px
+  review-section-title-dark:
+    backgroundColor: "{colors.surface-dark}"
+    textColor: "{colors.on-surface-muted-dark}"
+    typography: "{typography.label-md}"
+    padding: 12px
+  review-row-decided-dark:
+    backgroundColor: "{colors.surface-dark}"
+    textColor: "{colors.on-surface-variant-dark}"
+    typography: "{typography.body-md}"
+    rounded: "{rounded.md}"
+    height: "{spacing.row}"
+    padding: 12px
+  review-row-selected-dark:
+    backgroundColor: "{colors.surface-selected-dark}"
+    textColor: "{colors.on-surface-dark}"
+    rounded: "{rounded.md}"
+  review-row-dark:
+    backgroundColor: "{colors.surface-dark}"
+    textColor: "{colors.on-surface-dark}"
+    typography: "{typography.title-xs}"
+    rounded: "{rounded.md}"
+    height: 44px
+    padding: 12px
+  review-row-thumb-dark:
+    backgroundColor: "{colors.surface-sunk-dark}"
+    textColor: "{colors.on-surface-dark}"
+    rounded: "{rounded.sm}"
+    width: 56px
+    height: 42px
+  timeline-header-dark:
+    backgroundColor: "{colors.surface-dark}"
+    textColor: "{colors.on-surface-dark}"
+    typography: "{typography.title-sm}"
+    height: "{spacing.header}"
+  timeline-day-title-dark:
+    backgroundColor: "{colors.surface-dark}"
+    textColor: "{colors.on-surface-dark}"
+    typography: "{typography.title-md}"
+  timeline-group-header-dark:
+    backgroundColor: "{colors.surface-dark}"
+    textColor: "{colors.on-surface-variant-dark}"
+    typography: "{typography.label-sm}"
+    height: 28px
+  timeline-group-count-dark:
+    backgroundColor: "{colors.surface-dark}"
+    textColor: "{colors.on-surface-muted-dark}"
+    typography: "{typography.caption}"
+  timeline-row-dark:
+    backgroundColor: "{colors.surface-dark}"
+    textColor: "{colors.on-surface-dark}"
+    typography: "{typography.label-lg}"
+    rounded: "{rounded.sm}"
+    height: "{spacing.row}"
+  timeline-row-hover-dark:
+    backgroundColor: "{colors.surface-hover-dark}"
+    textColor: "{colors.on-surface-dark}"
+  timeline-row-selected-dark:
+    backgroundColor: "{colors.surface-selected-dark}"
+    textColor: "{colors.on-surface-dark}"
+  timeline-row-discarded-dark:
+    backgroundColor: "{colors.surface-dark}"
+    textColor: "{colors.on-surface-variant-dark}"
+    typography: "{typography.body-md}"
+  timeline-row-reverted-dark:
+    backgroundColor: "{colors.surface-dark}"
+    textColor: "{colors.on-surface-muted-dark}"
+    typography: "{typography.body-md}"
+  timeline-row-meta-dark:
+    backgroundColor: "{colors.surface-dark}"
+    textColor: "{colors.on-surface-muted-dark}"
+    typography: "{typography.body-sm}"
+  timeline-details-panel-dark:
+    backgroundColor: "{colors.surface-sidebar-dark}"
+    textColor: "{colors.on-surface-variant-dark}"
+    width: 372px
+  timeline-calendar-day-dark:
+    backgroundColor: "{colors.surface-sidebar-dark}"
+    textColor: "{colors.on-surface-muted-dark}"
+    typography: "{typography.caption}"
+    rounded: "{rounded.sm}"
+    height: 44px
+  timeline-calendar-day-selected-dark:
+    backgroundColor: "{colors.surface-sidebar-dark}"
+    textColor: "{colors.on-surface-dark}"
+    typography: "{typography.caption}"
+    rounded: "{rounded.sm}"
+  timeline-calendar-discarded-dark:
+    backgroundColor: "{colors.status-discarded-dark}"
+    size: 5px
+  timeline-stat-dark:
+    backgroundColor: "{colors.surface-sidebar-dark}"
+    textColor: "{colors.on-surface-dark}"
+    typography: "{typography.title-lg}"
+  timeline-stat-label-dark:
+    backgroundColor: "{colors.surface-sidebar-dark}"
+    textColor: "{colors.on-surface-muted-dark}"
+    typography: "{typography.caption}"
+  timeline-share-bar-dark:
+    backgroundColor: "{colors.on-surface-variant-dark}"
+    rounded: "{rounded.full}"
+    height: 4px
+  new-chat-greeting-dark:
+    backgroundColor: "{colors.surface-dark}"
+    textColor: "{colors.on-surface-dark}"
+    typography: "{typography.title-md}"
+  new-chat-saw-dark:
+    backgroundColor: "{colors.surface-dark}"
+    textColor: "{colors.on-surface-muted-dark}"
+    typography: "{typography.code-md}"
+  new-chat-idea-chip-dark:
+    backgroundColor: "{colors.surface-raised-dark}"
+    textColor: "{colors.on-surface-variant-dark}"
+    typography: "{typography.label-md}"
+    rounded: "{rounded.full}"
+    height: 28px
+  new-chat-more-dark:
+    backgroundColor: "{colors.surface-dark}"
+    textColor: "{colors.on-surface-muted-dark}"
+    typography: "{typography.label-md}"
+    rounded: "{rounded.sm}"
+    height: 24px
+  sidebar-addons-row-dark:
+    backgroundColor: "{colors.surface-sidebar-dark}"
+    textColor: "{colors.on-surface-variant-dark}"
+    typography: "{typography.label-md}"
+    rounded: "{rounded.md}"
+    height: 32px
+  sidebar-addons-row-active-dark:
+    backgroundColor: "{colors.surface-selected-dark}"
+    textColor: "{colors.on-surface-dark}"
+  addon-row-dark:
+    backgroundColor: "{colors.surface-raised-dark}"
+    textColor: "{colors.on-surface-dark}"
+    typography: "{typography.label-lg}"
+    padding: 10px
+  addon-row-selected-dark:
+    backgroundColor: "{colors.surface-selected-raised-dark}"
+    textColor: "{colors.on-surface-dark}"
+  addon-row-detail-dark:
+    backgroundColor: "{colors.surface-raised-dark}"
+    textColor: "{colors.on-surface-muted-dark}"
+    typography: "{typography.body-sm}"
+  generative-label-dark:
+    backgroundColor: "{colors.surface-raised-dark}"
+    textColor: "{colors.status-pending-text-dark}"
+    typography: "{typography.caption}"
+    rounded: "{rounded.full}"
+    height: 20px
+  addon-sends-dark:
+    backgroundColor: "{colors.status-pending-soft-dark}"
+    textColor: "{colors.on-surface-dark}"
+    typography: "{typography.body-sm}"
+    rounded: "{rounded.md}"
+  addon-permission-row-dark:
+    backgroundColor: "{colors.surface-raised-dark}"
+    textColor: "{colors.on-surface-dark}"
+    typography: "{typography.body-sm}"
+    padding: 9px
+  command-row-dark:
+    backgroundColor: "{colors.surface-sunk-dark}"
+    textColor: "{colors.on-surface-dark}"
+    typography: "{typography.code-md}"
+    rounded: "{rounded.md}"
+  import-thumb-dark:
+    backgroundColor: "{colors.surface-raised-dark}"
+    textColor: "{colors.on-surface-dark}"
+    typography: "{typography.label-md}"
+    rounded: "{rounded.lg}"
   pane-divider-dark:
     backgroundColor: "{colors.divider-dark}"
     width: 1px
@@ -1121,18 +1505,19 @@ The interface is design direction **v2 Conversation**, with these choices from t
 | Composer | C, rich context | Context chips, a tool picker and an agent picker sit around the text area. |
 | Tool steps | B, block per tool | One collapsible block per tool used, each op on its own line. |
 
-The feel is calm, dense and keyboard-first: hairline borders, quiet greys, one strong colour per screen at most, and motion that explains what changed. The product is the user's game, so the chrome should get out of its way.
+The feel is a well-kept workbench: calm, dense and keyboard-first: hairline borders, quiet greys, one strong colour per screen at most, and motion that explains what changed. The product is the user's game, so the chrome should get out of its way.
 
 ## Colors
 
-The palette is monochrome with semantic status colours. Every colour has a light value (unsuffixed token) and a dark value (`-dark` suffix). Dark is the default theme. Both are always shipped, and the user picks in Settings or with ⌘K → "Toggle theme".
+The palette is a graphite ramp warmed a few degrees toward bench wood (saturation under 4%, so no surface reads as a colour), with semantic status colours and one accent, brass, taken from the Joinery mark (the selection corners and butterfly key in `release/icon/joinery.svg`, #E6B66B on charcoal #1F1D1A). Every colour has a light value (unsuffixed token) and a dark value (`-dark` suffix). Dark is the default theme. Both are always shipped, and the user picks in Settings or with ⌘K → "Toggle theme".
 
+- **Brass (`accent` #8A5F22 / `accent-dark` #E6B66B):** the one accent. It marks what is yours to decide: the scribe line on the selected change, the inspector tab underline, focus rings, the current selection chip, and the pending status, which is the same brass. It covers a few percent of a screen at most. Never a fill behind text larger than a chip, never a gradient.
 - **Ink (`primary` #1B1C22 / `primary-dark` #EDEDED):** the single action colour. Primary buttons, the send button, the unread badge, the active inspector tab underline. In dark mode it inverts to near-white with near-black text (`on-primary-dark`).
 - **Surfaces:** `surface` is the reading area, `surface-sidebar` the chats list and tab bar, `surface-raised` cards, inspector, composer, menus and the palette, `surface-sunk` wells, keycaps and context chips. Hover and selected states (`surface-hover`, `surface-sidebar-hover`, `surface-selected`, `surface-selected-raised`) are the opaque results of the translucent overlays the app uses (`rgba(18,20,30,.045/.075)` light, `rgba(255,255,255,.045/.075)` dark). Implementations may keep the overlays as long as the result matches.
 - **Text:** `on-surface` for content, `on-surface-variant` for secondary text and icons, `on-surface-muted` for metadata, timestamps and placeholders. Never go lighter than `on-surface-muted` for text.
 - **Lines:** `line` (hairlines inside panels), `line-strong` (control and card borders), `divider` (between panes, including the app-pane edge, which must read against the dark viewport in both themes).
 - **Status:** the only hues in the chrome.
-  - `status-pending` (amber): waiting for you.
+  - `status-pending` (brass, the accent): waiting for you.
   - `status-making` (grey): being made right now.
   - `status-accepted` (green): in the project.
   - `status-discarded` (grey): thrown away, files restored.
@@ -1140,7 +1525,7 @@ The palette is monochrome with semantic status colours. Every colour has a light
   - The base status colours are for dots, rings and icons (3:1 against their surface). Status **text** uses the `-text` variants, which reach 4.5:1 in light mode.
   - `status-pending-soft` is the tint behind the "N to review" chip.
 - **Tools:** each tool keeps a recognisable colour for its 16px glyph (`tool-godot`, `tool-blender`, `tool-krita`, `tool-material-maker`, `tool-supercollider`, `tool-surge`, `tool-code`, `tool-audio`). They are darkened enough to carry white 9px letters at 4.5:1. They appear only where a tool is named.
-- **Viewport:** `viewport` is the background behind the docked app pane. `on-viewport` is the colour of its HUD text.
+- **Viewport:** stays a true neutral grey in both themes, unlike the warm chrome, because the user judges their game's colours against it. `viewport` is the background behind the docked app pane. `on-viewport` is the colour of its HUD text.
 
 ### Changes from `app/src/lib/theme.css` (as of 2026-11-29)
 
@@ -1162,21 +1547,21 @@ These tokens differ from theme.css on purpose, because the theme.css values fail
 One family, **Inter**, with `cv11`, `ss01` and `ss03` on: single-storey a, open digits, a calmer feel. **JetBrains Mono** appears only for file paths, ops and code (`code-md`). Numbers that change or line up (counts, times, sizes) use `font-variant-numeric: tabular-nums`.
 
 - **Titles:**
-  - `title-lg` (20/600) for a view's one big statement, e.g. "4 waiting for you".
-  - `title-md` (15/600) for inspector and empty-state titles.
-  - `title-sm` (14/600) for the view header.
-  - `title-xs` (13.5/600) for change-card titles.
-- **Body:** `body-lg` (13.5/400, 1.55) for messages and the composer. `body-md` (13/400) is the UI base. `body-sm` (12/400) is for previews and meta.
-- **Labels:** `label-lg` (13/500) for chat-row titles. `label-md` (12.5/500) for buttons, tabs and menu items. `label-sm` (12/500) for small buttons and chips. `caption` (11.5/500) for section labels, counts and badges. `kbd` (11/500) for keycaps.
-- **Glyph:** `glyph` (9/700) only inside 16px tool glyphs.
+  - `title-lg` (20/500) for a view's one big statement, e.g. "4 waiting for you".
+  - `title-md` (15/500) for inspector and empty-state titles.
+  - `title-sm` (14/500) for the view header.
+  - `title-xs` (14/500) for change-card titles.
+- **Body:** `body-lg` (14/400, 1.55) for messages and the composer. `body-md` (13/400) is the UI base. `body-sm` (12/400) is for previews and meta.
+- **Labels:** `label-lg` and `label-md` (13/500) for chat-row titles, buttons, tabs and menu items. `label-sm` (12/500) for small buttons and chips. `caption` (12/500) for section labels, counts and badges. `kbd` (11/500) for keycaps.
+- **Glyph:** `glyph` (9/600, no tracking) only inside 16px tool glyphs.
 
-Two weights per screen region: 400 and 500, with 600 for titles. No italics for emphasis. No ALL CAPS labels.
+One scale: 11, 12, 13, 14, 15 and 20px, nothing in between (no 10.5, 11.5, 12.5 or 13.5). Two weights, 400 and 500; hierarchy comes from size and colour, not weight, so 600 appears only in the 9px tool-glyph letters and 700 not at all. No negative letter spacing below 16px, and none on the 20px titles either. No italics for emphasis. No ALL CAPS or tracked labels, including the blueprint sketches in the new-project wizard.
 
 ## Layout
 
 The window is three columns: **sidebar (chats) · centre (tab bar + view) · right column (inspector, an asset preview, or the docked app pane in the Godot view)**.
 
-- **Sidebar:** `spacing.sidebar` 224px (248px above 1440px). It holds only the workspace switcher, a New chat button and the chat list. Each chat row shows its provider icon, title, status and last line.
+- **Sidebar:** `spacing.sidebar` 224px (248px above 1440px). It holds only the workspace switcher, a New chat button, an Add-ons row (`sidebar-addons-row`) directly under New chat, and the chat list. Each chat row shows its provider icon, title, status and last line.
 - **Centre:** a 40px top tab bar (`spacing.tabbar`: Chat · Review · Assets · Godot · Timeline, with search ⌘K at the right). Below it is a 44px view header (`spacing.header`), then the view. Messages and the composer sit in a centred 720px reading column (`spacing.reading`).
 - **Inspector:** `spacing.inspector` 360px (392px above 1440px). In the Godot view the app pane takes this column and widens to 46% of the window, minimum 420px.
 - **Spacing:** a 4px base with steps 4, 8, 12, 16, 24 and 32 (`spacing.1`–`spacing.8`). Control heights are 24 (`control-sm`), 28 (`control-md`) and 32 (`control-lg`). List and menu rows are 32px (`row`). Group related items with spacing first and borders second.
@@ -1190,7 +1575,7 @@ Depth comes from **tonal layers and hairlines** first, shadows second.
 - Level 1: `surface-raised` with a `line-strong` border and `shadow-sm` (0 1px 2px). Used for cards, buttons and the New chat button.
 - Level 2: the composer and a hovered change card get `shadow-md` (0 4px 12px + 0 1px 3px).
 - Level 3: menus, popovers, the palette and toasts get `shadow-lg` (0 16px 48px + 0 2px 8px, stronger in dark). The scrim behind the palette is `rgba(20,22,30,.28)` light and `rgba(0,0,0,.45)` dark.
-- Focus is always a 2px `primary` outline with a 1px offset, never only a colour change.
+- Focus is always a 2px `accent` outline with a 1px offset, never only a colour change.
 
 ## Shapes
 
@@ -1225,8 +1610,9 @@ Motion confirms what happened and never decorates. The DESIGN.md token schema ha
 - **Enter:** ease-out, rising 3–4px into place. Popovers and the palette start at scale .95 from their trigger and fade in over 160–200ms. Never bounce.
 - **Exit:** 20% shorter with ease-in-out. A decided row slides 12px right and collapses in 140ms.
 - **Press:** scale .97 while held, with no tween during the hold.
-- **Decide:** Accept and Discard are optimistic. The row leaves right away, a toast offers Undo (Z) for about 4s, and the inspector moves to the next pending change.
-- **Live work:** a "being made" item shows a slow shimmer and a progress bar easing over 600ms. The status ring spins at 1.6s per turn.
+- **Decide:** Accept and Discard are optimistic. The row leaves right away, a toast offers Undo (Z) for about 4s, and the inspector moves to the next pending change. In the Review view the next waiting change is selected.
+- **Live work:** a "being made" item shows a slow shimmer and a progress bar easing over 600ms. The status ring spins at 1.6s per turn. Nothing loops unless it is live.
+- **Hover:** a colour or surface step only. Cards and thumbnails never scale on hover (the asset grid's 1.03 zoom goes).
 - **Tabs:** the inspector tab underline slides between tabs (200ms ease-in-out) rather than jumping.
 - **Reduced motion:** every animation and transition drops to 1ms when `prefers-reduced-motion` is set.
 
@@ -1241,12 +1627,15 @@ Joinery talks like a calm collaborator who knows the tools, never like a system 
   - The two decisions are **Accept** and **Discard**, never "Approve", "Reject" or "Apply".
   - Undoing an accepted change later is **Revert**. Undoing a decision you just made is **Undo**.
   - The agent is **Journeyman**. The tools keep their real names.
+  - An add-on is **installed**, **turned on/off** and **removed**. A generative add-on's call is **allowed from your terminal**, never "approved" in the app: the app shows the command and the user runs it.
 - **Status words:** Waiting for you · Being made · Accepted · Discarded · Failed.
 - **Name the real thing.** "Beehive model, bee buzz and remade claw hammer", not "3 assets updated". Use file names and tool names where they help.
 - **No jargon.** No "MCP", "provenance gate", "lockfile", "op log" or "recipe" in primary UI. Those words can appear in Details, with a plain explanation beside them.
 - **Errors say what failed and what to try:** "Blender closed before the export finished. Try again?" Don't blame, and don't print stack traces in the main UI.
-- **Empty states** give one line of what this is and one action: "Nothing waiting. Ask Journeyman for the next thing."
-- **Punctuation:** no full stop on labels, buttons or single-line hints. Use full stops in sentences. Use the ellipsis character (…) only for commands that open a dialog: "Open folder…".
+- **Empty states** give one line of what this is and one action: "Nothing waiting. Ask Journeyman for the next thing." Where a list sits below (Review), that line is the whole empty state: no heading repeats it. A new chat is the exception: a greeting and ideas (see New chat).
+- **Greetings** are one short line, no exclamation beyond "Hello!" and no name of the user: "Good evening", "Back to Yard Day?". A light question is fine ("Back to Yard Day?", "Working late?"); never one that needs an answer, and never "Welcome back, creator!".
+- **Ideas** start with a verb and name the real thing: "Add a pickup sound to the push mower", not "Sound improvements". A retry says what it retries: "Try again: …".
+- **Punctuation:** no full stop on labels, buttons, empty-state lines or single-line hints ("No chats yet", "Nothing to note", "Pick a change to see it here", "Ask Journeyman for the next thing"). Use full stops only in text of two or more sentences. Group labels take no ellipsis ("Go to", not "Go to …"). Default names are sentence case too ("New game", not "New Game Project"). Use the ellipsis character (…) only for commands that open a dialog: "Open folder…".
 - **Keys** are shown as keycaps (`kbd`), e.g. A to accept, D to discard, Z to undo, ⌘K for commands.
 
 ## Components
@@ -1260,19 +1649,45 @@ Each component exists in a light form and a `-dark` form with the same shape tok
   - Hover uses `surface-sidebar-hover` and the current chat uses `surface-selected`.
 - **Top tab bar (`tab-bar`, `tab`):** 40px on `surface-sidebar`. Tabs are 28px high with 10px padding in `label-md`. The current tab is `surface-selected` + `on-surface`. Review shows its pending count in `tab-count` (`status-pending-text`).
 - **View header (`view-header`):** 44px, title in `title-sm`, subtitle in `on-surface-muted`. The pending chip (`pending-chip`) jumps to Review.
-- **Message (`message`):**
-  - `body-lg` in the 720px column with a 24px avatar.
-  - The user's own messages sit in a `message-user-bubble` (`surface-raised`, `rounded.xl`, `line` border). Their selection shows as a `selection-chip`.
+- **Message (`message`), document style:**
+  - No bubbles. Each turn opens with the user's request as a quoted block (`turn-ask`, `title-md`, a 2px `line-strong` rule on the left) under a "You asked · time" label (`turn-ask-label`).
+  - Journeyman's work follows as the turn body in `body-lg`.
+  - Turns are separated by a `line` hairline with 24px above and below.
+  - No avatars and no names on messages: this is a conversation with one agent, not between people. Tool steps (`tool-step-block`) and change cards sit inline in the reply, unchanged.
 - **Change card (`change-card`):**
   - Laid out as a grid: a 200px after-image thumbnail with an "After" `thumbnail-label`, then the body (14px padding).
   - The body holds the status, the title in `title-xs`, meta (`change-card-meta`: id · N files · tools) and Accept (`button-small` primary) / Discard (`button-small`).
-  - The card has a `line-strong` border and `shadow-sm`. Hover raises it to `shadow-md`. When selected, the border and a 1px ring are `primary`.
+  - The card has a `line-strong` border and `shadow-sm`. Hover raises it to `shadow-md`. When selected, the border stays `line-strong` and the card carries the scribe line (see Signature) instead of a ring.
   - Once decided, the buttons become a status label.
+  - It appears in the chat. The Review view shows changes with its own components (below).
+- **Review view (`review-*`):**
+  - The change card above is the chat's. The Review view lists changes as rows, with its own `review-*` components.
+  - A `review-header` ("3 waiting for you", `title-lg`) shows only while something waits, with the J K A D Z keycaps at its right; the keys' words are in its tooltip and the ⌘/ sheet. Accept and Discard buttons carry "(A)" and "(D)" in their tooltips.
+  - Nothing waiting is one `review-empty` line, "Nothing waiting. Ask Journeyman for the next thing.", with no heading, icon or keys.
+  - A change's status shows once: one status mark (the 14px status ring) before its title, with the status words and how it was decided in the mark's tooltip. No second "Accepted" label.
+  - No loose meta: no id hash and no file count on a row. Tools show as their app icons (`tool-glyph`, the app's own icon when installed). The id, files and tools are in the inspector.
+  - A picture shows only when a real one exists (a capture, a model render or a picture file). Without one there is no thumbnail at all: no generic file icon, no lone tool logo.
+  - Decided changes are `review-row-decided` rows: 32px, the status ring, the title in `on-surface-variant` and the time.
+  - One edge: the header, the section titles (`review-section-title`) and the rows share the column's left and right edge, with text 12px in.
+  - The selected row is `review-row-selected`. J/K move it, A/D decide it, Z undoes.
+- **Review list (`review-row`):**
+  - Linear-style: one `review-row` per change, 44px, in the 720px reading column. Waiting changes come first, then "Recently decided" (the last 8).
+  - A row is the status ring, the title (`title-xs`) with the request it came from in `body-sm` under it, the tools' app icons and the time at the right.
+  - A `review-row-thumb` (56 x 42, `rounded.sm`) sits before the tools only when the change has a real picture; it opens the preview.
+  - On the selected or hovered row the time gives way to Discard and Accept (`button-small`), fading in over 120ms.
 - **Inspector (`inspector`):**
   - A kicker (status · id · chat) and a `title-md` title.
-  - Tabs (`inspector-tab`, 34px, 18px gap) with a sliding 2px `inspector-tab-indicator`.
-  - Change tab: before/after slider, summary and checks (`inspector-check-row`, 32px rows in a `line`-bordered list). Files tab: mono paths, file name in `on-surface`, and Added/Changed/Deleted as status text. Tools tab: tool glyph, name, op count and a bar.
+  - Tabs (`inspector-tab`, 34px, 18px gap) with a sliding 2px brass `inspector-tab-indicator`.
+  - Change tab: before/after slider, summary and checks (see Checks below). Files tab: mono paths, file name in `on-surface`, and Added/Changed/Deleted as status text. Tools tab: tool glyph, name, op count and a bar.
   - Footer (`inspector-footer`): a full-width `button-large` Accept and a 32px Discard.
+- **Checks (Change tab):**
+  - Grouped by meaning, never one labelled row per source. No table, no per-row label column, no hairline boxes.
+  - At the top, one line for the reviewer's verdict with one status icon (`status-pending` warn when the review didn't finish, a slashed circle when it was skipped, a check when it reviewed with something to say). It shows only when it adds information: "reviewed" alone adds no line; the reviewer's message ("ran out of time, so this opened without its notes") is the line.
+  - Groups, in order: **Needs your eye** (warnings, not as asked, blocking notes, unchecked, unplayed; a 14px `status-pending` warn icon), **Assumptions** (what the agent guessed), **Notes** (the reviewer's notes, no icon), **How it was kept** (auto-accept, once). Empty groups are hidden.
+  - Rows (`inspector-check-row`) are `body-md` and wrap at the inspector's full width. Each icon is centred on its row's first line, never on the middle of a long note. A kind of line worth naming ("Not as asked:") leads the text in `inspector-check-attention`.
+  - The same sentence from two sources shows once: a guess the auto-accept notes repeat as "Guessed: …" is one assumption. Source prefixes ("Guessed:", "Warning:", "Note:") are dropped before comparing.
+  - A group longer than three items shows the first three and "Show all (n)".
+  - Each group has a quiet header (`inspector-check-section`, `caption`) and a plain list, 6px between items, 14px between groups. Items that don't need the eye carry a 4px muted dot so every text starts on one column.
 - **App pane (`app-pane`, `app-pane-header`):**
   - The docked Godot window (or another tool's window) sits on `viewport`. A 44px `app-pane-header` on `surface-sidebar` holds the scene name, transform tools and Play (F5).
   - Its edge is a `pane-divider`.
@@ -1282,6 +1697,14 @@ Each component exists in a light form and a `-dark` form with the same shape tok
   - The `preview-stage` fills the whole column on `viewport`. Close (`icon-button` on `preview-stage-hud`) floats top left, "Open in <App>" (`button-primary`, split with a `menu` when the file opens in more than one tool) floats top right.
   - A `preview-card` (`rounded.lg`, `line-strong` border, `shadow-lg`) sits 10px from the bottom: its header row shows the kind and file name and folds the card; open, it holds the joinery.lock details and the changes that touched the file (`preview-history-row`).
   - Models orbit in a neutral studio with wireframe; images zoom with an RGBA/R/G/B/A channel switch; sounds show a waveform with Play, never autoplay; materials light a sphere next to their maps; scenes and scripts are coloured read-only `preview-code`. HUD controls use `preview-stage-hud` and sit below the floating Open button.
+- **Add-ons hub (`addon-row`, `generative-label`, `addon-sends`, `addon-permission-row`, `command-row`, `import-thumb`), layout B:**
+  - Opened from the sidebar's Add-ons row (`sidebar-addons-row`, 32px, 16px puzzle-piece icon, under New chat; `sidebar-addons-row-active` while the hub is open). The row shows a count in `status-pending-text` only while an installed add-on needs the user: an update to review, or one not set up on this computer.
+  - The centre shows a view header ("Add-ons", "N installed · N available", a search field with `/`) above filter chips (All · Installed · Libraries · Tools · Generative, each with a count) and a `line`-bordered list of `addon-row`s: a 32px glyph, the name in `label-lg`, one line of detail (`addon-row-detail`), then the kind `tag` (or `generative-label`) and an On/Off status dot. A generative row's detail line says what it sends, to whom and its cost. The selected row is `addon-row-selected`. Below the list: "Community add-ons aren't vetted by Joinery. Only you install, turn on or remove them."
+  - The right column is the inspector pattern for the selected add-on: kicker (kind · installed or not), `title-md` name, labels (kind or `generative-label`, licence `tag` in `code-md`), tabs Overview · Permissions · Settings with the sliding indicator, and the action pinned in `inspector-footer`: Install in <project> (`button-large` primary), or Browse library / Turn off / Remove for an installed one, with "Not vetted by Joinery · sha256 …" under it.
+  - Permissions tab: for a generative add-on, an `addon-sends` box first (Sends · To · Cost, `status-pending` 1px border), then the `addon-permission-row` list: runs a generative model (pending icon), hosts it contacts (mono), whether Journeyman can call it and which tools stop each time, files it writes (mono globs), keys it needs ("kept privately on this computer, never in the project"). Last, a `command-row` with one line of `code-md` and Copy: `joinery approve generation <server>/<tool> --by <name>`, introduced by "To allow one call, run this in your own terminal:". There is no button that approves.
+  - Settings tab: one field per manifest setting. Secrets are password fields that never show a saved value ("Saved" + Replace).
+  - Library import: the centre becomes the library's search (header with back to Add-ons, search field, filter chips) over a 3-column grid of `import-thumb`s (real preview, name, licence `tag`, a checkbox when chosen, selected = `primary` border and 1px ring). The right column becomes the import summary: chosen items with licence, Into (mono folder), Recorded as "Your import", Credit (the line that goes to CREDITS.md for CC-BY items), Source (the item's page), and "Journeyman can use imported files, but can't search or download from this library." Footer: Import N (`button-large` primary) and Clear.
+  - The `generative-label` is a 20px pill with a 1px `status-pending` border, `status-pending-text` words and a 12px half-filled circle icon, reading "Generative". It appears only in the Add-ons hub, never filled, never animated, never the region's primary action.
 - **Composer (`composer`):**
   - `surface-raised`, `rounded.2xl`, `line-strong` border, `shadow-md`. On focus the border tints toward `primary` and gains a 3px `primary-soft` ring.
   - The top row holds context chips: `context-chip-selection` for the current selection, `context-chip` for files, and a dashed `context-add`.
@@ -1291,6 +1714,17 @@ Each component exists in a light form and a `-dark` form with the same shape tok
   - One per tool used, 34px header: tool glyph, "Blender · beehive.blend", op count, chevron.
   - Expanded, it shows ops as 30px rows: green check, op in `code-md`, duration in `caption`, each with a `line` top border.
   - Consecutive blocks stack with 8px gaps inside the message indent.
+- **Timeline (`timeline-*`):** how the project changed over time.
+  - **Layout:** a 44px `timeline-header` (title, "N changes · all time", the range `seg`, Hide change, Refresh), then two columns: the chosen day's list on the left (up to 920px, centred) and a 372px `timeline-details-panel` on `surface-sidebar` at the right, with a `line` rule on its left. Below 760px of view width the panel moves above the list.
+  - **Data, all real:** every decided change from the change history (accepted, discarded and reverted) and every timeline entry with no change record (`joinery timeline list`), newest first. A timeline entry a change made or reverted folds into that change. Tools come from the change record, or from its files' extensions when it names none; areas are the top-level folders (`game/`, `art/`, `audio/`…) of the files it lists; "Assets made" counts joinery.lock items whose files an accepted change created, per owning tool.
+  - **The list:** it opens on the latest day with changes. A `timeline-day-title` ("Saturday 28 November"), a muted line of that day's numbers (changes · accepted · discarded · reverted · files changed) and an "Every day" button, then the day's changes. "Every day" lists the whole range, grouped Today · Yesterday · This week · Earlier; each `timeline-group-header` (28px, `label-sm`, `line` rule below) shows its count in `timeline-group-count`, and empty groups are left out.
+  - **Rows (`timeline-row`, 32px, `rounded.sm`):** the status icon, the title in `label-lg`, tags (not played, a teammate's name), up to four 16px tool glyphs (the app's own icon when installed), the file count and the date (the time for today) in `timeline-row-meta`. Hover is `timeline-row-hover`; the change open in the inspector is `timeline-row-selected`.
+  - **States:** accepted rows use `on-surface` titles; discarded rows drop to `timeline-row-discarded` (`on-surface-variant`, 400); reverted rows use `timeline-row-reverted` (`on-surface-muted`, struck through with a `line-strong` rule), the Revert icon in place of a status circle and a dashed "Reverted" `tag`. Colour stays for state: green only on the accepted circle.
+  - **Opening a change:** a row with a change record opens it in the inspector column, which the Timeline otherwise leaves out; clicking it again or "Hide change" closes the column. A bare timeline entry isn't interactive.
+  - **The calendar (panel, top):** the months it spans in `label-lg`, then a Monday-first grid of 44px `timeline-calendar-day` cells, one per day of the range, with the date top left and the number of decided changes bottom right. More changes, more ink: four steps of `on-surface` mixed at 6/11/17/24% over the panel, never a hue. A `timeline-calendar-discarded` dot marks a day with discarded changes and a dashed ring one with a revert. The chosen day is `timeline-calendar-day-selected` with a 1px `primary` ring; choosing it again shows every day.
+  - **Range:** a `seg` of 7 days · 30 days · All (whole days, today included); it sets the calendar, the list and the numbers.
+  - **Numbers (panel, under the calendar):** Accepted, Discarded, Reverted, Files changed (by accepted changes) and Assets made, each a `timeline-stat` over a `timeline-stat-label`. Then By tool (accepted changes per tool, real glyphs), By area (files per top-level folder) and Assets made (per tool): each row a name, a 4px `timeline-share-bar` scaled to the largest row, the count and its share. Under them, one muted line counts the project's assets by joinery.lock origin.
+- **Signature, the scribe line:** the change you are deciding carries a 2px brass rule down its left edge, like a marking-gauge line on wood: the selected change card, the Godot pane's accept bar and the selected Review row. It appears nowhere else, and only one item has it at a time. The workspace tile in the sidebar is the dovetail mark, not a letter in a filled square.
 - **Status dot (`status-dot-*`):** 7px circles for connection and agent state (pending, making, accepted, discarded, failed). Status labels use `status-label-*`.
 - **Buttons:**
   - `button-primary`, `button-secondary` and `button-ghost` at 28px. `button-small` is 24px and `button-large` 32px. All use `rounded.sm` and `label-md`.
@@ -1310,10 +1744,17 @@ Each component exists in a light form and a `-dark` form with the same shape tok
   - `well` is a sunk panel for code or logs.
   - `progress-track` / `progress-fill` are 3px.
 - **Empty states:** a 16px icon, a `title-md` line and one `body-md` sentence, centred, with at most one button.
+- **New chat (`new-chat`):** a new or empty chat has no icon, title or paragraph. It has a greeting in the middle and one line of ideas right above the composer.
+  - **Greeting (`new-chat-greeting`, `title-md`, `on-surface`):** short and plain, centred. It varies lightly: "Good morning", "Good afternoon" or "Good evening" by the hour ("Working late?" after 22:00), "Hello!", or the project's name ("Back to Yard Day?"). The same day and project always give the same kind, so it never changes while you look.
+  - **Saw (`new-chat-saw`, `code-md` at 11px, `on-surface-muted`):** above the greeting, a four-line ASCII hand saw stroking through a plank with a little sawdust falling. Hand-written frames at about 10 per second. It pauses while the window is hidden, shows its first frame still under reduced motion (the system setting or Settings → Reduce motion), and is hidden from assistive tech. Decoration only: never a progress or status signal.
+  - **Ideas (`new-chat-idea-chip`):** one line of 4 round chips, 28px, `line` border, `rounded.full`, `label-md`, 6px apart, at the foot of the 720px column right above the composer. Each is a short, verb-first request with the 14px glyph of the tool that would do the work ("Write the brief's pitch", "Add a hit sound to the fence panel", "Try again: Carry downed friends…"). The chips share the line equally, each no wider than its words; a long idea is cut with an ellipsis and shows in full on hover. The line never wraps. Clicking an idea writes it in the composer and focuses it; nothing is sent.
+  - **More ideas (`new-chat-more`, `label-md`, `on-surface-muted`):** at the end of the line; shows the next four and reads the project again.
+  - Ideas come in this order: the chat host's offers, the brief and its open features, recent discarded or not-as-asked changes, then assets the game is missing. The sidebar's starting requests fill a short list.
+  The Review view is the exception: with its history right below, nothing waiting is a single `review-empty` line on the list's edge.
 
 ## Do's and Don'ts
 
-- Do keep colour for meaning: status, tools and the user's game. The chrome stays grey.
+- Do keep colour for meaning: status, tools and the user's game. The chrome stays grey, with brass only on what is yours to decide.
 - Do use `primary` for at most one action per region. That's Accept in the inspector footer, Send in the composer.
 - Do show the actual thing: real thumbnails, file names, tool names and op lists, not generic icons.
 - Do give every interactive element hover, active (scale .97) and a visible focus ring.
@@ -1321,8 +1762,12 @@ Each component exists in a light form and a `-dark` form with the same shape tok
 - Do use the `-text` status tokens for any status word, and the base status tokens only for dots and icons.
 - Do keep the dark and light themes identical in layout and copy. Only token values differ.
 - Don't hard-code colours, radii, shadows, durations or font sizes in components. Reference tokens.
-- Don't add badges, counts or labels that repeat what's already on screen.
+- Don't add badges, counts or labels that repeat what's already on screen. A pending change is announced once per region: the Review tab count, the card's status ring and the sidebar badge, not also a header chip beside them.
+- Don't put a pill on every row. Per-row facts like "not played" are quiet `on-surface-muted` text in their own column.
+- Don't leave a labelled placeholder. A thumbnail or sketch with nothing to show is a plain `surface-sunk` box with no text in it.
+- Don't show a change's status twice. One status mark per change; the words go in its tooltip.
+- Don't fill a missing picture with a generic icon or a tool logo in a big box. Show a picture only when one exists.
 - Don't use Title Case, "transaction", "Reject" or "Approve" anywhere in the UI.
-- Don't put generative-AI affordances in the UI. Joinery makes assets by operating real tools.
+- Don't put generative-AI affordances in the UI. Joinery makes assets by operating real tools. The one exception is the Add-ons hub, which labels generative add-ons so the user can decide about them (`generative-label`, `addon-sends`). Nowhere else (composer, change cards, asset workspace, chat) offers, suggests or promotes generation, and no button approves a generative call: the hub shows the terminal command (`command-row`).
 - Don't animate with bounce or overshoot in everyday UI, and don't exceed 200ms for UI transitions (600ms progress easing excepted).
 - Don't let text drop below 4.5:1 or interactive boundaries below 3:1 in either theme.

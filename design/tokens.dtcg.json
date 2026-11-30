@@ -1,28 +1,28 @@
 {
   "$schema": "https://www.designtokens.org/schemas/2025.10/format.json",
-  "$description": "Chat-driven game-dev studio. Design v2 Conversation: monochrome chrome, default density, tool-coloured identity only where a tool is named.",
+  "$description": "Chat-driven game-dev studio. Unslop workshop: polish and brass on a graphite ramp warmed toward bench wood, with a brass scribe line on the change being decided.",
   "color": {
     "$type": "color",
     "primary": {
       "$value": {
         "colorSpace": "srgb",
         "components": [
-          0.106,
-          0.11,
-          0.133
+          0.122,
+          0.114,
+          0.102
         ],
-        "hex": "#1b1c22"
+        "hex": "#1f1d1a"
       }
     },
     "primary-hover": {
       "$value": {
         "colorSpace": "srgb",
         "components": [
-          0.204,
+          0.22,
           0.208,
-          0.239
+          0.184
         ],
-        "hex": "#34353d"
+        "hex": "#38352f"
       }
     },
     "on-primary": {
@@ -40,11 +40,11 @@
       "$value": {
         "colorSpace": "srgb",
         "components": [
-          0.933,
           0.937,
-          0.937
+          0.929,
+          0.914
         ],
-        "hex": "#eeefef"
+        "hex": "#efede9"
       }
     },
     "surface": {
@@ -52,10 +52,10 @@
         "colorSpace": "srgb",
         "components": [
           0.98,
-          0.98,
-          0.98
+          0.976,
+          0.969
         ],
-        "hex": "#fafafa"
+        "hex": "#faf9f7"
       }
     },
     "surface-sidebar": {
@@ -63,10 +63,10 @@
         "colorSpace": "srgb",
         "components": [
           0.953,
-          0.953,
-          0.953
+          0.949,
+          0.937
         ],
-        "hex": "#f3f3f3"
+        "hex": "#f3f2ef"
       }
     },
     "surface-raised": {
@@ -85,10 +85,10 @@
         "colorSpace": "srgb",
         "components": [
           0.925,
-          0.925,
-          0.925
+          0.922,
+          0.906
         ],
-        "hex": "#ececec"
+        "hex": "#ecebe7"
       }
     },
     "surface-hover": {
@@ -96,10 +96,10 @@
         "colorSpace": "srgb",
         "components": [
           0.957,
-          0.957,
-          0.961
+          0.953,
+          0.941
         ],
-        "hex": "#f4f4f5"
+        "hex": "#f4f3f0"
       }
     },
     "surface-sidebar-hover": {
@@ -107,21 +107,21 @@
         "colorSpace": "srgb",
         "components": [
           0.914,
-          0.914,
-          0.914
+          0.906,
+          0.89
         ],
-        "hex": "#e9e9e9"
+        "hex": "#e9e7e3"
       }
     },
     "surface-selected": {
       "$value": {
         "colorSpace": "srgb",
         "components": [
-          0.886,
-          0.886,
-          0.89
+          0.89,
+          0.882,
+          0.863
         ],
-        "hex": "#e2e2e3"
+        "hex": "#e3e1dc"
       }
     },
     "surface-selected-raised": {
@@ -129,109 +129,120 @@
         "colorSpace": "srgb",
         "components": [
           0.929,
-          0.929,
-          0.933
+          0.922,
+          0.906
         ],
-        "hex": "#ededee"
+        "hex": "#edebe7"
       }
     },
     "line": {
       "$value": {
         "colorSpace": "srgb",
         "components": [
-          0.918,
-          0.918,
-          0.922
+          0.922,
+          0.914,
+          0.898
         ],
-        "hex": "#eaeaeb"
+        "hex": "#ebe9e5"
       }
     },
     "line-strong": {
       "$value": {
         "colorSpace": "srgb",
         "components": [
-          0.859,
           0.863,
-          0.867
+          0.855,
+          0.835
         ],
-        "hex": "#dbdcdd"
+        "hex": "#dcdad5"
       }
     },
     "divider": {
       "$value": {
         "colorSpace": "srgb",
         "components": [
-          0.835,
-          0.835,
-          0.843
+          0.839,
+          0.831,
+          0.812
         ],
-        "hex": "#d5d5d7"
+        "hex": "#d6d4cf"
       }
     },
     "on-surface": {
       "$value": {
         "colorSpace": "srgb",
         "components": [
-          0.106,
-          0.11,
-          0.133
+          0.122,
+          0.114,
+          0.102
         ],
-        "hex": "#1b1c22"
+        "hex": "#1f1d1a"
       }
     },
     "on-surface-variant": {
       "$value": {
         "colorSpace": "srgb",
         "components": [
+          0.325,
           0.314,
-          0.322,
-          0.365
+          0.29
         ],
-        "hex": "#50525d"
+        "hex": "#53504a"
       }
     },
     "on-surface-muted": {
       "$value": {
         "colorSpace": "srgb",
         "components": [
-          0.384,
           0.392,
-          0.431
+          0.376,
+          0.353
         ],
-        "hex": "#62646e"
+        "hex": "#64605a"
       }
     },
     "status-pending": {
       "$value": {
         "colorSpace": "srgb",
         "components": [
-          0.718,
-          0.475,
-          0.122
+          0.69,
+          0.49,
+          0.212
         ],
-        "hex": "#b7791f"
+        "hex": "#b07d36"
       }
     },
     "status-pending-text": {
       "$value": {
         "colorSpace": "srgb",
         "components": [
-          0.565,
+          0.541,
           0.373,
-          0.094
+          0.133
         ],
-        "hex": "#905f18"
+        "hex": "#8a5f22"
       }
     },
     "status-pending-soft": {
       "$value": {
         "colorSpace": "srgb",
         "components": [
-          0.945,
-          0.914,
-          0.871
+          0.953,
+          0.922,
+          0.875
         ],
-        "hex": "#f1e9de"
+        "hex": "#f3ebdf"
+      }
+    },
+    "accent": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.541,
+          0.373,
+          0.133
+        ],
+        "hex": "#8a5f22"
       }
     },
     "status-making": {
@@ -271,11 +282,11 @@
       "$value": {
         "colorSpace": "srgb",
         "components": [
-          0.541,
           0.549,
-          0.588
+          0.533,
+          0.502
         ],
-        "hex": "#8a8c96"
+        "hex": "#8c8880"
       }
     },
     "status-failed": {
@@ -315,11 +326,11 @@
       "$value": {
         "colorSpace": "srgb",
         "components": [
-          0.929,
-          0.929,
-          0.929
+          0.937,
+          0.922,
+          0.894
         ],
-        "hex": "#ededed"
+        "hex": "#efebe4"
       }
     },
     "primary-hover-dark": {
@@ -337,220 +348,231 @@
       "$value": {
         "colorSpace": "srgb",
         "components": [
+          0.071,
           0.067,
-          0.067,
-          0.067
+          0.059
         ],
-        "hex": "#111111"
+        "hex": "#12110f"
       }
     },
     "primary-soft-dark": {
       "$value": {
         "colorSpace": "srgb",
         "components": [
-          0.173,
-          0.173,
-          0.173
+          0.176,
+          0.169,
+          0.157
         ],
-        "hex": "#2c2c2c"
+        "hex": "#2d2b28"
       }
     },
     "surface-dark": {
       "$value": {
         "colorSpace": "srgb",
         "components": [
-          0.063,
-          0.063,
+          0.071,
+          0.067,
           0.063
         ],
-        "hex": "#101010"
+        "hex": "#121110"
       }
     },
     "surface-sidebar-dark": {
       "$value": {
         "colorSpace": "srgb",
         "components": [
-          0.043,
-          0.043,
+          0.051,
+          0.047,
           0.043
         ],
-        "hex": "#0b0b0b"
+        "hex": "#0d0c0b"
       }
     },
     "surface-raised-dark": {
       "$value": {
         "colorSpace": "srgb",
         "components": [
+          0.094,
           0.09,
-          0.09,
-          0.09
+          0.082
         ],
-        "hex": "#171717"
+        "hex": "#181715"
       }
     },
     "surface-sunk-dark": {
       "$value": {
         "colorSpace": "srgb",
         "components": [
-          0.031,
-          0.031,
+          0.035,
+          0.035,
           0.031
         ],
-        "hex": "#080808"
+        "hex": "#090908"
       }
     },
     "surface-hover-dark": {
       "$value": {
         "colorSpace": "srgb",
         "components": [
+          0.133,
           0.129,
-          0.129,
-          0.129
+          0.118
         ],
-        "hex": "#212121"
+        "hex": "#22211e"
       }
     },
     "surface-sidebar-hover-dark": {
       "$value": {
         "colorSpace": "srgb",
         "components": [
+          0.09,
           0.086,
-          0.086,
-          0.086
+          0.078
         ],
-        "hex": "#161616"
+        "hex": "#171614"
       }
     },
     "surface-selected-dark": {
       "$value": {
         "colorSpace": "srgb",
         "components": [
+          0.122,
           0.114,
-          0.114,
-          0.114
+          0.106
         ],
-        "hex": "#1d1d1d"
+        "hex": "#1f1d1b"
       }
     },
     "surface-selected-raised-dark": {
       "$value": {
         "colorSpace": "srgb",
         "components": [
+          0.165,
           0.157,
-          0.157,
-          0.157
+          0.149
         ],
-        "hex": "#282828"
+        "hex": "#2a2826"
       }
     },
     "line-dark": {
       "$value": {
         "colorSpace": "srgb",
         "components": [
-          0.165,
-          0.165,
-          0.165
+          0.169,
+          0.161,
+          0.153
         ],
-        "hex": "#2a2a2a"
+        "hex": "#2b2927"
       }
     },
     "line-strong-dark": {
       "$value": {
         "colorSpace": "srgb",
         "components": [
-          0.216,
-          0.216,
-          0.216
+          0.22,
+          0.212,
+          0.2
         ],
-        "hex": "#373737"
+        "hex": "#383633"
       }
     },
     "divider-dark": {
       "$value": {
         "colorSpace": "srgb",
         "components": [
-          0.251,
-          0.251,
-          0.251
+          0.259,
+          0.247,
+          0.231
         ],
-        "hex": "#404040"
+        "hex": "#423f3b"
       }
     },
     "on-surface-dark": {
       "$value": {
         "colorSpace": "srgb",
         "components": [
-          0.91,
+          0.925,
           0.914,
-          0.929
+          0.89
         ],
-        "hex": "#e8e9ed"
+        "hex": "#ece9e3"
       }
     },
     "on-surface-variant-dark": {
       "$value": {
         "colorSpace": "srgb",
         "components": [
-          0.663,
-          0.671,
-          0.71
+          0.678,
+          0.659,
+          0.624
         ],
-        "hex": "#a9abb5"
+        "hex": "#ada89f"
       }
     },
     "on-surface-muted-dark": {
       "$value": {
         "colorSpace": "srgb",
         "components": [
+          0.545,
           0.525,
-          0.533,
-          0.576
+          0.49
         ],
-        "hex": "#868893"
+        "hex": "#8b867d"
       }
     },
     "status-pending-dark": {
       "$value": {
         "colorSpace": "srgb",
         "components": [
-          0.878,
-          0.643,
-          0.227
+          0.902,
+          0.714,
+          0.42
         ],
-        "hex": "#e0a43a"
+        "hex": "#e6b66b"
       }
     },
     "status-pending-text-dark": {
       "$value": {
         "colorSpace": "srgb",
         "components": [
-          0.878,
-          0.643,
-          0.227
+          0.902,
+          0.714,
+          0.42
         ],
-        "hex": "#e0a43a"
+        "hex": "#e6b66b"
       }
     },
     "status-pending-soft-dark": {
       "$value": {
         "colorSpace": "srgb",
         "components": [
-          0.169,
+          0.165,
           0.137,
-          0.082
+          0.094
         ],
-        "hex": "#2b2315"
+        "hex": "#2a2318"
+      }
+    },
+    "accent-dark": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.902,
+          0.714,
+          0.42
+        ],
+        "hex": "#e6b66b"
       }
     },
     "status-making-dark": {
       "$value": {
         "colorSpace": "srgb",
         "components": [
-          0.788,
-          0.788,
-          0.788
+          0.796,
+          0.78,
+          0.753
         ],
-        "hex": "#c9c9c9"
+        "hex": "#cbc7c0"
       }
     },
     "status-accepted-dark": {
@@ -579,11 +601,11 @@
       "$value": {
         "colorSpace": "srgb",
         "components": [
-          0.498,
-          0.506,
-          0.541
+          0.51,
+          0.49,
+          0.459
         ],
-        "hex": "#7f818a"
+        "hex": "#827d75"
       }
     },
     "status-failed-dark": {
@@ -766,11 +788,11 @@
       "$value": {
         "colorSpace": "srgb",
         "components": [
-          0.357,
           0.365,
-          0.404
+          0.353,
+          0.329
         ],
-        "hex": "#5b5d67"
+        "hex": "#5d5a54"
       }
     }
   },
@@ -921,11 +943,7 @@
           "value": 20,
           "unit": "px"
         },
-        "fontWeight": 600,
-        "letterSpacing": {
-          "value": -0.015,
-          "unit": "em"
-        }
+        "fontWeight": 500
       }
     },
     "title-md": {
@@ -936,7 +954,7 @@
           "value": 15,
           "unit": "px"
         },
-        "fontWeight": 600
+        "fontWeight": 500
       }
     },
     "title-sm": {
@@ -947,7 +965,7 @@
           "value": 14,
           "unit": "px"
         },
-        "fontWeight": 600
+        "fontWeight": 500
       }
     },
     "title-xs": {
@@ -955,10 +973,10 @@
       "$value": {
         "fontFamily": "Inter",
         "fontSize": {
-          "value": 13.5,
+          "value": 14,
           "unit": "px"
         },
-        "fontWeight": 600
+        "fontWeight": 500
       }
     },
     "body-lg": {
@@ -966,7 +984,7 @@
       "$value": {
         "fontFamily": "Inter",
         "fontSize": {
-          "value": 13.5,
+          "value": 14,
           "unit": "px"
         },
         "fontWeight": 400
@@ -1010,7 +1028,7 @@
       "$value": {
         "fontFamily": "Inter",
         "fontSize": {
-          "value": 12.5,
+          "value": 13,
           "unit": "px"
         },
         "fontWeight": 500
@@ -1032,7 +1050,7 @@
       "$value": {
         "fontFamily": "Inter",
         "fontSize": {
-          "value": 11.5,
+          "value": 12,
           "unit": "px"
         },
         "fontWeight": 500
@@ -1079,11 +1097,7 @@
           "value": 9,
           "unit": "px"
         },
-        "fontWeight": 700,
-        "letterSpacing": {
-          "value": -0.02,
-          "unit": "em"
-        }
+        "fontWeight": 600
       }
     }
   }
