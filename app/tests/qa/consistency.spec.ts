@@ -8,12 +8,10 @@ import { SCREENS } from "./qa";
 /** check -> screen -> finding id, for checks that fail today on a real bug. */
 const KNOWN: Record<string, Record<string, string>> = {
   "type scale": {},
-  weights: { addons: "QA-021: the Add-ons title and add-on glyph letters are weight 600 (DESIGN.md: 400 and 500 only; 600 only in 9px tool glyphs)" },
+  weights: {},
   motion: {
-    toast: "QA-035: the toast stack moves over 400ms (DESIGN.md: ≤200ms, exits 140ms)",
   },
   copy: {
-    "shortcuts-sheet": "QA-024: 'Diff' as a group name in the shortcuts sheet",
   },
 };
 const known = (check: string, screen: string) => KNOWN[check]?.[screen];
@@ -119,7 +117,6 @@ for (const s of SCREENS) {
 
 test.describe("one system across screens", () => {
   test("filter chips are one height on every screen", async ({ app, page }) => {
-    test.fail(true, "QA-023: filter chips are 24px in Assets, 26px in Add-ons, 22px in Files and 26px segments on the Whiteboard");
     const heights: Record<string, number[]> = {};
     for (const id of ["assets", "addons", "files", "whiteboard"]) {
       const sc = SCREENS.find((x) => x.id === id)!;
@@ -133,7 +130,6 @@ test.describe("one system across screens", () => {
   });
 
   test("every view header is the 44px view-header", async ({ app, page }) => {
-    test.fail(true, "QA-025: Assets and Files have no view header (title + count) while Add-ons, Timeline and the Whiteboard do");
     const got: Record<string, number> = {};
     await app.open({ previewFiles: true });
     for (const [key, name] of [["3", "assets"], ["4", "files"], ["5", "timeline"], ["6", "whiteboard"]] as const) {

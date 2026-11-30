@@ -27,10 +27,15 @@
   <!-- One primary per region: the focus sheet's Accept is; a tile's, among many tiles, isn't. -->
   <button class="btn" class:primary={size === "md"} class:sm={size === "sm"} onclick={(e) => choose(true, e)}><Icon name="check" cls="sm" />Accept</button>
   <button class="btn" class:sm={size === "sm"} onclick={(e) => choose(false, e)}>Discard</button>
-  <button class="btn ghost" class:sm={size === "sm"} disabled={!work.txId} onclick={diff} title="Open the change's files"><Icon name="fileDiff" cls="sm" />Show changes</button>
+  <!-- On a 248px tile the three don't fit a line: there Show changes is its icon, named by its label and tooltip. -->
+  {#if size === "sm"}
+    <button class="icon-btn" aria-label="Show changes" title="Show changes" disabled={!work.txId} onclick={diff}><Icon name="fileDiff" cls="sm" /></button>
+  {:else}
+    <button class="btn ghost" disabled={!work.txId} onclick={diff} title="Open the change's files"><Icon name="fileDiff" cls="sm" />Show changes</button>
+  {/if}
 </div>
 
 <style>
   .ra { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
-  .ra .btn:disabled { opacity: .5; pointer-events: none; }
+  .ra .btn:disabled, .ra .icon-btn:disabled { opacity: .5; pointer-events: none; }
 </style>

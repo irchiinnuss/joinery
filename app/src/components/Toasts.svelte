@@ -1,12 +1,46 @@
 <script lang="ts">
   // The app's toasts: svelte-sonner's Toaster (stacking, expand on hover, swipe to
   // dismiss) in the lower-right corner, themed to DESIGN.md's Toast. lib/toast.ts
-  // is how the app shows one.
+  // is how the app shows one. While the right pane shows a decision footer
+  // (Accept / Discard), the stack sits above it, never over it.
+  import { onMount } from "svelte";
   import { Toaster } from "svelte-sonner";
   import Icon from "./Icon.svelte";
   import ToastIcon from "./ToastIcon.svelte";
   import { app } from "../lib/store.svelte";
+  import { tip } from "../lib/keymap.svelte";
   import { TOAST_MS } from "../lib/toast";
+
+  const EDGE = 16;
+  let bottom = $state(EDGE);
+  /** The Undo button carries no keycap (DESIGN.md Keys): its key is in its tooltip, from the keymap. */
+  const undoTip = $derived(tip("Undo", "review-undo"));
+
+  onMount(() => {
+    let frame = 0;
+    const measure = () => {
+      frame = 0;
+      // The lowest footer on the right half of the window whose top is above the corner.
+      let b = EDGE;
+      for (const f of document.querySelectorAll<HTMLElement>(".insp-foot")) {
+        const r = f.getBoundingClientRect();
+        if (!r.height || r.right < innerWidth / 2) continue;
+        b = Math.max(b, Math.round(innerHeight - r.top + 8));
+      }
+      if (b !== bottom) bottom = b;
+      for (const u of document.querySelectorAll<HTMLElement>(".jt-toasts .has-undo [data-button]")) if (u.title !== undoTip) u.title = undoTip;
+    };
+    const later = () => { if (!frame) frame = requestAnimationFrame(measure); };
+    const mo = new MutationObserver(later);
+    mo.observe(document.body, { childList: true, subtree: true });
+    addEventListener("resize", later);
+    measure();
+    return () => {
+      mo.disconnect();
+      removeEventListener("resize", later);
+      if (frame) cancelAnimationFrame(frame);
+    };
+  });
 </script>
 
 <Toaster
@@ -16,7 +50,7 @@
   duration={TOAST_MS}
   visibleToasts={3}
   gap={8}
-  offset={16}
+  offset={{ bottom, right: EDGE }}
   containerAriaLabel="Notifications"
   closeButtonAriaLabel="Dismiss"
 >
@@ -40,8 +74,10 @@
     --normal-text: var(--text);
     --border-radius: var(--r-md);
     font-family: var(--font);
-    transition: transform var(--t-slow) var(--ease-out);
+    transition: transform var(--t-slow) var(--ease-out), bottom var(--t-slow) var(--ease-out);
   }
+  /* Sonner's own 400ms fades, on the toast's parts, kept to the motion tokens too. */
+  :global(.jt-toasts [data-sonner-toast] > *) { transition: opacity var(--t-slow) var(--ease-out); }
   :global(.jt-toasts [data-sonner-toast][data-styled="true"]) {
     min-height: 38px;
     padding: 8px 8px 8px 12px;
@@ -125,20 +161,6 @@
     box-shadow: var(--shadow-sm);
     outline: 2px solid var(--tint);
     outline-offset: 1px;
-  }
-  /* Undo's Z keycap: Z undoes from anywhere, as the button does. */
-  :global(.jt-toasts [data-sonner-toast].has-undo [data-button]::after) {
-    content: "Z";
-    display: inline-grid;
-    place-items: center;
-    min-width: 16px;
-    height: 16px;
-    padding: 0 4px;
-    font: 500 11px/1 var(--font);
-    color: var(--text-3);
-    background: var(--bg-sunk);
-    border: 1px solid var(--line);
-    border-radius: var(--r-xs);
   }
 
   /* The close button, on toasts that stay (a policy stop). */

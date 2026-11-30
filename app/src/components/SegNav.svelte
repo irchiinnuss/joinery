@@ -6,6 +6,8 @@
   import { app, go, pendingTxs } from "../lib/store.svelte";
   import { chatNav, run, tip } from "../lib/shortcuts.svelte";
   import { visibleTabs } from "../lib/tabs.svelte";
+  // The Team tab's count: pulls, reviews asked of you and choices waiting.
+  import { teamBadge } from "../lib/team.svelte";
   import { RAIL, panes, togglePane } from "../lib/panes.svelte";
   import { rollOut } from "../lib/motion";
 
@@ -49,7 +51,7 @@
   <span class="gap" aria-hidden="true" data-tauri-drag-region></span>
   {#each tabs as { view, label }, i (label)}
     <button aria-current={app.view === view ? "page" : "false"} title={tabTip(label, i)} onclick={() => go(view)}>
-      {label}{#if view === "review" && pending}<span class="odo num" class:up={dir > 0} class:down={dir < 0}>{#key pending}<span class="n" out:rollOut={{ dir }}>{pending}</span>{/key}</span>{/if}
+      {label}{#if view === "team" && teamBadge()}<span class="odo num"><span class="n">{teamBadge()}</span></span>{/if}{#if view === "review" && pending}<span class="odo num" class:up={dir > 0} class:down={dir < 0}>{#key pending}<span class="n" out:rollOut={{ dir }}>{pending}</span>{/key}</span>{/if}
     </button>
   {/each}
   <span class="sp" data-tauri-drag-region></span>

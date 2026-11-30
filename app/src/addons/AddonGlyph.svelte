@@ -17,7 +17,7 @@
   .addon-glyph {
     --tone: var(--tint);
     width: var(--size); height: var(--size); flex: none; display: grid; place-items: center;
-    border-radius: var(--r-sm); font-size: 12px; font-weight: 600; letter-spacing: -.01em;
+    border-radius: var(--r-sm); font-size: 12px; font-weight: 500;
     background: color-mix(in srgb, var(--tone) 22%, var(--bg-raised));
     color: color-mix(in srgb, var(--tone) 55%, var(--text));
     border: 1px solid color-mix(in srgb, var(--tone) 30%, var(--line));

@@ -166,10 +166,26 @@
   };
   const featureLabel = (id: string) => feats.find((f) => f.id === id)?.name ?? id;
   void featureLabel;
+  /** A modal keeps the keyboard: Tab and Shift+Tab cycle through the wizard, never the start screen behind it. */
+  let dialog: HTMLDivElement | undefined = $state();
+  function trapTab(e: KeyboardEvent) {
+    if (e.key !== "Tab" || !dialog) return;
+    const all = [...dialog.querySelectorAll<HTMLElement>('button, a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])')].filter((el) => !el.hasAttribute("disabled") && el.getClientRects().length && !el.closest("[inert]"));
+    if (!all.length) return;
+    const first = all[0], last = all[all.length - 1];
+    const at = document.activeElement as HTMLElement | null;
+    const inside = !!at && dialog.contains(at);
+    if (!inside || (e.shiftKey && at === first) || (!e.shiftKey && at === last)) {
+      e.preventDefault();
+      (e.shiftKey ? last : first).focus();
+    }
+  }
 </script>
 
+<svelte:window onkeydown={trapTab} />
+
 <div class="scrim" role="presentation" onkeydown={(e) => { if (e.key === "Escape" && !(w.creating && !w.finished && w.failedAt < 0)) oncancel(); }}>
-  <div class="wizard" role="dialog" aria-label="New project" aria-modal="true">
+  <div class="wizard" role="dialog" aria-label="New project" aria-modal="true" bind:this={dialog}>
     <header>
       <div class="titlerow">
         <h2>{title}</h2>

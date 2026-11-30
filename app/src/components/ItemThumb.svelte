@@ -56,13 +56,20 @@
     shown = false;
     phase = m ? "wait" : "none";
     if (!m || !box) return;
-    return watch(box, () => {
+    // A card scrolled away or redrawn (a resize recycles the grid) drops its answer; reading
+    // `model` here after the card is gone would read a destroyed derived (Svelte's derived_inert).
+    let live = true;
+    const stop = watch(box, () => {
       void modelThumbnail(p, m).then((u) => {
-        if (m !== model) return;
+        if (!live) return;
         url = u;
         phase = u ? "done" : "none";
       });
     });
+    return () => {
+      live = false;
+      stop();
+    };
   });
 </script>
 

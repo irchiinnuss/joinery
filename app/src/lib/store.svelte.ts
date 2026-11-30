@@ -18,8 +18,9 @@ import type {
 
 // "files": the Files view prototype (src/files), shown only while its layout flag is set.
 // "whiteboard": live work across chats and tools (src/whiteboard).
-export type View = "chat" | "review" | "assets" | "files" | "timeline" | "settings" | "addons" | "whiteboard";
-export const VIEWS: View[] = ["chat", "review", "assets", "files", "timeline", "settings", "addons", "whiteboard"];
+// "team": teammates, sync and the branch graph (src/team), once the project has a remote.
+export type View = "chat" | "review" | "assets" | "files" | "timeline" | "settings" | "addons" | "whiteboard" | "team";
+export const VIEWS: View[] = ["chat", "review", "assets", "files", "timeline", "settings", "addons", "whiteboard", "team"];
 
 export interface Ask {
   chatId: string;
@@ -77,6 +78,10 @@ export const app = $state({
   busy: false,
   logs: [] as HostLog[],
   error: "",
+  /** The open chat's record couldn't be read: what failed, for its own message and Retry. */
+  chatError: null as unknown,
+  /** The chat list couldn't be read (the sidebar says so, not "No chats yet"). */
+  chatsFailed: false,
   draft: "",
   /** The asset previewed in the right-hand pane (project path), or null. */
   preview: null as string | null,
@@ -145,11 +150,14 @@ export function openPreview(path: string) {
 export function closePreview() {
   app.preview = null;
 }
+/** Set by the Team tab (lib/team.svelte.ts): asks for an LFS lock before a binary opens. */
+export const openHooks: { beforeOpen?: (path: string) => Promise<void> } = {};
 /** Open a project file in its owning tool, in that tool's own window (`joinery open`). */
 export async function openInTool(tool: string, path: string, name: string) {
   if (!app.project) return;
   app.openMessage = "";
   try {
+    await openHooks.beforeOpen?.(projectPath(path)).catch(() => {});
     const file = path.split("/").pop();
     await toast.promise(api.openInApp(app.project.path, tool, projectPath(path)), {
       loading: `Opening ${file} in ${name}…`,
@@ -298,8 +306,9 @@ export async function refreshChats() {
   if (!app.project) return;
   try {
     app.chats = await api.listChats(app.project.path);
+    app.chatsFailed = false;
   } catch (e) {
-    app.error = String(e);
+    app.chatsFailed = true;
     refreshFailed("chats", refreshChats, e);
   }
 }
@@ -311,13 +320,12 @@ export async function refreshTxs() {
     data.txs = withHeld(list.transactions);
     app.txLoaded = true;
   } catch (e) {
-    app.error = String(e);
     refreshFailed("changes", refreshTxs, e);
   }
 }
 
 /** A listing refreshed in the background couldn't be read: one toast per listing,
- *  with Retry and Details. The reason is in app.error, shown where the listing is. */
+ *  with Retry and Details (the raw reason is behind Details, never in the view). */
 function refreshFailed(what: "chats" | "changes" | "assets" | "timeline", retry: () => Promise<void>, e?: unknown) {
   toast.failure(`Couldn't refresh the ${what}`, e, { id: `refresh:${what}`, retry: () => void retry() });
 }
@@ -329,6 +337,7 @@ export async function openChat(chatId: string) {
   app.chatId = chatId;
   app.live = [];
   app.view = "chat";
+  app.chatError = null;
   writeStore(lastChatKey(project), chatId);
   if (!chatId) {
     data.items = [];
@@ -346,7 +355,8 @@ export async function openChat(chatId: string) {
       app.revealCard = firstChange.id;
     }
   } catch (e) {
-    app.error = String(e);
+    if (app.chatId !== chatId) return;
+    app.chatError = e ?? "error";
     data.items = [];
   } finally {
     app.historyLoading = false;
@@ -354,6 +364,7 @@ export async function openChat(chatId: string) {
 }
 
 export function newChat() {
+  app.chatError = null;
   app.chatId = "";
   data.items = [];
   app.live = [];
@@ -397,7 +408,6 @@ export async function loadAssets(refresh = false) {
     data.assets = await api.listAssets(app.project.path, refresh);
     if (!app.asset && data.assets.assets.length) app.asset = data.assets.assets[0].path;
   } catch (e) {
-    app.error = String(e);
     refreshFailed("assets", () => loadAssets(refresh), e);
   } finally {
     app.assetsLoading = false;
@@ -413,7 +423,6 @@ export async function loadTimeline() {
   try {
     data.timeline = await api.listTimeline(app.project.path);
   } catch (e) {
-    app.error = String(e);
     refreshFailed("timeline", loadTimeline, e);
   }
 }

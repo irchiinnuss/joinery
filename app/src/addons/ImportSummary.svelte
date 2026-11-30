@@ -67,7 +67,7 @@
   .insp { border-left: 1px solid var(--line); background: var(--bg-raised); display: flex; flex-direction: column; min-height: 0; min-width: 0; height: 100%; }
   .insp-head { padding: 16px 16px 0; flex: none; }
   .insp-kicker { color: var(--text-3); font-size: 12px; }
-  h2 { margin: 6px 0 12px; font-size: 15px; font-weight: 600; }
+  h2 { margin: 6px 0 12px; font-size: 15px; font-weight: 500; }
   .scroll { overflow: auto; flex: 1; min-height: 0; }
   .insp-body { padding: 4px 16px 16px; display: flex; flex-direction: column; gap: 16px; }
   .quiet { margin: 0; color: var(--text-3); font-size: 13px; }

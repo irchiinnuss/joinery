@@ -130,7 +130,7 @@ test.describe("inspector", () => {
   });
 
   test("nothing selected: one quiet line, no empty-state block", async ({ app, page }) => {
-    await app.open({ empty: true });
+    await app.open({ empty: true, view: "review" });
     const insp = page.getByRole("complementary", { name: "Inspector" });
     await expect(insp.getByText("Select a change to see it here")).toBeVisible();
     await expect(insp.getByRole("heading")).toHaveCount(0);

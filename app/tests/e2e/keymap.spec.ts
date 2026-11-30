@@ -155,7 +155,7 @@ test.describe("keymap", () => {
   test("Settings lists every command, grouped, with a search", async ({ app, page }) => {
     await app.open({ chat: CIGARETTE_CHAT });
     await openSettings(page);
-    for (const g of ["General", "Window", "Chat", "Review", "Diff", "Files", "Whiteboard", "Projects", "Run"]) await expect(keys(page).getByRole("group", { name: g })).toBeVisible();
+    for (const g of ["General", "Window", "Chat", "Review", "Changes", "Files", "Whiteboard", "Projects", "Run"]) await expect(keys(page).getByRole("group", { name: g })).toBeVisible();
     await expect(combo(page, "New chat")).toHaveText(/^(⌘N|Ctrl\+N)$/);
     await expect(row(page, "settings")).toContainText(/(⌘,|Ctrl\+,)/);
     await expect(row(page, "settings").getByRole("button")).toHaveCount(0); // fixed

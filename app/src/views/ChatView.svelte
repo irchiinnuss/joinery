@@ -9,7 +9,9 @@
   import { needsEditor } from "../lib/godot.svelte";
   import { ui } from "../lib/shortcuts.svelte";
   import { clock, markdown } from "../lib/format";
-  import { app, txById, data } from "../lib/store.svelte";
+  import { app, txById, data, openChat } from "../lib/store.svelte";
+  import { errorText, failureOf, oneLine } from "../lib/errors";
+  import { showDetails } from "../lib/details.svelte";
   import type { Item } from "../lib/transcript";
   import { enter } from "../lib/motion";
 
@@ -60,6 +62,11 @@
     if (lastChat !== undefined && id !== lastChat) enter(readEl);
     lastChat = id;
   });
+  /** An error says what failed in a line; the command's own words are behind Details (DESIGN.md Error details). */
+  const errLine = $derived(app.error ? oneLine(errorText(app.error)) : "");
+  const errFailure = $derived(app.error ? failureOf(app.error) : null);
+  /** A failed load always keeps its own words behind Details (they name ids and files, not what to do). */
+  const loadFailure = $derived(app.chatError !== null ? (failureOf(app.chatError) ?? { message: "Couldn't open this chat", command: "", code: null, stderr: errorText(app.chatError) }) : null);
   /** The reply still being written: its newest line fades in under a mask. */
   const streaming = $derived(app.busy && all.at(-1)?.kind === "agent" ? all.at(-1) : undefined);
 
@@ -99,6 +106,18 @@
         <span class="skel step"></span>
         <span class="skel" style:width="88%"></span><span class="skel" style:width="48%"></span>
       </div>
+    {:else if app.chatId && app.chatError !== null}
+      <div class="load-err" role="alert">
+        <Icon name="warn" cls="sm" />
+        <div class="le-t">
+          <p class="le-h">Couldn't open this chat</p>
+          <p class="le-s">Its record couldn't be read. Try again, or look at the details.</p>
+          <div class="le-a">
+            <button class="btn sm" onclick={() => void openChat(app.chatId)}><Icon name="refresh" cls="sm" />Retry</button>
+            {#if loadFailure}<button class="btn ghost sm" onclick={() => showDetails("Couldn't open this chat", loadFailure!)}>Details</button>{/if}
+          </div>
+        </div>
+      </div>
     {:else if !items.length && !app.busy}
       <NewChatIdeas />
     {/if}
@@ -128,7 +147,7 @@
     {#if app.busy && app.live.at(-1)?.kind !== "agent"}
       <div class="reply"><span class="typing" aria-label="Journeyman is working"><i></i><i></i><i></i></span></div>
     {/if}
-    {#if app.error}<p class="err">{app.error}</p>{/if}
+    {#if app.error}<p class="err">{errLine}{#if errFailure}<button class="link" onclick={() => showDetails(errLine, errFailure!)}>Details</button>{/if}</p>{/if}
   </div>
 </div>
 
@@ -160,7 +179,13 @@
   .typing i { width: 6px; height: 6px; border-radius: var(--r-full); background: var(--text-3); animation: blink 1.2s var(--ease-io) infinite; }
   .typing i:nth-child(2) { animation-delay: .15s; } .typing i:nth-child(3) { animation-delay: .3s; }
   @keyframes blink { 0%, 80%, 100% { opacity: .25; } 40% { opacity: 1; } }
-  .err { color: var(--bad-text); white-space: pre-wrap; font-size: 13px; }
+  .err { display: flex; gap: 8px; align-items: baseline; color: var(--bad-text); font-size: 13px; overflow-wrap: anywhere; }
+  .load-err { margin: auto; display: flex; gap: 8px; align-items: flex-start; max-width: 420px; padding: 16px; color: var(--bad-text); }
+  .load-err :global(.ico) { margin-top: 2px; flex: none; }
+  .le-t { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .le-h { margin: 0; font-size: 14px; font-weight: 500; color: var(--text); }
+  .le-s { margin: 0; font-size: 13px; color: var(--text-2); overflow-wrap: anywhere; }
+  .le-a { display: flex; gap: 8px; margin-top: 8px; }
 
   /* Document style (DESIGN.md Message). Each turn opens with the request as a quoted block; hairlines between turns. */
   .turn { padding: 24px 0; border-top: 1px solid var(--line); gap: 12px; }

@@ -117,6 +117,12 @@ cover two of the four agents.
      path is resolved from the host's own `file_preview` or `review_media` items, inside
      `.joinery/transactions/<transaction>/`, with no symlink anywhere along it, and only for
      images and audio. The host and the server both check it.
+   - A project's assets are listed read-only (`watch` is enough) from the same workspace
+     index the desktop shows, and each one's picture, sound or waveform is served only by an
+     opaque key (`assets/<key>/<picture|sound|waveform>`), never by a path the device sends.
+     The file is one the index names for that item (the file itself, its recipe's renders,
+     its parts, or the copy a waiting change keeps), inside the project, with no symlink
+     along it, and only an image or WAV/OGG (`joinery.remote.assets`).
    - There is no file browser, no shell and no settings endpoint.
 8. **Editor-only.** Art bible and brief approval, auto-accept and every other setting,
    pairing, tool setup, and anything that answers the editor (`editor_result`, `mixer_save`,
@@ -199,6 +205,10 @@ All routes are on the server:
   `POST /api/projects/{id}/changes/{tx}/open` returns it too and marks it opened; only that
   POST (with the Origin and header checks) lets Accept through.
 - `GET /api/projects/{id}/media/{tx}/{index}/{before|after}` returns the picture or sound.
+- `GET /api/projects/{id}/assets` returns `{assets: [{key, path, name, folder, kind, tool,
+  origin, recorded, pending, parts, changed, picture, sound}]}`, newest first (at most 300).
+  `GET /api/projects/{id}/assets/{key}/picture|sound` returns the file and `…/waveform`
+  returns `{peaks, seconds}` for a WAV.
 
 ## The phone page
 
@@ -209,6 +219,11 @@ and its CSP has no `unsafe-inline`.
 - It uses the sidebar's palette and is laid out for phones (360–430 px), in dark and light.
 - Screens: pairing, projects (open, and closed ones the helper can open), the live chat and
   saved chats, and settings (notifications).
+- The chat is the main screen. A swipe from the left (or the Chats button) brings out the
+  chats drawer: the project switcher, New chat, search, each chat's agent and an unread dot
+  kept on the phone. A swipe the other way (or the Assets button) brings out the project's
+  assets, newest first, with a full-screen preview and "Ask about this", which names the
+  asset at the end of the next message (a device still sends text only).
 - The chat shows:
   - the steps and replies;
   - the change card with facts, the checks line, reviewer notes worst first, a before and

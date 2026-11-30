@@ -83,6 +83,8 @@
   .tools { display: inline-flex; gap: 4px; min-width: 16px; justify-content: flex-end; }
   .f { font-size: 12px; color: var(--text-3); min-width: 56px; text-align: right; }
   .w { color: var(--text-3); font-size: 12px; width: 52px; text-align: right; }
+  /* On a selected or hovered row the muted meta steps up to --text-2, so it stays AA (4.5:1). */
+  button.tl-row:hover :is(.f, .w, .np), .tl-row.sel :is(.f, .w, .np) { color: var(--text-2); }
   .chev { display: inline-grid; place-items: center; width: 14px; flex: none; color: var(--text-3); transition: transform var(--t-med) var(--ease-out); }
   .tl-item[data-open="true"] .chev { transform: rotate(90deg); }
   /* The details open in place: height through grid-template-rows, as the steps do. */

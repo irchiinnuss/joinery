@@ -110,6 +110,8 @@ function backend(data: {
   /** Real `joinery` read outputs for the settings rows (tests/fixtures/settings), by key. */
   settings?: Record<string, unknown>;
 }) {
+  // A blank page between screens (about:blank) has no storage and no app: nothing to mock there.
+  if (location.protocol === "about:") return;
   const { opts } = data;
   const FIXTURE_ASSETS: { path: string; tool: string; kind: string; origin: string; integrity: string; recipe?: string; sources?: string[]; previews?: string[]; open_options?: { tool: string; name: string; path: string; available: boolean; reason?: string }[] }[] = [
     { path: "art/props/quad.gltf", tool: "blender", kind: "model", origin: "tool-created", integrity: "in sync" },
@@ -518,6 +520,22 @@ function backend(data: {
       case "play_state":
         return (w as unknown as { __playing?: unknown }).__playing ?? null;
       // ---- end Play ----
+      // ---- the Team tab (src-tauri/src/team.rs): not shared unless a test answers team_activity ----
+      // A test sets window.__team (team activity, tests/fixtures/team), __teamRun (each action's
+      // answer by kind) and __teamAfter (the activity an action leaves behind).
+      case "team_activity":
+        return (w as unknown as { __team?: unknown }).__team ?? { state: "no-remote", sync: "no-remote", branch: "main", branches: [], people: [], graph: [] };
+      case "team_watch":
+        return null;
+      case "team_run": {
+        const t = w as unknown as { __team?: unknown; __teamRun?: Record<string, unknown>; __teamAfter?: Record<string, unknown> };
+        const kind = String((args.action as { kind: string }).kind);
+        if (t.__teamAfter?.[kind]) t.__team = t.__teamAfter[kind];
+        if (kind === "fetch") return t.__team;
+        if (t.__teamRun && kind in t.__teamRun) return t.__teamRun[kind];
+        throw `Unmocked team action: ${kind}`;
+      }
+      // ---- end Team ----
       // The menu bar's accelerators and View items, rebuilt from the keymap (menu.rs).
       case "set_menu_bindings":
         return null;

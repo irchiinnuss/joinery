@@ -234,7 +234,9 @@ test.describe("whiteboard", () => {
     const all = ["h/chat/meter", "h/chat/worker", "h/hedge/hedge", "h/hedge/pool", "h/sound/karaoke"];
     await expect.poll(async () => (await seen(app)).at(-1)).toEqual(all);
     // Zoomed in on one corner: fewer tiles in sight.
-    for (let i = 0; i < 4; i++) await page.locator("main").getByRole("button", { name: "Zoom in" }).click();
+    // (Fitting keeps clear of the zoom bar and minimap, so it starts smaller: zoom in to the limit.)
+    const zin = page.locator("main").getByRole("button", { name: "Zoom in" });
+    for (let i = 0; i < 8 && !(await zin.isDisabled()); i++) await zin.click();
     await expect.poll(async () => (await seen(app)).at(-1)?.length ?? 0).toBeLessThan(all.length);
     await page.keyboard.press("ControlOrMeta+0");
     await expect.poll(async () => (await seen(app)).at(-1)).toEqual(all);

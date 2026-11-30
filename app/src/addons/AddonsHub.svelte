@@ -146,7 +146,7 @@
 <style>
   .hub { display: flex; flex-direction: column; min-height: 0; height: 100%; }
   .hub-head { gap: 10px; padding: 0 20px; }
-  .hub-head h1 { font-size: 15px; font-weight: 600; flex: none; }
+  .hub-head h1 { font-size: 15px; font-weight: 500; flex: none; }
   .back { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 6px; margin-left: -6px; border-radius: var(--r-sm); color: var(--text-2); font-size: 13px; }
   .back:hover { background: var(--bg-hover); color: var(--text); }
   .search { display: flex; align-items: center; gap: 8px; width: min(260px, 40%); height: 28px; padding: 0 6px 0 10px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--bg-raised); color: var(--text-3); }
@@ -158,7 +158,7 @@
   .hub-tools { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
   .chips { display: flex; gap: 6px; flex-wrap: wrap; flex: none; }
   .hub-tools .chips { flex: 1; }
-  .chip { height: 26px; font-size: 13px; }
+  /* Filter chips are the one 24px chip (theme.css), as on every screen. */
   .chip .n { color: var(--text-3); margin-left: 2px; }
   .chip :global(.ico) { color: var(--pending); }
   .list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: var(--r-lg); overflow: hidden; background: var(--bg-raised); }
@@ -171,6 +171,8 @@
   .nm { font-weight: 500; font-size: 13px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .addon-row-detail { color: var(--text-3); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .addon-row-detail.problem { color: var(--pending-text); }
+  /* Muted text on a selected or hovered row or a pressed chip steps up to --text-2, so it stays AA (4.5:1). */
+  .addon-row:hover .addon-row-detail:not(.problem), .addon-row-selected .addon-row-detail:not(.problem), .chip[aria-pressed="true"] .n { color: var(--text-2); }
   .end { display: flex; align-items: center; gap: 6px; flex: none; }
   .tag { background: var(--bg-sunk); }
   .state .dot { background: var(--muted); }

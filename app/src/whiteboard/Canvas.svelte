@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onDestroy, onMount, tick, untrack } from "svelte";
+  import { onDestroy, onMount, untrack } from "svelte";
   import Icon from "../components/Icon.svelte";
   import ProviderMark from "../components/ProviderMark.svelte";
   import ToolGlyph from "../components/ToolGlyph.svelte";
@@ -142,8 +142,10 @@
     moved = false;
   }
 
-  onMount(async () => {
-    await tick();
+  onMount(() => {
+    // Measured now, not on the first resize report a frame later: the board never shows unfitted.
+    vw = el!.clientWidth || vw;
+    vh = el!.clientHeight || vh;
     if (!moved) fit(false);
   });
   // Fit again as sections come and go or the window resizes, until the user moves the board.
@@ -379,6 +381,8 @@
     {/each}
   </div>
 
+  <!-- While a tile is focused the sheet is the view: the zoom bar and minimap fold away so they never sit on the tiles around it (⌘+, ⌘− and ⌘0 still work). -->
+  {#if !board.focus}
   <div class="zoom" role="group" aria-label="Zoom">
     <button class="icon-btn" aria-label="Zoom out" title="Zoom out (⌘−)" aria-disabled={zoom <= MIN_Z + 1e-3} onclick={() => zoomBy(1 / 1.25)}><Icon name="minus" /></button>
     <span class="pct num" aria-live="polite">{Math.round(zoom * 100)}%</span>
@@ -409,6 +413,7 @@
     {/each}
     <span class="m-view" style:left="{8 + view.x * mini}px" style:top="{8 + view.y * mini}px" style:width="{view.w * mini}px" style:height="{view.h * mini}px"></span>
   </div>
+  {/if}
 </div>
 
 <style>
@@ -417,7 +422,8 @@
   .canvas { position: relative; flex: 1; min-width: 0; min-height: 0; overflow: clip; cursor: grab; touch-action: none; overscroll-behavior: none;
     background-color: var(--bg-sunk); background-image: radial-gradient(circle, var(--line-strong) 1px, transparent 1.2px); }
   .canvas.dragging { cursor: grabbing; }
-  .world { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
+  /* No transition unless the app eases a move: the hand and keyboard moves land at once, even under Reduce motion's 1ms rule. */
+  .world { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; transition-property: none; }
   .easing .world { transition: transform var(--t-slow) var(--ease-io); }
   .easing { transition: background-position var(--t-slow) var(--ease-io), background-size var(--t-slow) var(--ease-io); }
   .sec { position: absolute; border-radius: var(--r-xl); background: color-mix(in srgb, var(--bg) 72%, transparent); border: 1px solid var(--line); }

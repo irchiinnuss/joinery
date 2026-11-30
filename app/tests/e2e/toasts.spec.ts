@@ -55,8 +55,9 @@ test.describe("toasts", () => {
     await app.open({ view: "review", pending: PENDING });
     await page.keyboard.press("ControlOrMeta+Enter");
     const undo = toast(page, "Accepted").getByRole("button", { name: /Undo/ });
-    // The button carries the Z keycap, since Z does the same.
-    expect(await undo.evaluate((el) => getComputedStyle(el, "::after").content)).toBe('"Z"');
+    // No keycap on the button (DESIGN.md Keys): its tooltip names the key, from the keymap.
+    await expect(undo).toHaveAttribute("title", /^Undo \((⌘Z|Ctrl\+Z)\)$/);
+    expect(await undo.evaluate((el) => getComputedStyle(el, "::after").content)).toBe("none");
     await undo.click();
     await expect(toast(page, "Accept undone")).toHaveAttribute("data-type", "info");
     await page.waitForTimeout(4600);
@@ -118,7 +119,7 @@ test.describe("toasts", () => {
     await expect(t).toHaveCount(0);
   });
 
-  test("toasts sit in the lower-right corner", async ({ app, page }) => {
+  test("toasts sit in the lower-right corner, just above the inspector's Accept/Discard footer", async ({ app, page }) => {
     await app.open({ view: "review", pending: PENDING });
     await page.keyboard.press("ControlOrMeta+Enter");
     const t = toast(page, "Accepted");
@@ -129,6 +130,9 @@ test.describe("toasts", () => {
     const box = (await t.boundingBox())!;
     const view = page.viewportSize()!;
     expect(view.width - (box.x + box.width)).toBeLessThanOrEqual(32);
-    expect(view.height - (box.y + box.height)).toBeLessThanOrEqual(32);
+    // The right pane's decision footer stays clear: the stack rises above it (QA-035).
+    const foot = (await page.locator(".insp-foot").first().boundingBox())!;
+    expect(box.y + box.height).toBeLessThanOrEqual(foot.y);
+    expect(foot.y - (box.y + box.height)).toBeLessThanOrEqual(32);
   });
 });

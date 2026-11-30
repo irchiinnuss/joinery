@@ -59,11 +59,11 @@ export const COMMANDS: KeyCommand[] = [
   { id: "review-discard", group: "Review", label: "Discard the selected change", keys: ["Mod+Backspace"], editing: false },
   { id: "review-undo", group: "Review", label: "Undo the last decision", keys: ["Mod+Z"], editing: false },
   // The diff sheet (src/diff): a change's files, opened from the inspector's Files tab.
-  { id: "diff-next-file", group: "Diff", label: "Next file", keys: ["Mod+Alt+ArrowDown"] },
-  { id: "diff-prev-file", group: "Diff", label: "Previous file", keys: ["Mod+Alt+ArrowUp"] },
-  { id: "diff-mode", group: "Diff", label: "Unified or split", keys: ["Mod+Alt+U"], editing: false },
-  { id: "diff-expand", group: "Diff", label: "Expand every unchanged run", keys: ["Mod+Alt+E"], editing: false },
-  { id: "diff-preview", group: "Diff", label: "Preview the file", keys: ["Mod+Alt+P"], editing: false },
+  { id: "diff-next-file", group: "Changes", label: "Next file", keys: ["Mod+Alt+ArrowDown"] },
+  { id: "diff-prev-file", group: "Changes", label: "Previous file", keys: ["Mod+Alt+ArrowUp"] },
+  { id: "diff-mode", group: "Changes", label: "Unified or split", keys: ["Mod+Alt+U"], editing: false },
+  { id: "diff-expand", group: "Changes", label: "Expand every unchanged run", keys: ["Mod+Alt+E"], editing: false },
+  { id: "diff-preview", group: "Changes", label: "Preview the file", keys: ["Mod+Alt+P"], editing: false },
   // The Files view (src/files): read-only; changes go through Journeyman.
   { id: "quick-open", group: "Files", label: "Go to file (: a line, @ a symbol)", keys: ["Mod+P"] },
   { id: "find-in-files", group: "Files", label: "Search in files", keys: ["Mod+Shift+F"] },

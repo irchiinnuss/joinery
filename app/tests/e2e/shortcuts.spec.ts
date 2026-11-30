@@ -203,7 +203,7 @@ test.describe("shortcuts", () => {
     await page.keyboard.press("ControlOrMeta+/");
     const s = sheet(page);
     await expect(s).toBeVisible();
-    for (const g of ["General", "Window", "Projects", "Chat", "Review", "Diff", "Files", "Whiteboard"]) await expect(s.getByRole("region", { name: g })).toBeVisible();
+    for (const g of ["General", "Window", "Projects", "Chat", "Review", "Changes", "Files", "Whiteboard"]) await expect(s.getByRole("region", { name: g })).toBeVisible();
     await expect(s.locator('[data-shortcut="palette"] .kbd')).toHaveText(/^(⌘K|Ctrl\+K)$/);
     await expect(s.locator('[data-shortcut="new-project"] .kbd')).toHaveText(/^(⇧⌘N|Ctrl\+Shift\+N)$/);
     await page.keyboard.press("ControlOrMeta+/");

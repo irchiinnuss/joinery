@@ -16,7 +16,7 @@
  "branches": [
   {
    "name": "main",
-   "tip": "b464c3039471586201f57c933b0390653da313db",
+   "tip": "a677704279c145778924f52f17d3ad7c724a55d5",
    "author": "Mira Sato",
    "email": "mira@example.com",
    "time": 1796042400,
@@ -147,10 +147,10 @@
  ],
  "graph": [
   {
-   "commit": "0fc249c08d9ef8cd90f9b9290043a72a653a56b3",
+   "commit": "34cf52d90aae8aca6b4f294794fa6ee0e18456e0",
    "parents": [
-    "35b21423e464dd1ab9b472f9d8972203a2c560e9",
-    "b464c3039471586201f57c933b0390653da313db"
+    "e093471d7a260478ba3944ea361d8071fd489691",
+    "a677704279c145778924f52f17d3ad7c724a55d5"
    ],
    "title": "Bring in Mira's changes",
    "author": "Dev Rowe",
@@ -168,7 +168,7 @@
    "branch": ""
   },
   {
-   "commit": "b464c3039471586201f57c933b0390653da313db",
+   "commit": "a677704279c145778924f52f17d3ad7c724a55d5",
    "parents": [
     "0db358560431a34864380321be5522cf18905f02"
    ],
@@ -192,7 +192,7 @@
    "branch": ""
   },
   {
-   "commit": "35b21423e464dd1ab9b472f9d8972203a2c560e9",
+   "commit": "e093471d7a260478ba3944ea361d8071fd489691",
    "parents": [
     "0db358560431a34864380321be5522cf18905f02"
    ],
@@ -441,8 +441,8 @@
  "last_fetch": 1796043720,
  "fetch_error": "",
  "last_pull": {
-  "from": "35b21423e464dd1ab9b472f9d8972203a2c560e9",
-  "to": "0fc249c08d9ef8cd90f9b9290043a72a653a56b3",
+  "from": "e093471d7a260478ba3944ea361d8071fd489691",
+  "to": "34cf52d90aae8aca6b4f294794fa6ee0e18456e0",
   "time": 1796043780,
   "authors": [
    "Mira Sato"
@@ -450,20 +450,20 @@
  },
  "conflicts": [
   {
-   "id": "e522021a856644c78e74f75c063c7103",
+   "id": "819253c312db42c59b67095a36c746cd",
    "summary": "Mira's beehive.png or yours",
    "team": {
     "kind": "conflict",
     "theirs": "Mira Sato",
-    "commit": "b464c3039471586201f57c933b0390653da313db",
+    "commit": "a677704279c145778924f52f17d3ad7c724a55d5",
     "files": [
      {
       "path": "art/beehive.png",
       "kind": "binary",
-      "mine_size": 75,
-      "theirs_size": 75,
-      "mine_picture": "/home/dev/yard-day/.joinery/team/pictures/e522021a856644c78e74f75c063c7103/mine/beehive.png",
-      "theirs_picture": "/home/dev/yard-day/.joinery/team/pictures/e522021a856644c78e74f75c063c7103/theirs/beehive.png"
+      "mine_size": 82,
+      "theirs_size": 101,
+      "mine_picture": "/home/dev/yard-day/.joinery/team/pictures/819253c312db42c59b67095a36c746cd/mine/team-mine-beehive.png",
+      "theirs_picture": "/home/dev/yard-day/.joinery/team/pictures/819253c312db42c59b67095a36c746cd/theirs/team-theirs-beehive.png"
      }
     ]
    }

@@ -11,18 +11,11 @@ type Check = "fits" | "overlap" | "targets" | "contrast" | "console";
 /** check -> "screen" or "screen theme" -> finding id and what is wrong. */
 const KNOWN: Record<Check, Record<string, string>> = {
   fits: {
-    "files-open": "QA-049: with a file open at 820–1024 the editor's status bar overprints ('Changed yesterday' over 'Ln 1 of 12') and the breadcrumb is cut",
   },
   overlap: {},
   targets: {
   },
   contrast: {
-    "timeline-inspect dark": "QA-029: muted meta (--text-3) on the selected/hover row is 3.98–4.37:1",
-    "timeline-inspect light": "QA-030: status text in light mode under 4.5:1 ('+' created mark 4.29:1)",
-    "addons dark": "QA-029: muted row detail and counts on the selected add-on row are 4.0:1",
-    "addons light": "QA-030: the green 'On' tag (4.02:1) and the brass sidebar count (4.29:1) in light mode",
-    "whiteboard light": "QA-030: the code tile's green '+' is 3.75:1",
-    "whiteboard-focus light": "QA-030: the code tile's green '+' is 3.75:1",
   },
   // QA-031 (Svelte 'derived_inert' when a preview opens) is intermittent: workflows.spec.ts APP-12.
   console: {},
@@ -74,7 +67,6 @@ for (const s of SCREENS) {
 }
 
 test("the play menu's caret is a 24px target", async ({ app, page }) => {
-  test.fail(true, "QA-026: the Play split button's caret is 20×28px, flush against Play");
   await app.open({});
   const r = (await page.getByRole("button", { name: "Play scene…" }).boundingBox())!;
   expect(Math.min(r.width, r.height)).toBeGreaterThanOrEqual(24);

@@ -211,6 +211,8 @@
   .frow[aria-current="true"] { background: var(--bg-active); }
   .frow .p { flex: 1; min-width: 0; font-family: var(--mono); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .frow .p .d { color: var(--text-3); }
+  /* On a hovered or current row the folder steps up to --text-2, so it stays AA (4.5:1). */
+  .frow:hover .p .d, .frow[aria-current="true"] .p .d { color: var(--text-2); }
   .frow .p b { color: var(--text); font-weight: 500; }
   .frow .c { font-size: 11px; flex: none; }
   .fg { flex: none; width: 16px; height: 16px; border-radius: var(--r-xs); display: grid; place-items: center; font-style: normal; font-family: var(--mono); font-size: 11px; font-weight: 500; color: var(--pending-text); box-shadow: inset 0 0 0 1px currentColor; }

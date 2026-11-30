@@ -7,7 +7,7 @@
   import SidebarAddonsRow from "../addons/SidebarAddonsRow.svelte";
   import { ago, agentName, plural } from "../lib/format";
   import { unread } from "../lib/notifier.svelte";
-  import { app, newChat, openChat, pendingInChat, toggleTheme } from "../lib/store.svelte";
+  import { app, newChat, openChat, pendingInChat, refreshChats, toggleTheme } from "../lib/store.svelte";
   import { panes, togglePane } from "../lib/panes.svelte";
   import { tip } from "../lib/shortcuts.svelte";
 
@@ -112,10 +112,15 @@
         </span>
         <span class="tt lbl">{c.title}{#if unread[c.id]}<span class="unread" title="Finished while you were in another chat" aria-label="Finished while you were in another chat"></span>{/if}</span>
         {#if n}{#key n}<span class="badge num lbl">{n}</span>{/key}{:else}<span></span>{/if}
-        <span class="tl lbl">{meta}</span>
+        <!-- The agent is the mark beside the title (its name in the tooltip): the line keeps time and turns whole. -->
+        <span class="tl lbl" title={meta}>{ago(c.updated)} · {plural(c.turns, "turn")}</span>
       </button>
     {:else}
-      <p class="none t3 lbl">No chats yet</p>
+      {#if app.chatsFailed}
+        <p class="none t3 lbl">Couldn't list the chats <button class="link" onclick={() => void refreshChats()}>Retry</button></p>
+      {:else}
+        <p class="none t3 lbl">No chats yet</p>
+      {/if}
     {/each}
   </div>
 
@@ -162,14 +167,14 @@
   .ws :global(.jmark) { color: var(--brass); }
   .ws-name { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .ws :global(.chev) { width: 12px; height: 12px; color: var(--text-3); }
-  .newchat { flex: none; margin: 4px 8px 12px; display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px 0 9px; overflow: hidden; white-space: nowrap; border-radius: var(--r-md); border: 1px solid var(--line-strong); background: var(--bg-raised); box-shadow: var(--shadow-sm); font-weight: 500; transition: border-color var(--t-fast), transform var(--t-fast); }
+  .newchat { flex: none; margin: 4px 8px 12px; display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px 0 10px; overflow: hidden; white-space: nowrap; border-radius: var(--r-md); border: 1px solid var(--line-strong); background: var(--bg-raised); box-shadow: var(--shadow-sm); font-weight: 500; transition: border-color var(--t-fast), transform var(--t-fast); }
   .newchat:hover { background: var(--bg-hover); }
   .newchat:active { transform: scale(var(--press)); }
   .newchat :global(.ico) { color: var(--accent-text); }
   .sec-lbl { flex: none; white-space: nowrap; display: flex; align-items: center; justify-content: space-between; padding: 8px 16px 4px; font-size: 12px; font-weight: 500; color: var(--text-3); }
   .threads { position: relative; padding: 0 8px 8px; display: flex; flex-direction: column; gap: 2px; overflow: hidden auto; min-height: 0; flex: 1 1 auto; }
   .rail .threads { scrollbar-width: none; }
-  .thread { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; gap: 2px 8px; align-items: center; padding: 6px 8px 6px 11px; border-radius: var(--r-md); text-align: left; width: 100%; overflow: hidden; transition: background var(--t-fast), transform var(--t-fast); }
+  .thread { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; gap: 2px 8px; align-items: center; padding: 6px 8px 6px 12px; border-radius: var(--r-md); text-align: left; width: 100%; overflow: hidden; transition: background var(--t-fast), transform var(--t-fast); }
   /* The rail: one 36px square per chat, its provider mark centred on the icon column. */
   .rail .thread { height: 36px; padding-block: 0; }
   .rail .tl { display: none; }

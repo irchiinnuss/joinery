@@ -74,20 +74,22 @@ test.describe("whiteboard workflows", () => {
 
   test("WB-04 zoom stops at its limits and the % reading matches", async ({ app, page }) => {
     await openBoard(app, page, "dark");
-    for (let i = 0; i < 15; i++) await main(page).getByRole("button", { name: "Zoom in" }).click();
+    // A button at its limit is disabled (QA-016), so press until it says so.
+    const press = async (name: string, n: number) => { for (let i = 0; i < n; i++) { const b = main(page).getByRole("button", { name }); if (await b.isDisabled()) break; await b.click(); } };
+    await press("Zoom in", 15);
     expect(await zoomOf(page)).toBeCloseTo(2, 2);
     await expect(main(page).locator(".pct")).toHaveText("200%");
-    for (let i = 0; i < 25; i++) await main(page).getByRole("button", { name: "Zoom out" }).click();
+    await press("Zoom out", 25);
     expect(await zoomOf(page)).toBeCloseTo(0.25, 2);
     await expect(main(page).locator(".pct")).toHaveText("25%");
-    // At a limit the button says so (disabled) rather than doing nothing.
-    test.info().annotations.push({ type: "note", description: "Zoom buttons stay enabled at the limits (QA-016)" });
   });
 
   test("WB-05 the zoom buttons say when a limit is reached", async ({ app, page }) => {
     await openBoard(app, page, "dark");
-    for (let i = 0; i < 15; i++) await main(page).getByRole("button", { name: "Zoom in" }).click();
-    await expect(main(page).getByRole("button", { name: "Zoom in" })).toBeDisabled();
+    const zin = main(page).getByRole("button", { name: "Zoom in" });
+    for (let i = 0; i < 15 && !(await zin.isDisabled()); i++) await zin.click();
+    expect(await zoomOf(page)).toBeCloseTo(2, 2);
+    await expect(zin).toBeDisabled();
   });
 
   test("WB-06 pinch zooms around the pointer: the point under it stays put", async ({ app, page }) => {
@@ -194,7 +196,7 @@ test.describe("whiteboard workflows", () => {
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await openBoard(app, page, "dark");
     const zin = main(page).getByRole("button", { name: "Zoom in" });
-    for (let i = 0; i < 6; i++) await zin.click({ delay: 0 });
+    for (let i = 0; i < 6 && !(await zin.isDisabled()); i++) await zin.click({ delay: 0 });
     await page.keyboard.press("ControlOrMeta+1");
     await page.keyboard.press("ControlOrMeta+6");
     await page.keyboard.press("ControlOrMeta+3");
@@ -370,7 +372,6 @@ test.describe("app workflows", () => {
   });
 
   test("APP-07 a chat that fails to load says so plainly, not as a raw id under the new-chat greeting", async ({ app, page }) => {
-    test.fail(true, "QA-007: opening a chat whose history can't be read shows the new-chat greeting and ideas with a red 'No chat <id>' line");
     await app.open({});
     await page.waitForTimeout(400);
     await page.screenshot({ path: shotPath("wf-chat-load-error") });
@@ -440,7 +441,6 @@ test("APP-12 opening and switching previews logs no Svelte warnings", async ({ a
 });
 
 test("APP-13 the new-project wizard keeps keyboard focus inside it", async ({ app, page }) => {
-  test.fail(true, "QA-028: Tab leaves the new-project wizard for the start screen behind its scrim (Joinery, Toggle theme, Agent, New project, Open existing project…)");
   await app.open({ project: null, storage: { "joinery.agent": "claude" } });
   await page.getByRole("button", { name: "New project" }).click();
   const d = page.getByRole("dialog", { name: "New project" });

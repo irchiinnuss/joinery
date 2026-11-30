@@ -24,12 +24,18 @@
   const sym = $derived(symbolAt(syms, top));
   const lineCount = $derived((lists.text[files.active] ?? "").split("\n").length);
   const waiting = $derived(pendingPaths());
+  const fileCount = $derived(lists.rows.length);
 
 </script>
 
 <!-- Go to line (⌘G) is the keymap's "go-to-line" (lib/shortcuts.svelte.ts). -->
 <svelte:window onclick={(e) => { if (showMenu && !(e.target as Element | null)?.closest?.(".show-wrap")) showMenu = false; }} />
 
+<div class="fv">
+<header class="fv-head">
+  <h2>Files</h2>
+  {#if fileCount}<span class="sub num">{fileCount.toLocaleString("en-GB")} {fileCount === 1 ? "file" : "files"} · read-only</span>{/if}
+</header>
 <div class="files" class:no-outline={!files.outline || !files.active} data-testid="files-view">
   <aside class="left" aria-label="Explorer">
     <div class="head">
@@ -102,6 +108,7 @@
     </aside>
   {/if}
 </div>
+</div>
 
 <script lang="ts" module>
   /** ⌃G is Control on every platform. */
@@ -109,7 +116,12 @@
 </script>
 
 <style>
-  .files { flex: 1; display: grid; grid-template-columns: 264px minmax(0, 1fr) 232px; height: 100%; min-height: 0; }
+  /* The view header every view has (DESIGN.md Layout: 44px, title and count). */
+  .fv { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; container-type: inline-size; }
+  .fv-head { display: flex; align-items: center; gap: 8px; height: var(--header); padding: 0 24px; border-bottom: 1px solid var(--line); flex: none; min-width: 0; }
+  .fv-head h2 { margin: 0; font-size: 14px; font-weight: 500; }
+  .fv-head .sub { color: var(--text-3); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .files { flex: 1; display: grid; grid-template-columns: 264px minmax(0, 1fr) 232px; min-height: 0; }
   .files.no-outline { grid-template-columns: 264px minmax(0, 1fr); }
   .left, .right { display: flex; flex-direction: column; min-height: 0; background: var(--bg-side); }
   .left { border-right: 1px solid var(--line); padding: 0 4px; }
@@ -119,7 +131,7 @@
   .head .count { color: var(--text-3); font-size: 12px; padding-right: 8px; }
   .head .seg button { height: 24px; padding: 0 6px; display: inline-grid; place-items: center; }
   .kinds { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 4px 6px; flex: none; }
-  .kinds .chip { height: 22px; padding: 0 7px; }
+  .kinds .chip { padding: 0 8px; }
   .show-wrap { position: relative; }
   .show-menu { position: absolute; right: 0; top: 30px; z-index: 20; min-width: 160px; }
   .show-menu .box { width: 16px; display: inline-grid; place-items: center; }
@@ -141,7 +153,17 @@
   .body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
   .body > :global(*) { flex: 1; min-height: 0; }
   .status { display: flex; align-items: center; gap: 16px; height: 28px; padding: 0 12px; flex: none; border-top: 1px solid var(--line); background: var(--bg-side); font-size: 12px; color: var(--text-3); white-space: nowrap; overflow: hidden; }
-  .status .sp { flex: 1; }
+  /* The last change gives way (ellipsis) before the line, language and Read-only do. */
+  .status > :global(.meta) { flex: 0 1 auto; min-width: 0; overflow: hidden; }
+  .status > :not(:global(.meta)) { flex: none; }
+  .status .sp { flex: 1 1 0; min-width: 0; }
+  .bar > :global(:first-child) { flex: 1 1 auto; min-width: 0; }
+  .bar > :global(:last-child) { flex: none; }
+  /* Narrow (820–1100px): the outline folds away and the tree narrows, so the code keeps its room. */
+  @container (max-width: 1100px) {
+    .files, .files.no-outline { grid-template-columns: 220px minmax(0, 1fr); }
+    .right { display: none; }
+  }
   .status .ln { color: inherit; font-size: 12px; height: 20px; padding: 0 4px; margin: 0 -4px; border-radius: var(--r-xs); transition: background var(--t-fast), color var(--t-fast); }
   .status .ln:hover { background: var(--bg-hover); color: var(--text); }
 </style>

@@ -11,6 +11,20 @@
    *  ideas right above the composer. An idea only writes in the message box. */
   const hello = $derived(greeting(new Date(), app.project?.name ?? ""));
   const shown = $derived(page(pool(), ideas.offset, PAGE));
+  /** Ideas that start with the same words ("Write the brief's …") would cut down to the same
+   *  chip on a narrow line: after the first of them, a chip shows only where it differs. */
+  const labels = $derived.by(() => {
+    const words = shown.map((i) => i.text.split(" "));
+    return shown.map((idea, n) => {
+      let k = 0;
+      for (let m = 0; m < n; m++) {
+        let c = 0;
+        while (c < words[n].length - 1 && words[n][c] === words[m][c]) c++;
+        k = Math.max(k, c);
+      }
+      return k >= 2 ? `…${words[n].slice(k).join(" ")}` : idea.text;
+    });
+  });
   /** The first read: placeholders, so the line doesn't reorder as the brief's ideas arrive. */
   const waiting = $derived(ideas.loading && !ideas.loaded);
 
@@ -47,8 +61,8 @@
       <div class="list">
         {#each shown as idea, i (idea.source + idea.text)}
           <button type="button" class="idea" data-source={idea.source} title={idea.prompt} style:--i={i} onclick={() => choose(idea)}>
-            <ToolGlyph tool={idea.tool} size="sm" />
-            <span class="tx">{idea.text}</span>
+            <ToolGlyph tool={idea.tool} />
+            <span class="tx">{labels[i]}</span>
           </button>
         {/each}
         <button type="button" class="more" onclick={() => moreIdeas(PAGE)}><Icon name="refresh" cls="sm" />More ideas</button>

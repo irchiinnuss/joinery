@@ -13,7 +13,7 @@
   import { runSlash } from "./settings/slash";
   import "./settings/settings.css";
   import { openExternal, requestModels, settingsRead } from "../lib/api";
-  import { agentName, toolInfo } from "../lib/format";
+  import { toolInfo } from "../lib/format";
   import {
     ACCENTS, SAVE_FAILED, agentModel, agentModels, prefs, setAgentModel, setPref,
     type Accent, type Mode, type Prefs, type TextSize,
@@ -213,14 +213,15 @@
 
     <section aria-labelledby="agent-h">
       <h3 id="agent-h">Agent</h3>
+      <!-- One row per agent: the one this project uses says so and whether it is connected; the
+           others offer Use. One button style throughout; signing in to another agent is "Change sign-in…". -->
       <div class="card">
-        <div class="srow" title="Connect Journeyman to Codex, Claude Code, Gemini CLI or opencode">
-          <div class="l">
-            {#if app.agent}<b>{agentName(app.agent)}</b>{:else}<b class="muted">No agent</b>{/if}
-            <span>The agent Journeyman uses</span>
+        {#if !app.project?.agents?.length}
+          <div class="srow">
+            <div class="l"><b class="muted">No agent</b><span>The agent Journeyman uses</span></div>
+            <button class="btn sm" onclick={change}>Connect…</button>
           </div>
-          <button class="link" onclick={change}>{app.agent ? "Change" : "Connect"}</button>
-        </div>
+        {/if}
         {#if askSwitch}
           <div class="confirm" role="alertdialog" aria-label="Switch agent">
             <p>Switching stops the current request and tasks. Changes in Review stay.</p>
@@ -231,14 +232,20 @@
         {#each app.project?.agents ?? [] as id (id)}
           <div class="card-row">
             <ToolGlyph tool={id} size="lg" />
-            <div class="l"><b>{toolInfo(id).name}</b><span>{id === app.agent ? (app.status.state === "running" ? "Connected" : app.status.state === "starting" ? "Starting…" : "Used for this project") : "Ready to use"}</span></div>
+            <div class="l"><b>{toolInfo(id).name}</b><span>{id === app.agent ? (app.status.state === "running" ? "Connected" : app.status.state === "starting" ? "Starting…" : "Used for this project, not connected yet") : "Ready to use"}</span></div>
             {#if id === app.agent}
-              {#if alive}<button class="btn sm" onclick={disconnect}>Disconnect</button>{:else}<button class="btn sm primary" onclick={connect}>Connect</button>{/if}
+              {#if alive}<button class="btn sm" onclick={disconnect}>Disconnect</button>{:else}<button class="btn sm" onclick={connect}>Connect</button>{/if}
             {:else}
               <button class="btn sm" disabled={app.busy} onclick={() => void setAgent(id)}>Use</button>
             {/if}
           </div>
         {/each}
+        {#if app.project?.agents?.length}
+          <div class="srow" title="Sign in to Codex, Claude Code, Gemini CLI or opencode">
+            <div class="l"><span>Sign in to another agent, or the same one another way</span></div>
+            <button class="btn sm" onclick={change}>Change sign-in…</button>
+          </div>
+        {/if}
         <div class="srow">
           <div class="l">
             <b>Model</b>
@@ -491,7 +498,7 @@
   .head h2 { margin: 0; font-size: 15px; font-weight: 500; }
   .adv h3 { margin-top: 16px; }
   .swatches { display: flex; gap: 8px; }
-  .swatch { width: 20px; height: 20px; border-radius: var(--r-full); background: var(--sw); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .15); transition: transform var(--t-fast); }
+  .swatch { width: 24px; height: 24px; border-radius: var(--r-full); background: var(--sw); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .15); transition: transform var(--t-fast); }
   .swatch[aria-checked="true"] { outline: 2px solid var(--text); outline-offset: 2px; }
   .swatch:active { transform: scale(var(--press-icon)); }
   .model { width: 220px; }

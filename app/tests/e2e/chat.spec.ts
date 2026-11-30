@@ -132,7 +132,12 @@ test.describe("chat", () => {
 
   test("a chat that can't be read shows the error, not a blank page", async ({ app, page }) => {
     await app.open({ chat: CIGARETTE_CHAT, fail: { chat_history: "The chat record is damaged." } });
-    await expect(page.locator(".err")).toContainText("The chat record is damaged.");
+    // One plain line and Retry (QA-007); the backend's own words are behind Details.
+    const err = page.locator("main .load-err");
+    await expect(err).toContainText("Couldn't open this chat");
+    await expect(err.getByRole("button", { name: "Retry" })).toBeVisible();
+    await err.getByRole("button", { name: "Details" }).click();
+    await expect(page.getByRole("dialog").getByText("The chat record is damaged.")).toBeVisible();
   });
 
   test("an editor action is declined in the chat", async ({ app, page }) => {

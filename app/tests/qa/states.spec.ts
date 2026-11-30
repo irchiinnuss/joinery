@@ -46,8 +46,8 @@ test("keyboard-only review loop: arrows move, ⌘↵ accepts, ⌘Z undoes", asyn
   await page.screenshot({ path: shotPath("state-review-keyboard") });
 });
 
-test("toasts: bottom centre (DESIGN.md Toast), clear of the inspector's Accept/Discard footer", async ({ app, page }) => {
-  test.fail(true, "QA-035: the Undo toast sits bottom-right, over the inspector footer's Accept/Discard, not bottom centre");
+// Toasts stay in the lower right (the user's call for QA-035, written into DESIGN.md's Toast by the qa-fixes proposal).
+test("toasts: lower right, clear of the inspector's Accept/Discard footer", async ({ app, page }) => {
   await app.open({ view: "review", pending: REVIEW_PENDING });
   await page.getByRole("button", { name: /^Accept/ }).first().click();
   await page.getByRole("button", { name: /^Accept/ }).first().click();
@@ -56,7 +56,7 @@ test("toasts: bottom centre (DESIGN.md Toast), clear of the inspector's Accept/D
   const t = (await page.locator("ol.jt-toasts li").first().boundingBox())!;
   const vw = page.viewportSize()!.width;
   const foot = await page.locator(".insp-foot").first().boundingBox().catch(() => null);
-  expect(Math.abs(t.x + t.width / 2 - vw / 2)).toBeLessThan(vw * 0.15);
+  expect(t.x + t.width).toBeGreaterThan(vw * 0.75);
   if (foot) expect(t.y + t.height <= foot.y || t.x >= foot.x + foot.width || t.x + t.width <= foot.x).toBe(true);
 });
 

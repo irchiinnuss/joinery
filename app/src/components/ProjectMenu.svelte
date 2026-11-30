@@ -2,6 +2,7 @@
   import Icon from "./Icon.svelte";
   import ToolGlyph from "./ToolGlyph.svelte";
   import { openInGodot } from "../lib/godot.svelte";
+  import { shared, team } from "../lib/team.svelte";
   import { shortcutLabel } from "../lib/shortcuts.svelte";
   import { popOut } from "../lib/motion";
   import { app, changeAgent, closeProject, openProject, recentProjects, toast } from "../lib/store.svelte";
@@ -33,19 +34,23 @@
   {/each}
   <div class="menu-sep"></div>
   {#if app.project}
-    <button class="menu-item" role="menuitem" onclick={() => { app.menuOpen = false; void openInGodot(); }}><ToolGlyph tool="godot" size="sm" /><span class="label">Open in Godot</span>{#if shortcutLabel("open-godot")}<span class="kbd">{shortcutLabel("open-godot")}</span>{/if}</button>
+    <button class="menu-item" role="menuitem" onclick={() => { app.menuOpen = false; void openInGodot(); }}><span class="mi" aria-hidden="true"><ToolGlyph tool="godot" size="sm" /></span><span class="label">Open in Godot</span>{#if shortcutLabel("open-godot")}<span class="kbd">{shortcutLabel("open-godot")}</span>{/if}</button>
+    <!-- Until the project has a remote: the Team tab appears once it does (ADR 0100). -->
+    {#if team.data && !shared()}<button class="menu-item" role="menuitem" onclick={() => { app.menuOpen = false; team.shareOpen = true; }}><span class="mi" aria-hidden="true"><Icon name="user" /></span><span class="label">Share with a team…</span></button>{/if}
     <div class="menu-sep"></div>
   {/if}
-  <button class="menu-item" role="menuitem" onclick={() => { app.menuOpen = false; closeProject("new"); }}><Icon name="plus" /><span class="label">New project…</span></button>
-  <button class="menu-item" role="menuitem" onclick={() => { app.menuOpen = false; closeProject("import"); }}><Icon name="folder" /><span class="label">Open project…</span></button>
-  <button class="menu-item" role="menuitem" onclick={() => { app.menuOpen = false; closeProject(); }}><Icon name="grid" /><span class="label">All projects</span></button>
+  <button class="menu-item" role="menuitem" onclick={() => { app.menuOpen = false; closeProject("new"); }}><span class="mi" aria-hidden="true"><Icon name="plus" /></span><span class="label">New project…</span></button>
+  <button class="menu-item" role="menuitem" onclick={() => { app.menuOpen = false; closeProject("import"); }}><span class="mi" aria-hidden="true"><Icon name="folder" /></span><span class="label">Open project…</span></button>
+  <button class="menu-item" role="menuitem" onclick={() => { app.menuOpen = false; closeProject(); }}><span class="mi" aria-hidden="true"><Icon name="grid" /></span><span class="label">All projects</span></button>
   <div class="menu-sep"></div>
-  <button class="menu-item" role="menuitem" onclick={() => { app.menuOpen = false; closeProject(); changeAgent(); }}><Icon name="user" /><span class="label">Change agent…</span></button>
+  <button class="menu-item" role="menuitem" onclick={() => { app.menuOpen = false; closeProject(); changeAgent(); }}><span class="mi" aria-hidden="true"><Icon name="user" /></span><span class="label">Change agent…</span></button>
 </div>
 
 <style>
   .menu { position: fixed; z-index: 80; min-width: 260px; max-width: 360px; }
   .nm { flex: 1 1 auto; }
   .menu-item :global(.cur) { color: var(--accent-text); }
+  /* One 20px box for every item's mark (the project letter, a glyph, an icon), so every label starts at the same edge. */
+  .mi { width: 20px; height: 20px; display: grid; place-items: center; flex: none; }
   .ws-mark { width: 20px; height: 20px; border-radius: var(--r-xs); background: var(--bg-sunk); border: 1px solid var(--line-strong); display: grid; place-items: center; color: var(--text-2); font-weight: 500; font-size: 12px; flex: none; }
 </style>

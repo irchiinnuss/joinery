@@ -23,6 +23,10 @@
     files: () => import("./files/FilesView.svelte"),
     // The Whiteboard (src/whiteboard): live work across chats and tools.
     whiteboard: () => import("./whiteboard/WhiteboardView.svelte"),
+    // The Team tab (src/team): shown once the project has a remote.
+    team: () => import("./team/TeamView.svelte"),
+    teamPane: () => import("./team/TeamPane.svelte"),
+    shareDialog: () => import("./team/ShareDialog.svelte"),
     addonsPane: () => import("./addons/AddonsPane.svelte"),
     preview: () => import("./preview/PreviewPane.svelte"),
     connect: () => import("./start/ConnectScreen.svelte"),
@@ -57,9 +61,14 @@
   // The Whiteboard (src/whiteboard): the live channel is listened to from the start,
   // so work begun while another view shows is on the board; ⌘K "Whiteboard: demo feed".
   import { startBoard, whiteboardCommands } from "./whiteboard/state.svelte";
+  // The Team tab: teammates, Pull / Push / Fetch, the branch graph (ADR 0100).
+  import { runTeam, shared, startTeam, team } from "./lib/team.svelte";
+  import LockPrompt from "./team/LockPrompt.svelte";
 
   /** The Timeline shows the inspector only once a change on it is clicked. */
-  const noInspector = $derived((app.view === "timeline" && !timelineLayout.inspect) || app.view === "settings" || app.view === "whiteboard" || (app.view === "files" && !app.preview));
+  /** A new chat with nothing picked has nothing to inspect: the pane folds (the user's setting stays) and comes back with the first pick. */
+  const newChatEmpty = $derived(app.view === "chat" && !app.chatId && !app.preview && !txById(app.selected));
+  const noInspector = $derived((app.view === "timeline" && !timelineLayout.inspect) || app.view === "settings" || app.view === "whiteboard" || (app.view === "files" && !app.preview) || newChatEmpty);
   /** Whether the current view has a right pane at all (the preview, or the inspector). */
   const hasRight = $derived(!noInspector);
   /** Set once the launch project is open and its first chat shown (tests wait for it). */
@@ -78,6 +87,7 @@
     initShortcuts();
     initPanes();
     void startBoard();
+    startTeam();
     void startNotifications();
     void (async () => {
       const launch = await launchOptions();
@@ -142,7 +152,7 @@
   // Change commands only when they'd do something: Accept/Discard for a change
   // waiting for you, Undo when there's a decision to undo.
   const selectedPending = $derived(app.focus === "change" && txById(app.selected)?.state === "review");
-  const TAB_ICONS: Partial<Record<View, string>> = { chat: "chat", review: "inbox", assets: "cube", files: "folder", timeline: "clock", whiteboard: "whiteboard" };
+  const TAB_ICONS: Partial<Record<View, string>> = { chat: "chat", review: "inbox", assets: "cube", files: "folder", timeline: "clock", whiteboard: "whiteboard", team: "user" };
   const commands = $derived.by((): Command[] => [
     ...(selectedPending
       ? [
@@ -182,6 +192,14 @@
     { group: "Files", label: "Go to file", icon: "search", shortcut: "quick-open", run: () => openQuick() },
     { group: "Files", label: "Search in files", icon: "textSearch", shortcut: "find-in-files", run: openSearch },
     ...whiteboardCommands(),
+    ...(app.project && team.data && !shared() ? [{ group: "Project", label: "Share with a team…", icon: "user", run: () => (team.shareOpen = true) }] : []),
+    ...(shared()
+      ? [
+          { group: "Team", label: "Fetch", icon: "refresh", run: () => void runTeam({ kind: "fetch" }) },
+          { group: "Team", label: "Pull", icon: "download", run: () => void runTeam({ kind: "pull" }) },
+          { group: "Team", label: "Push", icon: "send", run: () => void runTeam({ kind: "push" }) },
+        ]
+      : []),
   ]);
 </script>
 
@@ -207,6 +225,7 @@
           {#if app.view === "chat"}<ChatView />
           {:else if app.view === "addons"}{#await lazy.addons() then m}<m.default />{/await}
           {:else if app.view === "whiteboard"}{#await lazy.whiteboard() then m}<m.default />{/await}
+          {:else if app.view === "team"}{#await lazy.team() then m}<m.default />{/await}
           {:else}
             {#await lazy[app.view === "files" ? "files" : app.view === "review" ? "review" : app.view === "assets" ? "assets" : app.view === "timeline" ? "timeline" : "settings"]() then m}<m.default />{/await}
           {/if}
@@ -216,6 +235,7 @@
     {#if panes.right && hasRight}
       <div class="slot right" id="right-pane" in:paneSlide={{ edge: "right" }} out:paneSlide={{ edge: "right", out: true }}>
         {#if app.view === "addons"}{#await lazy.addonsPane() then m}<m.default />{/await}
+        {:else if app.view === "team"}{#await lazy.teamPane() then m}<m.default />{/await}
         {:else if app.preview}{#await lazy.preview() then m}<m.default />{/await}
         {:else}<Inspector />{/if}
         <PaneHandle pane="right" label="Resize right pane" />
@@ -229,6 +249,8 @@
 {#if diffView.open && app.project}{#await diffSheet() then m}<m.default />{/await}{/if}
 {#if ui.sheet}<ShortcutsSheet />{/if}
 {#if details.open}<ErrorDetails />{/if}
+{#if team.shareOpen && app.project}{#await lazy.shareDialog() then m}<m.default />{/await}{/if}
+<LockPrompt />
 <Toasts />
 
 <style>

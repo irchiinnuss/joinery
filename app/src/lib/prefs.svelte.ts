@@ -6,7 +6,7 @@ import { onHostEvent } from "./api";
 
 export type Mode = "auto" | "fast" | "thorough";
 export type TextSize = "small" | "normal" | "large";
-export type Accent = "ink" | "brass" | "blue" | "green" | "violet";
+export type Accent = "ink" | "brass" | "blue" | "green";
 
 export interface Prefs {
   mode: Mode;
@@ -27,7 +27,6 @@ export const ACCENTS: Record<Accent, [string, string]> = {
   ink: ["#efebe4", "#1f1d1a"],
   blue: ["#6aaee0", "#1c64a0"],
   green: ["#79c48f", "#2a7044"],
-  violet: ["#b59cf0", "#6a4bc4"],
 };
 export const SAVE_FAILED = "Couldn't save this setting. Check that your settings folder can be written.";
 
@@ -36,7 +35,7 @@ const ALLOWED: { [K in keyof Prefs]: readonly Prefs[K][] } = {
   mode: ["auto", "fast", "thorough"],
   textSize: ["small", "normal", "large"],
   reduceMotion: [true, false],
-  accent: ["ink", "brass", "blue", "green", "violet"],
+  accent: ["ink", "brass", "blue", "green"],
   showTimings: [true, false],
   detailsOpen: [true, false],
 };

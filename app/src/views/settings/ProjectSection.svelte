@@ -3,6 +3,8 @@
   import { onMount } from "svelte";
   import { listTransactions, settingsWrite } from "../../lib/api";
   import { go } from "../../lib/store.svelte";
+  // The Team tab's own settings ([team] in joinery.toml) and "Share with a team…".
+  import { loadTeam, runTeam, shared, team as teamTab } from "../../lib/team.svelte";
   import { CliSetting, failure, size } from "./cli.svelte";
   import { runSlash } from "./slash";
 
@@ -147,6 +149,7 @@
       const out = await settingsWrite<Record<string, unknown>>(project, "team_connect", remote);
       team.error = typeof out.message === "string" && out.connected === false ? out.message : "";
       await team.load(project);
+      void loadTeam();
     } catch (e) {
       team.error = failure(e, "sharing", "change");
     } finally {
@@ -238,15 +241,36 @@
           <span>{mates.length ? `Teammates in the history: ${mates.join(", ")}` : "No teammates in the history yet."}</span>
         </div>
       </div>
+      {#if teamTab.data?.settings}
+        <div class="srow">
+          <div class="l">
+            <b>A branch for each new chat</b>
+            <span>Off: accepted changes land on the branch you're on. A chat can still choose "Work on a branch"</span>
+          </div>
+          <input type="checkbox" role="switch" aria-label="A branch for each new chat" checked={teamTab.data.settings.branch_per_chat} disabled={!!teamTab.running} onchange={(e) => void runTeam({ kind: "branch_per_chat", value: e.currentTarget.checked })} />
+        </div>
+        <div class="srow">
+          <div class="l">
+            <b>Lock models and paintings</b>
+            <span>With Git LFS file locking on origin, before one opens in its tool</span>
+          </div>
+          <select class="input" aria-label="Lock models and paintings" value={teamTab.data.settings.lock_binaries} disabled={!!teamTab.running} onchange={(e) => void runTeam({ kind: "lock_binaries", value: e.currentTarget.value })}>
+            <option value="ask">Ask each time</option>
+            <option value="always">Always</option>
+            <option value="never">Never</option>
+          </select>
+        </div>
+      {/if}
     {:else}
       <div class="srow">
         <div class="l">
-          <b>Share</b>
+          <b>Share with a team</b>
           {#if team.error}<span class="err">{team.error}</span>{:else if !team.value}<span class="skel" aria-label="Checking"></span>{:else}<span>Work on this game with others through a git remote</span>{/if}
         </div>
         <div class="ctl">
           <input class="input sm share" placeholder="git@host:team/game.git" aria-label="Git remote" bind:value={remote} disabled={connecting} />
           <button class="btn sm" disabled={!remote.trim() || connecting} onclick={() => void share()}>{connecting ? "Connecting…" : "Connect"}</button>
+          <button class="btn sm ghost" onclick={() => (teamTab.shareOpen = true)}>Share with a team…</button>
         </div>
       </div>
     {/if}
@@ -263,7 +287,11 @@
       <button class="btn sm" onclick={() => runSlash("/art")}>Review the look</button>
     </div>
   </div>
-  <p class="foot">Pull and Push are in the <button class="link" onclick={() => go("timeline")}>Timeline</button>, with your own git login.</p>
+  {#if shared()}
+    <p class="foot">Pull and Push are in the <button class="link" onclick={() => go("team")}>Team</button> tab, with your own git login.</p>
+  {:else}
+    <p class="foot">Pull and Push are in the Team tab once the project is shared, with your own git login.</p>
+  {/if}
 </section>
 
 <style>

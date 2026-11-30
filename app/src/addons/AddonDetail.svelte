@@ -258,7 +258,7 @@
   .insp { border-left: 1px solid var(--line); background: var(--bg-raised); display: flex; flex-direction: column; min-height: 0; min-width: 0; height: 100%; }
   .insp-head { padding: 16px 16px 0; flex: none; }
   .insp-kicker { color: var(--text-3); font-size: 12px; }
-  h2 { margin: 6px 0 8px; font-size: 15px; line-height: 1.35; font-weight: 600; }
+  h2 { margin: 6px 0 8px; font-size: 15px; line-height: 1.35; font-weight: 500; }
   .labels { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
   .tag.code { font-family: var(--mono); font-size: 11px; font-weight: 400; background: var(--bg-sunk); }
   .itabs { position: relative; display: flex; gap: 18px; border-bottom: 1px solid var(--line); padding: 0 16px; flex: none; }
@@ -271,7 +271,7 @@
   .quiet { margin: 0; padding: 0; color: var(--text-3); font-size: 13px; }
   aside > .quiet { padding: 16px; }
   .desc { margin: 0; line-height: 1.55; color: var(--text-2); }
-  .step-title { margin: 0; font-size: 13px; font-weight: 600; }
+  .step-title { margin: 0; font-size: 13px; font-weight: 500; }
   .kv { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 8px 12px; margin: 0; font-size: 13px; }
   .kv dt { color: var(--text-3); }
   .kv dd { margin: 0; display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: baseline; min-width: 0; overflow-wrap: anywhere; }

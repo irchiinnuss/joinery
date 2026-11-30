@@ -51,6 +51,10 @@
   --making: var(--color-status-making);
   --ok: var(--color-status-accepted);
   --ok-text: var(--color-status-accepted-text);
+  /* Light status text, darkened to AA (4.5:1) on hover, selection and tints. DESIGN.md's tokens take these
+     values in design/proposals/qa-fixes.DESIGN.md; once accepted and regenerated, these two lines go. */
+  --pending-text: #7d551e;
+  --ok-text: #1f6e3f;
   --bad: var(--color-status-failed);
   --bad-text: var(--color-status-failed-text);
   --muted: var(--color-status-discarded);
@@ -70,6 +74,8 @@
 }
 
 :root[data-theme="dark"] {
+  --pending-text: var(--color-status-pending-text);
+  --ok-text: var(--color-status-accepted-text);
   --bg-hover: rgba(255, 255, 255, .045);
   --bg-active: rgba(255, 255, 255, .075);
   --accent-text: var(--color-primary-hover);
@@ -296,9 +302,9 @@ button { cursor: pointer; background: none; border: 0; padding: 0; }
 }
 
 
-.prose p { margin: 0 0 .6em; } .prose p:last-child { margin-bottom: 0; }
+.prose p { margin: 0 0 8px; } .prose p:last-child { margin-bottom: 0; }
 .prose code { font-family: var(--mono); font-size: .88em; background: var(--bg-sunk); padding: 1px 4px; border-radius: var(--r-xs); }
-.prose ul, .prose ol { margin: 0 0 .6em; padding-left: 1.3em; }
+.prose ul, .prose ol { margin: 0 0 8px; padding-left: 20px; }
 
 /* ---------- centre column chrome (shared by every view) ---------- */
 .bar { display: flex; align-items: center; gap: 8px; height: var(--header); padding: 0 16px 0 24px; border-bottom: 1px solid var(--line); flex: none; min-width: 0; }
@@ -426,6 +432,6 @@ select.input { padding-right: 8px; }
 :root[data-text-size="small"] body, :root[data-text-size="large"] body { zoom: var(--text-scale, 1); height: calc(100% / var(--text-scale, 1)); }
 :root[data-text-size="small"] .app, :root[data-text-size="large"] .app { height: calc(100vh / var(--text-scale, 1)); }
 :root[data-reduce-motion] *, :root[data-reduce-motion] *::before, :root[data-reduce-motion] *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; animation-delay: 0ms !important; transition-duration: 1ms !important; transition-delay: 0ms !important; scroll-behavior: auto !important; }
-:root[data-accent="ink"] { --tint: var(--color-primary); } :root[data-accent="blue"] { --tint: #1c64a0; } :root[data-accent="green"] { --tint: #2a7044; } :root[data-accent="violet"] { --tint: #6a4bc4; }
-:root[data-theme="dark"][data-accent="blue"] { --tint: #6aaee0; } :root[data-theme="dark"][data-accent="green"] { --tint: #79c48f; } :root[data-theme="dark"][data-accent="violet"] { --tint: #b59cf0; }
+:root[data-accent="ink"] { --tint: var(--color-primary); } :root[data-accent="blue"] { --tint: #1c64a0; } :root[data-accent="green"] { --tint: #2a7044; }
+:root[data-theme="dark"][data-accent="blue"] { --tint: #6aaee0; } :root[data-theme="dark"][data-accent="green"] { --tint: #79c48f; }
 :root[data-accent] .prose a { color: var(--tint); }

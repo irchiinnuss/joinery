@@ -65,7 +65,7 @@ function external(o: ToastOptions = {}, tone?: ToastTone, title = ""): ExternalT
     cancel: failure
       ? { label: o.detailsLabel ?? "Details", onClick: () => showDetails(title, failure, o.detailsKind ?? (failure.command ? "stderr" : "Message")) }
       : undefined,
-    // The Undo button shows its Z keycap (Toasts.svelte).
+    // The Undo button's tooltip names its key from the keymap (Toasts.svelte); no keycap on a button.
     class: [o.action?.label === "Undo" ? "has-undo" : "", failure ? "has-details" : ""].filter(Boolean).join(" "),
     icon: tone === "discarded" ? DiscardIcon : undefined,
   };

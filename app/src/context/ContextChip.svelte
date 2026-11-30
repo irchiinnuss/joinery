@@ -91,7 +91,7 @@
   .sh { font-size: 11px; color: var(--text-3); font-weight: 500; }
   .chain { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; color: var(--text); font-size: 12px; }
   .chain :global(.ico) { color: var(--text-3); }
-  .tl { font-weight: 600; }
+  .tl { font-weight: 500; }
   .note { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--text-2); }
   .kv { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 10px; font-size: 11px; min-width: 0; }
   .k { color: var(--text-3); }

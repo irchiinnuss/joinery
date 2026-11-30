@@ -147,7 +147,8 @@ test.describe("settings page", () => {
     await page.getByRole("radio", { name: "Light" }).click();
     await expect(html).toHaveAttribute("data-theme", "light");
     // The accent stays out of the chrome: the primary button keeps its monochrome fill.
-    const fill = await page.locator(".card-row .btn.primary").first().evaluate((el) => getComputedStyle(el).backgroundColor);
+    // (Settings has no primary button of its own now, QA-039: a scratch one is measured.)
+    const fill = await page.evaluate(() => { const b = document.createElement("button"); b.className = "btn primary"; document.body.append(b); const c = getComputedStyle(b).backgroundColor; b.remove(); return c; });
     expect(fill).toBe("rgb(31, 29, 26)");
     expect(JSON.parse((await page.evaluate(() => localStorage.getItem("joinery.prefs"))) ?? "{}")).toMatchObject({ textSize: "large", reduceMotion: true, accent: "blue", mode: "thorough" });
     // Nothing went to the CLI for these.

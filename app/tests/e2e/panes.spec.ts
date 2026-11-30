@@ -383,7 +383,8 @@ test.describe("panes", () => {
   });
 
   test("a folded right pane leaves no empty pane; an open one says so in one line", async ({ app, page }) => {
-    await app.open({ empty: true });
+    // (A new chat with nothing picked folds the pane by itself: QA-046. Review has the pane.)
+    await app.open({ empty: true, view: "review" });
     await expect(inspector(page).getByText("Select a change to see it here")).toBeVisible();
     await expect(inspector(page).getByRole("heading")).toHaveCount(0);
     await rightToggle(page).click();

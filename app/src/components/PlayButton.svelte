@@ -137,7 +137,7 @@
   .play-main { padding: 0 8px 0 8px !important; gap: 6px !important; border-top-right-radius: 0 !important; border-bottom-right-radius: 0 !important; }
   .play-main :global(.ico) { color: var(--ok); }
   .play-main:disabled { opacity: .5; }
-  .play-more { width: 20px; padding: 0 !important; justify-content: center; border-top-left-radius: 0 !important; border-bottom-left-radius: 0 !important; color: var(--text-3) !important; }
+  .play-more { width: 24px; padding: 0 !important; justify-content: center; border-top-left-radius: 0 !important; border-bottom-left-radius: 0 !important; color: var(--text-3) !important; }
   /* Running: the button is Stop, with the time it has run. */
   .running > button { background: var(--bg-active); color: var(--text); }
   .running .play-main :global(.ico) { color: var(--bad); fill: currentColor; }
