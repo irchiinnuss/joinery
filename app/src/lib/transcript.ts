@@ -9,12 +9,26 @@ export interface Step {
   state: string;
 }
 
+/** One line of a to-do: "" not started, "started" (the one at work), "done" or "skipped". */
+export interface TodoStep {
+  text: string;
+  state: string;
+}
+
 export type Item =
   | { kind: "user"; text: string; at?: string }
   | { kind: "agent"; text: string; at?: string }
   | { kind: "steps"; tool: string; steps: Step[] }
   | { kind: "change"; id: string; summary: string }
-  | { kind: "notice"; text: string; level: string };
+  | { kind: "notice"; text: string; level: string }
+  /** A to-do: Joinery's own (`todo` events, waiting for Go or going) or the agent's
+   *  plan (`plan` events: Claude Code's to-do list, Codex's plan), kept up to date in place. */
+  | { kind: "todo"; id: string; source: "joinery" | "agent"; steps: TodoStep[]; state: string; calls?: string[] }
+  /** A helper the agent started (a subagent): its own steps, status and time. */
+  | { kind: "helper"; id: string; title: string; state: string; started: number; ended: number; items: Item[] };
+
+/** "Asking a helper: …" is how the host names a subagent call (bridge/trail.py). */
+const HELPER = /^Asking a helper:\s*/;
 
 /** The block for `tool`'s steps: the last item when it is that tool's block, else a new
  *  one. Steps run in one block per tool, in the order the work happened. */
@@ -39,7 +53,8 @@ export function fromEntries(entries: ChatEntry[]): Item[] {
         items.push({ kind: "agent", text, at: e.at });
         break;
       case "step":
-        lastSteps(items, inferTool(text)).steps.push({ id: "", text, state: "done" });
+        if (HELPER.test(text)) items.push({ kind: "helper", id: "", title: text.replace(HELPER, "") || "Helper", state: "done", started: 0, ended: 0, items: [] });
+        else lastSteps(items, inferTool(text)).steps.push({ id: "", text, state: "done" });
         break;
       case "change":
         if (e.transaction_id) {
@@ -68,9 +83,117 @@ function str(value: unknown): string {
   return typeof value === "string" ? value : "";
 }
 
+/** Every item, helpers' own included. */
+function* walk(items: Item[]): Generator<Item> {
+  for (const i of items) {
+    yield i;
+    if (i.kind === "helper") yield* walk(i.items);
+  }
+}
+
+function findTodo(items: Item[], id: string): Extract<Item, { kind: "todo" }> | undefined {
+  for (const i of walk(items)) if (i.kind === "todo" && i.id === id) return i;
+  return undefined;
+}
+
+/** A step state as the to-do list shows it. */
+function stepState(value: unknown): string {
+  const s = str(value);
+  if (s === "in_progress" || s === "active" || s === "running" || s === "started") return "started";
+  if (s === "completed" || s === "done") return "done";
+  if (s === "skipped" || s === "cancelled") return "skipped";
+  return "";
+}
+
+/** Joinery's to-do (`todo`): its whole list, a step's state, or the to-do's state. */
+function applyTodo(items: Item[], event: HostEvent): boolean {
+  const id = str(event.todo_id) || "todo";
+  let todo = findTodo(items, id);
+  const states = Array.isArray(event.step_states) ? event.step_states.map(stepState) : null;
+  if (Array.isArray(event.steps)) {
+    const steps = event.steps.map((t, n) => ({ text: str(t), state: states?.[n] ?? "" }));
+    if (todo) todo.steps = steps;
+    else items.push((todo = { kind: "todo", id, source: "joinery", steps, state: str(event.state) }));
+  }
+  if (!todo) return false;
+  if (states) todo.steps.forEach((s, n) => (s.state = states[n] ?? s.state));
+  if (typeof event.step === "number" && event.step_state !== undefined && todo.steps[event.step]) todo.steps[event.step].state = stepState(event.step_state);
+  if (event.state) todo.state = str(event.state);
+  return true;
+}
+
+/** The agent's own plan: the whole list each time (a `plan` event, or the `todos` of
+ *  the trail line of its plan call: Claude's TodoWrite, Codex's update_plan). `call`
+ *  is that trail line's id, so its later report doesn't show as a step. */
+function applyPlan(items: Item[], event: HostEvent, call = ""): boolean {
+  const raw = Array.isArray(event.items) ? event.items : [];
+  const steps = raw.map((i) => ({ text: str((i as Record<string, unknown>)?.text), state: stepState((i as Record<string, unknown>)?.state) })).filter((s) => s.text);
+  const id = str(event.id) || "plan";
+  const todo = findTodo(items, id);
+  const done = steps.length > 0 && steps.every((s) => s.state === "done" || s.state === "skipped");
+  if (todo) {
+    todo.steps = steps;
+    todo.state = done ? "done" : "going";
+    if (call) (todo.calls ??= []).push(call);
+  } else items.push({ kind: "todo", id, source: "agent", steps, state: done ? "done" : "going", calls: call ? [call] : [] });
+  return true;
+}
+
+/** Whether trail line `id` is a plan call already shown as the plan. */
+function planCall(items: Item[], id: string): boolean {
+  if (!id) return false;
+  for (const i of walk(items)) if (i.kind === "todo" && i.calls?.includes(id)) return true;
+  return false;
+}
+
+function findHelper(items: Item[], id: string): Extract<Item, { kind: "helper" }> | undefined {
+  for (const i of walk(items)) if (i.kind === "helper" && i.id === id) return i;
+  return undefined;
+}
+
+/** A helper's state as its group shows it. */
+function helperState(value: unknown): string {
+  const s = str(value);
+  return s === "failed" || s === "stopped" ? "failed" : s === "done" || s === "skipped" || s === "completed" ? "done" : "running";
+}
+
+/** The turn ended: helpers still shown as working stop where they are. */
+export function settleHelpers(items: Item[], ok: boolean, at = Date.now()) {
+  for (const i of walk(items)) {
+    if (i.kind === "helper" && i.state === "running") {
+      i.state = ok ? "done" : "failed";
+      i.ended = at;
+    }
+    if (i.kind === "todo" && i.source === "agent" && i.state === "going" && !ok) i.state = "stopped";
+  }
+}
+
 /** Apply one live host event to `items` (the turn in progress). True when it changed them. */
 export function applyEvent(items: Item[], event: HostEvent): boolean {
+  // A helper's own work goes in its group.
+  const parent = str(event.parent);
+  if (parent) {
+    const group = findHelper(items, parent);
+    if (group) return applyEvent(group.items, { ...event, parent: "" });
+  }
   switch (event.kind) {
+    case "todo":
+      return applyTodo(items, event);
+    case "plan":
+      return applyPlan(items, event);
+    case "subagent": {
+      // {id, title, state}: a helper started, or its state changed.
+      const id = str(event.id);
+      if (!id) return false;
+      const found = findHelper(items, id);
+      const state = helperState(event.state);
+      if (found) {
+        found.state = state;
+        if (str(event.title)) found.title = str(event.title);
+        if (state !== "running" && !found.ended) found.ended = Date.now();
+      } else items.push({ kind: "helper", id, title: str(event.title) || "Helper", state, started: Date.now(), ended: state === "running" ? 0 : Date.now(), items: [] });
+      return true;
+    }
     case "message_delta": {
       const last = items.at(-1);
       if (last && last.kind === "agent" && !event.new_message) last.text += str(event.text);
@@ -87,6 +210,19 @@ export function applyEvent(items: Item[], event: HostEvent): boolean {
     case "trail": {
       const id = str(event.id);
       const text = str(event.text);
+      // A plan call: the plan itself, not a step.
+      if (Array.isArray(event.todos) && event.todos.length) return applyPlan(items, { kind: "plan", items: event.todos }, id);
+      if (planCall(items, id)) return false;
+      // A subagent call: its own group, with its status and time.
+      if (event.work === "helper" || HELPER.test(text) || (id && findHelper(items, id))) {
+        const found = id ? findHelper(items, id) : undefined;
+        const state = helperState(event.state);
+        if (found) {
+          found.state = state;
+          if (state !== "running" && !found.ended) found.ended = Date.now();
+        } else items.push({ kind: "helper", id, title: text.replace(HELPER, "") || "Helper", state, started: Date.now(), ended: state === "running" ? 0 : Date.now(), items: [] });
+        return true;
+      }
       // A call reported again (done, failed) updates its line wherever it is.
       const found = id
         ? items.flatMap((i) => (i.kind === "steps" ? i.steps : [])).find((s) => s.id === id)

@@ -71,6 +71,21 @@
   import Scan from "@lucide/svelte/icons/scan";
   import FileDiff from "@lucide/svelte/icons/file-diff";
   import Presentation from "@lucide/svelte/icons/presentation";
+  // The context menu, the Add-ons hub and the preview's animation controls.
+  import Scissors from "@lucide/svelte/icons/scissors";
+  import ClipboardPaste from "@lucide/svelte/icons/clipboard-paste";
+  import TextSelect from "@lucide/svelte/icons/text-select";
+  import Pencil from "@lucide/svelte/icons/pencil";
+  import Trash2 from "@lucide/svelte/icons/trash-2";
+  import Ellipsis from "@lucide/svelte/icons/ellipsis";
+  import Power from "@lucide/svelte/icons/power";
+  import Repeat from "@lucide/svelte/icons/repeat";
+  import ShieldAlert from "@lucide/svelte/icons/shield-alert";
+  import Link from "@lucide/svelte/icons/link";
+  // The chat: a turn's to-do, its helpers, jump to the latest message.
+  import ListChecks from "@lucide/svelte/icons/list-checks";
+  import Users from "@lucide/svelte/icons/users";
+  import ArrowDown from "@lucide/svelte/icons/arrow-down";
 
   const ICONS: Record<string, typeof Settings> = {
     bolt: Zap,
@@ -146,6 +161,21 @@
     fit: Scan,
     fileDiff: FileDiff,
     whiteboard: Presentation,
+    // The context menu, the Add-ons hub, the preview's animation controls.
+    scissors: Scissors,
+    paste: ClipboardPaste,
+    selectAll: TextSelect,
+    pencil: Pencil,
+    trash: Trash2,
+    more: Ellipsis,
+    power: Power,
+    repeat: Repeat,
+    shield: ShieldAlert,
+    link: Link,
+    // The chat: a turn's to-do, its helpers, jump to the latest message.
+    listChecks: ListChecks,
+    helper: Users,
+    arrowDown: ArrowDown,
   };
 </script>
 

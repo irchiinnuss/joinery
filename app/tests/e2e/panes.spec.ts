@@ -447,16 +447,16 @@ test.describe("title bar", () => {
     const forward = page.locator(".segnav").getByRole("button", { name: "Next chat" });
     await expect(back).toBeDisabled();
     await expect(forward).toBeDisabled();
-    await page.locator(".thread", { hasText: "also terrain can be bumpy" }).click();
-    await expect(page.locator(".bar h1")).toContainText("also terrain can be bumpy");
+    await page.locator(".thread", { hasText: "Terrain bumpy" }).click();
+    await expect(page.locator("h1.chat-title")).toContainText("also terrain can be bumpy");
     await expect(back).toBeEnabled();
     await back.click();
-    await expect(page.locator(".bar h1")).toContainText("smoking cigarettes");
+    await expect(page.locator("h1.chat-title")).toContainText("smoking cigarettes");
     expect((await app.calls("chat_history")).at(-1)?.args).toMatchObject({ chatId: CIGARETTE_CHAT });
     await expect(back).toBeDisabled();
     await expect(forward).toBeEnabled();
     await forward.click();
-    await expect(page.locator(".bar h1")).toContainText("also terrain can be bumpy");
+    await expect(page.locator("h1.chat-title")).toContainText("also terrain can be bumpy");
     await expect(forward).toBeDisabled();
   });
 
@@ -537,8 +537,8 @@ test.describe("sidebar rail", () => {
       project,
       side.getByRole("button", { name: "New chat", exact: true }),
       side.getByRole("button", { name: "Add-ons", exact: true }),
-      side.getByRole("button", { name: /^smoking cigarettes.*, Claude Code · .+ · \d+ turns?$/ }),
-      side.getByRole("button", { name: /^also terrain can be bumpy.*, opencode · .+ · \d+ turns?$/ }),
+      side.getByRole("button", { name: /^Smoking cigarettes.*, Claude Code · .+ · \d+ turns?$/ }),
+      side.getByRole("button", { name: /^Terrain bumpy.*, opencode · .+ · \d+ turns?$/ }),
       // The agent's state is a status, not a button (the footer's agent name).
       side.getByRole("status", { name: /^Claude Code, not connected$/ }),
       side.getByRole("button", { name: "Settings" }),
@@ -557,12 +557,12 @@ test.describe("sidebar rail", () => {
     await expect(project).toHaveAttribute("title", /^Switch project/);
     await expect(items[1]).toHaveAttribute("title", /^New chat \((⌘N|Ctrl\+N)\)$/);
     await expect(items[2]).toHaveAttribute("title", "Add-ons");
-    await expect(items[3]).toHaveAttribute("title", /^smoking cigarettes.*\nClaude Code · .+ · \d+ turns?$/);
+    await expect(items[3]).toHaveAttribute("title", /^Smoking cigarettes.*\nClaude Code · .+ · \d+ turns?$/);
     await expect(items[5]).toHaveAttribute("title", /Claude Code · not connected/);
     // The labels are faded out, the provider marks show, the open chat is highlighted.
     await expect(side.locator(".newchat .lbl").first()).toHaveCSS("opacity", "0");
     await expect(side.locator(".thread").first().getByRole("img", { name: "Claude Code" })).toBeVisible();
-    await expect(side.locator('.thread[aria-current="page"]')).toHaveAttribute("aria-label", /^smoking cigarettes/);
+    await expect(side.locator('.thread[aria-current="page"]')).toHaveAttribute("aria-label", /^Smoking cigarettes/);
     await expect(side.locator(".glide")).toHaveClass(/\bon\b/);
     // Full again: no tooltips or overriding names on the rows.
     await page.keyboard.press("ControlOrMeta+b");
@@ -575,13 +575,13 @@ test.describe("sidebar rail", () => {
     await app.open({ chat: CIGARETTE_CHAT });
     await sideToggle(page).click();
     await isRail(page);
-    await sidebar(page).getByRole("button", { name: /^also terrain can be bumpy.*, opencode/ }).click();
-    await expect(page.locator(".bar h1")).toContainText("also terrain can be bumpy");
-    await expect(sidebar(page).locator('.thread[aria-current="page"]')).toHaveAttribute("aria-label", /^also terrain can be bumpy/);
+    await sidebar(page).getByRole("button", { name: /^Terrain bumpy.*, opencode/ }).click();
+    await expect(page.locator("h1.chat-title")).toContainText("also terrain can be bumpy");
+    await expect(sidebar(page).locator('.thread[aria-current="page"]')).toHaveAttribute("aria-label", /^Terrain bumpy/);
     await isRail(page);
     // Back via the top bar's history, still a rail.
     await page.locator(".segnav").getByRole("button", { name: "Previous chat" }).click();
-    await expect(page.locator(".bar h1")).toContainText("smoking cigarettes");
+    await expect(page.locator("h1.chat-title")).toContainText("smoking cigarettes");
     await isRail(page);
 
     await sidebar(page).getByRole("button", { name: /^Switch project/ }).click();
@@ -607,10 +607,10 @@ test.describe("sidebar rail", () => {
     await page.getByLabel("Message").fill("Make the fence taller");
     await page.getByLabel("Message").press("Enter");
     await expect(page.getByRole("button", { name: "Stop" })).toBeVisible();
-    await sidebar(page).getByRole("button", { name: /^also terrain can be bumpy.*, opencode/ }).click();
+    await sidebar(page).getByRole("button", { name: /^Terrain bumpy.*, opencode/ }).click();
     await app.emit("host://event", { kind: "message_delta", text: "Done.", new_message: true });
     await app.emit("host://event", { kind: "done", ok: true });
-    const cig = sidebar(page).getByRole("button", { name: /^smoking cigarettes.*, Claude Code/ });
+    const cig = sidebar(page).getByRole("button", { name: /^Smoking cigarettes.*, Claude Code/ });
     await expect(cig).toHaveAttribute("aria-label", /finished while you were in another chat/);
     await expect(cig.locator(".pip")).toBeVisible();
     await expect(cig.locator(".pip")).toHaveCSS("opacity", "1");

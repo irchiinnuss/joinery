@@ -67,6 +67,6 @@ test.describe("menus never wrap", () => {
     await oneLine(page.getByRole("menu"));
     await page.getByRole("button", { name: /^Agent: / }).click();
     await page.getByRole("option", { name: /lantern/ }).click({ button: "right" });
-    await oneLine(page.locator(".ctx-menu"));
+    await oneLine(page.getByTestId("context-menu"));
   });
 });

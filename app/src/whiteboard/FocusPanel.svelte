@@ -3,22 +3,30 @@
   import Icon from "../components/Icon.svelte";
   import ToolGlyph from "../components/ToolGlyph.svelte";
   import ProviderMark from "../components/ProviderMark.svelte";
-  import Status from "../components/Status.svelte";
+  import WorkStatus from "./WorkStatus.svelte";
   import LiveFrame from "./LiveFrame.svelte";
   import ReviewActions from "./ReviewActions.svelte";
   import { go, openChat } from "../lib/store.svelte";
   import { agentName, toolInfo } from "../lib/format";
   import { sameText } from "../lib/sameText";
   import { reduced } from "../lib/motion";
-  import { board, chatOf, closeFocus, elapsed, workEnd } from "./state.svelte";
-  import { STATE_STATUS, STATE_WORD } from "./words";
+  import { board, chatOf, chatWorks, closeFocus, elapsed, focusWork, workEnd, workName } from "./state.svelte";
+  import { STATE_WORD } from "./words";
   import type { Work } from "./types";
 
   /** The focused piece of work, in a 400px panel beside the canvas: a bigger live
    *  view, "How it was made" (a replay of the frames the board has kept, ADR 0096),
-   *  its step log and a way to its chat. Watching only: nothing here reaches the tool. */
+   *  its step log, the chat's plan and helpers when it has them, and a way to its chat.
+   *  It is the Whiteboard's right pane: the top bar's right-pane toggle opens and closes it.
+   *  Watching only: nothing here reaches the tool. */
   let { work }: { work: Work } = $props();
   const c = $derived(chatOf(work));
+  const name = $derived(workName(work));
+  /** The chat's plan (the agent's to-do list, or Joinery's to-do steps), as last sent. */
+  const plan = $derived(board.todos[c.id]?.items ?? board.todos[work.chat.id]?.items ?? []);
+  const planDone = $derived(plan.filter((t) => t.state === "done" || t.state === "skipped").length);
+  /** The chat's helpers (subagents, tasks) beside this one. */
+  const helpers = $derived(chatWorks(c.id).filter((w) => w.sub));
   /** With Reduce motion the replay doesn't play by itself (ADR 0096); the scrubber still moves. */
   const canPlay = !reduced();
 
@@ -66,14 +74,14 @@
   const mark = (at: number) => elapsed(t0, at);
 </script>
 
-<section class="focus" aria-label="Focused: {work.target}" data-focus={work.id}>
+<section class="focus" aria-label="Focused: {name}" data-focus={work.id}>
   <header class="fh">
     <ToolGlyph tool={work.tool} size="lg" />
     <div class="fh-t">
-      <span class="ttl">{work.target.split("/").pop()}</span>
-      <span class="sub mono" title={work.target}>{toolInfo(work.tool).name} · {work.target}</span>
+      <span class="ttl" title={name}>{name}</span>
+      <span class="sub mono" title={work.target}>{work.sub ? "Helper" : toolInfo(work.tool).name}{#if work.target && !work.turn} · {work.target}{/if}</span>
     </div>
-    <Status status={STATE_STATUS[work.state]} />
+    <WorkStatus state={work.state} />
     <button class="icon-btn" aria-label="Close" title="Close (Esc)" onclick={closeFocus}><Icon name="x" /></button>
   </header>
 
@@ -109,6 +117,28 @@
       <button class="btn ghost" onclick={toChat}><Icon name="chat" cls="sm" />Go to chat</button>
     </div>
   </div>
+
+  {#if plan.length}
+    <div class="plan" role="group" aria-label="Plan">
+      <div class="log-h">Plan <span class="num t3">{planDone} of {plan.length}</span></div>
+      <ol>
+        {#each plan as t, i (i)}
+          <li class="todo" data-state={t.state || "todo"}><span class="tick" aria-hidden="true">{t.state === "done" ? "✓" : t.state === "skipped" ? "–" : ""}</span><span class="tt">{t.text}</span><span class="sr-only">{t.state === "done" ? "done" : t.state === "started" ? "in progress" : t.state === "skipped" ? "skipped" : "to do"}</span></li>
+        {/each}
+      </ol>
+    </div>
+  {/if}
+
+  {#if helpers.length}
+    <div class="helpers" role="group" aria-label="Helpers">
+      <div class="log-h">Helpers <span class="num t3">{helpers.length}</span></div>
+      <ul>
+        {#each helpers as h (h.id)}
+          <li><button class="hl" class:on={h.id === work.id} aria-current={h.id === work.id ? "true" : undefined} onclick={() => focusWork(h.id)}><WorkStatus state={h.state} /><span class="tt">{h.sub}</span><span class="num t3">{elapsed(h.startedAt, workEnd(h))}</span></button></li>
+        {/each}
+      </ul>
+    </div>
+  {/if}
 
   <div class="log">
     <div class="log-h">Steps</div>
@@ -150,4 +180,17 @@
   li .op { font-family: var(--mono); font-size: 11px; color: var(--text-2); }
   li.now { background: var(--bg-hover); }
   li.now .op { color: var(--text); }
+  .plan, .helpers { padding: 8px 8px 4px; border-bottom: 1px solid var(--line); }
+  .log-h .num { font-weight: 400; margin-left: 4px; }
+  .todo { gap: 8px; align-items: flex-start; font-size: 12px; color: var(--text-2); }
+  .tick { width: 14px; height: 14px; flex: none; margin-top: 1px; border-radius: var(--r-full); border: 1.5px solid var(--line-strong); display: grid; place-items: center; font-size: 9px; line-height: 1; color: var(--text-3); }
+  .todo[data-state="started"] .tick { border-color: var(--making); }
+  .todo[data-state="started"] .tt { color: var(--text); }
+  .todo[data-state="done"] .tt, .todo[data-state="skipped"] .tt { color: var(--text-3); }
+  .tt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  .helpers li { padding: 0; }
+  .hl { display: flex; align-items: center; gap: 8px; width: 100%; padding: 4px 8px; border-radius: var(--r-sm); font-size: 12px; color: var(--text-2); text-align: left; }
+  .hl:hover { background: var(--bg-hover); }
+  .hl.on { background: var(--bg-hover); color: var(--text); }
 </style>

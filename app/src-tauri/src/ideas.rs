@@ -35,7 +35,7 @@ const TIMEOUT: Duration = Duration::from_secs(60);
 const MAX_GAPS: usize = 3;
 const MAX_SOUNDS: usize = 4;
 /// Labels longer than this are cut at a word with an ellipsis.
-const LABEL: usize = 52;
+const LABEL: usize = 88;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Idea {
@@ -256,7 +256,9 @@ mod tests {
     #[test]
     fn labels_are_cut_at_a_word() {
         assert_eq!(label("Add the steam feature."), "Add the steam feature");
-        let long = label("Answer: Is playing together co-op, competitive, or both, and for how many?");
+        // Two lines of a chip read whole; longer is cut at a word.
+        assert_eq!(label("Answer: Is playing together co-op, competitive, or both, and for how many?"), "Answer: Is playing together co-op, competitive, or both, and for how many?");
+        let long = label(&"Answer: Is playing together co-op, competitive, or both, and for how many? ".repeat(2));
         assert!(long.ends_with('…') && long.chars().count() <= LABEL + 1, "{long}");
     }
 
@@ -286,7 +288,7 @@ mod tests {
                 "Build saving and loading from the pause menu",
                 "Fix HUD shows the mower's fuel",
                 "Add the steam feature",
-                "Answer: Is playing together co-op, competitive, or…",
+                "Answer: Is playing together co-op, competitive, or both?",
                 "Write the brief's pitch",
                 "Write the brief's player fantasy",
                 "Write the brief's audience and content",

@@ -59,7 +59,7 @@ test.describe("perf", () => {
       (tx) =>
         new Promise<number>((resolve) => {
           const start = performance.now();
-          [...document.querySelectorAll<HTMLElement>(".thread")].find((t) => t.textContent?.includes("smoking cigarettes"))?.click();
+          [...document.querySelectorAll<HTMLElement>(".thread")].find((t) => t.textContent?.includes("Smoking cigarettes"))?.click();
           const tick = () => (document.querySelector(`main [data-card="${tx}"]`) ? requestAnimationFrame(() => resolve(performance.now() - start)) : requestAnimationFrame(tick));
           tick();
         }),

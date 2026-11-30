@@ -15,6 +15,8 @@ class ModelChoice(BaseModel):
     efforts: tuple[str, ...] = ()
     default_effort: str = ""
     is_default: bool = False
+    #: One short line on what the model is good for ("" = none).
+    hint: str = ""
 
 
 class Selection(BaseModel):
@@ -38,9 +40,21 @@ def capped(effort: str, cap: str, efforts: tuple[str, ...]) -> str:
     return cap if EFFORT_ORDER.index(effort) > EFFORT_ORDER.index(cap) else effort
 
 
+def find(model: str, choices: list[ModelChoice]) -> ModelChoice | None:
+    """The choice ``model`` names: its exact id, else, for a bare family alias such as
+    "opus" or "haiku" (older settings, ``light_model``), the first choice whose id has
+    it as a part ("claude-opus-5-5")."""
+    exact = next((c for c in choices if c.id == model), None)
+    if exact is not None or not re.fullmatch(r"[a-z]+", model):
+        return exact
+    return next(
+        (c for c in choices if model in re.split(r"[-_/.:]", c.id.lower())), None
+    )
+
+
 def unavailable(selection: Selection, choices: list[ModelChoice]) -> bool:
     """True when the chosen model is not among the connected provider's choices."""
-    return bool(selection.model) and all(c.id != selection.model for c in choices)
+    return bool(selection.model) and find(selection.model, choices) is None
 
 
 def route(
@@ -76,7 +90,7 @@ def route(
             and not re.search(r"\b(and|then|all|every)\b", text.lower())
         ):
             mode = "fast"
-    explicit = next((c for c in choices if c.id == selection.model), None)
+    explicit = find(selection.model, choices) if selection.model else None
     if selection.model and explicit is None:
         # Chosen for another agent, or no longer offered: the provider's own choice, as
         # Automatic. The caller says so once (see `unavailable`).
@@ -92,11 +106,14 @@ def route(
             default,
         )
     elif explicit is None and mode == "thorough":
+        # Deep reasoning first; the most capable tier (Fable) when no such model is
+        # offered: it is slower and dearer than thorough work needs.
         model = next(
             (
                 c
+                for pattern in (r"sol|opus|pro(?!vider)", r"fable")
                 for c in choices
-                if re.search(r"sol|opus|pro(?!vider)", c.id, re.IGNORECASE)
+                if re.search(pattern, c.id, re.IGNORECASE)
             ),
             default,
         )

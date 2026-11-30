@@ -1,8 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import Icon from "../components/Icon.svelte";
-  import { popOut } from "../lib/motion";
-  import Wordmark from "./Wordmark.svelte";
+  import StartTitle from "./StartTitle.svelte";
   import AgentChip from "./AgentChip.svelte";
   import ImportDialog from "./ImportDialog.svelte";
   import NewProjectWizard from "./NewProjectWizard.svelte";
@@ -11,6 +10,8 @@
   import { app, forgetProject, openProject, recentProjects, rememberProject, toast, toggleTheme } from "../lib/store.svelte";
   import type { ProjectRow } from "../lib/setup-types";
   import { tip } from "../lib/shortcuts.svelte";
+  import { copyText, openContextMenu, type MenuEntry } from "../lib/contextMenu.svelte";
+  import { fileManager } from "../lib/contextTargets";
 
   /** The projects list (the project manager after connecting). */
   let rows = $state<ProjectRow[]>([]);
@@ -18,7 +19,6 @@
   let selected = $state("");
   let filter = $state("");
   let opening = $state(false);
-  let menu = $state<{ x: number; y: number; path: string } | null>(null);
   let confirmRemove = $state("");
   let importing = $state<string | null>(null);
   let wizard = $state(false);
@@ -83,6 +83,16 @@
   function when(s: number) {
     return s ? ago(s) : "";
   }
+  /** Right-click a project: the app's context menu (lib/contextMenu.svelte.ts). */
+  function rowItems(path: string): MenuEntry[] {
+    return [
+      { label: "Open", icon: "folderOpen", run: () => open(path) },
+      { label: `Show in ${fileManager}`, icon: "folder", run: () => openExternal(path) },
+      { label: "Copy path", icon: "copy", run: () => copyText(path) },
+      "sep",
+      { label: "Remove from projects…", icon: "x", danger: true, run: () => { confirmRemove = path; } },
+    ];
+  }
   async function remove(path: string) {
     forgetProject(path);
     confirmRemove = "";
@@ -91,7 +101,6 @@
   }
   function onkey(e: KeyboardEvent) {
     const t = e.target as HTMLElement;
-    if (e.key === "Escape" && menu) { menu = null; return; }
     // ⌘N / ⇧⌘N / ⌘O go through lib/shortcuts.svelte.ts (app.startAction, above).
     if (wizard || importing !== null || t.tagName === "INPUT") return;
     if (e.key === "Enter" && selected) void open();
@@ -104,15 +113,13 @@
   }
 </script>
 
-<svelte:window onkeydown={onkey} onmousedown={(e) => { if (menu && !(e.target as HTMLElement).closest(".ctx-menu")) menu = null; }} />
+<svelte:window onkeydown={onkey} />
 
 <div class="start">
-  <header>
-    <Wordmark />
-    <span class="sp"></span>
+  <StartTitle>
     <button class="icon-btn" title="Toggle theme" aria-label="Toggle theme" onclick={toggleTheme}><Icon name={app.theme === "dark" ? "sun" : "moon"} /></button>
     <AgentChip />
-  </header>
+  </StartTitle>
 
   {#if loaded && rows.length === 0}
     <div class="empty">
@@ -149,7 +156,7 @@
             onclick={() => (selected = r.path)}
             ondblclick={() => open(r.path)}
             onkeydown={(e) => { if (e.key === "Enter") void open(r.path); else if (e.key === " ") { e.preventDefault(); selected = r.path; } }}
-            oncontextmenu={(e) => { e.preventDefault(); selected = r.path; menu = { x: e.clientX, y: e.clientY, path: r.path }; }}
+            oncontextmenu={(e) => { selected = r.path; openContextMenu(e, rowItems(r.path), r.name); }}
           >
             <span class="txt">
               <span class="name">{r.name}</span>
@@ -165,16 +172,6 @@
   {/if}
 </div>
 
-{#if menu}
-  {@const m = menu}
-  <div class="menu ctx-menu" role="menu" out:popOut style:left="{m.x}px" style:top="{m.y}px">
-    <button class="menu-item" role="menuitem" onclick={() => { const p = m.path; menu = null; void open(p); }}><span class="label">Open</span></button>
-    <button class="menu-item" role="menuitem" onclick={() => { const p = m.path; menu = null; void openExternal(p); }}><span class="label">Show in file manager</span></button>
-    <button class="menu-item" role="menuitem" onclick={() => { const p = m.path; menu = null; void navigator.clipboard?.writeText(p); }}><span class="label">Copy path</span></button>
-    <div class="menu-sep"></div>
-    <button class="menu-item" role="menuitem" onclick={() => { const p = m.path; menu = null; confirmRemove = p; }}><span class="label">Remove from projects</span></button>
-  </div>
-{/if}
 
 {#if confirmRemove}
   <div class="dialog-scrim" role="presentation">
@@ -190,7 +187,6 @@
 
 <style>
   .start { min-height: 100vh; background: var(--bg); display: flex; flex-direction: column; }
-  header { display: flex; align-items: center; gap: 8px; height: var(--header); padding: 0 16px; border-bottom: 1px solid var(--line); flex: none; }
   .sp { flex: 1; }
   .empty { width: min(640px, calc(100vw - 32px)); margin: auto; display: flex; flex-direction: column; align-items: center; gap: 16px; }
   .pics { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
@@ -211,7 +207,6 @@
   .path { color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .when { font-size: 12px; white-space: nowrap; }
   .none { padding: 16px; margin: 0; }
-  .ctx-menu { position: fixed; z-index: 80; }
   .dialog p { margin: 0 0 16px; }
   .foot { display: flex; justify-content: flex-end; gap: 8px; }
 </style>

@@ -4,9 +4,20 @@
 // per tile and 12 in all, the newest winning, and none for tiles out of sight
 // (docs-rs/whiteboard.md). ⌘K "Whiteboard: demo feed" emits the same events.
 
-/** How a piece of work shows itself: a picture from the tool, a file being written, or sound. */
-export type LiveMode = "frame" | "diff" | "wave";
-export type WorkState = "live" | "review" | "accepted" | "discarded" | "failed";
+/** How a piece of work shows itself: a picture from the tool, a file being written,
+ *  sound, or (no picture yet, or none to show) the steps it is taking. A "steps" tile
+ *  turns into a "frame" one when its tool sends a frame. */
+export type LiveMode = "frame" | "diff" | "wave" | "steps";
+/** `done`: its own part finished while the request goes on (or it made no change):
+ *  no spinner, no progress bar, nothing to decide yet. `review`: the change waits for you. */
+export type WorkState = "live" | "done" | "review" | "accepted" | "discarded" | "failed";
+
+/** One item of a chat's plan: the agent's own to-do list, or Joinery's to-do steps. */
+export interface TodoItem {
+  text: string;
+  /** "" not started, "started", "done" or "skipped". */
+  state: string;
+}
 
 export interface ChatRef {
   id: string;
@@ -18,13 +29,20 @@ export interface ChatRef {
 /** One event on `live://work`. `work` keys a piece of work across hosts and chats.
  *  Times are Unix milliseconds. */
 export type LiveEvent =
-  | { kind: "start"; work: string; tool: string; chat: ChatRef; target: string; mode: LiveMode; at: number }
+  /** `turn`: the request's own tile (what the agent is doing, step by step). `sub`: a
+   *  helper's tile (a subagent, or a task the request started), titled by it. */
+  | { kind: "start"; work: string; tool: string; chat: ChatRef; target: string; mode: LiveMode; at: number; turn?: boolean; sub?: string }
   | { kind: "step"; work: string; step: string; progress?: number; at: number }
   /** A frame: `image` is a URL (the demo), `path` a file the app wrote (`rev` counts them). */
   | { kind: "frame"; work: string; image?: string; path?: string; rev?: number; step: string; at: number }
   | { kind: "diff"; work: string; lines: string[]; at: number }
   | { kind: "wave"; work: string; peaks: number[]; seconds: number; at: number }
+  /** The piece's own part finished; the request it belongs to goes on. */
+  | { kind: "ended"; work: string; at: number }
+  /** The request ended: with a change, it waits for you; without, it is just done. */
   | { kind: "done"; work: string; transaction_id: string; files?: string[]; at: number }
+  /** A chat's plan as it stands (the whole list each time). */
+  | { kind: "todos"; chat: ChatRef; items: TodoItem[]; at: number }
   | { kind: "failed"; work: string; message: string; at: number }
   /** The change was accepted or discarded (from Review, or here). */
   | { kind: "decided"; work: string; accepted: boolean; at: number };
@@ -43,6 +61,10 @@ export interface LogLine {
 export interface Work {
   id: string;
   tool: string;
+  /** The request's own tile (its steps), not a piece made in a tool. */
+  turn: boolean;
+  /** A helper's title when this is a helper's tile (a subagent or a task); "" otherwise. */
+  sub: string;
   chat: ChatRef;
   target: string;
   mode: LiveMode;

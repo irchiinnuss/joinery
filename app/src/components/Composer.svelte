@@ -3,12 +3,14 @@
   import { popOut } from "../lib/motion";
   import ToolGlyph from "./ToolGlyph.svelte";
   import MicButton from "./MicButton.svelte";
-  import { cancelTurn, pickFiles, requestModels } from "../lib/api";
-  import { noteStopped } from "../lib/notifier.svelte";
+  import ProviderMark from "./ProviderMark.svelte";
+  import { pickFiles, requestModels } from "../lib/api";
   import { agentName, toolInfo } from "../lib/format";
   import { agentModel, agentModels, setAgentModel } from "../lib/prefs.svelte";
+  import { claudeFamily, modelName, pickerModels } from "../lib/models";
+  import { effective, endpointLabel } from "../lib/endpoints.svelte";
   import { onMount } from "svelte";
-  import { app, data, loadAssets, send, toast, txById } from "../lib/store.svelte";
+  import { app, data, loadAssets, openSession, send, stopOpen, toast, txById } from "../lib/store.svelte";
   // Chat context (src/context): chips, the "@" picker, drops and pasted res:// paths.
   import ContextChip from "../context/ContextChip.svelte";
   import AtPicker from "../context/AtPicker.svelte";
@@ -25,14 +27,28 @@
   const shownTools = $derived(app.toolChoice.length ? app.toolChoice : app.tools);
   const shownAgent = $derived(app.agentName || agentName(app.agent));
   // The list belongs to the agent that reported it; another agent's means nothing here.
-  const models = $derived(!agentModels.agent || agentModels.agent === app.agent ? agentModels.list : []);
+  const reported = $derived(!agentModels.agent || agentModels.agent === app.agent ? agentModels.list : []);
+  // Friendly names and a hint each; Claude's current models from the maintained table (lib/models.ts).
+  // A custom endpoint (Settings → Agent): its models, grouped under its name.
+  const ep = $derived(effective());
+  const models = $derived(
+    ep
+      ? reported.length
+        ? reported.map((m) => ({ id: m.id, name: m.name, hint: m.hint ?? "", isDefault: !!m.isDefault }))
+        : [{ id: ep.model, name: ep.model, hint: "", isDefault: true }]
+      : pickerModels(app.agent, reported),
+  );
   // The model chosen for this project's agent ("" = Automatic), remembered per project and agent.
   let model = $state("");
   $effect(() => {
     model = agentModel(app.agent, app.project?.path ?? "");
   });
-  const modelLabel = $derived(!model ? "Automatic" : (models.find((m) => m.id === model)?.name ?? model));
-  const unavailable = $derived(!!model && models.length > 0 && !models.some((m) => m.id === model));
+  const modelLabel = $derived(!model ? "Automatic" : modelName(model, models));
+  /** The saved model, or the one of its family the list names ("opus" is Opus 5.5). */
+  const chosen = $derived(models.find((m) => m.id === model) ?? (claudeFamily(model) ? models.find((m) => claudeFamily(m.id) === claudeFamily(model)) : undefined));
+  const unavailable = $derived(!!model && models.length > 0 && !chosen);
+  /** The open chat waits for a free turn: other chats are using them all. */
+  const queued = $derived(!!openSession()?.queued);
 
   function grow() {
     if (!box) return;
@@ -119,7 +135,7 @@
   function openModels() {
     menu = menu === "model" ? "" : "model";
     // Ask the connected agent again when it hasn't said what it offers.
-    if (menu === "model" && !models.length && app.status.state === "running") void requestModels().catch(() => {});
+    if (menu === "model" && !reported.length && app.status.state === "running") void requestModels().catch(() => {});
   }
   function pickModel(id: string) {
     menu = "";
@@ -178,17 +194,19 @@
       </div>
       <div class="anchor">
         <button type="button" class="picker" onclick={openModels} title="The model {shownAgent} replies with" aria-label="Model: {modelLabel}">
-          <span class="dot" class:on={app.status.state === "running"}></span><span class="pl">{modelLabel}</span><Icon name="chevD" cls="sm" />
+          <span class="pm"><ProviderMark agent={app.agent} size={13} /><span class="dot" class:on={app.status.state === "running"}></span></span><span class="pl">{modelLabel}</span><Icon name="chevD" cls="sm" />
         </button>
         {#if menu === "model"}
           <div class="menu up pop" role="menu" aria-label="Model" out:popOut>
-            <div class="menu-label" role="presentation"><ToolGlyph tool={app.agent} /><span class="label">{shownAgent}</span></div>
-            <button type="button" class="menu-item" role="menuitemradio" aria-checked={!model} onclick={() => pickModel("")}>
-              <span class="ck">{#if !model}<Icon name="check" cls="sm" />{/if}</span><span class="label">Automatic</span><span class="sub">picks per request</span>
+            <div class="menu-label mh" role="presentation"><ProviderMark agent={app.agent} size={14} /><span class="label">{shownAgent}</span></div>
+            <button type="button" class="menu-item mi" role="menuitemradio" aria-checked={!model} onclick={() => pickModel("")}>
+              <span class="ck">{#if !model}<Icon name="check" cls="sm" />{/if}</span><span class="mt"><span class="mrow"><span class="label">Automatic</span></span><span class="hint">Picks a model per request</span></span>
             </button>
+            {#if ep}<div class="menu-label grp" role="presentation"><span class="label">{endpointLabel(ep)}</span></div>{/if}
             {#each models as m (m.id)}
-              <button type="button" class="menu-item" role="menuitemradio" aria-checked={m.id === model} onclick={() => pickModel(m.id)}>
-                <span class="ck">{#if m.id === model}<Icon name="check" cls="sm" />{/if}</span><span class="label">{m.name}</span>{#if m.isDefault}<span class="sub">default</span>{/if}
+              {@const on = m === chosen}
+              <button type="button" class="menu-item mi" role="menuitemradio" aria-checked={on} onclick={() => pickModel(m.id)}>
+                <span class="ck">{#if on}<Icon name="check" cls="sm" />{/if}</span><span class="mt"><span class="mrow"><span class="label">{m.name}</span>{#if m.isDefault}<span class="sub">default</span>{/if}</span>{#if m.hint}<span class="hint">{m.hint}</span>{/if}</span>
               </button>
             {/each}
             {#if unavailable}
@@ -203,8 +221,9 @@
         {/if}
       </div>
       <span class="sp"></span>
+      {#if queued}<span class="wait t3" role="status">Waiting for a free turn…</span>{/if}
       {#if app.busy}
-        <button type="button" class="btn sm" onclick={() => { noteStopped(); void cancelTurn(); }}><Icon name="stop" cls="sm" />Stop</button>
+        <button type="button" class="btn sm" onclick={() => void stopOpen()}><Icon name="stop" cls="sm" />Stop</button>
       {/if}
       <!-- Voice input: hidden where speech can't be recognised on this computer. -->
       <MicButton />
@@ -231,8 +250,20 @@
   .picker:hover { background: var(--bg-hover); color: var(--text); }
   .stack { display: inline-flex; }
   .stack :global(.tool-glyph + .tool-glyph) { margin-left: -4px; box-shadow: 0 0 0 1.5px var(--bg-raised); }
-  .dot { width: 6px; height: 6px; border-radius: var(--r-full); background: var(--muted); }
+  /* The agent's mark with a small dot for its connection (green: connected). */
+  .pm { position: relative; display: inline-grid; place-items: center; }
+  .dot { position: absolute; right: -3px; bottom: -2px; width: 6px; height: 6px; border-radius: var(--r-full); background: var(--muted); box-shadow: 0 0 0 1.5px var(--bg-raised); }
   .dot.on { background: var(--ok); }
+  .mh :global(.mark) { background: var(--text-2); }
+  .grp { font-size: 11px; color: var(--text-3); text-transform: none; padding-top: 6px; }
+  /* A model: its name on one line (cut with an ellipsis), its hint under it; every row the same height. */
+  .mi { height: 46px; padding-block: 0; align-items: center; }
+  .mt { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 1px; min-width: 0; }
+  .mrow { display: flex; gap: 6px; align-items: baseline; min-width: 0; }
+  .mrow .label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mrow :global(.sub) { flex: none; }
+  .hint { font-size: 12px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .wait { font-size: 12px; }
   .pop { bottom: calc(100% + 6px); left: 0; z-index: 60; min-width: 240px; }
   .ck { width: 14px; display: inline-grid; place-items: center; }
   .pl { overflow: hidden; text-overflow: ellipsis; min-width: 0; }

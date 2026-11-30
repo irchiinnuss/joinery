@@ -10,8 +10,11 @@
   import { onMount, untrack } from "svelte";
   import type { Object3D } from "three";
   import { gltfBase } from "../lib/modelThumb";
-  import { addFloorGrid, addStudioLights, disposeModel, fitOf, placeFitted } from "../lib/modelStudio";
+  import type { AnimationClip } from "three";
+  import { addFloorGrid, addStudioLights, disposeModel, easeView, fitOf, fittedView, placeFitted } from "../lib/modelStudio";
   import { reduced } from "../lib/motion";
+  import { animState, createAnimator, frameClock, type Animator } from "../lib/modelAnim";
+  import AnimationBar from "./AnimationBar.svelte";
 
   /** A change's model in the inspector, interactive: drag to orbit, scroll or pinch to
    *  zoom (clamped around the model), shift-drag, right-drag or two fingers to pan, a
@@ -29,6 +32,9 @@
   let side = $state<"after" | "before">(untrack(() => (after ? "after" : "before")));
   let show: (s: "after" | "before") => void = () => {};
   const both = $derived(!!after && !!before);
+  // The shown model's animations (lib/modelAnim): its first clip, paused at frame 0.
+  const anim = $state(animState());
+  let animator = $state<Animator | null>(null);
 
   onMount(() => {
     let dead = false;
@@ -55,14 +61,22 @@
       // Draw on demand: while the camera moves (damping included) and the view is on screen.
       let frame = 0;
       let onScreen = true;
+      const delta = frameClock();
+      let cancelEase = () => {};
       const draw = () => {
         frame = 0;
-        const moving = controls.update();
+        const dt = delta();
+        const playing = animator?.tick(dt) ?? false;
+        const moving = controls.update() || playing;
         renderer.render(scene, camera);
         if (moving && onScreen) frame = requestAnimationFrame(draw);
       };
       const request = () => {
-        if (!frame && onScreen) frame = requestAnimationFrame(draw);
+        if (!frame && onScreen) {
+          // A frame after a pause: the clock starts from now, not from the last frame.
+          if (!animator || !anim.playing || delta() > 0.25) delta();
+          frame = requestAnimationFrame(draw);
+        }
       };
       const showCamera = () => {
         if (!host) return;
@@ -94,11 +108,14 @@
       resize();
 
       const models: Partial<Record<"after" | "before", Object3D>> = {};
+      const clipsOf = new Map<Object3D, AnimationClip[]>();
       let fit = () => {};
       const onDouble = () => fit();
       renderer.domElement.addEventListener("dblclick", onDouble);
       stop = () => {
         cancelAnimationFrame(frame);
+        cancelEase();
+        animator?.dispose();
         ro.disconnect();
         io.disconnect();
         renderer.domElement.removeEventListener("dblclick", onDouble);
@@ -114,7 +131,9 @@
         const load = async (url: string | null) => {
           if (!url) return null;
           try {
-            return (await new GLTFLoader().setResourcePath(gltfBase(url)).loadAsync(url)).scene;
+            const g = await new GLTFLoader().setResourcePath(gltfBase(url)).loadAsync(url);
+            clipsOf.set(g.scene, g.animations ?? []);
+            return g.scene;
           } catch (e) {
             onfail?.(url);
             throw e;
@@ -133,19 +152,33 @@
         const box = new THREE.Box3();
         for (const m of Object.values(models)) box.expandByObject(m);
         addFloorGrid(THREE, scene, box);
+        const d = placeFitted(THREE, camera, controls.target, box);
+        // Zoom stays around the model: from a fifth of the fit in to five times out.
+        controls.minDistance = d * 0.2;
+        controls.maxDistance = d * 5;
+        controls.update();
+        onChange();
+        // A double-click eases back to the fit (300ms; at once with reduced motion).
         fit = () => {
-          const d = placeFitted(THREE, camera, controls.target, box);
-          // Zoom stays around the model: from a fifth of the fit in to five times out.
-          controls.minDistance = d * 0.2;
-          controls.maxDistance = d * 5;
+          cancelEase();
+          const damping = controls.enableDamping;
+          controls.enableDamping = false;
           controls.update();
-          onChange();
+          controls.enableDamping = damping;
+          cancelEase = easeView(camera, controls.target, fittedView(THREE, camera, box), () => { controls.update(); onChange(); }, 300, reduced());
         };
-        fit();
         host.dataset.fit = fitOf(THREE, camera, box).distance.toFixed(4);
+        const animate = createAnimator(THREE, anim, request);
+        animator = animate;
+        let shown: Object3D | null = null;
         show = (s) => {
           if (models.after) models.after.visible = s === "after" || !models.before;
           if (models.before) models.before.visible = s === "before" || !models.after;
+          const m = (s === "after" ? models.after : models.before) ?? models.after ?? models.before ?? null;
+          if (m !== shown) {
+            shown = m;
+            animate.attach(m, m ? (clipsOf.get(m) ?? []) : []);
+          }
           request();
         };
         show(side);
@@ -167,13 +200,14 @@
 <div class="orbit" class:ready class:failed data-testid="model-orbit">
   {#if placeholder}<img class="ph" src={placeholder} alt="" draggable="false" onerror={() => onfail?.(placeholder!)} />{/if}
   <div class="view" bind:this={host} role="img" aria-label="The changed model: drag to turn, scroll to zoom, double-click to fit" title="Drag to turn · scroll to zoom · shift-drag to pan · double-click to fit"></div>
+  {#if ready}<div class="animbar" class:with-sides={both}><AnimationBar state={anim} anim={animator} compact /></div>{/if}
   {#if both}
-    <div class="seg sm sides" role="radiogroup" aria-label="Show">
+    <div class="seg sm sides" class:raised={ready && anim.clips.length > 0} role="radiogroup" aria-label="Show">
       <button role="radio" aria-checked={side === "before"} onclick={() => (side = "before")}>Before</button>
       <button role="radio" aria-checked={side === "after"} onclick={() => (side = "after")}>After</button>
     </div>
   {:else}
-    <span class="thumb-label">{after ? "After" : "Before"}</span>
+    <span class="thumb-label" class:raised={ready && anim.clips.length > 0}>{after ? "After" : "Before"}</span>
   {/if}
 </div>
 
@@ -189,6 +223,11 @@
   .ready .ph { opacity: 0; }
   .failed .view { display: none; }
   .sides { position: absolute; left: 8px; bottom: 8px; background: var(--overlay); }
+  /* The animation row along the bottom (right of Before | After when the model has none). */
+  .animbar { position: absolute; right: 8px; bottom: 8px; left: 8px; display: flex; justify-content: flex-end; pointer-events: none; }
+  .animbar > :global(*) { pointer-events: auto; }
+  .animbar :global(.anim) { flex: 1; }
+  .sides.raised, .thumb-label.raised { bottom: 48px; }
   .sides button { color: var(--on-overlay); }
   .sides button[aria-checked="true"] { background: color-mix(in srgb, var(--on-overlay) 18%, transparent); color: var(--on-overlay); }
 </style>

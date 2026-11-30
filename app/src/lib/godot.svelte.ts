@@ -29,7 +29,7 @@ export async function openInGodot() {
   if (!project || godot.opening) return;
   godot.opening = true;
   try {
-    await toast.promise(api.openProjectInGodot(project), {
+    const r = await toast.promise(api.openProjectInGodot(project), {
       loading: "Starting Godot…",
       success: (r) => (r.action === "focused" ? "Brought the Godot editor forward" : "Opening the project in Godot"),
       // One short line; the command, exit code and stderr are behind Details.
@@ -38,6 +38,8 @@ export async function openInGodot() {
     });
     godot.running = true;
     godot.project = project;
+    // A stock Godot (no Joinery editor found): it opens, and the user is told what's missing.
+    if (r?.warning) toast.warning("Opened in a stock Godot", { id: "godot:stock", description: r.warning });
   } catch {
     /* the toast says why, with Retry */
   } finally {

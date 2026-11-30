@@ -341,4 +341,86 @@ for line in sys.stdin:
         assert!(logs.iter().any(|(s, l)| s == "stderr" && l == "a stderr line"));
         assert!(host.send(&UiMessage::ModelsRequest).is_err());
     }
+
+    /// A stand-in host that, as bridge/stdio.py does, runs a prompt as its main turn
+    /// and a `chat_task` beside it as that chat's own turn, both streaming at once:
+    /// the task's lines tagged with its `task_id` and `chat_id`, the main turn's not.
+    const TWO_CHATS: &str = r#"
+import json, sys, threading, time
+lock = threading.Lock()
+def emit(e):
+    with lock:
+        print(json.dumps(e), flush=True)
+def main_turn(chat):
+    emit({"kind": "chat", "chat_id": chat, "mode": "resumed", "message": ""})
+    for i in range(6):
+        emit({"kind": "message_delta", "text": f"main-{i}", "new_message": i == 0})
+        time.sleep(0.05)
+    emit({"kind": "done", "ok": True})
+def chat_task(chat, ref):
+    emit({"kind": "task", "task_id": "t1", "origin": "chat", "chat_id": chat, "ref": ref, "state": "working"})
+    for i in range(6):
+        emit({"kind": "message_delta", "text": f"task-{i}", "new_message": i == 0, "task_id": "t1", "chat_id": chat})
+        time.sleep(0.05)
+    emit({"kind": "done", "ok": True, "task_id": "t1", "chat_id": chat})
+    emit({"kind": "task", "task_id": "t1", "origin": "chat", "chat_id": chat, "ref": ref, "state": "done"})
+emit({"kind": "connection", "state": "connected", "agent": "claude", "name": "Claude Code"})
+jobs = []
+for line in sys.stdin:
+    data = json.loads(line)
+    if data["kind"] == "shutdown":
+        break
+    if data["kind"] == "prompt":
+        jobs.append(threading.Thread(target=main_turn, args=(data["chat_id"],)))
+        jobs[-1].start()
+    if data["kind"] == "chat_task":
+        jobs.append(threading.Thread(target=chat_task, args=(data["chat_id"], data["ref"])))
+        jobs[-1].start()
+for j in jobs:
+    j.join()
+"#;
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn two_chats_stream_through_one_host_at_once() {
+        let Some(python) = python() else {
+            eprintln!("no python: skipped");
+            return;
+        };
+        let mut command = Command::new(python);
+        command.arg("-c").arg(TWO_CHATS);
+        let sink = Arc::new(Recorder::default());
+        let host = Host::spawn("/tmp".into(), command, sink.clone()).unwrap();
+        let wait_for = |pred: &dyn Fn(&Recorder) -> bool| {
+            let deadline = std::time::Instant::now() + Duration::from_secs(10);
+            while std::time::Instant::now() < deadline && !pred(&sink) {
+                std::thread::sleep(Duration::from_millis(20));
+            }
+            pred(&sink)
+        };
+        assert!(wait_for(&|s: &Recorder| matches!(s.statuses.lock().unwrap().last(), Some(HostStatus::Running { .. }))));
+        // The chat on screen asks first; another chat asks while it works.
+        let prompt = |chat: &str| UiMessage::Prompt(joinery_protocol::UiPrompt { text: "go".into(), chat_id: chat.into(), ..Default::default() });
+        host.send(&prompt("chat-a")).unwrap();
+        host.send(&crate::commands::chat_task_message(prompt("chat-b"), "chat-b").unwrap()).unwrap();
+        let both_done = |s: &Recorder| s.events.lock().unwrap().iter().filter(|e| e["kind"] == "done").count() == 2;
+        assert!(wait_for(&both_done));
+        let events = sink.events.lock().unwrap().clone();
+        let at = |text: &str| events.iter().position(|e| e["text"] == text).unwrap();
+        // They streamed at once: each began before the other ended.
+        assert!(at("task-0") < at("main-5"));
+        assert!(at("main-0") < at("task-5"));
+        // Every task line names its task and chat; no main-turn line does.
+        for e in &events {
+            let text = e["text"].as_str().unwrap_or_default();
+            if text.starts_with("task-") {
+                assert_eq!(e["task_id"], "t1");
+                assert_eq!(e["chat_id"], "chat-b");
+            }
+            if text.starts_with("main-") {
+                assert!(e.get("task_id").is_none());
+            }
+        }
+        assert!(events.iter().any(|e| e["kind"] == "task" && e["ref"] == "chat-b" && e["state"] == "working"));
+        host.stop().await;
+    }
 }

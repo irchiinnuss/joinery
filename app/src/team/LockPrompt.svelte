@@ -23,6 +23,7 @@
 
 <style>
   .scrim { position: fixed; inset: 0; z-index: 95; background: var(--scrim); display: grid; place-items: start center; padding-top: 160px; }
+  :global(:root[data-platform="mac"]) .scrim { padding-top: var(--titlebar-h); }
   .dialog { width: min(440px, calc(100vw - 32px)); background: var(--bg-raised); border: 1px solid var(--line); border-radius: var(--r-xl); box-shadow: var(--shadow-lg); padding: 20px 24px; display: flex; flex-direction: column; gap: 10px; }
   h2 { margin: 0; font-size: 15px; font-weight: 500; display: flex; align-items: center; gap: 8px; }
   p { margin: 0; color: var(--text-2); font-size: 13px; line-height: 1.55; }

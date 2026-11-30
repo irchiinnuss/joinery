@@ -32,6 +32,8 @@ def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     # As on a machine without a Joinery editor build: "Open in Godot" then falls
     # back to a Godot on PATH (tests/test_godot_status.py covers this editor).
     monkeypatch.setattr(desktop, "this_editor", lambda: None)
+    # Programs come from PATH here, not from apps this machine has installed.
+    monkeypatch.setattr(desktop, "mac_app", lambda tool, spec: None)
     return tmp_path
 
 

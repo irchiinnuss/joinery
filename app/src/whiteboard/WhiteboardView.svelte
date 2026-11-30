@@ -1,11 +1,13 @@
 <script lang="ts">
+  import { onMount } from "svelte";
   import { fly } from "svelte/transition";
   import { cubicOut } from "svelte/easing";
   import Icon from "../components/Icon.svelte";
   import ToolGlyph from "../components/ToolGlyph.svelte";
   import Canvas from "./Canvas.svelte";
   import FocusPanel from "./FocusPanel.svelte";
-  import { board, closeFocus, counts, toggleTool, toolsOnBoard, visibleWorks, workById } from "./state.svelte";
+  import { board, closeFocus, counts, focusWork, toggleTool, toolsOnBoard, visibleWorks, workById } from "./state.svelte";
+  import { claimRight } from "../lib/panes.svelte";
   import { app, go } from "../lib/store.svelte";
   import { toolInfo } from "../lib/format";
   import { reduced } from "../lib/motion";
@@ -25,6 +27,18 @@
   $effect(() => {
     if (board.focus && !visibleWorks().some((w) => w.id === board.focus)) closeFocus();
   });
+
+  /** The Whiteboard's right pane is its focus panel: the top bar's right-pane toggle
+   *  (and ⌘\\) opens it on the newest work being made (else the newest waiting, else
+   *  the newest shown) and closes it. With nothing on the board there is no panel,
+   *  and the toggle hides. */
+  function openFocus() {
+    const list = visibleWorks().length ? visibleWorks() : board.works;
+    const newest = (ok: (s: string) => boolean) => [...list].reverse().find((w) => ok(w.state));
+    const pick = newest((s) => s === "live") ?? newest((s) => s === "review") ?? list[list.length - 1];
+    if (pick) focusWork(pick.id);
+  }
+  onMount(() => claimRight({ has: () => board.works.length > 0, open: () => !!board.focus, toggle: () => (board.focus ? closeFocus() : openFocus()) }));
 
   /** ⌘0 fits, ⌘= and ⌘− zoom (the keymap's Whiteboard group), Esc leaves focus; only while the Whiteboard shows. */
   function onkey(e: KeyboardEvent) {
@@ -89,7 +103,7 @@
       {/if}
     </div>
     {#if focused}
-      {#key focused.id}<div class="sheet" in:sheet><FocusPanel work={focused} /></div>{/key}
+      {#key focused.id}<div class="sheet" id="view-right" in:sheet><FocusPanel work={focused} /></div>{/key}
     {/if}
   </div>
 </div>

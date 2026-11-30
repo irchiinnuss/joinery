@@ -1,5 +1,5 @@
-// The new chat: a short greeting under a small ASCII piece (a saw, a dovetail, a lathe…) in the middle, and one line of
-// ideas right above the composer. Ideas come from the host's offers first, then the brief
+// The new chat: a short greeting under a small ASCII piece (a saw, a dovetail, a lathe…) in the middle, and four
+// ideas (two by two) right above the composer. Ideas come from the host's offers first, then the brief
 // and its features, then discarded changes to try again, then missing assets. A click
 // only writes the idea in the message box; nothing is sent.
 import { CIGARETTE_CHAT, expect, test, type AppDriver } from "./mock";
@@ -21,7 +21,7 @@ const HOST = { kind: "suggestions", items: [{ text: "The brief lists gamepad inp
 async function newChat(app: AppDriver, page: Page, opts: Parameters<AppDriver["open"]>[0] = {}) {
   await app.open({ chat: CIGARETTE_CHAT, answers: { new_chat_ideas: PROJECT_IDEAS }, ...opts });
   await page.getByRole("button", { name: /New chat/ }).click();
-  await expect(page.locator(".bar h1")).toHaveText("New chat");
+  await expect(page.locator("h1.chat-title")).toHaveText("New chat");
 }
 
 const ideaList = (page: Page) => page.locator("main .ideas .idea[data-source]");
@@ -37,14 +37,19 @@ function dayFor(kind: 0 | 1 | 2, hour: number): Date {
 }
 
 test.describe("new chat", () => {
-  test("one line of four ideas above the composer, each with a tool; no old boilerplate", async ({ app, page }) => {
+  test("four ideas, two by two, above the composer, each with a tool; no old boilerplate", async ({ app, page }) => {
     await newChat(app, page);
     const ideas = ideaList(page);
     await expect(ideas).toHaveCount(4);
     for (let i = 0; i < 4; i++) await expect(ideas.nth(i).locator(".tool-glyph")).toHaveCount(1);
     await expect(page.getByRole("heading", { name: "A new chat" })).toHaveCount(0);
-    const middles = await page.locator("main .ideas .idea, main .ideas .more").evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return Math.round(r.top + r.height / 2); }));
-    expect(new Set(middles).size).toBe(1);
+    // Two rows of two equal chips; More ideas under them.
+    const boxes = await ideas.evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) }; }));
+    expect(new Set(boxes.map((b) => b.y)).size).toBe(2);
+    expect(new Set(boxes.map((b) => b.w)).size).toBe(1);
+    expect(new Set(boxes.map((b) => b.h)).size).toBe(1);
+    const more = await page.locator("main .ideas .more").boundingBox();
+    expect(more!.y).toBeGreaterThan(Math.max(...boxes.map((b) => b.y + b.h)) - 1);
     const line = await page.locator("main .ideas").boundingBox();
     const box = await page.getByLabel("Message").boundingBox();
     expect(line!.y + line!.height).toBeLessThan(box!.y);
@@ -52,8 +57,11 @@ test.describe("new chat", () => {
   });
 
   test("sources in order: host, brief, discarded changes, missing assets", async ({ app, page }) => {
-    await newChat(app, page);
+    // The host offers its ideas when it connects, before the new chat opens; what a chat
+    // shows then holds still (later offers come with More ideas).
+    await app.open({ chat: CIGARETTE_CHAT, answers: { new_chat_ideas: PROJECT_IDEAS } });
     await app.emit("host://event", HOST);
+    await page.getByRole("button", { name: /New chat/ }).click();
     const ideas = ideaList(page);
     await expect(ideas.first()).toHaveAttribute("data-source", "host");
     await expect(ideas.first().locator(".tx")).toHaveText("Add the controller feature");
@@ -63,7 +71,7 @@ test.describe("new chat", () => {
     await page.getByRole("button", { name: "More ideas" }).click();
     expect(await shownSources(page)).toEqual(["retry", "retry", "assets", "assets"]);
     await expect(ideas.nth(2).locator(".tx")).toHaveText("Add the player's jump sound");
-    await expect(ideas.nth(2).locator(".tool-glyph")).toHaveAttribute("title", "SuperCollider");
+    await expect(ideas.nth(2).locator(".tool-glyph")).toHaveAttribute("title", /^SuperCollider/);
   });
 
   test("clicking an idea fills the composer and focuses it, without sending", async ({ app, page }) => {

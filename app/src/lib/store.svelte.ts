@@ -1,8 +1,11 @@
 // App state and actions. One store, fed by the Rust commands and host events.
 import * as api from "./api";
-import { applyEvent, fromEntries, type Item } from "./transcript";
+import { fromEntries, type Item } from "./transcript";
 import { agentModel, prefs } from "./prefs.svelte";
 import { revealRight } from "./panes.svelte";
+import { dispatch, ensure, hooks, host, ingest, newKey, reset as resetSessions, seen, session, sessionOfChat, stop as stopSession, clearLive, waiting, working, type Session } from "./sessions.svelte";
+import { isRequestTitle, shortTitle } from "./chatTitle";
+import { loadEndpoint } from "./endpoints.svelte";
 import { toast } from "./toast";
 import type {
   PaneApp,
@@ -57,6 +60,8 @@ export const app = $state({
   chats: [] as ChatSummary[],
   /** The open chat; "" is a new chat. */
   chatId: "",
+  /** A new chat's session key while it has no id yet (lib/sessions.svelte.ts). */
+  newKey: "",
   /** Items of the turn in progress (live host events), shown after `items`. */
   live: [] as Item[],
   historyLoading: false,
@@ -236,6 +241,8 @@ export async function openProject(path: string, wantChat?: string | null) {
   await flushDecisions();
   const project = await api.openProject(path);
   if (app.status.state === "running" || app.status.state === "starting") await api.stopChat();
+  resetSessions(true);
+  app.newKey = "";
   rememberProject(project.path);
   data.items = [];
   data.txs = [];
@@ -269,6 +276,7 @@ export async function openProject(path: string, wantChat?: string | null) {
   await refreshChats();
   if (!cached) await fresh;
   void loadPaneApps();
+  void loadEndpoint(project.path);
   void api
     .projectTools(project.path)
     .then((t) => { app.tools = t; })
@@ -287,6 +295,7 @@ export async function openProject(path: string, wantChat?: string | null) {
 export function closeProject(then: "" | "new" | "import" = "") {
   void flushDecisions();
   if (app.status.state === "running" || app.status.state === "starting") void api.stopChat();
+  resetSessions(true);
   app.startAction = then;
   app.project = null;
   app.stage = "projects";
@@ -299,7 +308,12 @@ export async function setAgent(agent: string) {
   app.agent = agent;
   app.agentName = "";
   if (app.project) writeStore(agentKey(app.project.path), agent);
-  if (isAlive() && !app.busy) await api.stopChat();
+  if (isAlive() && !anyWorking()) await api.stopChat();
+}
+
+/** Whether any chat is working or waiting for a turn. */
+export function anyWorking(): boolean {
+  return working().length > 0 || waiting().length > 0;
 }
 
 export async function refreshChats() {
@@ -335,7 +349,6 @@ export async function openChat(chatId: string) {
   if (!app.project) return;
   const project = app.project.path;
   app.chatId = chatId;
-  app.live = [];
   app.view = "chat";
   app.chatError = null;
   writeStore(lastChatKey(project), chatId);
@@ -343,11 +356,21 @@ export async function openChat(chatId: string) {
     data.items = [];
     return;
   }
+  // What it needed is seen now; a finished turn's live copy gives way to its record.
+  seen(chatId);
+  const live = sessionOfChat(chatId);
+  if (live) clearLive(live.key);
   app.historyLoading = true;
   try {
     const history = await api.chatHistory(project, chatId);
     if (app.chatId !== chatId) return;
-    data.items = fromEntries(history.entries);
+    const items = fromEntries(history.entries);
+    // A turn at work is shown live: its request (already in the record) once.
+    const at = sessionOfChat(chatId);
+    if (at?.busy && at.live.some((i) => i.kind === "user")) {
+      const cut = items.findLastIndex((i) => i.kind === "user");
+      data.items = cut >= 0 ? items.slice(0, cut) : items;
+    } else data.items = items;
     recordChat(chatId, history.chat.title, history.entries);
     const firstChange = [...data.items].reverse().find((i) => i.kind === "change");
     if (firstChange && firstChange.kind === "change") {
@@ -366,10 +389,20 @@ export async function openChat(chatId: string) {
 export function newChat() {
   app.chatError = null;
   app.chatId = "";
+  // A new chat of its own, even while another new chat is still at work.
+  app.newKey = newKey();
   data.items = [];
-  app.live = [];
   app.view = "chat";
   if (app.project) writeStore(lastChatKey(app.project.path), "");
+}
+
+/** Open a new chat that is still at work before the host named it (its sidebar row). */
+export function openNewSession(key: string) {
+  app.chatError = null;
+  app.chatId = "";
+  app.newKey = key;
+  data.items = [];
+  app.view = "chat";
 }
 
 /** Which request each change came from, for the Review feed, from every chat's record. */
@@ -598,10 +631,28 @@ export function composeRequest(text: string): string {
   return parts.join("\n\n");
 }
 
+/** The session key of the chat on screen: its id, or this new chat's key. */
+export function openKey(): string {
+  if (app.chatId) return sessionOfChat(app.chatId)?.key ?? app.chatId;
+  return app.newKey || "new:";
+}
+/** The open chat's session, if it has worked in this run. */
+export function openSession(): Session | undefined {
+  return session(openKey());
+}
+
+/** Send a request from the chat on screen. Another chat working doesn't stop it: it
+ *  runs beside that one (lib/sessions.svelte.ts), or waits for a free turn. */
 export async function send(text: string) {
   const body = composeRequest(text);
-  if (!body || !app.project || app.busy) return;
+  if (!body || !app.project) return;
+  // A new chat's request gets its own key (several new chats may work at once).
+  if (!app.chatId && !app.newKey) app.newKey = newKey();
+  const key = openKey();
+  const s = ensure(key);
+  if (s.busy || s.queued) return;
   app.error = "";
+  s.error = "";
   try {
     if (!isAlive()) {
       // A host that can't start says why (uv missing, no such agent…).
@@ -610,35 +661,53 @@ export async function send(text: string) {
     }
     await waitForRunning();
     // A new chat may start its own branch first (`[team] branch_per_chat`, lib/team.svelte.ts).
-    if (!app.chatId) await openHooks.beforeNewChat?.(text).catch(() => {});
-    await api.sendMessage(body, app.chatId || undefined, { mode: prefs.mode, model: agentModel(app.agent, app.project.path) }, requestHooks.targets());
-    app.live.push({ kind: "user", text: body });
-    app.busy = true;
+    if (!s.chatId) await openHooks.beforeNewChat?.(text).catch(() => {});
+    s.live.push({ kind: "user", text: body });
+    if (!s.chatId) s.firstAsk = text.trim();
+    await dispatch(s, { text: body, selection: { mode: prefs.mode, model: agentModel(app.agent, app.project.path) }, targets: requestHooks.targets() });
     requestHooks.sent();
   } catch (e) {
+    const last = s.live.at(-1);
+    if (last?.kind === "user" && last.text === body) s.live.pop();
     app.error = e instanceof Error ? e.message : String(e);
     if (app.status.state === "starting") app.status = { state: "stopped" };
   }
+}
+
+/** Stop the open chat's turn (a waiting request is dropped). */
+export async function stopOpen() {
+  const s = openSession();
+  if (s) await stopSession(s.key);
 }
 
 let listening = false;
 export async function listen() {
   if (listening) return;
   listening = true;
+  hooks.openKey = openKey;
+  hooks.named = named;
+  hooks.ended = (s, ok) => void afterTurn(s, ok);
+  // What the chat view and the sidebar show of the chat on screen.
+  $effect.root(() => {
+    $effect(() => {
+      const s = session(openKey());
+      app.live = s ? s.live : [];
+      app.busy = !!s && (s.busy || s.queued);
+    });
+  });
   await api.onHostEvent((event) => {
     if (event.kind === "connection") app.agentName = String(event.name ?? event.agent ?? "");
-    applyEvent(app.live, event);
-    if (event.kind === "done") {
-      app.busy = false;
-      void afterTurn();
-    }
-    if (event.kind === "decision" || event.kind === "preview" || event.kind === "review") void refreshTxs();
+    ingest(event);
+    if (event.kind === "decision" || event.kind === "preview" || event.kind === "review" || event.kind === "file_preview") void refreshTxs();
   });
   await api.onHostStatus((status) => {
     app.status = status;
-    if (status.state !== "running") app.busy = false;
-    if (status.state === "exited" && status.code) {
-      app.live.push({ kind: "notice", level: "warn", text: `The chat host ended (exit ${status.code}). ${status.detail}`.trim() });
+    if (status.state !== "running" && status.state !== "starting") {
+      const s = session(host.main) ?? openSession();
+      if (status.state === "exited" && status.code && s) {
+        s.live.push({ kind: "notice", level: "warn", text: `The chat host ended (exit ${status.code}). ${status.detail}`.trim() });
+      }
+      resetSessions(false);
     }
   });
   await api.onHostLog((log) => {
@@ -646,18 +715,73 @@ export async function listen() {
     if (app.logs.length > 500) app.logs.splice(0, app.logs.length - 500);
   });
   await api.onEditorAction(() => {
-    app.live.push({ kind: "notice", level: "warn", text: "The agent asked for a live edit in the editor; no Godot editor is connected yet, so it was declined." });
+    ensure(host.main || openKey()).live.push({ kind: "notice", level: "warn", text: "The agent asked for a live edit in the editor; no Godot editor is connected yet, so it was declined." });
   });
 }
 
-/** A turn ended: its record is now in the chat file, so show that instead of the live copy. */
-async function afterTurn() {
-  await Promise.all([refreshChats(), refreshTxs()]);
-  let id = app.chatId;
-  if (!id && app.chats.length) {
-    id = [...app.chats].sort((a, b) => Date.parse(b.updated) - Date.parse(a.updated))[0].id;
+/** A new chat was named by the host: on screen it becomes that chat, and its name is
+ *  made short from its first request ("Enemy ideas"), unless the user named it. */
+function named(key: string, chatId: string) {
+  const s = sessionOfChat(chatId);
+  if (app.newKey === key && !app.chatId && app.view === "chat") {
+    app.chatId = chatId;
+    if (app.project) writeStore(lastChatKey(app.project.path), chatId);
   }
-  if (id) await openChat(id);
+  if (app.newKey === key) app.newKey = "";
+  const ask = s?.firstAsk ?? "";
+  void refreshChats().then(() => nameChat(chatId, ask));
+}
+
+/** Give a chat its short name once, from its first request. */
+async function nameChat(chatId: string, ask: string) {
+  const project = app.project?.path;
+  const chat = app.chats.find((c) => c.id === chatId);
+  if (!project || !chat || !ask || !isRequestTitle(chat.title)) return;
+  const title = shortTitle(ask);
+  if (!title || title === chat.title) return;
+  chat.title = title;
+  try {
+    await api.renameChat(project, chatId, title);
+  } catch {
+    /* the sidebar still shows the short name; the record keeps the request */
+  }
+}
+
+/** Rename a chat (the sidebar's double-click, the palette). */
+export async function renameChat(chatId: string, title: string) {
+  const project = app.project?.path;
+  const name = title.replace(/\s+/g, " ").trim();
+  const chat = app.chats.find((c) => c.id === chatId);
+  if (!project || !chat || !name || name === chat.title) return;
+  const old = chat.title;
+  chat.title = name;
+  try {
+    await api.renameChat(project, chatId, name);
+  } catch (e) {
+    chat.title = old;
+    toast.failure("Couldn't rename the chat", e, { retry: () => void renameChat(chatId, name) });
+  }
+}
+
+/** A turn ended: its record is now in the chat file, so show that instead of the live copy. */
+async function afterTurn(s: Session, _ok: boolean) {
+  const onScreen = !app.chatId && app.newKey === s.key;
+  await Promise.all([refreshChats(), refreshTxs()]);
+  let id = s.chatId;
+  // A new chat the host never named (an older host): the newest chat is the one.
+  if (!id && onScreen && app.chats.length) {
+    id = [...app.chats].sort((a, b) => Date.parse(b.updated) - Date.parse(a.updated))[0].id;
+    s.chatId = id;
+    if (app.chatId === "" && app.newKey === s.key) app.chatId = id;
+  }
+  // A chat on screen reads its record again; one elsewhere keeps what it needs for its row.
+  if (id && id === app.chatId && app.view === "chat") {
+    s.attention = s.attention === "review" || s.attention === "stop" || s.attention === "go" ? s.attention : "";
+    await openChat(id);
+  } else if (id) {
+    const history = await api.chatHistory(app.project?.path ?? "", id).catch(() => null);
+    if (history) recordChat(id, history.chat.title, history.entries);
+  }
 }
 
 // ---------- notification targets (lib/notifier.svelte.ts) ----------

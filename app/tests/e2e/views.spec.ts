@@ -8,7 +8,8 @@ test.describe("assets", () => {
     expect(await groups.count()).toBeGreaterThan(1);
     await page.locator(".chip", { hasText: "Krita" }).click();
     await expect(page.locator(".chip", { hasText: "Krita" })).toHaveAttribute("aria-pressed", "true");
-    const glyphs = await page.locator(".acard .an .tool-glyph").evaluateAll((els) => [...new Set(els.map((e) => e.getAttribute("title")))]);
+    // The badge's tooltip names the app (and says so when it isn't installed here).
+    const glyphs = await page.locator(".acard .an .tool-glyph").evaluateAll((els) => [...new Set(els.map((e) => (e.getAttribute("title") ?? "").replace(/ \(not installed on this computer\)$/, "")))]);
     expect(glyphs).toEqual(["Krita"]);
     // Choosing an asset previews it in the right column.
     await page.locator(".acard").first().click();
@@ -123,9 +124,9 @@ test.describe("tab bar and palette", () => {
   test("the palette opens chats and toggles the theme", async ({ app, page }) => {
     await app.open({ theme: "dark" });
     await page.locator(".segnav .srch").click();
-    await page.getByLabel("Command", { exact: true }).fill("open chat: also terrain");
+    await page.getByLabel("Command", { exact: true }).fill("open chat: terrain bumpy");
     await page.keyboard.press("Enter");
-    await expect(page.locator(".bar h1")).toContainText("also terrain");
+    await expect(page.locator("h1.chat-title")).toContainText("also terrain");
     await page.keyboard.press("ControlOrMeta+k");
     await page.getByLabel("Command", { exact: true }).fill("toggle dark");
     await page.locator(".cmdk-item").first().click();

@@ -47,10 +47,10 @@ test.describe("shortcuts", () => {
 
   test("⌘N starts a new chat, also while typing", async ({ app, page }) => {
     await app.open({ chat: CIGARETTE_CHAT });
-    await expect(page.locator(".bar h1")).toContainText("smoking cigarettes");
+    await expect(page.locator("h1.chat-title")).toContainText("smoking cigarettes");
     await page.getByLabel("Message").fill("half a thought");
     await page.keyboard.press("ControlOrMeta+n");
-    await expect(page.locator(".bar h1")).toHaveText("New chat");
+    await expect(page.locator("h1.chat-title")).toHaveText("New chat");
   });
 
   test("plain letters are only typing, in the composer and out of it", async ({ app, page }) => {
@@ -59,14 +59,14 @@ test.describe("shortcuts", () => {
     await box.click();
     await page.keyboard.type("cadz2");
     await expect(box).toHaveValue("cadz2");
-    await expect(page.locator(".bar h1")).toContainText("smoking cigarettes");
+    await expect(page.locator("h1.chat-title")).toContainText("smoking cigarettes");
     await expect(tab(page, "Chat")).toHaveAttribute("aria-current", "page");
     expect(await app.calls("decide")).toHaveLength(0);
     // Out of the box, c is no longer a new chat: ⌘N is.
     await box.blur();
     await page.keyboard.press("c");
     await page.waitForTimeout(100);
-    await expect(page.locator(".bar h1")).toContainText("smoking cigarettes");
+    await expect(page.locator("h1.chat-title")).toContainText("smoking cigarettes");
   });
 
   test("⇧⌘N opens the new project wizard from a project", async ({ app, page }) => {
@@ -108,18 +108,18 @@ test.describe("shortcuts", () => {
 
   test("⌘[ and ⌘] go back and forward between opened chats", async ({ app, page }) => {
     await app.open({ chat: CIGARETTE_CHAT });
-    await expect(page.locator(".bar h1")).toContainText("smoking cigarettes");
-    await page.locator(".thread", { hasText: "also terrain can be bumpy" }).click();
-    await expect(page.locator(".bar h1")).toContainText("also terrain can be bumpy");
+    await expect(page.locator("h1.chat-title")).toContainText("smoking cigarettes");
+    await page.locator(".thread", { hasText: "Terrain bumpy" }).click();
+    await expect(page.locator("h1.chat-title")).toContainText("also terrain can be bumpy");
     await page.keyboard.press("ControlOrMeta+[");
-    await expect(page.locator(".bar h1")).toContainText("smoking cigarettes");
+    await expect(page.locator("h1.chat-title")).toContainText("smoking cigarettes");
     await page.keyboard.press("ControlOrMeta+]");
-    await expect(page.locator(".bar h1")).toContainText("also terrain can be bumpy");
+    await expect(page.locator("h1.chat-title")).toContainText("also terrain can be bumpy");
     // From a new chat, back is the chat you were in.
     await page.keyboard.press("ControlOrMeta+n");
-    await expect(page.locator(".bar h1")).toHaveText("New chat");
+    await expect(page.locator("h1.chat-title")).toHaveText("New chat");
     await page.keyboard.press("ControlOrMeta+[");
-    await expect(page.locator(".bar h1")).toContainText("also terrain can be bumpy");
+    await expect(page.locator("h1.chat-title")).toContainText("also terrain can be bumpy");
     expect((await app.calls("chat_history")).at(-1)?.args).toEqual({ project: PROJECT, chatId: SMALL_CHAT });
   });
 
@@ -248,9 +248,9 @@ test.describe("shortcuts", () => {
     await menu(page, "close");
     await expect(sheet(page)).toHaveCount(0);
     await menu(page, "new-chat");
-    await expect(page.locator(".bar h1")).toHaveText("New chat");
+    await expect(page.locator("h1.chat-title")).toHaveText("New chat");
     await menu(page, "chat-back");
-    await expect(page.locator(".bar h1")).toContainText("smoking cigarettes");
+    await expect(page.locator("h1.chat-title")).toContainText("smoking cigarettes");
     await menu(page, "new-project");
     await expect(page.getByRole("dialog", { name: "New project" })).toBeVisible();
   });

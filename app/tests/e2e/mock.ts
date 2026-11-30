@@ -316,7 +316,8 @@ function backend(data: {
         if (!alive) throw "Connect to the agent first.";
         return null;
       case "cancel_turn":
-        later(10, () => w.__emit("host://event", { kind: "done", ok: false }));
+        // A chat task's Stop ends that task's turn; otherwise the main turn's.
+        later(10, () => w.__emit("host://event", args.taskId ? { kind: "done", ok: false, task_id: args.taskId } : { kind: "done", ok: false }));
         return null;
       case "plugin:dialog|open":
         return opts.pick ?? null;
@@ -438,6 +439,8 @@ function backend(data: {
       case "asset_info": {
         const p = String(args.path);
         const known = FIXTURE_ASSETS.find((a) => a.path === p);
+        // Files on disk that aren't listed assets (the channel and animation fixtures).
+        if (!known && ["art/textures/channels.png", "art/props/walker.glb"].includes(p)) return { exists: true, size: 1024, modified: 1795900000, lock: null };
         return { exists: !!known, size: known ? 1528 : 0, modified: 1795900000, lock: known ? { origin: known.origin, tool: known.tool, recipe: known.recipe ?? "", sha256: "abc" } : null };
       }
       // ---- the Files view prototype (src-tauri/src/files.rs) over the yard-day snapshot ----
@@ -514,6 +517,11 @@ function backend(data: {
       case "app_icon":
         return null;
       // ---- Open in Godot: no editor open unless a test answers godot_editor_state ----
+      // Settings › Advanced › Godot editor (godot_bin.rs).
+      case "godot_editor_setting":
+        return { setting: "", choice: { path: "/home/dev/godot-builds/godot.linuxbsd.editor.x86_64", source: "install", warning: "" }, error: "" };
+      case "set_godot_editor":
+        return { setting: String(args.path), choice: args.path ? { path: String(args.path), source: "setting", warning: /Godot\.app/.test(String(args.path)) ? "Using a stock Godot 4.7: Joinery's editor patches are missing." : "" } : null, error: "" };
       case "godot_editor_state":
         return { running: false, pid: null };
       case "open_project_in_godot":
@@ -568,6 +576,51 @@ function backend(data: {
       // The menu bar's accelerators and View items, rebuilt from the keymap (menu.rs).
       case "set_menu_bindings":
         return null;
+      // The context menu (context.rs): the clipboard's text, a chat's Rename and Delete.
+      case "clipboard_read_text":
+        return (w as unknown as { __clipboard?: string }).__clipboard ?? "";
+      case "chat_rename": {
+        const c = (data.chats as { id: string; title: string }[]).find((x) => x.id === args.chatId);
+        if (c) c.title = String(args.title);
+        return { chat: c };
+      }
+      case "chat_delete":
+        data.chats = (data.chats as { id: string }[]).filter((x) => x.id !== args.chatId);
+        return { deleted: args.chatId };
+      // ---- chats at work, Settings → Agent (commands.rs, agent_config.rs) ----
+      // window.__parallel: chats at once; window.__endpoint: `joinery endpoint show`.
+      case "todo_decide":
+        return null;
+      case "parallel_read":
+        return { parallel: (w as unknown as { __parallel?: number }).__parallel ?? 3, default: 3, max: 6 };
+      case "parallel_write": {
+        const n = Number(args.parallel);
+        if (!(n >= 1 && n <= 6)) throw "Choose 1 to 6 chats at once.";
+        (w as unknown as { __parallel?: number }).__parallel = n;
+        return { parallel: n, default: 3, max: 6 };
+      }
+      case "endpoint_read": {
+        const e = w as unknown as { __endpoint?: Record<string, unknown> };
+        return e.__endpoint ?? { project: null, global: null, effective: "", keychain: true };
+      }
+      case "endpoint_write": {
+        const e = w as unknown as { __endpoint?: Record<string, unknown> };
+        const st = (e.__endpoint ??= { project: null, global: null, effective: "", keychain: true });
+        const scope = String(args.scopeName);
+        const form = args.form as { kind: string; base_url: string; model: string; key?: string } | null;
+        const before = st[scope] as { has_key?: boolean } | null;
+        st[scope] = form ? { kind: form.kind, base_url: form.base_url, model: form.model, preset: (form as { preset?: string }).preset ?? "", has_key: form.key === undefined ? !!before?.has_key : !!form.key } : null;
+        st.effective = st.project ? "project" : st.global ? "global" : "";
+        return form ? { endpoint: st[scope] } : { cleared: scope };
+      }
+      // window.__detect: `joinery endpoint detect`'s servers; __endpointModels / __endpointTest: canned answers.
+      case "endpoint_detect":
+        return { found: (w as unknown as { __detect?: unknown[] }).__detect ?? [] };
+      case "endpoint_models":
+        return (w as unknown as { __endpointModels?: unknown }).__endpointModels ?? { models: [], server: "" };
+      case "endpoint_test":
+        return (w as unknown as { __endpointTest?: unknown }).__endpointTest ?? { ok: false, error: "Couldn't connect.", status: null };
+      // ---- end chats at work ----
       case "open_external":
       case "warm_up":
       case "perf_mark":

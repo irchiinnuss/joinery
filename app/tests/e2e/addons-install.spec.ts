@@ -41,7 +41,7 @@ test.describe("add-ons on an older Joinery", () => {
     await expect.poll(async () => (await app.calls("use_app_install")).map((c) => c.args)).toEqual([{ project: "/home/dev/yard-day" }]);
     await expect(page.locator(".too-old")).toHaveCount(0);
     await expect.poll(async () => (await app.calls("addons_list")).length).toBeGreaterThan(0);
-    await expect(page.getByText("No add-ons yet. Install one from a file.")).toBeVisible();
+    await expect(page.getByText("No add-ons yet. Add one from its manifest file.")).toBeVisible();
   });
 
   test("a failing add-ons command is one line with Details and Retry, not a red dump", async ({ app, page }) => {

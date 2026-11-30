@@ -11,19 +11,27 @@ async function offer(app: AppDriver) {
 }
 
 test.describe("composer: model picker", () => {
-  test("lists the agent's models under its name, Automatic first, the default marked", async ({ app, page }) => {
+  test("Claude's current models, friendly names and a hint each, under the agent's own mark", async ({ app, page }) => {
     await app.open({ chat: CIGARETTE_CHAT });
     await offer(app);
-    await page.getByRole("button", { name: "Model: Automatic" }).click();
+    // The button carries the agent's mark (not a letter badge).
+    const button = page.getByRole("button", { name: "Model: Automatic" });
+    await expect(button.getByRole("img", { name: "Claude Code" })).toBeVisible();
+    await button.click();
     const menu = page.getByRole("menu", { name: "Model" });
     await expect(menu.locator(".menu-label .label")).toHaveText("Claude Code");
+    await expect(menu.locator(".menu-label").getByRole("img", { name: "Claude Code" })).toBeVisible();
+    await expect(menu.locator(".menu-label .tool-glyph")).toHaveCount(0);
     const items = menu.getByRole("menuitemradio");
-    await expect(items).toHaveCount(3);
+    await expect(items).toHaveCount(5);
     await expect(items.nth(0)).toContainText("Automatic");
     await expect(items.nth(0)).toHaveAttribute("aria-checked", "true");
-    await expect(items.nth(1)).toContainText("Sonnet");
-    await expect(items.nth(1).locator(".sub")).toHaveText("default");
-    await expect(items.nth(2)).toContainText("Opus");
+    for (const [i, name] of ["Fable 5.2", "Opus 5.5", "Sonnet 5.5", "Haiku 5.5"].entries()) {
+      await expect(items.nth(i + 1).locator(".label")).toContainText(name);
+      await expect(items.nth(i + 1).locator(".hint")).not.toBeEmpty();
+    }
+    // The agent's default (it reported "claude-sonnet") is marked on its family.
+    await expect(items.nth(3).locator(".sub")).toHaveText("default");
     await expect(items.nth(2).locator(".sub")).toHaveCount(0);
   });
 
@@ -32,31 +40,38 @@ test.describe("composer: model picker", () => {
     await app.open({
       chat: CIGARETTE_CHAT,
       storage: {
-        "joinery.assistant.claude:/home/dev/other-game": JSON.stringify({ mode: "auto", model: "claude-sonnet", effort: "" }),
+        "joinery.assistant.claude:/home/dev/other-game": JSON.stringify({ mode: "auto", model: "claude-sonnet-5-5", effort: "" }),
         [`joinery.assistant.codex:${PROJECT}`]: JSON.stringify({ mode: "auto", model: "gpt-5", effort: "" }),
       },
     });
     await offer(app);
     await page.getByRole("button", { name: "Model: Automatic" }).click();
-    await page.getByRole("menuitemradio", { name: /Opus/ }).click();
-    await expect(page.getByRole("button", { name: "Model: Opus" })).toBeVisible();
+    await page.getByRole("menuitemradio", { name: /Fable 5\.2/ }).click();
+    await expect(page.getByRole("button", { name: "Model: Fable 5.2" })).toBeVisible();
     const saved = await page.evaluate((k) => localStorage.getItem(k), `joinery.assistant.claude:${PROJECT}`);
-    expect(JSON.parse(saved ?? "{}")).toMatchObject({ model: "claude-opus" });
+    expect(JSON.parse(saved ?? "{}")).toMatchObject({ model: "claude-fable-5-2" });
     await page.reload();
     await page.locator('body[data-ready="true"]').waitFor();
     await offer(app);
-    await expect(page.getByRole("button", { name: "Model: Opus" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Model: Fable 5.2" })).toBeVisible();
+  });
+
+  test("an alias saved before is named by its family", async ({ app, page }) => {
+    await app.open({ chat: CIGARETTE_CHAT, storage: { [`joinery.assistant.claude:${PROJECT}`]: JSON.stringify({ mode: "auto", model: "opus", effort: "" }) } });
+    await expect(page.getByRole("button", { name: "Model: Opus 5.5" })).toBeVisible();
+    await page.getByRole("button", { name: "Model: Opus 5.5" }).click();
+    await expect(page.getByRole("menuitemradio", { name: /Opus 5\.5/ })).toHaveAttribute("aria-checked", "true");
   });
 
   test("a request carries the chosen model and the reply mode", async ({ app, page }) => {
     await app.open({ chat: CIGARETTE_CHAT, storage: { "joinery.prefs": JSON.stringify({ mode: "thorough" }) } });
     await offer(app);
     await page.getByRole("button", { name: "Model: Automatic" }).click();
-    await page.getByRole("menuitemradio", { name: /Opus/ }).click();
+    await page.getByRole("menuitemradio", { name: /Opus 5\.5/ }).click();
     await page.getByLabel("Message").fill("Make the rifle darker");
     await page.getByLabel("Message").press("Enter");
     await expect.poll(async () => (await app.calls("send_message")).length).toBe(1);
-    expect((await app.calls("send_message"))[0].args).toMatchObject({ model: "claude-opus", mode: "thorough" });
+    expect((await app.calls("send_message"))[0].args).toMatchObject({ model: "claude-opus-5-5", mode: "thorough" });
   });
 
   test("Automatic sends no model", async ({ app, page }) => {
@@ -78,8 +93,14 @@ test.describe("composer: model picker", () => {
     expect(await app.calls("start_chat")).toEqual([]);
   });
 
-  test("with no list yet, says the agent lists its models once it starts", async ({ app, page }) => {
+  test("Claude's current models show before it starts", async ({ app, page }) => {
     await app.open({ chat: CIGARETTE_CHAT });
+    await page.getByRole("button", { name: "Model: Automatic" }).click();
+    await expect(page.getByRole("menu", { name: "Model" }).getByRole("menuitemradio", { name: /Fable 5\.2/ })).toBeVisible();
+  });
+
+  test("another agent lists its own models once it starts", async ({ app, page }) => {
+    await app.open({ chat: CIGARETTE_CHAT, storage: { [`joinery.agent:${PROJECT}`]: "codex" } });
     await page.getByRole("button", { name: "Model: Automatic" }).click();
     await expect(page.getByRole("menu", { name: "Model" })).toContainText("lists its models once it starts");
   });

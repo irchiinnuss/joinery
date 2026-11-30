@@ -94,13 +94,18 @@ function addons(over: Partial<AddonsMock> = {}): AddonsMock {
   };
 }
 
-const row = (page: import("@playwright/test").Page, name: string) => page.locator(".addon-row", { hasText: name });
-const pane = (page: import("@playwright/test").Page) => page.locator(".addon-detail");
+type Page = import("@playwright/test").Page;
+/** An add-on in the hub: a row in "Your add-ons" or a card in "Available". */
+const row = (page: Page, name: string) => page.locator("[data-addon]", { hasText: name });
+const yours = (page: Page) => page.locator(".list .addon-row");
+const cards = (page: Page) => page.locator(".grid .addon-card");
+const sheet = (page: Page) => page.getByTestId("addon-sheet");
+const pane = (page: Page) => sheet(page).locator(".addon-detail");
 
-async function openHub(app: import("./mock").AppDriver, page: import("@playwright/test").Page, over: Partial<AddonsMock> = {}, extra: Parameters<typeof app.open>[0] = {}) {
+async function openHub(app: import("./mock").AppDriver, page: Page, over: Partial<AddonsMock> = {}, extra: Parameters<typeof app.open>[0] = {}) {
   await app.open({ addons: addons(over), ...extra });
   await page.locator(".sidebar-addons-row").click();
-  await expect(page.locator(".addon-row")).toHaveCount(4);
+  await expect(page.locator("[data-addon]")).toHaveCount(4);
 }
 
 test.describe("add-ons hub", () => {
@@ -128,50 +133,92 @@ test.describe("add-ons hub", () => {
     await expect(page.locator(".sidebar-addons-row .count")).toHaveCount(0);
   });
 
-  test("the hub lists installed add-ons and local manifests", async ({ app, page }) => {
+  test("yours in a list, the rest in a two-column grid; no right pane, no footer note", async ({ app, page }) => {
     await openHub(app, page);
-    await expect(page.locator(".hub-tools .sub")).toHaveText("3 installed · 1 available");
-    await expect(row(page, "ambientCG textures")).toContainText("Library");
-    await expect(row(page, "ambientCG textures").locator(".state")).toHaveText("On");
-    // A generative row says what it sends, to whom and its cost, with the outlined label.
-    const gen = row(page, "Example 3D generator");
-    await expect(gen.locator(".addon-row-detail")).toHaveText(
-      "Sends your text prompt and, when you give one, a reference image to Example 3D Inc. (a made-up commercial service) · Paid credits per generation",
-    );
-    await expect(gen.locator(".generative-label")).toHaveText("Generative");
-    await expect(gen.locator(".state")).toHaveCount(0);
-    // An installed add-on with a problem shows it on its row.
+    await expect(page.getByRole("heading", { name: /^Your add-ons/ })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /^Available/ })).toBeVisible();
+    await expect(yours(page)).toHaveCount(3);
+    await expect(cards(page)).toHaveCount(1);
+    // A row: icon, name, pills, one line of meta, and "…" at its end.
+    const lib = row(page, "ambientCG textures");
+    await expect(lib.locator(".pill")).toHaveText(["Installed locally", "Example"]);
+    await expect(lib.locator(".addon-row-detail")).toHaveText(/^Library · By /);
+    await expect(lib.getByRole("button", { name: "More for ambientCG textures" })).toBeVisible();
+    // An installed add-on with a problem says so on its row.
+    await expect(row(page, "example.ldtk-levels").locator(".pill").first()).toHaveText("Needs setup");
     await expect(row(page, "example.ldtk-levels").locator(".addon-row-detail")).toHaveText("not set up on this computer");
-    await expect(page.locator(".hub .foot")).toHaveText("Community add-ons aren't vetted by Joinery. Only you install, turn on or remove them.");
-    // The first one is selected, in the inspector.
-    await expect(row(page, "ambientCG textures")).toHaveClass(/addon-row-selected/);
-    await expect(pane(page).locator(".insp-kicker")).toHaveText("Library · installed");
+    // A card: icon, name, one line of description, meta.
+    const gen = row(page, "Example 3D generator");
+    await expect(gen.locator(".generative-label")).toHaveText("Generative");
+    await expect(gen.locator(".desc")).toHaveText(/^Sends your text prompt/);
+    await expect(gen.locator(".meta")).toHaveText(/^Generative · By .+ · Paid credits per generation$/);
+    // The caution lives in each add-on's sheet now, not under the list.
+    await expect(page.locator(".hub .foot")).toHaveCount(0);
+    await expect(page.getByText("Community add-ons aren't vetted")).toHaveCount(0);
+    // Nothing is selected, and there is no right pane.
+    await expect(sheet(page)).toHaveCount(0);
+    await expect(page.locator("#right-pane")).toHaveCount(0);
     // Only list and info were read; nothing was changed.
     const calls = (await app.calls()).map((c) => c.cmd).filter((c) => c.startsWith("addons_"));
     expect(calls.every((c) => ["addons_list", "addons_info", "addons_available", "addons_config_fields"].includes(c))).toBe(true);
   });
 
-  test("filters and search", async ({ app, page }) => {
+  test("opening an add-on moves nothing: the sheet slides over the hub", async ({ app, page }) => {
     await openHub(app, page);
-    const chip = (name: RegExp) => page.locator(".hub .chip", { hasText: name });
-    await expect(chip(/^All/)).toContainText("4");
-    await chip(/^Generative/).click();
-    await expect(page.locator(".addon-row")).toHaveCount(1);
-    await expect(page.locator(".addon-row")).toContainText("Example 3D generator");
-    await chip(/^Libraries/).click();
-    await expect(page.locator(".addon-row")).toHaveText([/ambientCG textures/]);
-    await chip(/^Tools/).click();
-    await expect(page.locator(".addon-row")).toHaveCount(2);
-    await chip(/^Installed/).click();
-    await expect(page.locator(".addon-row")).toHaveCount(3);
-    await chip(/^All/).click();
+    const boxes = () => page.locator("[data-addon], .hub-tools").evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round).join(","); }));
+    const before = await boxes();
+    await row(page, "Aseprite sheets").click();
+    await expect(sheet(page)).toBeVisible();
+    await expect(row(page, "Aseprite sheets")).toHaveClass(/addon-row-selected/);
+    expect(await boxes()).toEqual(before);
+    await row(page, "ambientCG textures").click({ position: { x: 20, y: 20 }, force: true }).catch(() => {});
+    // Esc closes it; focus goes back to the row.
+    await page.keyboard.press("Escape");
+    await expect(sheet(page)).toHaveCount(0);
+    expect(await boxes()).toEqual(before);
+  });
+
+  test("segments and search", async ({ app, page }) => {
+    await openHub(app, page);
+    const seg = (name: string) => page.getByRole("radiogroup", { name: "Show" }).getByRole("radio", { name });
+    await expect(page.getByRole("radiogroup", { name: "Show" }).getByRole("radio")).toHaveText(["All", "Libraries", "Tools", "Generative"]);
+    const width = async () => (await page.getByRole("radiogroup", { name: "Show" }).boundingBox())!.width;
+    const w0 = await width();
+    await seg("Generative").click();
+    await expect(page.locator("[data-addon]")).toHaveCount(1);
+    await expect(page.locator("[data-addon]")).toContainText("Example 3D generator");
+    // Choosing a segment never changes its width.
+    expect(await width()).toBe(w0);
+    await seg("Libraries").click();
+    await expect(page.locator("[data-addon]")).toHaveText([/ambientCG textures/]);
+    await seg("Tools").click();
+    await expect(page.locator("[data-addon]")).toHaveCount(2);
+    await seg("All").click();
     // No bare-key shortcut: the search is clicked.
     await page.getByRole("searchbox", { name: "Search add-ons" }).click();
     await page.keyboard.type("sprite");
-    await expect(page.locator(".addon-row")).toHaveText([/Aseprite sheets/]);
-    await expect(chip(/^Tools/)).toContainText("1");
+    await expect(page.locator("[data-addon]")).toHaveText([/Aseprite sheets/]);
     await page.keyboard.type("zzz");
     await expect(page.locator(".hub .quiet")).toHaveText("No add-ons match.");
+  });
+
+  test("Add installs from a manifest file", async ({ app, page }) => {
+    await openHub(app, page);
+    await expect(page.getByRole("button", { name: "Add", exact: true })).toBeVisible();
+  });
+
+  test("the row's … menu: details, configure, turn off, remove", async ({ app, page }) => {
+    await openHub(app, page);
+    await row(page, "Aseprite sheets").getByRole("button", { name: "More for Aseprite sheets" }).click();
+    const menu = page.getByTestId("context-menu");
+    await expect(menu.locator(".menu-item .label")).toHaveText(["Details", "Configure…", "Turn off", "Remove…", "Open homepage"]);
+    await menu.getByRole("menuitem", { name: "Remove…" }).click();
+    await expect(pane(page).locator(".confirm")).toHaveText("Remove Aseprite sheets? Files it made stay, with their records.");
+    expect(await app.calls("addons_remove")).toEqual([]);
+    await page.keyboard.press("Escape");
+    // Right-click is the same menu.
+    await row(page, "Example 3D generator").click({ button: "right" });
+    await expect(menu.locator(".menu-item .label")).toHaveText(["Details", "Install…", "Open homepage"]);
   });
 
   test("a generative add-on shows what it sends, its permissions and the terminal command; no approve button", async ({ app, page }) => {
@@ -182,6 +229,12 @@ test.describe("add-ons hub", () => {
     await expect(p.locator("h2")).toHaveText("Example 3D generator");
     await expect(p.locator(".labels .generative-label")).toBeVisible();
     await expect(p.locator(".labels .tag.code")).toHaveText("Apache-2.0");
+    // Overview: the description, the caution, licence, cost, version, author, homepage.
+    await expect(p.locator(".caution")).toContainText("Not vetted by Joinery.");
+    await expect(p.locator(".kv")).toContainText("LicenceApache-2.0");
+    await expect(p.locator(".kv")).toContainText("CostPaid credits per generation");
+    await expect(p.locator(".kv")).toContainText("Version");
+    await expect(p.locator(".kv")).toContainText("Homepage");
     await p.getByRole("tab", { name: "Permissions" }).click();
     const sends = p.locator(".addon-sends");
     await expect(sends).toContainText("SendsYour text prompt and, when you give one, a reference image.");
@@ -236,8 +289,9 @@ test.describe("add-ons hub", () => {
     expect(calls).toHaveLength(1);
     expect(calls[0].args).toMatchObject({ project: "/home/dev/yard-day", file: FILES.gen, by: "Ada" });
     await expect(p.locator(".insp-kicker")).toHaveText("Generative · installed");
-    await expect(row(page, "Example 3D generator").locator(".state")).toHaveText("On");
     await expect(p.locator(".note")).toHaveText("Example 3D generator is installed and turned on.");
+    // Now it is one of yours.
+    await expect(yours(page).filter({ hasText: "Example 3D generator" }).locator(".pill")).toContainText(["Installed locally"]);
   });
 
   test("settings go to configure as one object; a saved secret is never shown", async ({ app, page }) => {
@@ -272,7 +326,7 @@ test.describe("add-ons hub", () => {
     const p = pane(page);
     await p.getByRole("button", { name: "Turn off" }).click();
     expect((await app.calls("addons_set_enabled")).map((c) => c.args)).toEqual([{ project: "/home/dev/yard-day", id: TOOL.id, on: false }]);
-    await expect(row(page, "Aseprite sheets").locator(".state")).toHaveText("Off");
+    await expect(row(page, "Aseprite sheets").locator(".pill").first()).toHaveText("Off");
     await expect(p.getByRole("button", { name: "Turn on" })).toBeVisible();
     await p.getByRole("button", { name: "Remove" }).click();
     await expect(p.locator(".confirm")).toHaveText("Remove Aseprite sheets? Files it made stay, with their records.");
@@ -282,16 +336,18 @@ test.describe("add-ons hub", () => {
     await p.getByRole("button", { name: "Remove" }).click();
     await p.locator(".inspector-footer").getByRole("button", { name: "Remove" }).click();
     expect((await app.calls("addons_remove")).map((c) => c.args)).toEqual([{ project: "/home/dev/yard-day", id: TOOL.id }]);
-    // Its manifest is still a local file, so it stays listed as available.
-    await expect(row(page, "Aseprite sheets").locator(".state")).toHaveCount(0);
-    await expect(page.locator(".hub-tools .sub")).toHaveText("2 installed · 2 available");
+    // Its manifest is still a local file, so it moves to Available.
+    await expect(yours(page)).toHaveCount(2);
+    await expect(cards(page)).toHaveCount(2);
   });
 
   test("library import: the user chooses, the app imports within writes and records your import", async ({ app, page }) => {
     await openHub(app, page);
+    await row(page, "ambientCG textures").click();
     const p = pane(page);
     await expect(p.locator(".insp-kicker")).toHaveText("Library · installed");
     await p.getByRole("button", { name: "Browse library" }).click();
+    await expect(sheet(page)).toHaveCount(0);
     expect((await app.calls("addons_library_search"))[0].args).toEqual({ project: "/home/dev/yard-day", id: LIB.id, query: "" });
     await expect(page.locator(".hub-head h1")).toHaveText("ambientCG textures");
     await expect(page.locator(".import-thumb")).toHaveCount(6);
@@ -324,7 +380,7 @@ test.describe("add-ons hub", () => {
     await expect(s.locator(".done")).toContainText("Added to CREDITS.md: Bricks 076 by M. Rivera, CC-BY 4.0");
     // Back to the hub.
     await page.getByRole("button", { name: "Add-ons", exact: true }).first().click();
-    await expect(page.locator(".addon-row")).toHaveCount(4);
+    await expect(page.locator("[data-addon]")).toHaveCount(4);
   });
 
   test("errors are shown in the CLI's own words", async ({ app, page }) => {
@@ -333,6 +389,7 @@ test.describe("add-ons hub", () => {
     await row(page, "Aseprite sheets").click();
     await pane(page).getByRole("button", { name: "Turn off" }).click();
     await expect(pane(page).getByRole("alert")).toHaveText(message);
+    await page.keyboard.press("Escape");
     await row(page, "ambientCG textures").click();
     await pane(page).getByRole("button", { name: "Browse library" }).click();
     await expect(page.locator(".hub").getByRole("alert")).toHaveText("The importer for this library (ambientcg) isn't in this Joinery build yet.");
@@ -345,9 +402,10 @@ test.describe("add-ons hub", () => {
       await page.mouse.move(0, 899);
       await page.screenshot({ path: join(SHOTS, `hub-${theme}.png`) });
       await row(page, "Example 3D generator").click();
-      await pane(page).getByRole("tab", { name: "Permissions" }).click();
       await page.mouse.move(0, 899);
+      await page.waitForTimeout(300);
       await page.screenshot({ path: join(SHOTS, `detail-${theme}.png`) });
+      await page.keyboard.press("Escape");
       await row(page, "ambientCG textures").click();
       await pane(page).getByRole("button", { name: "Browse library" }).click();
       await page.locator(".import-thumb", { hasText: "Wood planks 049" }).click();

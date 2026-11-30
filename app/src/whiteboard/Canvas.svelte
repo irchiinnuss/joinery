@@ -17,6 +17,8 @@
   const TILE_H = 318;
   const GAP = 16;
   const HEAD = 44;
+  /** The "Helpers" line above a chat's helper tiles (subagents, tasks). */
+  const SUBHEAD = 28;
   const PAD = 16;
   const ROW_W = 1440;
   const MIN_Z = 0.25;
@@ -24,23 +26,26 @@
   /** A fitted view never goes smaller than this, so tiles stay readable. */
   const READABLE = 0.72;
 
-  interface Placed { g: Group; x: number; y: number; w: number; h: number; cols: number }
+  interface Placed { g: Group; x: number; y: number; w: number; h: number; cols: number; subTop: number }
   const placed = $derived.by((): Placed[] => {
     const out: Placed[] = [];
     let x = 0;
     let y = 0;
     let rowH = 0;
     for (const g of groups()) {
-      const cols = Math.min(3, g.works.length);
+      const cols = Math.max(1, Math.min(3, Math.max(g.works.length, g.subs.length)));
       const rows = Math.ceil(g.works.length / cols);
+      const subRows = Math.ceil(g.subs.length / cols);
       const w = PAD * 2 + cols * TILE_W + (cols - 1) * GAP;
-      const h = HEAD + PAD + rows * TILE_H + (rows - 1) * GAP;
+      // Each grid of tiles ends with a PAD (= GAP) below it; the helpers come under the chat's own, below their line.
+      const subTop = HEAD + rows * (TILE_H + GAP) + SUBHEAD;
+      const h = HEAD + rows * (TILE_H + GAP) + (subRows ? SUBHEAD + subRows * (TILE_H + GAP) : 0);
       if (x > 0 && x + w > ROW_W) {
         x = 0;
         y += rowH + 48;
         rowH = 0;
       }
-      out.push({ g, x, y, w, h, cols });
+      out.push({ g, x, y, w, h, cols, subTop });
       x += w + 48;
       rowH = Math.max(rowH, h);
     }
@@ -48,14 +53,20 @@
   });
   /** Every tile's place on the board, for sight, focus and the minimap. */
   const rects = $derived(
-    placed.flatMap((p) =>
-      p.g.works.map((w, i) => ({
+    placed.flatMap((p) => [
+      ...p.g.works.map((w, i) => ({
         id: w.id,
         state: w.state,
         x: p.x + PAD + (i % p.cols) * (TILE_W + GAP),
         y: p.y + HEAD + Math.floor(i / p.cols) * (TILE_H + GAP),
       })),
-    ),
+      ...p.g.subs.map((w, i) => ({
+        id: w.id,
+        state: w.state,
+        x: p.x + PAD + (i % p.cols) * (TILE_W + GAP),
+        y: p.y + p.subTop + Math.floor(i / p.cols) * (TILE_H + GAP),
+      })),
+    ]),
   );
   const world = $derived({
     w: Math.max(1, ...placed.map((p) => p.x + p.w)),
@@ -153,7 +164,7 @@
   // Fit again as sections come and go or the window resizes, until the user moves the board.
   let fittedFor = "";
   $effect(() => {
-    const key = `${board.groupBy}:${placed.map((p) => `${p.g.key}${p.g.works.length}`).join()}:${vw}x${vh}`;
+    const key = `${board.groupBy}:${placed.map((p) => `${p.g.key}${p.g.works.length}+${p.g.subs.length}`).join()}:${vw}x${vh}`;
     if (key !== fittedFor && placed.length && vw > 1) {
       fittedFor = key;
       // The focus panel narrowing the canvas is no reason to re-fit: focus centres the tile instead.
@@ -374,11 +385,22 @@
         <header class="sec-h">
           {#if p.g.agent}<ProviderMark agent={p.g.agent} size={14} />{:else if p.g.tool}<ToolGlyph tool={p.g.tool} size="sm" />{/if}
           <span class="sec-t" title={p.g.label}>{p.g.tool ? toolInfo(p.g.tool).name : p.g.label}</span>
-          <span class="num cnt">{p.g.works.length}</span>
+          <span class="num cnt">{p.g.works.length + p.g.subs.length}</span>
         </header>
-        <div class="sec-grid" style:grid-template-columns="repeat({p.cols}, {TILE_W}px)" style:grid-auto-rows="{TILE_H}px">
-          {#each p.g.works as w (w.id)}<Tile work={w} chat={board.groupBy === "tool"} />{/each}
-        </div>
+        {#if p.g.works.length}
+          <div class="sec-grid" style:grid-template-columns="repeat({p.cols}, {TILE_W}px)" style:grid-auto-rows="{TILE_H}px">
+            {#each p.g.works as w (w.id)}<Tile work={w} chat={board.groupBy === "tool"} />{/each}
+          </div>
+        {/if}
+        {#if p.g.subs.length}
+          <!-- The chat's helpers (subagents, tasks it started), grouped under its own tiles. -->
+          <div class="sec-sub" role="group" aria-label="Helpers of {p.g.label}" data-helpers>
+            <div class="sub-h" style:height="{SUBHEAD}px">Helpers <span class="num">{p.g.subs.length}</span></div>
+            <div class="sec-grid" style:grid-template-columns="repeat({p.cols}, {TILE_W}px)" style:grid-auto-rows="{TILE_H}px">
+              {#each p.g.subs as w (w.id)}<Tile work={w} chat={false} />{/each}
+            </div>
+          </div>
+        {/if}
       </section>
     {/each}
   </div>
@@ -434,6 +456,8 @@
   .cnt { margin-left: auto; color: var(--text-3); font-size: 12px; font-weight: 400; }
   .sec-grid { display: grid; gap: 16px; padding: 0 16px 16px; align-items: stretch; }
   .sec-grid :global(.tile) { cursor: default; }
+  .sub-h { display: flex; align-items: center; gap: 6px; padding: 0 16px; font-size: 12px; font-weight: 500; color: var(--text-3); border-top: 1px dashed var(--line); }
+  .sub-h .num { font-weight: 400; }
   .zoom { position: absolute; left: 16px; bottom: 16px; display: flex; align-items: center; gap: 2px; padding: 2px; background: var(--bg-raised); border: 1px solid var(--line-strong); border-radius: var(--r-md); box-shadow: var(--shadow-md); }
   .zoom .icon-btn[aria-disabled="true"] { opacity: .4; cursor: default; }
   .pct { min-width: 44px; text-align: center; font-size: 12px; color: var(--text-2); }

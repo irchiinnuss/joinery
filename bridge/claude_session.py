@@ -26,6 +26,8 @@ from bridge.protocol import (
 )
 from bridge.provider_process import (
     INSTRUCTIONS,
+    endpoint_choices,
+    endpoint_for_session,
     offered_role,
     proxy_config,
     readonly_command,
@@ -40,6 +42,7 @@ SESSIONS_DIR = ".joinery/sessions"
 from joinery import machine_health
 from joinery.catalog import ROOT
 from joinery.chat_attachments import encoded
+from joinery.custom_endpoint import SessionEndpoint
 from joinery.hook import shell_search
 from joinery.platform_support import launch_argv
 from joinery.roles import CLAUDE_READ_TOOLS, ROLE_ENV, spec
@@ -266,8 +269,14 @@ class ClaudeUsage:
         return None
 
 
-#: The model aliases every Claude Code takes for ``--model``, strongest first.
-CLAUDE_ALIASES = (("opus", "Opus"), ("sonnet", "Sonnet"), ("haiku", "Haiku"))
+#: The current Claude models, strongest first: (id, name, family, hint). The family is
+#: the alias Claude Code also takes for ``--model`` ("opus"), which older settings use.
+CLAUDE_MODELS = (
+    ("claude-fable-5-2", "Fable 5.2", "fable", "Most capable, for the hardest work"),
+    ("claude-opus-5-5", "Opus 5.5", "opus", "Deep reasoning for complex changes"),
+    ("claude-sonnet-5-5", "Sonnet 5.5", "sonnet", "Balanced speed and quality"),
+    ("claude-haiku-5-5", "Haiku 5.5", "haiku", "Fastest, for quick edits"),
+)
 
 
 def claude_configured_model() -> str:
@@ -309,20 +318,22 @@ def user_settings_kept() -> dict[str, Any]:
 def claude_model_choices(
     configured: str, efforts: tuple[str, ...]
 ) -> list[ModelChoice]:
-    """Opus, Sonnet and Haiku by alias. The one Claude Code is set to is the default; a
-    configured model that is none of them comes first as its own choice, and with nothing
-    configured the default passes no ``--model`` at all (id "")."""
+    """The current Claude models (CLAUDE_MODELS). The one Claude Code is set to is the
+    default, named by full id or by family alias ("opus", "claude-opus-4-1"); a
+    configured model that is none of them comes first as its own choice, and with
+    nothing configured the default passes no ``--model`` at all (id "")."""
     effort = "medium" if efforts else ""
     lowered = configured.lower()
     choices = [
         ModelChoice(
-            id=alias,
+            id=identifier,
             name=name,
             efforts=efforts,
             default_effort=effort,
-            is_default=bool(lowered) and alias in lowered,
+            is_default=bool(lowered) and family in lowered,
+            hint=hint,
         )
-        for alias, name in CLAUDE_ALIASES
+        for identifier, name, family, hint in CLAUDE_MODELS
     ]
     if any(choice.is_default for choice in choices):
         return choices
@@ -423,12 +434,16 @@ class ClaudeSession:
         self.tools_flag = False
         #: This CLI takes ``--setting-sources`` (load project settings, not the user's).
         self.setting_sources = False
+        #: The project's custom model endpoint this session runs on (None = the
+        #: user's own Claude Code sign-in).
+        self.endpoint: SessionEndpoint | None = None
 
     async def connect(self, project: Path, profile_id: str = "") -> None:
         if profile_id:
             raise ValueError(
                 "This API profile uses Codex or opencode; select its configured driver."
             )
+        self.endpoint = await endpoint_for_session(project, "claude", profile_id)
         self.executable = await require_provider("claude", project)
         self.project = project.resolve()
         if self.gateway_socket is None:
@@ -496,6 +511,8 @@ class ClaudeSession:
     async def models(self) -> list[ModelChoice]:
         # Print mode has no account model inventory; every Claude Code takes the
         # aliases. Effort only when this CLI advertises it.
+        if self.endpoint is not None:
+            return endpoint_choices(self.endpoint)
         efforts = ("low", "medium", "high") if self.effort_supported else ()
         return claude_model_choices(claude_configured_model(), efforts)
 
@@ -504,7 +521,13 @@ class ClaudeSession:
             raise ValueError("Claude is not connected.")
         hook = _command_str(str(ROOT), "claude")
         settings: dict[str, Any] = {
-            **(user_settings_kept() if self.setting_sources else {}),
+            # On a custom endpoint none of the user's sign-in settings: their env or
+            # apiKeyHelper would send the real credentials (or address) instead.
+            **(
+                user_settings_kept()
+                if self.setting_sources and self.endpoint is None
+                else {}
+            ),
             **NO_VENDOR_REMOTE,
             "hooks": {
                 "PreToolUse": [
@@ -560,6 +583,8 @@ class ClaudeSession:
             DISABLE_ERROR_REPORTING="1",
             **SESSION_ENV,
         )
+        if self.endpoint is not None:
+            self.endpoint.apply(env)
         if prompt.model:
             args += ["--model", prompt.model]
         if prompt.effort:
@@ -618,6 +643,11 @@ class ClaudeSession:
                 if isinstance(event, dict) and (usage := self.usage.read(event)):
                     yield usage
                 kind = event.get("type")
+                # A helper's (subagent's) own messages: its calls are lines under its
+                # call; its words are its own, never the reply's.
+                parent = str(event.get("parent_tool_use_id") or "")
+                if parent and kind == "stream_event":
+                    continue
                 if kind == "stream_event":
                     delta = event.get("event", {}).get("delta", {})
                     if delta.get("type") == "text_delta":
@@ -627,15 +657,26 @@ class ClaudeSession:
                         streamed = True
                 elif kind == "assistant":
                     for part in event.get("message", {}).get("content", []):
-                        if part.get("type") == "text" and not streamed:
+                        if part.get("type") == "text" and not streamed and not parent:
                             yield Message(text=str(part["text"]))
                         elif part.get("type") == "thinking":
                             if thought := trail.thinking(str(part.get("thinking", ""))):
-                                yield thought
+                                yield (
+                                    thought.model_copy(update={"parent": parent})
+                                    if parent
+                                    else thought
+                                )
                         elif part.get("type") == "tool_use":
                             name = str(part.get("name", ""))
                             call_id = str(part.get("id", ""))
-                            yield trail_calls.start(call_id, name, part.get("input"))
+                            started = trail_calls.start(
+                                call_id, name, part.get("input")
+                            )
+                            yield (
+                                started.model_copy(update={"parent": parent})
+                                if parent
+                                else started
+                            )
                             reason = permitted(
                                 name, part.get("input"), self.inspection_only
                             )
@@ -683,7 +724,11 @@ class ClaudeSession:
                             call_id, not part.get("is_error"), part.get("content")
                         )
                         if ended is not None:
-                            yield ended
+                            yield (
+                                ended.model_copy(update={"parent": parent})
+                                if parent
+                                else ended
+                            )
                         if pending is None:
                             continue
                         yield ToolActivity(

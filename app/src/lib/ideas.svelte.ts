@@ -27,7 +27,8 @@ export const PAGE = 4;
 
 // ---------- sources ----------
 
-const LABEL = 52;
+/** Two lines of a chip (NewChatIdeas.svelte) read whole. */
+const LABEL = 88;
 /** `text` cut to a short line at a word, with an ellipsis. */
 export function label(text: string): string {
   const t = text.trim().replace(/\.$/, "");

@@ -14,6 +14,9 @@
 <script lang="ts">
   // Chat context: "Add to chat" on a file's row (on hover); a row can also be dragged onto the composer.
   import AddToChat from "../context/AddToChat.svelte";
+  // Right-click a row: Open, Add to chat, Open with default app, Show in Finder, Copy path.
+  import { openContextMenu } from "../lib/contextMenu.svelte";
+  import { fileItems, folderItems } from "../lib/contextTargets";
   import { fileChip } from "../context/chips";
   import Icon from "../components/Icon.svelte";
   import { files, hiddenRoot, inFilter, lists, openFile, pendingPaths, toggleDir } from "./state.svelte";
@@ -116,6 +119,7 @@
         aria-label={r.dir ? undefined : r.name}
         data-path={r.path}
         onclick={() => { cursor = i; activate(r); }}
+        oncontextmenu={(e) => { cursor = i; openContextMenu(e, r.dir ? folderItems(r.path, () => toggleDir(r.path), !!r.open) : fileItems(r.path, { open: () => activate(r) }), r.name); }}
         onkeydown={() => {}}
       >
         {#if r.dir}<span class="chev" class:open={r.open}><Icon name="chevR" cls="sm" /></span><Icon name={r.open ? "folderOpen" : "folder"} cls="sm" />

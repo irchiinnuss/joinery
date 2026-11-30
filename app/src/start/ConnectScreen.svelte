@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onDestroy, onMount } from "svelte";
   import Icon from "../components/Icon.svelte";
-  import Wordmark from "./Wordmark.svelte";
+  import StartTitle from "./StartTitle.svelte";
   import ApiKeyForm from "./ApiKeyForm.svelte";
   import { connectLogin, connectOverview, openExternal } from "../lib/api";
   import { app, connected, globalAgent, toggleTheme } from "../lib/store.svelte";
@@ -145,7 +145,7 @@
 </script>
 
 <div class="start">
-  <header><Wordmark /><span class="sp"></span><button class="icon-btn" title="Toggle theme" aria-label="Toggle theme" onclick={toggleTheme}><Icon name={app.theme === "dark" ? "sun" : "moon"} /></button></header>
+  <StartTitle><button class="icon-btn" title="Toggle theme" aria-label="Toggle theme" onclick={toggleTheme}><Icon name={app.theme === "dark" ? "sun" : "moon"} /></button></StartTitle>
   <div class="column">
     {#if page === "api"}
       <ApiKeyForm {status} selectedAgent={selected} onback={() => (page = "list")} onsaved={onSaved} />
@@ -200,7 +200,6 @@
 
 <style>
   .start { min-height: 100vh; background: var(--bg); display: flex; flex-direction: column; }
-  header { display: flex; align-items: center; height: var(--header); padding: 0 16px; border-bottom: 1px solid var(--line); flex: none; }
   .sp { flex: 1; }
   /* The short stack sits at the window's optical centre, a little above the middle. */
   .column { width: min(480px, calc(100vw - 32px)); margin: auto; padding: 32px 0 12vh; display: flex; flex-direction: column; gap: 8px; }

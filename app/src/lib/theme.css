@@ -403,6 +403,9 @@ select.input { padding-right: 8px; }
   border: 1px solid var(--line-strong); border-radius: var(--r-xl); box-shadow: var(--shadow-lg);
   animation: pop var(--t-slow) var(--ease-out);
 }
+/* macOS: the traffic lights draw over the window's top row, so a centred dialog
+   (and every other full-window scrim) centres in the room below that row. */
+:root[data-platform="mac"] .dialog-scrim { padding-top: var(--titlebar-h); }
 @keyframes fade { from { opacity: 0; } }
 
 /* The "After" label on a picture. */

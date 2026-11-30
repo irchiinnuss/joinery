@@ -252,36 +252,64 @@ def runtime(profile_id: str) -> tuple[str, list[str], dict[str, str]]:
     require_supported(profile.driver)
     if not profile.verified:
         raise ValueError("Verify this API connection before using it.")
-    env = {"JOINERY_MODEL_API_KEY": profile.key.get_secret_value()}
+    env = {KEY_ENV: profile.key.get_secret_value()}
     if profile.driver == "codex":
-        provider = (
-            '{name="Joinery API",base_url='
-            + json.dumps(profile.endpoint)
-            + ',env_key="JOINERY_MODEL_API_KEY",wire_api="responses",requires_openai_auth=false}'
-        )
-        args = [
-            "-c",
-            'model_provider="joinery"',
-            "-c",
-            "model=" + json.dumps(profile.model),
-            "-c",
-            "model_providers.joinery=" + provider,
-        ]
+        args = codex_args(profile.endpoint, profile.model)
     else:
-        config = {
-            "model": "joinery/" + profile.model,
-            "provider": {
-                "joinery": {
-                    "npm": "@ai-sdk/openai-compatible",
-                    "name": "Joinery API",
-                    "options": {
-                        "baseURL": profile.endpoint,
-                        "apiKey": "{env:JOINERY_MODEL_API_KEY}",
-                    },
-                    "models": {profile.model: {"name": profile.model}},
-                }
-            },
-        }
-        env["OPENCODE_CONFIG_CONTENT"] = json.dumps(config)
+        env["OPENCODE_CONFIG_CONTENT"] = opencode_config(
+            profile.endpoint, profile.model
+        )
         args = []
     return profile.driver, args, env
+
+
+#: The env var the agent reads its model key from; the key never goes in argv.
+KEY_ENV = "JOINERY_MODEL_API_KEY"
+
+
+def codex_args(base_url: str, model: str, name: str = "Joinery API") -> list[str]:
+    """Codex flags for a model provider "joinery" at ``base_url`` (Responses API),
+    its key read from ``KEY_ENV``."""
+    provider = (
+        "{name="
+        + json.dumps(name)
+        + ",base_url="
+        + json.dumps(base_url)
+        + ',env_key="'
+        + KEY_ENV
+        + '",wire_api="responses",requires_openai_auth=false}'
+    )
+    return [
+        "-c",
+        'model_provider="joinery"',
+        "-c",
+        "model=" + json.dumps(model),
+        "-c",
+        "model_providers.joinery=" + provider,
+    ]
+
+
+def opencode_config(
+    base_url: str,
+    model: str,
+    npm: str = "@ai-sdk/openai-compatible",
+    name: str = "Joinery API",
+    models: tuple[str, ...] = (),
+) -> str:
+    """OPENCODE_CONFIG_CONTENT for a provider "joinery" at ``base_url``, its key read
+    from ``KEY_ENV``, declaring ``models`` (else just ``model``)."""
+    config = {
+        "model": "joinery/" + model,
+        "provider": {
+            "joinery": {
+                "npm": npm,
+                "name": name,
+                "options": {
+                    "baseURL": base_url,
+                    "apiKey": "{env:" + KEY_ENV + "}",
+                },
+                "models": {m: {"name": m} for m in models or (model,)},
+            }
+        },
+    }
+    return json.dumps(config)

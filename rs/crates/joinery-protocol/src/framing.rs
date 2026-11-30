@@ -20,8 +20,10 @@ pub enum FrameError {
     Io(#[from] std::io::Error),
 }
 
-/// One decoded line.
+/// One decoded line. Each is handed on once as it is read, so the size of the
+/// event variant (a trail line's fields) costs nothing worth boxing for.
 #[derive(Debug, Clone, PartialEq)]
+#[allow(clippy::large_enum_variant)]
 pub enum Frame {
     /// A JSON object line.
     Event(Incoming),

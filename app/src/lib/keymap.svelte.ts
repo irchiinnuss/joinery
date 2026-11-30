@@ -50,6 +50,7 @@ export const COMMANDS: KeyCommand[] = [
   { id: "chat-back", group: "Chat", label: "Previous chat (in a nested preview: back)", keys: ["Mod+["] },
   { id: "chat-forward", group: "Chat", label: "Next chat", keys: ["Mod+]"] },
   { id: "find", group: "Chat", label: "Find in chat", keys: ["Mod+F"] },
+  { id: "jump-latest", group: "Chat", label: "Jump to the latest message", keys: ["Mod+ArrowDown"], editing: false },
   { id: "stop", group: "Chat", label: "Stop the running turn (or the game)", keys: ["Mod+."] },
   { id: "add-to-chat", group: "Chat", label: "Add the selection to the chat", keys: ["Mod+L"] },
   { id: "voice", group: "Chat", label: "Voice input: start or stop", keys: ["Mod+Alt+V"] },

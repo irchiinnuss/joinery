@@ -163,14 +163,14 @@ test.describe("desktop notifications", () => {
     await expect.poll(async () => (await notes(app)).length).toBe(1);
     const [n] = await notes(app);
     expect(n.extra).toEqual({ chatId: CIGARETTE_CHAT, kind: "review", txId: OTHER_TX });
-    await page.locator(".thread", { hasText: "also terrain can be bumpy" }).click();
-    await expect(page.locator(".thread[aria-current=page]")).toContainText("also terrain can be bumpy");
+    await page.locator(".thread", { hasText: "Terrain bumpy" }).click();
+    await expect(page.locator(".thread[aria-current=page]")).toContainText("Terrain bumpy");
     // The plugin reports the click (actionId "tap") on its listener's channel.
     await page.evaluate((extra) => {
       const w = window as unknown as { __notifyChannel: number; __TAURI_INTERNALS__: { runCallback: (id: number, data: unknown) => void } };
       w.__TAURI_INTERNALS__.runCallback(w.__notifyChannel, { index: 0, message: { actionId: "tap", notification: { extra } } });
     }, n.extra);
-    await expect(page.locator(".thread[aria-current=page]")).toContainText("smoking cigarettes");
+    await expect(page.locator(".thread[aria-current=page]")).toContainText("Smoking cigarettes");
     await expect(page.locator(".insp h2")).toContainText("Generated yard ground collision");
     await expect.poll(async () => (await app.calls("plugin:window|set_focus")).length).toBeGreaterThan(0);
   });
@@ -180,18 +180,18 @@ test.describe("desktop notifications", () => {
     await setFocused(page, false);
     await turn(app, page, [{ kind: "file_preview", summary: "Taller fence", transaction_id: OTHER_TX }]);
     await expect.poll(async () => (await notes(app)).length).toBe(1);
-    await page.locator(".thread", { hasText: "also terrain can be bumpy" }).click();
-    await expect(page.locator(".thread[aria-current=page]")).toContainText("also terrain can be bumpy");
+    await page.locator(".thread", { hasText: "Terrain bumpy" }).click();
+    await expect(page.locator(".thread[aria-current=page]")).toContainText("Terrain bumpy");
     await setFocused(page, true);
     await app.emit("tauri://focus", null);
-    await expect(page.locator(".thread[aria-current=page]")).toContainText("smoking cigarettes");
+    await expect(page.locator(".thread[aria-current=page]")).toContainText("Smoking cigarettes");
     await expect(page.locator(".insp h2")).toContainText("Generated yard ground collision");
     // Used once: coming back again later stays put.
-    await page.locator(".thread", { hasText: "also terrain can be bumpy" }).click();
+    await page.locator(".thread", { hasText: "Terrain bumpy" }).click();
     await app.emit("tauri://blur", null);
     await app.emit("tauri://focus", null);
     await page.waitForTimeout(300);
-    await expect(page.locator(".thread[aria-current=page]")).toContainText("also terrain can be bumpy");
+    await expect(page.locator(".thread[aria-current=page]")).toContainText("Terrain bumpy");
   });
 
   test("a chat that finished out of sight gets a dot until opened", async ({ app, page }) => {
@@ -199,8 +199,8 @@ test.describe("desktop notifications", () => {
     await page.getByLabel("Message").fill("Make the fence taller");
     await page.getByLabel("Message").press("Enter");
     await expect(page.getByRole("button", { name: "Stop" })).toBeVisible();
-    await page.locator(".thread", { hasText: "also terrain can be bumpy" }).click();
-    await expect(page.locator(".thread[aria-current=page]")).toContainText("also terrain can be bumpy");
+    await page.locator(".thread", { hasText: "Terrain bumpy" }).click();
+    await expect(page.locator(".thread[aria-current=page]")).toContainText("Terrain bumpy");
     await setFocused(page, false);
     await app.emit("host://event", reply("Done."));
     await app.emit("host://event", { kind: "done", ok: true });

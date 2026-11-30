@@ -120,6 +120,18 @@ pub struct Trail {
     /// (`bridge.trail.edit_diff`); "" otherwise.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub diff: String,
+    /// What the call makes, for the app's Whiteboard: "code", an app's id,
+    /// "helper"; "" for a call that only looks (`bridge.trail.work`).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub work: String,
+    /// The agent's own plan when the call writes one: `text` and `state` per item
+    /// (`bridge.trail.plan_items`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub todos: Vec<BTreeMap<String, String>>,
+    /// The helper (subagent) call this line is part of: that call's `id`; "" for
+    /// the agent's own work. The app groups a helper's lines under it.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub parent: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

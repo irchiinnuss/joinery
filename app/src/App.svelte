@@ -9,7 +9,7 @@
   import SegNav from "./components/SegNav.svelte";
   // The collapsible, resizable side panes (⌘B, ⌥⌘B / ⌘\, the top bar's toggles).
   import PaneHandle from "./components/PaneHandle.svelte";
-  import { initPanes, paneSlide, panes, togglePane } from "./lib/panes.svelte";
+  import { initPanes, paneSlide, panes, setRightAvailable, togglePane } from "./lib/panes.svelte";
   import { launchOptions, perfMark, warmUp } from "./lib/api";
   // Views beyond the chat load when first shown (each is its own chunk).
   const lazy = {
@@ -33,6 +33,8 @@
     projects: () => import("./start/ProjectsScreen.svelte"),
   };
   import { agentName } from "./lib/format";
+  // A chat's short name ("Enemy ideas") in the palette, as in the sidebar.
+  import { chatName } from "./lib/chatTitle";
   import { startNotifications } from "./lib/notifier.svelte";
   import {
     app, connect, decide, disconnect, go, initTheme, openPreview, listen, loadAssets, loadTimeline, newChat,
@@ -64,13 +66,21 @@
   // The Team tab: teammates, Pull / Push / Fetch, the branch graph (ADR 0100).
   import { runTeam, shared, startTeam, team } from "./lib/team.svelte";
   import LockPrompt from "./team/LockPrompt.svelte";
+  import { hub } from "./addons/state.svelte";
+  // The app's own context menu: the webview's default menu never shows (lib/contextMenu.svelte.ts).
+  import ContextMenu from "./components/ContextMenu.svelte";
+  import { installContextMenu } from "./lib/contextMenu.svelte";
 
   /** The Timeline shows the inspector only once a change on it is clicked. */
   /** A new chat with nothing picked has nothing to inspect: the pane folds (the user's setting stays) and comes back with the first pick. */
   const newChatEmpty = $derived(app.view === "chat" && !app.chatId && !app.preview && !txById(app.selected));
-  const noInspector = $derived((app.view === "timeline" && !timelineLayout.inspect) || app.view === "settings" || app.view === "whiteboard" || (app.view === "files" && !app.preview) || newChatEmpty);
+  // The Add-ons hub has no right pane: an add-on opens as a sheet over it (AddonSheet);
+  // only a library's import summary takes the right column.
+  const noInspector = $derived((app.view === "timeline" && !timelineLayout.inspect) || app.view === "settings" || app.view === "whiteboard" || (app.view === "files" && !app.preview) || (app.view === "addons" && hub.mode !== "library") || newChatEmpty);
   /** Whether the current view has a right pane at all (the preview, or the inspector). */
   const hasRight = $derived(!noInspector);
+  // The top bar's right-pane toggle shows only where there is a right pane (or the view's own panel).
+  $effect(() => setRightAvailable(hasRight));
   /** Set once the launch project is open and its first chat shown (tests wait for it). */
   let ready = $state(false);
   $effect(() => {
@@ -82,6 +92,7 @@
     // The first frame the user sees, then each screen becoming usable.
     requestAnimationFrame(() => requestAnimationFrame(() => void perfMark("first-frame")));
     initTheme();
+    installContextMenu();
     void listen();
     shortcutHooks.openPalette = openPalette;
     initShortcuts();
@@ -166,14 +177,14 @@
     { group: "Go to", label: "Add-ons", icon: "grid", run: () => go("addons") },
     { group: "Go to", label: "Settings", icon: "settings", shortcut: "settings", run: toggleSettings },
     { group: "View", label: panes.side ? "Collapse sidebar" : "Expand sidebar", icon: "panelLeft", shortcut: "toggle-sidebar", run: () => togglePane("side") },
-    { group: "View", label: panes.right ? "Hide right pane" : "Show right pane", icon: "panelRight", shortcut: "toggle-right-pane", run: () => togglePane("right") },
+    ...(panes.rightAvailable ? [{ group: "View", label: panes.rightOpen ? "Hide right pane" : "Show right pane", icon: "panelRight", shortcut: "toggle-right-pane", run: () => togglePane("right") }] : []),
     { group: "Chats", label: "New chat", icon: "plus", shortcut: "new-chat", run: newChat },
     ...(app.busy ? [{ group: "Chats", label: "Stop the running turn", icon: "stop", shortcut: "stop", run: () => runShortcut("stop") }] : []),
     { group: "Chats", label: "Find in chat", icon: "search", shortcut: "find", run: openFind },
     ...(voiceShown() ? [{ group: "Chats", label: voice.state === "idle" ? "Voice input" : "Stop voice input", icon: "mic", shortcut: "voice", run: () => runShortcut("voice") }] : []),
     { group: "Chats", label: "Previous chat", icon: "chevR", shortcut: "chat-back", run: () => runShortcut("chat-back") },
     { group: "Chats", label: "Next chat", icon: "chevR", shortcut: "chat-forward", run: () => runShortcut("chat-forward") },
-    ...app.chats.map((c) => ({ group: "Chats", label: `Open chat: ${c.title}`, icon: "chat", run: () => void openChat(c.id) })),
+    ...app.chats.map((c) => ({ group: "Chats", label: `Open chat: ${chatName(c.title)}`, icon: "chat", run: () => void openChat(c.id) })),
     { group: "Agent", label: app.status.state === "running" ? `Disconnect ${agentName(app.agent)}` : `Connect ${agentName(app.agent)}`, icon: "bolt", run: () => void (app.status.state === "running" ? disconnect() : connect()) },
     { group: "Project", label: "Switch project", icon: "folder", run: () => (app.menuOpen = true) },
     { group: "Project", label: "New project…", icon: "plus", shortcut: "new-project", run: () => closeProject("new") },
@@ -252,6 +263,7 @@
 {#if team.shareOpen && app.project}{#await lazy.shareDialog() then m}<m.default />{/await}{/if}
 <LockPrompt />
 <Toasts />
+<ContextMenu />
 
 <style>
   /* Named areas: a folded pane leaves its auto column empty (0px) and the centre keeps its own. */

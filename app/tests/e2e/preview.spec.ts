@@ -33,7 +33,9 @@ test.describe("asset preview", () => {
     // The alpha view: the right half fades out, so its pixels go dark.
     await p.getByRole("radio", { name: "A", exact: true }).click();
     const alpha = await p.getByTestId("image-canvas").evaluate((c: HTMLCanvasElement) => {
-      const d = c.getContext("2d")!.getImageData(60, 10, 1, 1).data;
+      const gl = c.getContext("webgl2")!;
+      const d = new Uint8Array(4);
+      gl.readPixels(60, c.height - 1 - 10, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, d);
       return d[0];
     });
     expect(alpha).toBeLessThan(80);

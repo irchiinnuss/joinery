@@ -19,8 +19,8 @@ pub async fn run_json(repo: &Path, args: &[&str]) -> Result<Value, AppError> {
     if crate::worker::read_only(args) {
         if let Some(reply) = crate::worker::call(repo, args, TIMEOUT).await {
             if let Some(v) = last_json_object(&reply.stdout) {
-                if let Some(Value::String(error)) = v.get("error") {
-                    return Err(AppError::Cli(error.clone()));
+                if let Some(e) = printed_error(&v) {
+                    return Err(e);
                 }
                 if reply.code == 0 {
                     return Ok(v);
@@ -34,8 +34,17 @@ pub async fn run_json(repo: &Path, args: &[&str]) -> Result<Value, AppError> {
 /// `run_json` with `stdin` written to the command and closed (text that must never
 /// go on argv: a file's contents, settings).
 pub async fn run_json_stdin(repo: &Path, args: &[&str], stdin: Option<&str>) -> Result<Value, AppError> {
+    run_json_env(repo, args, stdin, &[]).await
+}
+
+/// `run_json_stdin` with extra environment for the command (e.g. the Godot editor
+/// the app chose, as JOINERY_GODOT_BIN for `joinery launch`).
+pub async fn run_json_env(repo: &Path, args: &[&str], stdin: Option<&str>, env: &[(&str, &std::ffi::OsStr)]) -> Result<Value, AppError> {
     use tokio::io::AsyncWriteExt;
     let mut command = joinery_command(repo, args);
+    for (k, v) in env {
+        command.env(k, v);
+    }
     command
         .stdin(if stdin.is_some() { Stdio::piped() } else { Stdio::null() })
         .stdout(Stdio::piped())
@@ -54,8 +63,8 @@ pub async fn run_json_stdin(repo: &Path, args: &[&str], stdin: Option<&str>) -> 
         .map_err(couldnt)?;
     let stdout = String::from_utf8_lossy(&output.stdout);
     let parsed = last_json_object(&stdout);
-    if let Some(Value::String(error)) = parsed.as_ref().and_then(|v| v.get("error")) {
-        return Err(AppError::Cli(error.clone()));
+    if let Some(e) = parsed.as_ref().and_then(printed_error) {
+        return Err(e);
     }
     match parsed {
         Some(value) if output.status.success() => Ok(value),
@@ -86,6 +95,20 @@ pub fn failure(args: &[&str], code: Option<i32>, stderr: &str) -> AppError {
     AppError::failed(message, command_line(args), code, stderr)
 }
 
+/// A printed `{"error": ...}`: its words, or with `failure` (`{command, code,
+/// stderr}`, e.g. `joinery open` when the app didn't start) a structured failure
+/// the UI shows as one line with Details.
+fn printed_error(v: &Value) -> Option<AppError> {
+    let Value::String(error) = v.get("error")? else { return None };
+    if let Some(f) = v.get("failure").filter(|f| f.is_object()) {
+        let command = f.get("command").and_then(Value::as_str).unwrap_or("").to_owned();
+        let code = f.get("code").and_then(Value::as_i64).and_then(|c| i32::try_from(c).ok());
+        let stderr = f.get("stderr").and_then(Value::as_str).unwrap_or("");
+        return Some(AppError::failed(error.clone(), command, code, stderr));
+    }
+    Some(AppError::Cli(error.clone()))
+}
+
 /// The last line of `text` that is a JSON object (tools may print before it).
 fn last_json_object(text: &str) -> Option<Value> {
     text.lines()
@@ -97,6 +120,15 @@ fn last_json_object(text: &str) -> Option<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_printed_failure_keeps_its_command_and_stderr() {
+        let v: Value = serde_json::from_str(r#"{"error": "gimp didn't open (exit code 127).", "failure": {"command": "gimp a.xcf", "code": 127, "stderr": "no GIMP.app"}}"#).unwrap();
+        let AppError::Failed(f) = printed_error(&v).unwrap() else { panic!("not structured") };
+        assert_eq!((f.message.as_str(), f.command.as_str(), f.code, f.stderr.as_str()), ("gimp didn't open (exit code 127).", "gimp a.xcf", Some(127), "no GIMP.app"));
+        let plain: Value = serde_json::from_str(r#"{"error": "No app"}"#).unwrap();
+        assert!(matches!(printed_error(&plain), Some(AppError::Cli(m)) if m == "No app"));
+    }
 
     #[test]
     fn finds_the_json_line_after_noise() {

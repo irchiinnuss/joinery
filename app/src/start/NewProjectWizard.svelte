@@ -466,7 +466,8 @@
 
 <style>
   .scrim { position: fixed; inset: 0; background: var(--scrim); display: grid; place-items: center; z-index: 60; animation: fade var(--t-med) var(--ease-out); }
-  .wizard { width: min(720px, 90vw); height: min(760px, 90vh); background: var(--bg-raised); border: 1px solid var(--line-strong); border-radius: var(--r-xl); box-shadow: var(--shadow-lg); display: flex; flex-direction: column; overflow: hidden; animation: pop var(--t-slow) var(--ease-out); }
+  :global(:root[data-platform="mac"]) .scrim { padding-top: var(--titlebar-h); }
+  .wizard { width: min(720px, 90vw); height: min(760px, calc(100vh - var(--titlebar-h) - 48px)); background: var(--bg-raised); border: 1px solid var(--line-strong); border-radius: var(--r-xl); box-shadow: var(--shadow-lg); display: flex; flex-direction: column; overflow: hidden; animation: pop var(--t-slow) var(--ease-out); }
   header { padding: 24px 24px 8px; }
   .titlerow { display: flex; align-items: center; gap: 8px; }
   h2 { margin: 0; font-size: 15px; font-weight: 500; }

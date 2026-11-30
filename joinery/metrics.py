@@ -253,7 +253,7 @@ def canonical_model(name: str) -> str:
     names (a test's "Model One", a provider's own id) are kept as they are."""
     value = str(name or "").strip()
     lower = value.lower()
-    for family in ("opus", "sonnet", "haiku"):
+    for family in ("fable", "opus", "sonnet", "haiku"):
         if family in lower:
             return family
     return value

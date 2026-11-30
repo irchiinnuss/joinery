@@ -100,6 +100,29 @@ const win = $state({
    *  view may have none, and then the sidebar has the room. */
   rightShown: false,
 });
+/** The right-pane toggle's target. A view whose right-hand panel is its own (the
+ *  Whiteboard's focus panel) claims the toggle while it shows; otherwise it is the
+ *  right pane, and a view with no right pane at all (App's `hasRight`) hides it. */
+export interface RightOwner {
+  /** Whether there is a panel to show now (the Whiteboard: some work on it). */
+  has(): boolean;
+  open(): boolean;
+  toggle(): void;
+}
+// Raw: the owner is kept as given (a proxy of it would never equal it on release).
+let right = $state.raw({ owner: null as RightOwner | null, available: true });
+/** Claim the right-pane toggle for a view's own panel; returns the release. */
+export function claimRight(owner: RightOwner): () => void {
+  right = { ...right, owner };
+  return () => {
+    if (right.owner === owner) right = { ...right, owner: null };
+  };
+}
+/** Whether the current view has a right pane (App.svelte says, from its view). */
+export function setRightAvailable(available: boolean) {
+  if (right.available !== available) right = { ...right, available };
+}
+
 /** Right-pane handles mounted (one leaving while another arrives counts both). */
 let rightHandles = 0;
 
@@ -155,6 +178,18 @@ export const panes = {
   get rightWidth(): number {
     return fit().right;
   },
+  /** Whether the right-pane toggle has anything to show or hide in this view. */
+  get rightAvailable(): boolean {
+    return right.owner ? right.owner.has() : right.available;
+  },
+  /** Whether what the toggle controls is open: the right pane, or the view's own panel. */
+  get rightOpen(): boolean {
+    return right.owner ? right.owner.open() : this.right && right.available;
+  },
+  /** Whether a view's own panel has the toggle (the Whiteboard's focus panel). */
+  get rightOwned(): boolean {
+    return !!right.owner;
+  },
   /** Whether the top row leaves room for the macOS traffic lights. */
   get inset(): boolean {
     return isMac && !win.fullscreen;
@@ -173,6 +208,11 @@ export function setPane(pane: Pane, open: boolean) {
   save();
 }
 export function togglePane(pane: Pane) {
+  if (pane === "right") {
+    // The view's own panel, when it has one; nothing at all in a view without a right pane.
+    if (right.owner) return right.owner.has() ? right.owner.toggle() : undefined;
+    if (!right.available) return;
+  }
   setPane(pane, !panes[pane]);
 }
 /** Show the right pane for something the user just picked (a change, an asset, a file). */

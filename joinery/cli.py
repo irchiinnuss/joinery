@@ -27,6 +27,7 @@ from joinery import (
     complex_models,
     connection,
     console_errors,
+    custom_endpoint,
     cut,
     design_cli,
     done_when,
@@ -78,6 +79,7 @@ from joinery.catalog import (
     selection_ids,
 )
 from joinery.deps import check_deps
+from joinery.desktop import LaunchFailed
 from joinery.doctor import report as doctor_report
 from joinery.installer import (
     Selection,
@@ -1791,6 +1793,7 @@ def _parser() -> argparse.ArgumentParser:
     headless.register(commands)
     skills.register(commands)
     chats.register(commands)
+    custom_endpoint.register(commands)
     parts = _parts()
     if parts is not None:
         parts.register(commands)
@@ -1894,6 +1897,9 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "chats":
         return chats.run(args)
+
+    if args.command == "endpoint":
+        return custom_endpoint.run(args)
 
     if args.command == "parts":
         parts = _parts()
@@ -2140,6 +2146,10 @@ def main(argv: list[str] | None = None) -> int:
                     args.project, args.asset, args.tool, dry_run=args.dry_run
                 )
                 print(json.dumps({"command": argv_out, "opened": not args.dry_run}))
+        except LaunchFailed as exc:
+            # The app's toast shows the line; Details shows what ran and what it said.
+            print(json.dumps({"error": str(exc), "failure": exc.details()}))
+            return 1
         except (ValueError, OSError) as exc:
             print(json.dumps({"error": str(exc)}))
             return 1

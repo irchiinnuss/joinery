@@ -27,12 +27,12 @@ test.describe("chat", () => {
 
   test("reopens the chat the project had open last", async ({ app, page }) => {
     await app.open({ storage: { [`joinery.lastChat:${PROJECT}`]: SMALL_CHAT } });
-    await expect(page.locator(".thread[aria-current=page]")).toContainText("also terrain can be bumpy");
+    await expect(page.locator(".thread[aria-current=page]")).toContainText("Terrain bumpy");
     await page.locator(".thread", { hasText: "smoking cigarettes" }).click();
-    await expect(page.locator(".bar h1")).toContainText("smoking cigarettes");
+    await expect(page.locator("h1.chat-title")).toContainText("smoking cigarettes");
     expect(await page.evaluate((k) => localStorage.getItem(k), `joinery.lastChat:${PROJECT}`)).toBe(CIGARETTE_CHAT);
     await page.reload();
-    await expect(page.locator(".thread[aria-current=page]")).toContainText("smoking cigarettes");
+    await expect(page.locator(".thread[aria-current=page]")).toContainText("Smoking cigarettes");
   });
 
   test("with nothing remembered, opens the newest chat", async ({ app, page }) => {
@@ -43,7 +43,7 @@ test.describe("chat", () => {
   test("new chat is empty and says what to do", async ({ app, page }) => {
     await app.open({ chat: CIGARETTE_CHAT });
     await page.getByRole("button", { name: /New chat/ }).click();
-    await expect(page.locator(".bar h1")).toHaveText("New chat");
+    await expect(page.locator("h1.chat-title")).toHaveText("New chat");
     // Ideas to start from (tests/e2e/new-chat-ideas.spec.ts), not a title and a paragraph.
     await expect(page.locator("main .ideas .idea").first()).toBeVisible();
     await expect(page.getByLabel("Message")).toHaveAttribute("placeholder", "What should Journeyman make or change?");
@@ -142,7 +142,7 @@ test.describe("chat", () => {
 
   test("an editor action is declined in the chat", async ({ app, page }) => {
     await app.open({ chat: CIGARETTE_CHAT });
-    await expect(page.locator(".bar h1")).toContainText("smoking cigarettes");
+    await expect(page.locator("h1.chat-title")).toContainText("smoking cigarettes");
     await app.emit("editor://action", { kind: "editor_action", request_id: "r1", payload: { op: "move" } });
     await expect(page.getByText("no Godot editor is connected yet")).toBeVisible();
   });

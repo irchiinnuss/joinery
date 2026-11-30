@@ -2,20 +2,25 @@
   import { cubicOut } from "svelte/easing";
   import ToolGlyph from "../components/ToolGlyph.svelte";
   import ProviderMark from "../components/ProviderMark.svelte";
-  import Status from "../components/Status.svelte";
+  import WorkStatus from "./WorkStatus.svelte";
   import LiveFrame from "./LiveFrame.svelte";
   import ReviewActions from "./ReviewActions.svelte";
-  import { board, chatOf, elapsed, fileName, focusWork, workEnd } from "./state.svelte";
-  import { STATE_STATUS, STATE_WORD } from "./words";
+  import { board, chatOf, elapsed, focusWork, workEnd, workName } from "./state.svelte";
+  import { STATE_WORD } from "./words";
   import { reduced } from "../lib/motion";
   import type { Work } from "./types";
 
   /** One piece of work: the tool, what it makes, the live view, the step, the chat
    *  and the time so far. It rises in when work starts, pulses once on each new
-   *  frame, and settles with a brass ring into "Done · waiting for you". */
+   *  frame, and settles with a brass ring into "Done · waiting for you". Done work
+   *  stops its spinner and drops its progress bar. Focus is a neutral ring; only a
+   *  focused change waiting for you carries the brass scribe line (DESIGN.md Signature:
+   *  the change being decided). */
   let { work, chat = true }: { work: Work; chat?: boolean } = $props();
   const selected = $derived(board.focus === work.id);
   const c = $derived(chatOf(work));
+  const name = $derived(workName(work));
+  const line = $derived(work.state === "live" ? work.step : work.state === "failed" ? work.message || STATE_WORD.failed : STATE_WORD[work.state]);
 
   /** Enter: rising 4px into place over 200ms, ease-out (DESIGN.md Motion). */
   function rise(_node: Element) {
@@ -23,8 +28,8 @@
   }
 </script>
 
-<article class="tile" class:selected class:scribe={selected} data-state={work.state} data-work={work.id} in:rise>
-  <button class="hit" aria-label="Focus {fileName(work.target)}" aria-pressed={selected} onclick={() => focusWork(work.id)}></button>
+<article class="tile" class:selected class:scribe={selected && work.state === "review"} class:sub={!!work.sub} data-state={work.state} data-work={work.id} in:rise>
+  <button class="hit" aria-label="Focus {name}" aria-pressed={selected} onclick={() => focusWork(work.id)}></button>
   <div class="view">
     <LiveFrame {work} lines={8} />
     {#key work.seq}{#if work.seq && work.state === "live"}<span class="pulse" aria-hidden="true"></span>{/if}{/key}
@@ -32,10 +37,10 @@
   <div class="body">
     <div class="r1">
       <ToolGlyph tool={work.tool} size="sm" />
-      <span class="name" title={work.target}>{fileName(work.target)}</span>
-      <Status status={STATE_STATUS[work.state]} />
+      <span class="name" title={work.sub || work.target}>{name}</span>
+      <WorkStatus state={work.state} />
     </div>
-    <div class="r2" class:pending={work.state === "review"} title={work.state === "live" ? work.step : STATE_WORD[work.state]}>{work.state === "live" ? work.step : work.state === "failed" ? work.message || STATE_WORD.failed : STATE_WORD[work.state]}</div>
+    <div class="r2" class:pending={work.state === "review"} title={line}>{line}</div>
     {#if work.state === "live"}
       <div class="progress" class:indet={work.progress < 0} role="progressbar" aria-label="Progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow={work.progress < 0 ? undefined : Math.round(work.progress * 100)}><i style:transform="scaleX({work.progress < 0 ? 0.3 : Math.max(0.04, work.progress)})"></i></div>
     {/if}
@@ -52,7 +57,9 @@
   .tile:hover { box-shadow: var(--shadow-md); }
   /* Focus is the brass scribe line on the left edge (theme.css .scribe), as on a selected change card. */
   .tile { --scribe-inset: var(--r-xl); }
-  .tile.selected { box-shadow: var(--shadow-md); }
+  /* Focus: a neutral ring. The brass scribe line is only for a focused change waiting for you. */
+  .tile.selected { box-shadow: 0 0 0 1px var(--text-3), var(--shadow-md); }
+  .tile.selected.scribe { box-shadow: var(--shadow-md); }
   /* Settle: done work rings once in brass, the colour of what is yours to decide. */
   .tile[data-state="review"] { animation: settle var(--t-slow) var(--ease-out); }
   @keyframes settle { from { box-shadow: 0 0 0 3px var(--brass-line), var(--shadow-md); } to { box-shadow: 0 0 0 0 transparent, var(--shadow-sm); } }

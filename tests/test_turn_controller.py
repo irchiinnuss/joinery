@@ -171,6 +171,15 @@ def test_every_transition_is_announced() -> None:
     assert states(events)[-2:] == ["decided", "idle"]
 
 
+def test_a_request_names_itself_when_it_starts() -> None:
+    # The app's Whiteboard names the request's tile with its words.
+    turn, events, _gateway = controller()
+    turn.begin("  Rename the lamp  ")
+    working = next(e for e in events if e["kind"] == "turn_state")
+    assert working["state"] == "working"
+    assert working["request"] == "Rename the lamp"
+
+
 def test_an_illegal_transition_raises() -> None:
     turn, _events, _gateway = controller()
     with pytest.raises(RuntimeError, match="cannot go from idle to in_review"):

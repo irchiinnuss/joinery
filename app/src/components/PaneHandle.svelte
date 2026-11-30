@@ -117,6 +117,7 @@
 <div
   class="pane-handle {pane}"
   class:dragging
+  class:rail
   role="separator"
   tabindex="0"
   aria-orientation="vertical"
@@ -147,6 +148,9 @@
     -webkit-user-select: none; user-select: none; -webkit-app-region: no-drag;
   }
   .pane-handle.side { right: -3px; }
+  /* The rail's edge runs under the macOS traffic lights' row, where it can't be
+     grabbed (the lights take the clicks): it starts below that row. */
+  :global(:root[data-platform="mac"]) .pane-handle.side.rail { top: calc(var(--titlebar-h) + var(--titlebar-rule)); }
   .pane-handle.right { left: -3px; }
   .pane-handle::after {
     content: ""; position: absolute; top: 0; bottom: 0; left: 2px; width: 2px; border-radius: var(--r-full);

@@ -321,8 +321,13 @@ pub async fn play_start<R: Runtime>(app: AppHandle<R>, project: String, scene: O
         }
     }
     let (repo, _) = repo_for(Some(&dir), None);
-    let override_bin = std::env::var_os("JOINERY_GODOT_BIN").filter(|v| !v.is_empty()).map(PathBuf::from);
-    let binary = engine_binary(&repo, override_bin.as_deref())?;
+    // The same editor Open in Godot uses (godot_bin: env, Settings, this install,
+    // the bundle, another install, stock Godot).
+    let root = repo.clone();
+    let binary = tauri::async_runtime::spawn_blocking(move || crate::godot_bin::choose(&root))
+        .await
+        .map_err(|e| AppError::Project(e.to_string()))??
+        .path;
     let scene = scene.map(|s| s.trim_start_matches("res://").to_owned());
     let command = game_command(&binary, &dir, scene.as_deref());
     start(command, &project, scene, move |exit| {

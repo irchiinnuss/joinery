@@ -28,6 +28,8 @@ export const hub = $state({
   filter: "all" as HubFilter,
   query: "",
   selected: "",
+  /** The add-on's sheet is open over the hub (the list never moves under it). */
+  open: false,
   tab: "overview" as "overview" | "permissions" | "settings",
   /** The step built into the inspector: reviewing an install, or confirming a remove. */
   step: null as null | "review" | "remove",
@@ -201,7 +203,10 @@ export async function loadHub(project: string, force = false) {
     hub.infos = infos;
     hub.files = byFile;
     hub.loaded = true;
-    if (!hub.selected || !entries().some((e) => e.id === hub.selected)) hub.selected = visible()[0]?.id ?? "";
+    if (hub.selected && !entries().some((e) => e.id === hub.selected)) {
+      hub.selected = "";
+      hub.open = false;
+    }
   } catch (e) {
     fail(e, "Couldn't read the add-ons.");
   } finally {
@@ -233,13 +238,23 @@ export async function useThisInstall(project: string, reload: () => Promise<void
   }
 }
 
-export function select(id: string) {
-  if (hub.selected === id) return;
+/** Open an add-on's sheet (a click on its row or card, or its "…" menu). */
+export function select(id: string, tab: typeof hub.tab = "overview", step: typeof hub.step = null) {
+  if (hub.selected !== id) {
+    hub.error = "";
+    hub.note = "";
+  }
   hub.selected = id;
-  hub.step = null;
-  hub.error = "";
-  hub.note = "";
+  hub.tab = tab;
+  hub.step = step;
+  hub.open = true;
   void loadFields(id);
+}
+
+/** Close the sheet; the hub stays as it was. */
+export function closeSheet() {
+  hub.open = false;
+  hub.step = null;
 }
 
 /** The settings a manifest asks for (from the reviewed copy once installed). */
@@ -284,6 +299,7 @@ export async function installFromFile() {
     hub.filter = "all";
     hub.query = "";
     hub.selected = info.id;
+    hub.open = true;
     hub.tab = "permissions";
     hub.step = "review";
     void loadFields(info.id);
@@ -338,6 +354,8 @@ export async function saveSettings(id: string, values: Record<string, string | b
 // -- library import ---------------------------------------------------------------
 
 export async function browseLibrary(id: string) {
+  hub.open = false;
+  hub.step = null;
   hub.mode = "library";
   hub.lib = { id, query: "", filter: "", into: "", items: [], chosen: [], loading: false, error: "", detail: null, report: null };
   await searchLib();

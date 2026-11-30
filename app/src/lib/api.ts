@@ -98,9 +98,71 @@ export interface PromptSelection {
 }
 /** A request. `targets` are the context chips, one flat string dict each, in the shape the
  *  Godot addon's target chips send (src/context/chips.ts toTarget; docs-rs/chat-context.md). */
-export const sendMessage = (text: string, chatId?: string, selection?: PromptSelection, targets: Record<string, string>[] = []) =>
-  invoke<void>("send_message", { text, chatId: chatId ?? null, mode: selection?.mode ?? null, model: selection?.model ?? null, targets });
-export const cancelTurn = () => invoke<void>("cancel_turn");
+export const sendMessage = (text: string, chatId?: string, selection?: PromptSelection, targets: Record<string, string>[] = [], beside?: { task: boolean; reference: string }) =>
+  invoke<void>("send_message", { text, chatId: chatId ?? null, mode: selection?.mode ?? null, model: selection?.model ?? null, targets, ...(beside ? { task: beside.task, reference: beside.reference } : {}) });
+/** Stop a turn: a chat task's (`taskId`, beside the main turn), else the main turn. */
+export const cancelTurn = (taskId?: string) => invoke<void>("cancel_turn", taskId ? { taskId } : {});
+/** Go or Cancel on a to-do waiting for Go. */
+export const todoDecide = (todoId: string, go: boolean, selection?: PromptSelection) =>
+  invoke<void>("todo_decide", { todoId, go, mode: selection?.mode ?? null, model: selection?.model ?? null });
+/** Rename a saved chat (`joinery chats rename`; src-tauri/src/context.rs). */
+export const renameChat = (project: string, chatId: string, title: string) =>
+  invoke<Record<string, unknown>>("chat_rename", { project, chatId, title });
+
+// ---------- Settings → Agent (src-tauri/src/agent_config.rs) ----------
+export interface ParallelSetting {
+  parallel: number;
+  default: number;
+  max: number;
+}
+/** How many chats work at once (`[agents] parallel` in joinery.toml). */
+export const parallelRead = (project: string) => invoke<ParallelSetting>("parallel_read", { project });
+export const parallelWrite = (project: string, parallel: number) => invoke<ParallelSetting>("parallel_write", { project, parallel });
+export interface Endpoint {
+  kind: "anthropic" | "openai";
+  base_url: string;
+  model: string;
+  has_key: boolean;
+  /** The preset it was set up from (lib/endpoints.svelte.ts PRESETS). */
+  preset?: string;
+  /** Plain http to a host that isn't local. */
+  warning?: string;
+}
+/** A local model server that answered (Ollama, LM Studio) and its models. */
+export interface Detected {
+  preset: string;
+  base_url: string;
+  version?: string;
+  models: string[];
+  /** It speaks the Anthropic API too (Ollama 0.14 and newer). */
+  anthropic?: boolean;
+}
+export interface ProbeForm {
+  kind: string;
+  base_url: string;
+  model?: string;
+  /** undefined: the saved key for the scope, if any. */
+  key?: string;
+}
+/** Local model servers running now (`joinery endpoint detect`). */
+export const endpointDetect = (project: string) => invoke<{ found: Detected[] }>("endpoint_detect", { project });
+/** The models an endpoint offers (`joinery endpoint models`). */
+export const endpointModels = (project: string, scopeName: "project" | "global", form: ProbeForm) =>
+  invoke<{ models?: string[]; server?: string; anthropic?: boolean | null; error?: string }>("endpoint_models", { project, scopeName, form });
+/** One tiny request to the endpoint (`joinery endpoint test`). */
+export const endpointTest = (project: string, scopeName: "project" | "global", form: ProbeForm) =>
+  invoke<{ ok: boolean; latency_ms?: number; model?: string; error?: string; status?: number | null }>("endpoint_test", { project, scopeName, form });
+export interface EndpointState {
+  project: Endpoint | null;
+  global: Endpoint | null;
+  effective: "project" | "global" | "";
+  keychain: boolean;
+}
+/** A custom LLM endpoint for the agent (`joinery endpoint show`). */
+export const endpointRead = (project: string) => invoke<EndpointState>("endpoint_read", { project });
+/** Save (form; `key` undefined keeps the saved one, "" removes it) or remove (null) an endpoint. */
+export const endpointWrite = (project: string, scopeName: "project" | "global", form: { kind: string; base_url: string; model: string; key?: string; preset?: string } | null) =>
+  invoke<Record<string, unknown>>("endpoint_write", { project, scopeName, form });
 export const hostStatus = () => invoke<HostStatus>("host_status");
 
 export const onHostEvent = (fn: (event: HostEvent) => void): Promise<UnlistenFn> =>
@@ -207,7 +269,20 @@ export interface GodotEditorState {
 }
 /** Open the project in the Joinery Godot editor, or bring its open editor forward. */
 export const openProjectInGodot = (project: string) =>
-  invoke<{ action: "focused" | "opened"; pid: number | null }>("open_project_in_godot", { project });
+  invoke<{ action: "focused" | "opened"; pid: number | null; editor?: string; warning?: string }>("open_project_in_godot", { project });
+/** Settings › Advanced › Godot editor (src-tauri/src/godot_bin.rs). */
+export interface GodotEditorSetting {
+  setting: string;
+  choice: { path: string; source: "env" | "setting" | "install" | "bundled" | "other_install" | "stock"; warning: string } | null;
+  error: string;
+}
+export const godotEditorSetting = (project: string) => invoke<GodotEditorSetting>("godot_editor_setting", { project });
+export const setGodotEditor = (project: string, path: string) => invoke<GodotEditorSetting>("set_godot_editor", { project, path });
+/** Pick any one file or app (no filter): the Godot editor's "Locate…". */
+export const pickProgram = async (title: string): Promise<string | null> => {
+  const chosen = await open({ multiple: false, directory: false, title });
+  return typeof chosen === "string" ? chosen : null;
+};
 /** Whether an editor is open on the project now. */
 export const godotEditorState = (project: string) => invoke<GodotEditorState>("godot_editor_state", { project });
 

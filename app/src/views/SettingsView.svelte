@@ -23,18 +23,22 @@
   import ProjectSection from "./settings/ProjectSection.svelte";
   import TeamSection from "./settings/TeamSection.svelte";
   import VoiceSetting from "./settings/VoiceSetting.svelte";
+  // Advanced › Godot editor: the editor Open in Godot and Play run, and "Locate…".
+  import GodotEditorSetting from "./settings/GodotEditorSetting.svelte";
   // Keyboard shortcuts: every command's keys, rebindable, kept on this computer.
   import KeysSection from "./settings/KeysSection.svelte";
   import { CliSetting, failure } from "./settings/cli.svelte";
   import { runSlash } from "./settings/slash";
   import "./settings/settings.css";
+  import AgentSessions from "./settings/AgentSessions.svelte";
+  import { pickerModels } from "../lib/models";
   import { openExternal, requestModels, settingsRead } from "../lib/api";
   import { toolInfo } from "../lib/format";
   import {
     ACCENTS, SAVE_FAILED, agentModel, agentModels, prefs, setAgentModel, setPref,
     type Accent, type Mode, type Prefs, type TextSize,
   } from "../lib/prefs.svelte";
-  import { app, changeAgent, closeProject, connect, disconnect, go, setAgent, setTheme } from "../lib/store.svelte";
+  import { anyWorking, app, changeAgent, closeProject, connect, disconnect, go, setAgent, setTheme } from "../lib/store.svelte";
   import { hub } from "../addons/state.svelte";
   import { toggleSettings } from "../lib/shortcuts.svelte";
   import { showUpdate } from "../lib/toast";
@@ -106,12 +110,13 @@
   // ---------- agent ----------
   let askSwitch = $state(false);
   function change() {
-    if (app.busy && !askSwitch) return void (askSwitch = true);
+    if (anyWorking() && !askSwitch) return void (askSwitch = true);
     askSwitch = false;
     closeProject();
     changeAgent();
   }
-  const models = $derived(!agentModels.agent || agentModels.agent === app.agent ? agentModels.list : []);
+  // Friendly names, Claude's current models included (lib/models.ts), as in the composer's picker.
+  const models = $derived(pickerModels(app.agent, !agentModels.agent || agentModels.agent === app.agent ? agentModels.list : []));
   let model = $state("");
   $effect(() => {
     model = agentModel(app.agent, app.project?.path ?? "");
@@ -182,7 +187,7 @@
   // ---------- troubleshooting ----------
   let askReconnect = $state(false);
   function reconnect() {
-    if (app.busy && !askReconnect) return void (askReconnect = true);
+    if (anyWorking() && !askReconnect) return void (askReconnect = true);
     askReconnect = false;
     void connect();
   }
@@ -410,7 +415,7 @@
             {#if id === app.agent}
               {#if alive}<button class="btn sm" onclick={disconnect}>Disconnect</button>{:else}<button class="btn sm" onclick={connect}>Connect</button>{/if}
             {:else}
-              <button class="btn sm" disabled={app.busy} onclick={() => void setAgent(id)}>Use</button>
+              <button class="btn sm" disabled={anyWorking()} onclick={() => void setAgent(id)}>Use</button>
             {/if}
           </div>
         {/each}
@@ -435,7 +440,7 @@
               onchange={(e) => pickModel(e.currentTarget.value)}
             >
               <option value="">Automatic</option>
-              {#each models as m (m.id)}<option value={m.id}>{m.name}</option>{/each}
+              {#each models as m (m.id)}<option value={m.id} title={m.hint}>{m.name}</option>{/each}
             </select>
             <button class="btn" aria-label="Read the agent's model list again" title="Read the agent's model list again" onclick={() => void refreshModels()}>↻</button>
           </div>
@@ -450,6 +455,8 @@
         </div>
           </div>
           {#if app.status.state === "exited" && app.status.detail}<pre class="mono log">{app.status.detail}</pre>{/if}
+          <!-- Chats at once, and a custom endpoint for the agent (views/settings/AgentSessions.svelte). -->
+          {#if project}<AgentSessions {project} />{/if}
         </div>
 
         <div id="cat-appearance" data-cat="appearance" role="tabpanel" aria-labelledby="cat-appearance-h" hidden={searching ? !hits.appearance : cat !== "appearance"}>
@@ -662,6 +669,7 @@
           <h4>Joinery</h4>
           <div class="card">
         <div class="card-row"><div class="l"><b class="mono">{app.project?.repo}</b><span>{source}</span></div></div>
+          <GodotEditorSetting />
           </div>
           <h4>Chat <span class="tag">Local only</span></h4>
           <div class="card">

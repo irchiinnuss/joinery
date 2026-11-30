@@ -59,7 +59,10 @@
   <PlayButton />
   <OpenInGodot />
   <button class="srch" aria-label="Search" title={tip("Search", "palette")} onclick={() => (app.paletteOpen = true)}><Icon name="search" cls="sm" /><span class="srch-words">Search</span></button>
-  <button class="pt" data-pane-toggle="right" aria-label="Toggle right pane" aria-expanded={panes.right} aria-controls="right-pane" title={tip(`${panes.right ? "Hide" : "Show"} right pane`, "toggle-right-pane")} onclick={() => togglePane("right")}><Icon name="panelRight" /></button>
+  <!-- The right pane's toggle: the view's own right-hand panel when it has one (the Whiteboard's focus panel); hidden in a view with no right pane. -->
+  {#if panes.rightAvailable}
+    <button class="pt" data-pane-toggle="right" aria-label="Toggle right pane" aria-expanded={panes.rightOpen} aria-controls={panes.rightOwned ? "view-right" : "right-pane"} title={tip(`${panes.rightOpen ? "Hide" : "Show"} right pane`, "toggle-right-pane")} onclick={() => togglePane("right")}><Icon name="panelRight" /></button>
+  {/if}
 </nav>
 
 <style>

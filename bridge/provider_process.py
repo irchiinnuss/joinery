@@ -14,8 +14,9 @@ from typing import Any
 
 from bridge.connect_errors import ConnectError
 from bridge.instructions import ECONOMY_GUIDE, GAME_GUIDE, REVIEW_GUIDE
+from bridge.models import ModelChoice
 from bridge.protocol import Prompt
-from joinery import chat_targets, clone_guard, memory, scoped_rules
+from joinery import chat_targets, clone_guard, custom_endpoint, memory, scoped_rules
 from joinery.agents import get
 from joinery.catalog import ROOT
 from joinery.chat_attachments import listed
@@ -45,6 +46,31 @@ INSTRUCTIONS = (
     "To change part of a file, send find/replace patch pairs rather than the whole file; keep native scripts compact. "
     + GAME_GUIDE
 )
+
+
+def endpoint_for(
+    project: Path, agent: str, profile_id: str = ""
+) -> custom_endpoint.SessionEndpoint | None:
+    """How a session of ``agent`` runs on the project's custom model endpoint, for
+    every agent session of the chat host (the lead, crew tasks, roles): None with an
+    explicit API profile or no endpoint. A connection error, in plain words, when the
+    agent can't use the endpoint."""
+    try:
+        return custom_endpoint.for_session(project, agent, profile_id)
+    except ValueError as exc:
+        raise ConnectError(str(exc), "crashed") from None
+
+
+async def endpoint_for_session(
+    project: Path, agent: str, profile_id: str = ""
+) -> custom_endpoint.SessionEndpoint | None:
+    """``endpoint_for`` off the event loop: it asks the endpoint for its models."""
+    return await asyncio.to_thread(endpoint_for, project, agent, profile_id)
+
+
+def endpoint_choices(applied: custom_endpoint.SessionEndpoint) -> list[ModelChoice]:
+    """The models a session on a custom endpoint offers."""
+    return [ModelChoice(**c) for c in custom_endpoint.choices(applied)]
 
 
 PRIMER = "Earlier in this chat (summary):\n"

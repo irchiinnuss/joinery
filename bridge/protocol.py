@@ -127,6 +127,19 @@ class Trail(_Msg):
     #: on its running line only: the app's Whiteboard streams it as code being
     #: written. "" for any other call; readers that don't know it ignore it.
     diff: str = ""
+    #: What the call makes, for the app's Whiteboard (a tile of its own), on its
+    #: running line: "code" for an edit or a write, an app's id ("blender",
+    #: "krita", "material-maker", "surge-xt", "supercollider", "godot", ...) for a
+    #: call that works in that tool, "helper" for a subagent. "" for a call that
+    #: only looks (reads, searches, plans, commands): a step of the request.
+    work: str = ""
+    #: The agent's own plan when the call writes one (Claude's TodoWrite, Codex's
+    #: update_plan, Gemini's write_todos): each item's ``text`` and ``state``
+    #: ("" to do, "started", "done", "skipped"), on its running line only.
+    todos: tuple[dict[str, str], ...] = ()
+    #: The helper (subagent) call this line is part of: that call's ``id``; "" for
+    #: the agent's own work. The app groups a helper's lines under it.
+    parent: str = ""
 
 
 class AssetProgress(_Msg):

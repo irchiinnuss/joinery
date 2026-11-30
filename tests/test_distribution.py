@@ -351,6 +351,8 @@ def test_launch_runs_the_wrapper_but_keeps_the_real_binary_as_argv0(
         "started": True,
         "pid": 4321,
         "mode": "project-manager",
+        "editor": str(binary),
+        "warning": "",
     }
     args, kwargs = calls[0]
     assert args == [str(binary), "--project-manager"]

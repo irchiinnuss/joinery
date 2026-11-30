@@ -126,6 +126,8 @@ export interface ModelChoice {
   name: string;
   /** The agent's own default (what "Automatic" runs when nothing routes elsewhere). */
   isDefault?: boolean;
+  /** One line on what it's good for (bridge/models.py ModelChoice.hint). */
+  hint?: string;
 }
 /** The models the connected agent offers (its `connection` / `models` events). */
 export const agentModels = $state({ list: [] as ModelChoice[], agent: "" });
@@ -161,8 +163,8 @@ export function setAgentModel(agent: string, model: string, project = ""): boole
 function takeModels(raw: unknown): ModelChoice[] {
   if (!Array.isArray(raw)) return [];
   return raw
-    .filter((m): m is { id: string; name?: string; is_default?: unknown } => !!m && typeof m === "object" && typeof (m as { id?: unknown }).id === "string" && !!(m as { id: string }).id)
-    .map((m) => ({ id: m.id, name: typeof m.name === "string" && m.name ? m.name : m.id, isDefault: m.is_default === true }));
+    .filter((m): m is { id: string; name?: string; is_default?: unknown; hint?: unknown } => !!m && typeof m === "object" && typeof (m as { id?: unknown }).id === "string" && !!(m as { id: string }).id)
+    .map((m) => ({ id: m.id, name: typeof m.name === "string" && m.name ? m.name : m.id, isDefault: m.is_default === true, hint: typeof m.hint === "string" ? m.hint : "" }));
 }
 
 let started = false;

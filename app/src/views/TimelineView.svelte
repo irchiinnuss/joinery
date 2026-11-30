@@ -139,7 +139,7 @@
     <div class="seg sm tl-range" role="radiogroup" aria-label="Range">
       {#each RANGES as r (r)}<button role="radio" aria-checked={range === r} onclick={() => (range = r)}>{RANGE_LABEL[r]}</button>{/each}
     </div>
-    {#if !loading && all.length}<span class="sub num">{plural(ranged.length, "change")} · {rangeWords}</span>{/if}
+    {#if !loading && all.length}<span class="tl-count num">{plural(ranged.length, "change")} · {rangeWords}</span>{/if}
     <span class="sp"></span>
     {#if timelineLayout.inspect}<button class="btn sm ghost" onclick={() => (timelineLayout.inspect = false)}><Icon name="panel" cls="sm" />Hide change</button>{/if}
     <button class="btn sm ghost" onclick={loadTimeline}><Icon name="refresh" cls="sm" />Refresh</button>
@@ -198,10 +198,10 @@
   .tl { display: flex; flex-direction: column; flex: 1; min-height: 0; container-type: inline-size; }
   /* The toolbar row at the top of the list column: 24px controls on one centre line. */
   .tl-tools { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 8px 8px; flex-wrap: wrap; }
-  .tl-tools .sub { color: var(--text-3); font-size: 12px; white-space: nowrap; }
+  .tl-tools .tl-count { color: var(--text-3); font-size: 12px; white-space: nowrap; }
   .pad.flat { padding-bottom: 0; flex: none; }
   /* Narrow: the count gives way so the range and the actions keep one row. */
-  @container (max-width: 960px) { .tl-tools .sub { display: none; } }
+  @container (max-width: 960px) { .tl-tools .tl-count { display: none; } }
   .sp { flex: 1; }
   .pad { padding: 16px 24px 32px; display: flex; flex-direction: column; max-width: 920px; margin: 0 auto; width: 100%; }
   .tl-skel { border-bottom: 1px solid var(--line); }

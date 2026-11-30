@@ -7,7 +7,15 @@
   import SidebarAddonsRow from "../addons/SidebarAddonsRow.svelte";
   import { ago, agentName, plural } from "../lib/format";
   import { unread } from "../lib/notifier.svelte";
-  import { app, newChat, openChat, pendingInChat, refreshChats } from "../lib/store.svelte";
+  import { app, newChat, openChat, openNewSession, pendingInChat, refreshChats, renameChat, anyWorking } from "../lib/store.svelte";
+  // Each chat's state while several work at once (lib/sessions.svelte.ts).
+  import { chatState, sessions } from "../lib/sessions.svelte";
+  import { chatName, shortTitle } from "../lib/chatTitle";
+  // The Whiteboard's API for a chat: live work on the board, and the board on that chat.
+  import { chatHasLiveWork, focusChat } from "../whiteboard/state.svelte";
+  // Right-click a chat: Open, Rename…, Copy title, Delete… (lib/contextTargets.ts).
+  import { openContextMenu } from "../lib/contextMenu.svelte";
+  import { chatItems } from "../lib/contextTargets";
   import { panes, togglePane } from "../lib/panes.svelte";
   import { tip } from "../lib/shortcuts.svelte";
 
@@ -48,6 +56,29 @@
       ro.disconnect();
     };
   });
+  /** New chats at work that the host hasn't named yet: a row each, above the saved ones. */
+  const unnamed = $derived(Object.values(sessions).filter((s) => !s.chatId && (s.busy || s.queued)));
+  /** What a chat needs, in words (row tooltips and labels). */
+  const NEED: Record<string, string> = { review: "a change waiting for you", input: "needs your answer", go: "a to-do waiting for your Go", stop: "stopped by project policy", failed: "stopped with an error", finished: "finished while you were in another chat" };
+
+  // ---------- rename: double-click a chat's name ----------
+  let editing = $state("");
+  let draftName = $state("");
+  function startRename(id: string, title: string) {
+    editing = id;
+    draftName = title;
+    requestAnimationFrame(() => {
+      const el = document.querySelector<HTMLInputElement>(".rename");
+      el?.focus();
+      el?.select();
+    });
+  }
+  function endRename(save: boolean) {
+    const id = editing;
+    editing = "";
+    if (save && id) void renameChat(id, draftName);
+  }
+
   const DOT_WORD: Record<string, string> = { ok: "ready", making: "starting", failed: "stopped with an error", off: "not connected" };
   const agentLabel = $derived(app.agentName || agentName(app.agent));
   const dot = $derived(
@@ -96,25 +127,63 @@
   <div class="sec-lbl"><span class="lbl">Chats</span></div>
   <div class="threads" bind:this={threads}>
     <span class="glide" class:on={glide.on} class:snap={glide.snap} style:transform="translateY({glide.y}px)" style:height="{glide.h}px" aria-hidden="true"></span>
+    {#each unnamed as u (u.key)}
+      <div class="row">
+        <button
+          class="thread working"
+          class:queued={u.queued}
+          aria-current={app.view === "chat" && !app.chatId && app.newKey === u.key ? "page" : "false"}
+          title={rail ? `${shortTitle(u.firstAsk) || "New chat"}\n${u.queued ? "Waiting for a free turn" : "Working"}` : undefined}
+          aria-label="{shortTitle(u.firstAsk) || 'New chat'}, {u.queued ? 'waiting for a free turn' : 'working'}"
+          onclick={() => openNewSession(u.key)}
+        >
+          <span class="ic">{#if u.queued}<Icon name="clock" cls="sm" />{:else}<Status status="making" />{/if}</span>
+          <span class="tt lbl">{shortTitle(u.firstAsk) || "New chat"}</span>
+          <span></span>
+          <span class="tl lbl">{u.queued ? "Waiting for a free turn" : "Working…"}</span>
+        </button>
+      </div>
+    {/each}
     {#each app.chats as c (c.id)}
       {@const n = pendingInChat(c.id)}
+      {@const st = chatState(c.id)}
+      {@const name = chatName(c.title)}
+      {@const live = chatHasLiveWork(c.id)}
+      {@const need = st.attention && st.attention !== "finished" && st.attention !== "review" ? st.attention : ""}
       {@const meta = `${agentName(c.provider)} · ${ago(c.updated)} · ${plural(c.turns, "turn")}`}
-      <button
-        class="thread"
-        aria-current={app.view === "chat" && app.chatId === c.id ? "page" : "false"}
-        title={rail ? `${c.title}\n${meta}` : undefined}
-        aria-label={rail ? `${c.title}, ${meta}${unread[c.id] ? ", finished while you were in another chat" : ""}${n ? `, ${n} waiting for you` : ""}` : undefined}
-        onclick={() => openChat(c.id)}
-      >
-        <span class="ic">
-          {#if app.busy && app.chatId === c.id}<Status status="making" />{:else}<ProviderMark agent={c.provider} />{/if}
-          {#if unread[c.id] || n}<span class="pip" class:waiting={n && !unread[c.id]} aria-hidden="true"></span>{/if}
-        </span>
-        <span class="tt lbl">{c.title}{#if unread[c.id]}<span class="unread" title="Finished while you were in another chat" aria-label="Finished while you were in another chat"></span>{/if}</span>
-        {#if n}{#key n}<span class="badge num lbl">{n}</span>{/key}{:else}<span></span>{/if}
-        <!-- The agent is the mark beside the title (its name in the tooltip): the line keeps time and turns whole. -->
-        <span class="tl lbl" title={meta}>{ago(c.updated)} · {plural(c.turns, "turn")}</span>
-      </button>
+      {@const said = [st.working ? "working" : st.queued ? "waiting for a free turn" : "", need ? NEED[need] : "", unread[c.id] && !need ? NEED.finished : "", n ? `${n} waiting for you` : "", live ? "live on the Whiteboard" : ""].filter(Boolean).join(", ")}
+      <div class="row" class:has-live={live}>
+        {#if editing === c.id}
+          <input class="rename" aria-label="Chat name" bind:value={draftName} maxlength="80" onkeydown={(e) => { if (e.key === "Enter") { e.preventDefault(); endRename(true); } else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); endRename(false); } }} onblur={() => endRename(true)} />
+        {:else}
+          <button
+            class="thread"
+            class:working={st.working}
+            class:queued={st.queued}
+            data-chat={c.id}
+            data-attention={need || (unread[c.id] ? "finished" : "") || (n ? "review" : "")}
+            aria-current={app.view === "chat" && app.chatId === c.id ? "page" : "false"}
+            title={rail ? `${name}\n${meta}${said ? `\n${said}` : ""}` : undefined}
+            aria-label={rail || said ? `${name}${rail ? `, ${meta}` : ""}${said ? `, ${said}` : ""}` : undefined}
+            onclick={() => openChat(c.id)}
+            ondblclick={(e) => { e.preventDefault(); startRename(c.id, name); }}
+            oncontextmenu={(e) => openContextMenu(e, chatItems({ ...c, title: name }), name)}
+          >
+            <span class="ic">
+              {#if st.working}<Status status="making" />{:else if st.queued}<Icon name="clock" cls="sm" />{:else}<ProviderMark agent={c.provider} />{/if}
+              {#if need || unread[c.id] || n}<span class="pip {need || (n ? 'waiting' : '')}" aria-hidden="true"></span>{/if}
+            </span>
+            <span class="tt lbl">{name}{#if !need && unread[c.id]}<span class="unread" title="Finished while you were in another chat" aria-label="Finished while you were in another chat"></span>{/if}</span>
+            <!-- What it needs from you, beside the name (never cut off with it): a dot, and the count of changes waiting. -->
+            <span class="marks lbl">{#if need}<span class="need {need}" title={NEED[need]}></span>{/if}{#if n}{#key n}<span class="badge num">{n}</span>{/key}{/if}</span>
+            <!-- The agent is the mark beside the title (its name in the tooltip): the line keeps time and turns whole. -->
+            <span class="tl lbl" title={meta}>{st.working ? "Working…" : st.queued ? "Waiting for a free turn" : `${ago(c.updated)} · ${plural(c.turns, "turn")}`}</span>
+          </button>
+          {#if live && !rail}
+            <button class="board-badge" title="Live on the Whiteboard: open it on this chat" aria-label="{name} is live on the Whiteboard: open it" onclick={() => focusChat(c.id)}><span class="live-dot" aria-hidden="true"></span><Icon name="whiteboard" cls="sm" /></button>
+          {/if}
+        {/if}
+      </div>
     {:else}
       {#if app.chatsFailed}
         <p class="none t3 lbl">Couldn't list the chats <button class="link" onclick={() => void refreshChats()}>Retry</button></p>
@@ -128,7 +197,7 @@
     <!-- The agent's state is the dot alone: ring = not connected, pulsing = starting or
          working, solid = ready, red = error. The words are in the tooltip and label. -->
     <span class="agent" role="status" title="{agentLabel} · {DOT_WORD[dot]}" aria-label="{agentLabel}, {DOT_WORD[dot]}">
-      <span class="dot {dot}" class:busy={dot === "ok" && app.busy} aria-hidden="true"></span><span class="an lbl">{agentLabel}</span>
+      <span class="dot {dot}" class:busy={dot === "ok" && anyWorking()} aria-hidden="true"></span><span class="an lbl">{agentLabel}</span>
     </span>
     <button class="icon-btn" title="Settings" aria-label="Settings" aria-pressed={app.view === "settings"} onclick={toggleSettings}><Icon name="cog" /></button>
   </div>
@@ -165,7 +234,8 @@
      sidebar says it in the row. */
   .side :global(.ic) { position: relative; display: inline-grid; place-items: center; }
   .side :global(.pip) { position: absolute; top: -3px; right: -4px; width: 7px; height: 7px; border-radius: var(--r-full); background: var(--accent); box-shadow: 0 0 0 1.5px var(--bg-side); opacity: 0; transition: opacity var(--t-fast); }
-  .side :global(.pip.waiting) { background: var(--pending); }
+  .side :global(.pip.waiting), .side :global(.pip.go), .side :global(.pip.input) { background: var(--pending); }
+  .side :global(.pip.stop), .side :global(.pip.failed) { background: var(--bad); }
   .rail :global(.pip) { opacity: 1; }
   /* The title row's sidebar half, level with the top bar (--titlebar-h): the traffic
      lights on the left (titleBarStyle Overlay), then the toggle, on their centre line. */
@@ -207,6 +277,29 @@
   .glide.snap { transition: opacity var(--t-fast) var(--ease-out); }
   .tt { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .tl { grid-column: 2 / 4; color: var(--text-3); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* A row: the chat, and its "live on the Whiteboard" badge over its end (same cell, no positioning,
+     so the open chat's highlight still measures the row against the list). */
+  .row { display: grid; }
+  .row > :global(*) { grid-area: 1 / 1; }
+  .board-badge { justify-self: end; align-self: start; margin: 6px 8px 0 0; display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 6px; border-radius: var(--r-full); border: 1px solid var(--line); background: var(--bg-raised); color: var(--text-2); z-index: 1; transition: background var(--t-fast), color var(--t-fast); }
+  .board-badge:hover { background: var(--bg-hover); color: var(--text); }
+  .board-badge :global(.ico) { width: 12px; height: 12px; }
+  .row.has-live .thread { padding-right: 52px; }
+  .live-dot { width: 6px; height: 6px; border-radius: var(--r-full); background: var(--making); animation: dot-pulse 1.6s var(--ease-io) infinite; }
+  /* A chat at work: a soft glow breathes on its row (and its rail icon). */
+  .thread.working { background: linear-gradient(90deg, color-mix(in srgb, var(--making) 14%, transparent), transparent 85%); background-size: 200% 100%; animation: row-glow 2.4s var(--ease-io) infinite; }
+  .thread.working .tl { color: var(--making); }
+  .thread.queued .tl { color: var(--text-3); font-style: italic; }
+  .rail .thread.working .ic { border-radius: var(--r-full); box-shadow: 0 0 0 3px color-mix(in srgb, var(--making) 22%, transparent); animation: icon-glow 2s var(--ease-io) infinite; }
+  @keyframes row-glow { 0%, 100% { background-position: 100% 0; } 50% { background-position: 0 0; } }
+  @keyframes icon-glow { 0%, 100% { box-shadow: 0 0 0 2px color-mix(in srgb, var(--making) 18%, transparent); } 50% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--making) 30%, transparent); } }
+  :global(html[data-reduce-motion]) .thread.working, :global(html[data-reduce-motion]) .rail .thread.working .ic { animation: none; }
+  @media (prefers-reduced-motion: reduce) { .thread.working, .rail .thread.working .ic, .live-dot { animation: none; } }
+  /* Needs you: amber for an answer or a Go, red for a policy stop or an error. */
+  .marks { display: inline-flex; align-items: center; gap: 6px; }
+  .need { display: inline-block; width: 8px; height: 8px; border-radius: var(--r-full); background: var(--pending); animation: settle var(--t-slow) var(--ease-out); }
+  .need.stop, .need.failed { background: var(--bad); }
+  .rename { width: 100%; height: 36px; padding: 0 10px; border-radius: var(--r-md); border: 1px solid color-mix(in srgb, var(--accent) 50%, var(--line-strong)); background: var(--bg-raised); font: inherit; font-weight: 500; outline: none; box-shadow: 0 0 0 3px var(--accent-soft); }
   .unread { display: inline-block; width: 6px; height: 6px; margin-left: 6px; border-radius: var(--r-full); background: var(--accent); vertical-align: middle; }
   .badge { min-width: 18px; height: 18px; padding: 0 4px; border-radius: var(--r-full); background: var(--accent); color: var(--on-accent); font-size: 12px; font-weight: 500; display: grid; place-items: center; animation: settle var(--t-slow) var(--ease-out); }
   .none { padding: 4px 8px; margin: 0; font-size: 12px; }

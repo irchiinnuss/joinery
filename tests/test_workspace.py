@@ -13,6 +13,8 @@ from joinery.recipe import load_recipe, record
 from joinery.workspace import index, open_asset, watch_stamp
 from tests.test_recipe import FakeRunner
 
+REAL_MAC_APP = desktop.mac_app
+
 
 @pytest.fixture(autouse=True)
 def private_readiness_cache(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
@@ -31,6 +33,8 @@ def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     )
     (tmp_path / "joinery.lock").write_text("version = 1\n")
     monkeypatch.setattr(desktop.shutil, "which", lambda name: f"/apps/{name}")
+    # Programs come from PATH here, not from apps this machine has installed.
+    monkeypatch.setattr(desktop, "mac_app", lambda tool, spec: None)
     return tmp_path
 
 
@@ -151,13 +155,22 @@ def test_launch_uses_argv_and_leaves_all_files_unchanged(
     (project / rel).write_bytes(b"source")
     calls: list[list[str]] = []
 
-    def spawn(argv: list[str], **kwargs: object) -> None:
+    class Started:
+        """A program that started and is still running."""
+
+        @staticmethod
+        def poll() -> None:
+            return None
+
+    def spawn(argv: list[str], **kwargs: object) -> Started:
         assert "shell" not in kwargs
         assert kwargs["start_new_session"] is True
         calls.append(argv)
+        return Started()
 
     monkeypatch.setattr(subprocess, "Popen", spawn)
     before = {p: p.read_bytes() for p in project.rglob("*") if p.is_file()}
+    monkeypatch.setattr(desktop, "STARTUP_WATCH", 0.1)
     open_asset(project, rel, "krita")
     assert calls == [["/apps/krita", str(project / rel)]]
     assert all(p.read_bytes() == content for p, content in before.items())
@@ -207,6 +220,9 @@ def test_mac_app_bundle_discovery(
 ) -> None:
     monkeypatch.setattr(desktop.sys, "platform", "darwin")
     monkeypatch.setattr(desktop.shutil, "which", lambda _: None)
+    # The real lookup, with LaunchServices knowing no bundle id: found by name.
+    monkeypatch.setattr(desktop, "mac_app", REAL_MAC_APP)
+    monkeypatch.setattr(desktop, "BUNDLE_IDS", {})
     app = Path("/Applications") / "krita.app"
     monkeypatch.setattr(Path, "is_dir", lambda p: p == app)
     assert desktop.launcher("krita", {}) == [

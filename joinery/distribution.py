@@ -23,16 +23,52 @@ from joinery import __version__
 from joinery.bootstrap import addon_version
 from joinery.catalog import ROOT
 
+STOCK_WARNING = (
+    "Using a stock Godot 4.7: Joinery's editor patches are missing, so the "
+    "Journeyman sidebar and the review panels won't be there. Build the Joinery "
+    "editor (godot_patches/fork.sh build) or pick it in Settings › Advanced › "
+    "Godot editor."
+)
 
-def engine_binary() -> Path:
-    override = os.environ.get("JOINERY_GODOT_BIN")
-    if override and Path(override).is_file():
-        return Path(override).resolve()
-    if ROOT.parent.name == "Resources" and ROOT.parent.parent.name == "Contents":
-        bundled = ROOT.parent.parent / "MacOS/Godot"
-        if bundled.is_file():
-            return bundled
-    for folder in (ROOT / "bin", ROOT / "godot_patches/godot-src/bin"):
+
+def config_dir() -> Path:
+    """The desktop app's settings folder, shared with the CLI (``editor.json``)."""
+    override = os.environ.get("JOINERY_CONFIG_DIR")
+    if override:
+        return Path(override)
+    if sys.platform == "darwin":
+        return Path.home() / "Library/Application Support/Joinery"
+    base = os.environ.get("XDG_CONFIG_HOME") or str(Path.home() / ".config")
+    return Path(base) / "joinery"
+
+
+def _runnable(path: Path) -> Path | None:
+    """An executable file, or a macOS ``.app`` bundle's executable."""
+    if path.suffix == ".app" and path.is_dir():
+        info = path / "Contents/Info.plist"
+        name = "Godot"
+        try:
+            name = str(plistlib.loads(info.read_bytes()).get("CFBundleExecutable") or name)
+        except (OSError, plistlib.InvalidFileException, ValueError):
+            pass
+        exe = path / "Contents/MacOS" / name
+        return exe if exe.is_file() and os.access(exe, os.X_OK) else None
+    if path.is_file() and os.access(path, os.X_OK):
+        return path.resolve()
+    return None
+
+
+def _setting() -> Path | None:
+    try:
+        data = json.loads((config_dir() / "editor.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    value = str(data.get("godot_editor") or "") if isinstance(data, dict) else ""
+    return Path(value) if value else None
+
+
+def _built_in(root: Path) -> Path | None:
+    for folder in (root / "bin", root / "godot_patches/godot-src/bin"):
         for path in sorted(folder.glob("godot.*.editor.*")):
             if (
                 path.is_file()
@@ -40,9 +76,122 @@ def engine_binary() -> Path:
                 and os.access(path, os.X_OK)
             ):
                 return path
+    return None
+
+
+def _bundled(root: Path) -> Path | None:
+    if root.parent.name == "Resources" and root.parent.parent.name == "Contents":
+        bundled = root.parent.parent / "MacOS/Godot"
+        if bundled.is_file():
+            return bundled
+    return None
+
+
+def other_installs(root: Path) -> list[Path]:
+    """Other Joinery installs: a worktree's main tree, ``joinery*`` folders beside
+    ``root`` and in the home folder, and a Joinery.app in /Applications."""
+    out: list[Path] = []
+
+    def push(p: Path) -> None:
+        try:
+            p = p.resolve()
+        except OSError:
+            return
+        if p != root.resolve() and p not in out and (p / "joinery").is_dir():
+            out.append(p)
+
+    git = root / ".git"
+    if git.is_file():
+        text = git.read_text(encoding="utf-8", errors="replace").strip()
+        if text.startswith("gitdir:"):
+            gitdir = Path(text.removeprefix("gitdir:").strip())
+            # <main>/.git/worktrees/<name> -> <main>
+            if len(gitdir.parents) >= 3:
+                push(gitdir.parents[2])
+    for folder in (root.parent, Path.home()):
+        try:
+            found = sorted(
+                p for p in folder.iterdir()
+                if p.is_dir() and p.name.lower().startswith("joinery")
+            )
+        except OSError:
+            continue
+        for p in found:
+            push(p)
+    push(Path("/Applications/Joinery.app/Contents/Resources/joinery"))
+    return out
+
+
+def stock_godot() -> Path | None:
+    """A stock Godot 4.7 the system knows (LaunchServices on macOS, PATH elsewhere)."""
+    if sys.platform == "darwin":
+        try:
+            found = subprocess.run(
+                ["/usr/bin/mdfind", "kMDItemCFBundleIdentifier == 'org.godotengine.godot'"],
+                capture_output=True, text=True, timeout=10, check=False,
+            ).stdout.splitlines()
+        except (OSError, subprocess.SubprocessError):
+            return None
+        apps = [Path(a) for a in found if a.endswith(".app") and "/godot-src/" not in a]
+        apps.sort(key=lambda a: not str(a).startswith("/Applications"))
+        for app in apps:
+            try:
+                info = plistlib.loads((app / "Contents/Info.plist").read_bytes())
+            except (OSError, plistlib.InvalidFileException, ValueError):
+                continue
+            version = str(info.get("CFBundleShortVersionString") or "")
+            if version == "4.7" or version.startswith("4.7."):
+                exe = _runnable(app)
+                if exe:
+                    return exe
+        return None
+    for name in ("godot4", "godot"):
+        found_bin = shutil.which(name)
+        if found_bin:
+            return Path(found_bin)
+    return None
+
+
+def editor_choice(root: Path | None = None) -> dict[str, Any]:
+    """The Godot editor to run and why, in the desktop app's order (app/src-tauri
+    /src/godot_bin.rs): ``JOINERY_GODOT_BIN``, the path set in Settings › Advanced ›
+    Godot editor, this install's built editor, the release bundle's, another
+    Joinery install's (run where it is, never changed), then a stock Godot 4.7
+    (with a warning: Joinery's editor patches are missing)."""
+    root = root or ROOT
+    override = os.environ.get("JOINERY_GODOT_BIN")
+    if override and Path(override).is_file():
+        return {"path": Path(override).resolve(), "source": "env", "warning": ""}
+    setting = _setting()
+    picked = _runnable(setting) if setting else None
+    if picked:
+        joinery_own = (
+            picked.name.startswith("godot.") and ".editor." in picked.name
+        ) or "Joinery.app/Contents/MacOS/" in str(picked)
+        return {
+            "path": picked,
+            "source": "setting",
+            "warning": "" if joinery_own else STOCK_WARNING,
+        }
+    for source, found in (("install", _built_in(root)), ("bundled", _bundled(root))):
+        if found:
+            return {"path": found, "source": source, "warning": ""}
+    for other in other_installs(root):
+        found = _built_in(other) or _bundled(other)
+        if found:
+            return {"path": found, "source": "other_install", "warning": ""}
+    stock = stock_godot()
+    if stock:
+        return {"path": stock, "source": "stock", "warning": STOCK_WARNING}
     raise ValueError(
-        "Build the Joinery editor with godot_patches/fork.sh build, or set JOINERY_GODOT_BIN."
+        "No Godot editor found. Build the Joinery editor with godot_patches/fork.sh "
+        "build, or pick a Godot editor in Settings › Advanced › Godot editor."
     )
+
+
+def engine_binary() -> Path:
+    path: Path = editor_choice()["path"]
+    return path
 
 
 APP_NAME = "joinery-app"
@@ -635,6 +784,11 @@ def launch(project: Path | None, *, editor: bool = False) -> dict[str, Any]:
         )
         return {"started": True, "pid": child.pid, "mode": "app"}
     binary = engine_binary()
+    joinery_own = (
+        binary.name.startswith("godot.") and ".editor." in binary.name
+    ) or "Joinery.app/Contents/MacOS/" in str(binary)
+    # Another install's editor runs as it is: nothing of that tree is linked or copied.
+    foreign = any(other in binary.parents for other in other_installs(ROOT))
     if project is not None:
         args = [str(binary), "--editor", "--path", str(project.resolve())]
     else:
@@ -643,7 +797,7 @@ def launch(project: Path | None, *, editor: bool = False) -> dict[str, Any]:
     # editor by its path see the same command line; only the image differs.
     child = subprocess.Popen(
         args,
-        executable=str(wrapped_editor(binary)),
+        executable=str(binary if foreign else wrapped_editor(binary)),
         env=env,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
@@ -653,4 +807,6 @@ def launch(project: Path | None, *, editor: bool = False) -> dict[str, Any]:
         "started": True,
         "pid": child.pid,
         "mode": "editor" if project else "project-manager",
+        "editor": str(binary),
+        "warning": "" if joinery_own else STOCK_WARNING,
     }

@@ -7,17 +7,22 @@ use joinery_protocol::{Selection, UiMessage, UiPrompt};
 use serde::Serialize;
 use serde_json::{Map, Value};
 use tauri::{AppHandle, Emitter, State};
-use tokio::sync::Mutex;
 
 use crate::cli::run_json;
 use crate::error::AppError;
 use crate::host::{Host, HostSink, HostStatus};
 use crate::tools::{agent_ids, repo_for, RepoSource};
 
-/// App state: at most one chat host at a time (phase 1).
+/// App state: the project's chat host. One host serves every chat of the
+/// project: the chat on screen runs its turn as the host's main turn, and a
+/// message from another chat while that one works runs beside it as a chat task
+/// (`chat_task`, bridge/crew.py), up to the project's `[agents] parallel`.
+/// The host holds the project's lease, so a second host on it can't start.
 #[derive(Default)]
 pub struct AppState {
-    pub host: Mutex<Option<Host>>,
+    pub host: tokio::sync::Mutex<Option<Host>>,
+    /// The chat the host's main turn runs in ("" for a new chat until it is named).
+    pub main_chat: Arc<std::sync::Mutex<String>>,
 }
 
 #[derive(Debug, Serialize)]
@@ -233,16 +238,20 @@ pub fn enabled_tools(dir: &Path) -> Vec<String> {
 
 /// Accept or reject a change. While this project's host runs, the decision
 /// goes over its pipe, as the editor's click does (the outcome comes back as
-/// an event); otherwise through `joinery transactions accept|reject`.
+/// an event); otherwise through `joinery transactions accept|reject`. `key`
+/// (the chat that made it) is accepted for callers that know it.
 #[tauri::command]
 pub async fn decide(
     state: State<'_, AppState>,
     project: String,
     transaction_id: String,
     accept: bool,
+    key: Option<String>,
 ) -> Result<Value, AppError> {
+    let _ = key;
     {
-        // Over the pipe while this project's host runs; the lock isn't held for a CLI call.
+        // Over the pipe while this project's host runs (it owns every chat's
+        // changes, its chat tasks' too); the lock isn't held for a CLI call.
         let host = state.host.lock().await;
         let dir = path_str(&resolve_project(&project)?);
         if let Some(h) = host.as_ref().filter(|h| h.project == dir && h.is_alive()) {
@@ -294,8 +303,13 @@ fn valid_tx(id: &str) -> bool {
 
 /// Tauri events: `host://event` (every host line as JSON), `host://status`,
 /// `host://log` (stderr and non-JSON stdout), `editor://action`.
-/// The window, and the host's id for the live channel (its project folder).
-struct WindowSink(AppHandle, String);
+/// The window, the host's id for the live channel (its project folder), and
+/// the chat its main turn runs in.
+pub struct WindowSink {
+    app: AppHandle,
+    project: String,
+    main_chat: Arc<std::sync::Mutex<String>>,
+}
 
 #[derive(Serialize, Clone)]
 struct LogLine {
@@ -303,23 +317,47 @@ struct LogLine {
     line: String,
 }
 
+/// The event as the live channel files it: a main-turn event (no `chat_id`, no
+/// `task_id`) under the chat the main turn runs in, so the Whiteboard groups each
+/// chat's work apart while several chats work at once.
+pub fn with_main_chat(event: &Value, main_chat: &str) -> Option<Value> {
+    let has = |k: &str| event.get(k).and_then(Value::as_str).is_some_and(|v| !v.is_empty());
+    if main_chat.is_empty() || has("chat_id") || has("task_id") {
+        return None;
+    }
+    let mut owned = event.clone();
+    owned["chat_id"] = Value::String(main_chat.to_owned());
+    Some(owned)
+}
+
 impl HostSink for WindowSink {
     fn event(&self, event: Value) {
+        let kind = event.get("kind").and_then(Value::as_str).unwrap_or_default();
+        let task = event.get("task_id").and_then(Value::as_str).unwrap_or_default();
+        if kind == "chat" && task.is_empty() {
+            if let Some(id) = event.get("chat_id").and_then(Value::as_str).filter(|s| !s.is_empty()) {
+                *self.main_chat.lock().unwrap() = id.to_owned();
+            }
+        }
         // The Whiteboard's live channel reads every host's work (src/live.rs).
         use tauri::Manager;
-        if let Some(hub) = self.0.try_state::<Arc<crate::live::LiveHub>>() {
-            hub.ingest(&self.1, &event);
+        if let Some(hub) = self.app.try_state::<Arc<crate::live::LiveHub>>() {
+            let main = self.main_chat.lock().unwrap().clone();
+            match with_main_chat(&event, &main) {
+                Some(filed) => hub.ingest(&self.project, &filed),
+                None => hub.ingest(&self.project, &event),
+            }
         }
-        let _ = self.0.emit("host://event", event);
+        let _ = self.app.emit("host://event", event);
     }
     fn status(&self, status: HostStatus) {
-        let _ = self.0.emit("host://status", status);
+        let _ = self.app.emit("host://status", status);
     }
     fn log(&self, stream: &'static str, line: String) {
-        let _ = self.0.emit("host://log", LogLine { stream, line });
+        let _ = self.app.emit("host://log", LogLine { stream, line });
     }
     fn editor_request(&self, event: Value) {
-        let _ = self.0.emit("editor://action", event);
+        let _ = self.app.emit("editor://action", event);
     }
 }
 
@@ -335,12 +373,14 @@ pub async fn start_chat(
     }
     // The install the project's hooks run, so the host never rewires them.
     let (dir, repo) = project_and_repo(&project, Some(&agent))?;
+    // A custom endpoint (Settings → Agent) is read by the host itself (joinery/custom_endpoint.py).
     let mut slot = state.host.lock().await;
     if let Some(old) = slot.take() {
         old.stop().await;
     }
+    state.main_chat.lock().unwrap().clear();
     let command = Host::chat_command(&repo, &dir, &agent);
-    let sink = Arc::new(WindowSink(app, dir.clone()));
+    let sink = Arc::new(WindowSink { app, project: dir.clone(), main_chat: state.main_chat.clone() });
     *slot = Some(Host::spawn(dir, command, sink)?);
     Ok(())
 }
@@ -416,7 +456,21 @@ fn flat_targets(targets: Vec<Map<String, Value>>) -> Vec<Map<String, Value>> {
         .collect()
 }
 
+/// A message from a chat that isn't the main turn's, while that one works: it runs
+/// beside it as that chat's own turn (`chat_task`; bridge/stdio.py). `reference`
+/// names a new chat's view until the host names the chat (`task` and `chat_wait`
+/// events carry it back as `ref`).
+pub fn chat_task_message(prompt: UiMessage, reference: &str) -> Result<UiMessage, AppError> {
+    let mut line = serde_json::to_value(prompt).map_err(|e| AppError::Host(e.to_string()))?;
+    line["kind"] = Value::String("chat_task".into());
+    line["ref"] = Value::String(reference.to_owned());
+    Ok(UiMessage::Raw(line))
+}
+
+/// Send a request. `task`: run it as a chat task beside the main turn (another
+/// chat is working); otherwise it is the main turn, in `chat_id`.
 #[tauri::command]
+#[allow(clippy::too_many_arguments)]
 pub async fn send_message(
     state: State<'_, AppState>,
     text: String,
@@ -424,6 +478,8 @@ pub async fn send_message(
     mode: Option<String>,
     model: Option<String>,
     targets: Option<Vec<Map<String, Value>>>,
+    task: Option<bool>,
+    reference: Option<String>,
 ) -> Result<(), AppError> {
     if text.trim().is_empty() {
         return Err(AppError::Host("Write what to change first.".into()));
@@ -432,21 +488,82 @@ pub async fn send_message(
     let host = host
         .as_ref()
         .ok_or_else(|| AppError::Host("Connect to the chat host first.".into()))?;
-    host.send(&prompt_message(text, chat_id, mode, model, targets.unwrap_or_default()))
+    let chat = chat_id.clone().unwrap_or_default();
+    let prompt = prompt_message(text, chat_id, mode, model, targets.unwrap_or_default());
+    if task.unwrap_or(false) {
+        let reference = reference.unwrap_or_default();
+        if reference.len() > 64 || reference.chars().any(|c| c.is_control()) {
+            return Err(AppError::Host("Unknown chat.".into()));
+        }
+        return host.send(&chat_task_message(prompt, &reference)?);
+    }
+    *state.main_chat.lock().unwrap() = chat;
+    host.send(&prompt)
+}
+
+/// The Stop line: a chat task's own (`task_id`), else the main turn's.
+pub fn cancel_message(task_id: Option<&str>) -> UiMessage {
+    match task_id.filter(|t| !t.is_empty()) {
+        Some(task) => UiMessage::Raw(serde_json::json!({"kind": "cancel", "task_id": task})),
+        None => UiMessage::Cancel { all: false },
+    }
+}
+
+/// Stop a turn: a chat task's (`task_id`), or the main turn.
+#[tauri::command]
+pub async fn cancel_turn(state: State<'_, AppState>, task_id: Option<String>) -> Result<(), AppError> {
+    let host = state.host.lock().await;
+    match host.as_ref() {
+        Some(host) => host.send(&cancel_message(task_id.as_deref())),
+        None => Ok(()),
+    }
+}
+
+/// Go or Cancel on a to-do waiting for Go: `todo_go` (the work starts as a request
+/// of its own, with the reply mode and model) or `todo_cancel`.
+pub fn todo_message(todo_id: &str, go: bool, mode: Option<String>, model: Option<String>) -> Result<UiMessage, AppError> {
+    if todo_id.is_empty() || todo_id.len() > 64 || !todo_id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
+        return Err(AppError::Host("That to-do is no longer waiting for Go.".into()));
+    }
+    if !go {
+        return Ok(UiMessage::Raw(serde_json::json!({"kind": "todo_cancel", "todo_id": todo_id})));
+    }
+    let UiMessage::Prompt(prompt) = prompt_message("Go".into(), None, mode, model, vec![]) else { unreachable!() };
+    Ok(UiMessage::Raw(serde_json::json!({"kind": "todo_go", "todo_id": todo_id, "selection": prompt.selection})))
 }
 
 #[tauri::command]
-pub async fn cancel_turn(state: State<'_, AppState>) -> Result<(), AppError> {
+pub async fn todo_decide(
+    state: State<'_, AppState>,
+    todo_id: String,
+    go: bool,
+    mode: Option<String>,
+    model: Option<String>,
+) -> Result<(), AppError> {
+    let message = todo_message(&todo_id, go, mode, model)?;
     let host = state.host.lock().await;
-    match host.as_ref() {
-        Some(host) => host.send(&UiMessage::Cancel { all: false }),
-        None => Ok(()),
-    }
+    let host = host
+        .as_ref()
+        .ok_or_else(|| AppError::Host("Connect to the chat host first.".into()))?;
+    host.send(&message)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_todo_gets_its_go_or_cancel() {
+        let go = serde_json::to_value(todo_message("a1b2", true, Some("thorough".into()), Some("claude-opus-5-5".into())).unwrap()).unwrap();
+        assert_eq!(go["kind"], "todo_go");
+        assert_eq!(go["todo_id"], "a1b2");
+        assert_eq!(go["selection"]["mode"], "thorough");
+        assert_eq!(go["selection"]["model"], "claude-opus-5-5");
+        let no = serde_json::to_value(todo_message("a1b2", false, None, None).unwrap()).unwrap();
+        assert_eq!(no, serde_json::json!({"kind": "todo_cancel", "todo_id": "a1b2"}));
+        assert!(todo_message("", true, None, None).is_err());
+        assert!(todo_message("x\"y", true, None, None).is_err());
+    }
 
     #[test]
     fn a_prompt_carries_the_mode_and_model() {
@@ -513,6 +630,35 @@ mod tests {
         // The line parses back as the protocol's prompt.
         let back: UiMessage = serde_json::from_value(line).unwrap();
         assert!(matches!(back, UiMessage::Prompt(p) if p.targets.len() == 4));
+    }
+
+    #[test]
+    fn another_chat_runs_beside_the_main_turn() {
+        let prompt = prompt_message("Make the hive".into(), Some("20261130-101500-a1b2c3".into()), Some("fast".into()), None, vec![]);
+        let UiMessage::Raw(line) = chat_task_message(prompt, "new:7").unwrap() else { panic!("raw") };
+        assert_eq!(line["kind"], "chat_task");
+        assert_eq!(line["chat_id"], "20261130-101500-a1b2c3");
+        assert_eq!(line["ref"], "new:7");
+        assert_eq!(line["text"], "Make the hive");
+        assert_eq!(line["selection"]["mode"], "fast");
+        assert_eq!(line["targets"], serde_json::json!([]));
+        // Stop: a chat task's own, else the main turn.
+        let stop = serde_json::to_value(cancel_message(Some("t1"))).unwrap();
+        assert_eq!(stop, serde_json::json!({"kind": "cancel", "task_id": "t1"}));
+        let stop = serde_json::to_value(cancel_message(None)).unwrap();
+        assert_eq!(stop["kind"], "cancel");
+        assert!(stop.get("task_id").is_none());
+        assert_eq!(serde_json::to_value(cancel_message(Some(""))).unwrap()["kind"], "cancel");
+    }
+
+    #[test]
+    fn main_turn_work_is_filed_under_its_chat() {
+        let e = serde_json::json!({"kind": "trail", "id": "c1"});
+        assert_eq!(with_main_chat(&e, "chat-a").unwrap()["chat_id"], "chat-a");
+        assert!(with_main_chat(&e, "").is_none());
+        // A chat task's or a task's event keeps its own.
+        assert!(with_main_chat(&serde_json::json!({"kind": "trail", "chat_id": "b"}), "chat-a").is_none());
+        assert!(with_main_chat(&serde_json::json!({"kind": "trail", "task_id": "t"}), "chat-a").is_none());
     }
 
     #[test]

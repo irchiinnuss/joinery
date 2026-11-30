@@ -19,6 +19,42 @@ struct Spec {
     desktop: &'static [&'static str],
 }
 
+/// macOS bundle identifiers: LaunchServices finds the app wherever it is installed
+/// (joinery/desktop.py BUNDLE_IDS).
+const BUNDLE_IDS: [(&str, &[&str]); 9] = [
+    ("godot", &["org.godotengine.godot"]),
+    ("blender", &["org.blenderfoundation.blender"]),
+    ("krita", &["org.kde.krita"]),
+    ("gimp", &["org.gimp.gimp-3", "org.gimp.gimp-3.0", "org.gimp.gimp-2.10", "org.gimp.gimp"]),
+    ("inkscape", &["org.inkscape.Inkscape"]),
+    ("audacity", &["org.audacityteam.audacity"]),
+    ("supercollider", &["net.sourceforge.supercollider"]),
+    ("material-maker", &["com.rodzlabs.materialmaker"]),
+    ("surge-xt", &["org.surge-synthesizer.surge-xt"]),
+];
+
+/// The tool's `.app` by bundle id, through Spotlight's LaunchServices index
+/// (`mdfind`); /Applications first; never a build template inside a source tree.
+pub(crate) fn mac_app_by_id(tool: &str) -> Option<PathBuf> {
+    if !cfg!(target_os = "macos") {
+        return None;
+    }
+    let ids = BUNDLE_IDS.iter().find(|(t, _)| *t == tool)?.1;
+    for id in ids {
+        let out = std::process::Command::new("/usr/bin/mdfind").arg(format!("kMDItemCFBundleIdentifier == '{id}'")).output().ok()?;
+        let mut apps: Vec<PathBuf> = String::from_utf8_lossy(&out.stdout)
+            .lines()
+            .map(PathBuf::from)
+            .filter(|p| p.extension().is_some_and(|e| e == "app") && p.is_dir() && !p.to_string_lossy().contains("/godot-src/"))
+            .collect();
+        apps.sort_by_key(|p| !p.starts_with("/Applications"));
+        if let Some(app) = apps.into_iter().next() {
+            return Some(app);
+        }
+    }
+    None
+}
+
 const SPECS: [Spec; 9] = [
     Spec { id: "godot", programs: &["godot", "godot4"], mac: &["Godot", "Godot_mono"], desktop: &["org.godotengine.Godot", "org.godotengine.Godot4", "godot", "godot4"] },
     Spec { id: "blender", programs: &["blender"], mac: &["Blender"], desktop: &["blender", "org.blender.Blender"] },
@@ -239,6 +275,11 @@ fn icon_source(project: Option<&Path>, tool: &str) -> Option<PathBuf> {
         }
     }
     let spec = spec?;
+    if mac {
+        if let Some(app) = mac_app_by_id(tool) {
+            return Some(app);
+        }
+    }
     for program in spec.programs {
         if let Some(found) = which(program).and_then(|p| from_program(&p, spec.desktop, spec.programs)) {
             return Some(found);

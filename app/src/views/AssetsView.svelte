@@ -9,6 +9,9 @@
   import { app, loadAssets, data, openPreview } from "../lib/store.svelte";
   // Chat context: "Add to chat" on each card (on hover, over its picture), and drag a card onto the composer.
   import AddToChat from "../context/AddToChat.svelte";
+  // Right-click a card: Open, Add to chat, Open in <App>, Show in Finder, Copy path.
+  import { openContextMenu, withSelection } from "../lib/contextMenu.svelte";
+  import { assetItems } from "../lib/contextTargets";
   import { assetChip } from "../context/chips";
   import {
     KIND_TAGS,
@@ -204,7 +207,7 @@
 </script>
 
 {#snippet card(i: Item, mine = false)}
-                <button class="acard" data-item={i.path} aria-pressed={picked(i)} onclick={() => pick(i)}>
+                <button class="acard" data-item={i.path} aria-pressed={picked(i)} onclick={() => pick(i)} oncontextmenu={(e) => openContextMenu(e, withSelection(e, assetItems(i, () => pick(i))), label(i))}>
                   <div class="thumb">
                     <ItemThumb {project} item={i} />
                     {#if i.asset.integrity && i.asset.integrity !== "in sync"}<span class="stc" title={i.asset.integrity}><Status status="pending" /></span>{/if}

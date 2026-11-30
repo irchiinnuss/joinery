@@ -24,6 +24,8 @@ from bridge.protocol import (
     Usage,
 )
 from bridge.provider_process import (
+    endpoint_choices,
+    endpoint_for_session,
     offered_role,
     prompt_text,
     proxy_config,
@@ -33,6 +35,7 @@ from bridge.provider_process import (
 )
 from joinery.api_profiles import list_public, runtime
 from joinery.chat_attachments import encoded
+from joinery.custom_endpoint import SessionEndpoint
 from joinery.hook import shell_search
 from joinery.mcp_runtime import PolicyStop, validate_arguments
 from joinery.platform_support import launch_argv
@@ -173,6 +176,8 @@ class ACPSession:
         self.model_choices: list[ModelChoice] = []
         self.current_model = ""
         self.profile_model = ""
+        #: The project's custom model endpoint this session runs on (None = none).
+        self.endpoint: SessionEndpoint | None = None
         self.config_options: list[dict[str, Any]] = []
         #: The agent takes image content blocks (ACP promptCapabilities.image); without it
         #: attached images are listed by path in the prompt text.
@@ -203,6 +208,7 @@ class ACPSession:
         return usage
 
     async def connect(self, project: Path, profile_id: str = "") -> None:
+        self.endpoint = await endpoint_for_session(project, self.agent, profile_id)
         executable = (
             await require_provider(self.agent, project)
             if not profile_id
@@ -226,6 +232,9 @@ class ACPSession:
             self.profile_model = str(
                 next(p for p in list_public() if p["id"] == profile_id)["model"]
             )
+        elif self.endpoint is not None:
+            self.endpoint.apply(env)
+            extra = list(self.endpoint.args)
         self.project = project.resolve()
         if self.gateway_socket is None:
             raise ValueError(
@@ -400,6 +409,20 @@ class ACPSession:
                 for choice in self.model_choices
                 if choice.id in {self.profile_model, "joinery/" + self.profile_model}
             ]
+        if self.endpoint is not None:
+            # Exactly the endpoint's models, with the efforts the agent offers.
+            offered = {c.id.removeprefix("joinery/"): c for c in self.model_choices}
+            self.model_choices = [
+                own.model_copy(
+                    update={
+                        "efforts": offered[own.id].efforts,
+                        "default_effort": offered[own.id].default_effort,
+                    }
+                )
+                if own.id in offered
+                else own
+                for own in endpoint_choices(self.endpoint)
+            ]
 
     async def set_config(self, option: dict[str, Any], value: str) -> None:
         if value not in {entry["id"] for entry in self.values(option)}:
@@ -564,16 +587,20 @@ class ACPSession:
     async def send(self, prompt: Prompt) -> AsyncIterator[AgentEvent]:
         if not self.session_id:
             raise ValueError("The provider session is not connected.")
-        if prompt.model and prompt.model != self.current_model:
+        wanted = prompt.model
+        if self.endpoint is not None and wanted in self.endpoint.models:
+            # The agent knows the endpoint's model as its provider's.
+            wanted = "joinery/" + wanted
+        if wanted and wanted != self.current_model:
             model = self.config("model")
             if model:
-                await self.set_config(model, prompt.model)
+                await self.set_config(model, wanted)
             else:
                 await self.request(
                     "session/set_model",
-                    {"sessionId": self.session_id, "modelId": prompt.model},
+                    {"sessionId": self.session_id, "modelId": wanted},
                 )
-            self.current_model = prompt.model
+            self.current_model = wanted
         # Every usage update of this turn is labelled with the model it runs. A
         # session with no config options has no Execution event, so its current
         # model id from session/new is the fallback.

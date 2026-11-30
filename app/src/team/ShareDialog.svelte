@@ -49,6 +49,7 @@
 
 <style>
   .scrim { position: fixed; inset: 0; z-index: 90; background: var(--scrim); display: grid; place-items: start center; padding-top: 120px; }
+  :global(:root[data-platform="mac"]) .scrim { padding-top: var(--titlebar-h); }
   .dialog { width: min(560px, calc(100vw - 32px)); background: var(--bg-raised); border: 1px solid var(--line); border-radius: var(--r-xl); box-shadow: var(--shadow-lg); padding: 24px 28px; }
   .inner { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; }
   h2 { margin: 0; font-size: 15px; font-weight: 500; }

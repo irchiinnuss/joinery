@@ -55,11 +55,30 @@ struct Slot {
     host: String,
     chat: String,
     task: String,
+    /// Still being made.
     live: bool,
+    /// Its own part finished (`ended` sent); it lands with its request.
+    ended: bool,
+    /// The request's own tile (its steps), not a piece made in a tool.
+    turn: bool,
+    /// The board's tool id, to match a tool's frames to the call that makes them.
+    tool: String,
+    /// Frames came for it (a call's frames go to one tile).
+    framed: bool,
     last_sent: Option<Instant>,
     pending: Option<Pending>,
     rev: u64,
     step: String,
+}
+
+/// Where work happens: a host, the chat its events name, and the task (a lane) if any.
+type Scope = (String, String, String);
+
+/// A chat's plan: the agent's own to-do list, or Joinery's to-do steps.
+#[derive(Default)]
+struct Plan {
+    steps: Vec<String>,
+    states: Vec<String>,
 }
 
 #[derive(Default)]
@@ -70,8 +89,22 @@ struct Hub {
     visible: HashSet<String>,
     /// Where the round robin starts next.
     cursor: usize,
-    /// The newest change a host and chat has named, for work that ends with the turn.
-    txs: HashMap<(String, String), String>,
+    /// The newest change each scope has named, for the work that lands with it.
+    txs: HashMap<Scope, String>,
+    /// Each host's agent (its `connection`), for the request's own tile.
+    agents: HashMap<String, String>,
+    /// The chat each host runs now (its `chat` event), for work whose events name none.
+    chats: HashMap<String, String>,
+    /// The request being worked on in each scope: its tile's id.
+    turns: HashMap<Scope, String>,
+    /// The request's words, from `turn_state`, until its tile starts.
+    requests: HashMap<Scope, String>,
+    /// A tool's frames by their call id, to the tile of the call that makes them.
+    aliases: HashMap<String, String>,
+    /// Tasks' titles, for their helpers' tiles.
+    titles: HashMap<String, String>,
+    plans: HashMap<String, Plan>,
+    seq: u64,
 }
 
 pub struct LiveHub {
@@ -96,6 +129,16 @@ fn tool_id(tool: &str, app: &str) -> String {
         "materialmaker" | "material-maker" => "material-maker".into(),
         "surge" | "surge-xt" => "surge-xt".into(),
         other => other.trim_start_matches("joinery-").to_owned(),
+    }
+}
+
+/// A plan item's state as the board names it: "", started, done or skipped.
+fn plan_state(s: &str) -> &'static str {
+    match s {
+        "started" | "in_progress" | "running" | "going" => "started",
+        "done" | "completed" | "complete" => "done",
+        "skipped" | "cancelled" => "skipped",
+        _ => "",
     }
 }
 
@@ -189,78 +232,146 @@ impl LiveHub {
     }
 }
 
+/// What a new tile is.
+struct Start<'a> {
+    tool: String,
+    target: &'a str,
+    mode: &'a str,
+    turn: bool,
+    sub: String,
+}
+
 impl Hub {
     fn ingest(&mut self, host: &str, e: &Value, at: u64) -> Vec<Value> {
         let kind = text(e, "kind");
-        let chat = text(e, "chat_id").to_owned();
+        let task = text(e, "task_id").to_owned();
+        if kind == "chat" && task.is_empty() && !text(e, "chat_id").is_empty() {
+            self.chats.insert(host.into(), text(e, "chat_id").into());
+        }
+        // Work whose events name no chat is the chat its host runs: one name for both.
+        let chat = self.shown_chat(host, text(e, "chat_id"));
+        let scope: Scope = (host.to_owned(), chat.clone(), task.clone());
         let mut out = Vec::new();
         match kind {
+            "connection" => {
+                let agent = text(e, "agent");
+                if !agent.is_empty() {
+                    self.agents.insert(host.into(), agent.into());
+                }
+            }
+            // A request starts: its own tile shows at once, before any tool call.
+            "turn_state" => {
+                let state = text(e, "state");
+                let tx = text(e, "transaction_id");
+                if !tx.is_empty() {
+                    self.txs.insert(scope.clone(), tx.into());
+                }
+                if state == "working" {
+                    let request = text(e, "request");
+                    if !request.is_empty() {
+                        self.requests.insert(scope.clone(), request.into());
+                    }
+                    if self.turns.get(&scope).is_none_or(|id| !self.works.get(id).is_some_and(|s| s.live)) {
+                        self.ensure_turn(&mut out, &scope, at, true);
+                    }
+                }
+            }
+            // A step said in words ("Checking the change…"): the request's tile shows it.
+            "progress" => {
+                let step = text(e, "text");
+                if let Some(id) = self.turns.get(&scope).cloned() {
+                    self.step(&mut out, &id, step, at);
+                }
+                let tx = text(e, "transaction_id");
+                if !tx.is_empty() {
+                    self.txs.insert(scope, tx.into());
+                }
+            }
             "asset_progress" => {
                 let call = text(e, "call");
                 let image = text(e, "image");
                 if call.is_empty() || image.is_empty() {
                     return out;
                 }
-                let id = format!("{host}/{chat}/{call}");
                 let tx = text(e, "transaction_id");
                 if !tx.is_empty() {
-                    self.txs.insert((host.into(), chat.clone()), tx.into());
+                    self.txs.insert(scope.clone(), tx.into());
                 }
-                self.start(&mut out, &id, host, &chat, e, at, || {
-                    let tool = tool_id(text(e, "tool"), text(e, "app"));
-                    let target = text(e, "source");
-                    json!({ "tool": tool, "target": target, "mode": "frame" })
-                });
+                let tool = tool_id(text(e, "tool"), text(e, "app"));
+                let id = self.frame_tile(&mut out, &scope, call, &tool, text(e, "source"), at);
                 let step = text(e, "step").to_owned();
+                self.step(&mut out, &id, &step, at);
                 let slot = self.works.get_mut(&id).expect("started");
-                if !step.is_empty() && step != slot.step {
-                    slot.step = step.clone();
-                    out.push(json!({ "kind": "step", "work": id, "step": step, "at": at }));
-                }
+                slot.framed = true;
                 // Newest wins: an unsent frame is simply replaced.
                 slot.pending = Some(Pending { image: PathBuf::from(image), step, at });
             }
-            "trail" => {
-                let call = text(e, "id");
-                let diff = text(e, "diff");
-                let id = format!("{host}/{chat}/{call}");
-                let state = text(e, "state");
-                if state == "running" && !diff.is_empty() && !call.is_empty() {
-                    let file = if text(e, "path").is_empty() { text(e, "file") } else { text(e, "path") };
-                    self.start(&mut out, &id, host, &chat, e, at, || json!({ "tool": "code", "target": file, "mode": "diff" }));
-                    let step = text(e, "text");
-                    out.push(json!({ "kind": "step", "work": id, "step": step, "at": at }));
-                    out.push(json!({ "kind": "diff", "work": id, "lines": added_lines(diff), "at": at }));
-                } else if let Some(slot) = self.works.get_mut(&id) {
-                    if state == "failed" {
-                        slot.live = false;
-                        out.push(json!({ "kind": "failed", "work": id, "message": text(e, "text"), "at": at }));
-                    } else if state == "done" || state == "skipped" {
-                        out.push(json!({ "kind": "step", "work": id, "step": "Written", "progress": 1.0, "at": at }));
-                    }
-                }
-            }
-            "preview" => {
+            "trail" => self.trail(&mut out, &scope, e, at),
+            "preview" | "file_preview" => {
                 let tx = text(e, "transaction_id");
                 if !tx.is_empty() {
-                    self.txs.insert((host.into(), chat), tx.into());
+                    self.txs.insert(scope, tx.into());
                 }
             }
-            // The main turn ended: its work lands, waiting for review when it made a change.
+            // Joinery's to-do: its steps, and how far each is.
+            "todo" => {
+                let key = chat.clone();
+                let state = text(e, "state");
+                if matches!(state, "dropped" | "cancelled") {
+                    if self.plans.remove(&key).is_some() {
+                        out.push(json!({ "kind": "todos", "chat": { "id": key }, "items": [], "at": at }));
+                    }
+                    return out;
+                }
+                let strings = |k: &str| -> Option<Vec<String>> {
+                    e.get(k).and_then(Value::as_array).map(|a| a.iter().map(|v| v.as_str().unwrap_or_default().to_owned()).collect())
+                };
+                let plan = self.plans.entry(key.clone()).or_default();
+                if let Some(steps) = strings("steps") {
+                    plan.steps = steps;
+                }
+                if let Some(states) = strings("step_states") {
+                    plan.states = states;
+                }
+                if state == "checked" || state == "done" {
+                    plan.states = plan.steps.iter().enumerate().map(|(i, _)| if plan.states.get(i).is_some_and(|s| s == "skipped") { "skipped".into() } else { "done".into() }).collect();
+                }
+                if !plan.steps.is_empty() {
+                    out.push(self.todos(&key, at));
+                }
+            }
+            // The request ended: its work lands, waiting for review when it made a change.
+            // A lane's own `done` only ends its calls: its task's state says how it landed.
             "done" => {
-                let tx = self.txs.remove(&(host.to_owned(), chat.clone())).unwrap_or_default();
+                if !task.is_empty() {
+                    self.end_calls(&mut out, at, |s| s.host == host && s.task == task && !s.turn);
+                    return out;
+                }
+                let tx = self.txs.remove(&scope).unwrap_or_default();
                 let ok = e.get("ok").and_then(Value::as_bool).unwrap_or(true);
+                self.turns.remove(&scope);
+                self.requests.remove(&scope);
                 self.finish(&mut out, at, &tx, ok, |s| s.host == host && s.chat == chat && s.task.is_empty());
             }
-            // A lane or another chat's task: it ends in review, accepted or failed.
+            // A lane or another chat's task: it shows while it works, and ends in review, done or failed.
             "task" => {
                 let state = text(e, "state");
-                let task = text(e, "task_id").to_owned();
+                let title = text(e, "title");
+                if !title.is_empty() && !task.is_empty() {
+                    self.titles.insert(task.clone(), title.into());
+                }
                 let tx = text(e, "transaction_id").to_owned();
-                let ended = matches!(state, "in_review" | "accepted" | "discarded" | "failed" | "stopped" | "cancelled");
-                if ended && !task.is_empty() {
+                let ended = matches!(state, "in_review" | "done" | "accepted" | "discarded" | "failed" | "stopped" | "cancelled");
+                if task.is_empty() {
+                    return out;
+                }
+                if ended {
                     let ok = !matches!(state, "failed" | "stopped" | "cancelled");
                     self.finish(&mut out, at, &tx, ok, |s| s.host == host && s.task == task);
+                    self.turns.remove(&scope);
+                } else if state == "working" {
+                    let id = self.ensure_turn(&mut out, &scope, at, true);
+                    self.step(&mut out, &id, text(e, "step"), at);
                 }
             }
             _ => {}
@@ -268,40 +379,194 @@ impl Hub {
         out
     }
 
-    #[allow(clippy::too_many_arguments)]
-    fn start(&mut self, out: &mut Vec<Value>, id: &str, host: &str, chat: &str, e: &Value, at: u64, what: impl FnOnce() -> Value) {
+    /// The chat a scope's work shows under: its own, else the chat its host runs.
+    fn shown_chat(&self, host: &str, chat: &str) -> String {
+        if chat.is_empty() { self.chats.get(host).cloned().unwrap_or_default() } else { chat.to_owned() }
+    }
+
+    /// A task's tiles are its parent chat's helpers, unless the task is a chat of its own.
+    fn helper_title(&self, scope: &Scope) -> String {
+        let (host, chat, task) = scope;
+        if task.is_empty() || (!chat.is_empty() && self.chats.get(host).is_some_and(|c| c != chat)) {
+            return String::new();
+        }
+        self.titles.get(task).cloned().unwrap_or_else(|| "Task".into())
+    }
+
+    /// The request's own tile in `scope`, started now if it has none live.
+    fn ensure_turn(&mut self, out: &mut Vec<Value>, scope: &Scope, at: u64, fresh: bool) -> String {
+        if let Some(id) = self.turns.get(scope) {
+            if self.works.get(id).is_some_and(|s| s.live) || !fresh {
+                return id.clone();
+            }
+        }
+        self.seq += 1;
+        let (host, chat, _) = scope;
+        let id = format!("{host}/{chat}/turn-{}", self.seq);
+        let sub = self.helper_title(scope);
+        let request = self.requests.get(scope).cloned().unwrap_or_default();
+        let target = if sub.is_empty() { request } else { sub.clone() };
+        let tool = self.agents.get(host).cloned().unwrap_or_else(|| "joinery".into());
+        self.start(out, &id, scope, at, Start { tool, target: &target, mode: "steps", turn: true, sub });
+        self.turns.insert(scope.clone(), id.clone());
+        id
+    }
+
+    /// One trail line: a step of the request, and a tile of its own for a call that makes something.
+    fn trail(&mut self, out: &mut Vec<Value>, scope: &Scope, e: &Value, at: u64) {
+        let (host, chat, _) = scope;
+        let call = text(e, "id");
+        let line = text(e, "text");
+        let state = text(e, "state");
+        let id = format!("{host}/{chat}/{call}");
+        let turn = self.ensure_turn(out, scope, at, false);
+        if state == "running" {
+            self.step(out, &turn, line, at);
+        }
+        // Every trail line carries `todos`; only a plan call's has items.
+        if let Some(items) = e.get("todos").and_then(Value::as_array).filter(|a| !a.is_empty()) {
+            let key = chat.clone();
+            let plan = self.plans.entry(key.clone()).or_default();
+            plan.steps = items.iter().map(|t| text(t, "text").to_owned()).collect();
+            plan.states = items.iter().map(|t| plan_state(text(t, "state")).to_owned()).collect();
+            out.push(self.todos(&key, at));
+        }
+        let diff = text(e, "diff");
+        let work = text(e, "work");
+        if state == "running" && !call.is_empty() && (!diff.is_empty() || !work.is_empty()) && !self.works.contains_key(&id) {
+            let path = if text(e, "path").is_empty() { text(e, "file") } else { text(e, "path") };
+            let helper = work == "helper";
+            let what = if helper {
+                let sub = line.strip_prefix("Asking a helper: ").unwrap_or(line).to_owned();
+                let tool = self.agents.get(host).cloned().unwrap_or_else(|| "joinery".into());
+                Start { tool, target: "", mode: "steps", turn: false, sub }
+            } else if !diff.is_empty() || work == "code" {
+                Start { tool: "code".into(), target: path, mode: "diff", turn: false, sub: self.helper_title(scope) }
+            } else {
+                Start { tool: work.to_owned(), target: path, mode: "steps", turn: false, sub: self.helper_title(scope) }
+            };
+            self.start(out, &id, scope, at, what);
+            self.step(out, &id, line, at);
+            if !diff.is_empty() {
+                out.push(json!({ "kind": "diff", "work": id, "lines": added_lines(diff), "at": at }));
+            }
+            return;
+        }
+        let Some(slot) = self.works.get_mut(&id) else { return };
+        if !slot.live {
+            return;
+        }
+        match state {
+            "failed" => {
+                slot.live = false;
+                out.push(json!({ "kind": "failed", "work": id, "message": line, "at": at }));
+            }
+            "done" | "skipped" => {
+                // Its own part is done: no spinner, no progress bar; it lands with the request.
+                let word = if slot.tool == "code" { "Written" } else { "Done" };
+                slot.live = false;
+                slot.ended = true;
+                out.push(json!({ "kind": "step", "work": id, "step": word, "progress": 1.0, "at": at }));
+                out.push(json!({ "kind": "ended", "work": id, "at": at }));
+            }
+            _ => {}
+        }
+    }
+
+    /// The tile a tool's frame goes to: the call's own (by its frames' id), the live
+    /// call to that tool in the scope that has none yet, or a new one.
+    fn frame_tile(&mut self, out: &mut Vec<Value>, scope: &Scope, call: &str, tool: &str, source: &str, at: u64) -> String {
+        let (host, chat, task) = scope;
+        let alias = format!("{host}\n{chat}\n{task}\n{call}");
+        if let Some(id) = self.aliases.get(&alias) {
+            if self.works.contains_key(id) {
+                return id.clone();
+            }
+        }
+        let found = self.order.iter().rev().find(|id| {
+            self.works.get(*id).is_some_and(|s| s.live && !s.turn && !s.framed && s.tool == tool && &s.host == host && &s.chat == chat && &s.task == task)
+        });
+        let id = match found {
+            Some(id) => id.clone(),
+            None => {
+                let id = format!("{host}/{chat}/{call}");
+                ensure_started(self, out, &id, scope, at, tool, source);
+                id
+            }
+        };
+        self.aliases.insert(alias, id.clone());
+        id
+    }
+
+    fn step(&mut self, out: &mut Vec<Value>, id: &str, step: &str, at: u64) {
+        let Some(slot) = self.works.get_mut(id) else { return };
+        if step.is_empty() || step == slot.step {
+            return;
+        }
+        slot.step = step.to_owned();
+        out.push(json!({ "kind": "step", "work": id, "step": step, "at": at }));
+    }
+
+    fn todos(&self, key: &str, at: u64) -> Value {
+        let plan = self.plans.get(key);
+        let items: Vec<Value> = plan
+            .map(|p| p.steps.iter().enumerate().map(|(i, s)| json!({ "text": s, "state": plan_state(p.states.get(i).map(String::as_str).unwrap_or_default()) })).collect())
+            .unwrap_or_default();
+        json!({ "kind": "todos", "chat": { "id": key }, "items": items, "at": at })
+    }
+
+    fn start(&mut self, out: &mut Vec<Value>, id: &str, scope: &Scope, at: u64, what: Start<'_>) {
         if self.works.contains_key(id) {
             return;
         }
-        let mut start = what();
-        start["kind"] = json!("start");
-        start["work"] = json!(id);
-        start["chat"] = json!({ "id": chat });
-        start["at"] = json!(at);
+        let (host, chat, task) = scope;
+        let mut start = json!({ "kind": "start", "work": id, "tool": what.tool, "target": what.target, "mode": what.mode, "chat": { "id": chat }, "at": at });
+        if what.turn {
+            start["turn"] = json!(true);
+        }
+        if !what.sub.is_empty() {
+            start["sub"] = json!(what.sub);
+        }
         out.push(start);
         self.works.insert(
             id.to_owned(),
-            Slot { host: host.into(), chat: chat.into(), task: text(e, "task_id").into(), live: true, last_sent: None, pending: None, rev: 0, step: String::new() },
+            Slot { host: host.clone(), chat: chat.clone(), task: task.clone(), live: true, ended: false, turn: what.turn, tool: what.tool, framed: false, last_sent: None, pending: None, rev: 0, step: String::new() },
         );
         self.order.push_back(id.to_owned());
         // Bounded: finished work leaves first, then the oldest.
         while self.order.len() > MAX_WORKS {
-            let i = self.order.iter().position(|w| self.works.get(w).is_some_and(|s| !s.live)).unwrap_or(0);
+            let i = self.order.iter().position(|w| self.works.get(w).is_some_and(|s| !s.live && !s.ended)).unwrap_or(0);
             if let Some(gone) = self.order.remove(i) {
                 self.works.remove(&gone);
+                self.aliases.retain(|_, w| *w != gone);
             }
         }
     }
 
-    fn finish(&mut self, out: &mut Vec<Value>, at: u64, tx: &str, ok: bool, which: impl Fn(&Slot) -> bool) {
+    /// Calls still live in a lane whose own turn ended: done, landing with the task.
+    fn end_calls(&mut self, out: &mut Vec<Value>, at: u64, which: impl Fn(&Slot) -> bool) {
         for id in &self.order {
             let Some(slot) = self.works.get_mut(id) else { continue };
             if !slot.live || !which(slot) {
                 continue;
             }
             slot.live = false;
-            out.push(if ok {
-                json!({ "kind": "done", "work": id, "transaction_id": tx, "at": at })
+            slot.ended = true;
+            out.push(json!({ "kind": "ended", "work": id, "at": at }));
+        }
+    }
+
+    fn finish(&mut self, out: &mut Vec<Value>, at: u64, tx: &str, ok: bool, which: impl Fn(&Slot) -> bool) {
+        for id in &self.order {
+            let Some(slot) = self.works.get_mut(id) else { continue };
+            if !(slot.live || slot.ended) || !which(slot) {
+                continue;
+            }
+            let was_live = slot.live;
+            slot.live = false;
+            slot.ended = false;
+            out.push(if ok || !was_live {
+                json!({ "kind": "done", "work": id, "transaction_id": if ok { tx } else { "" }, "at": at })
             } else {
                 json!({ "kind": "failed", "work": id, "message": "Stopped before it finished", "at": at })
             });
@@ -328,6 +593,12 @@ impl Hub {
         }
         None
     }
+}
+
+/// A tool's frames with no call on the trail to show them (a lane, a scripted tool): a tile of their own.
+fn ensure_started(hub: &mut Hub, out: &mut Vec<Value>, id: &str, scope: &Scope, at: u64, tool: &str, source: &str) {
+    let sub = hub.helper_title(scope);
+    hub.start(out, id, scope, at, Start { tool: tool.to_owned(), target: source, mode: "frame", turn: false, sub });
 }
 
 /// A file name for a work id (it holds slashes and whatever the host chose).
@@ -469,22 +740,194 @@ mod tests {
         assert_eq!(done[1]["transaction_id"], "tx1");
     }
 
+    fn of_kind(rec: &Recorder, kind: &str) -> Vec<Value> {
+        rec.0.lock().unwrap().iter().filter(|e| e["kind"] == kind).cloned().collect()
+    }
+    fn for_work(rec: &Recorder, work: &str) -> Vec<String> {
+        rec.0.lock().unwrap().iter().filter(|e| e["work"] == work).map(|e| e["kind"].as_str().unwrap().to_owned()).collect()
+    }
+
     #[test]
     fn an_edit_with_a_diff_becomes_a_code_tile() {
         let (rec, hub) = hub(None);
         let diff = "--- a/game/player.gd\n+++ b/game/player.gd\n@@ -1,2 +1,3 @@\n extends Node\n-var speed = 1\n+var speed = 2\n+var jump = 4\n";
         hub.ingest("h", &json!({"kind": "trail", "id": "t1", "text": "Edit player.gd", "state": "running", "file": "player.gd", "path": "res://game/player.gd", "added": 2, "removed": 1, "diff": diff}));
-        let events = rec.0.lock().unwrap().clone();
-        assert_eq!(events[0]["kind"], "start");
-        assert_eq!(events[0]["tool"], "code");
-        assert_eq!(events[0]["mode"], "diff");
-        assert_eq!(events[0]["target"], "res://game/player.gd");
-        assert_eq!(events[2]["lines"], json!(["var speed = 2", "var jump = 4"]));
-        // A trail line without a diff (any other tool call) makes no tile.
+        let starts = of_kind(&rec, "start");
+        // The request's own tile first (a host without turn_state still gets one), then the code tile.
+        assert_eq!(starts.len(), 2);
+        assert_eq!(starts[0]["turn"], true);
+        assert_eq!(starts[0]["mode"], "steps");
+        let code = &starts[1];
+        assert_eq!(code["work"], "h//t1");
+        assert_eq!(code["tool"], "code");
+        assert_eq!(code["mode"], "diff");
+        assert_eq!(code["target"], "res://game/player.gd");
+        assert_eq!(of_kind(&rec, "diff")[0]["lines"], json!(["var speed = 2", "var jump = 4"]));
+        // A trail line that only looks makes no tile of its own: it is a step of the request.
         hub.ingest("h", &json!({"kind": "trail", "id": "t2", "text": "Read a file", "state": "running"}));
-        assert_eq!(rec.0.lock().unwrap().len(), 3);
+        assert_eq!(of_kind(&rec, "start").len(), 2);
+        assert_eq!(of_kind(&rec, "step").last().unwrap()["step"], "Read a file");
+        // The edit is written: its tile stops being made at once (no spinner while the request goes on).
         hub.ingest("h", &json!({"kind": "trail", "id": "t1", "text": "Edit player.gd", "state": "done"}));
-        assert_eq!(rec.0.lock().unwrap().last().unwrap()["step"], "Written");
+        assert_eq!(for_work(&rec, "h//t1"), ["start", "step", "diff", "step", "ended"]);
+        assert_eq!(of_kind(&rec, "step").last().unwrap()["step"], "Written");
+    }
+
+    /// The events a real chat sent (Claude Code writing game/hello.gd in a new project,
+    /// recorded from `joinery chat`), trimmed to what the hub reads.
+    #[test]
+    fn a_real_chat_makes_tiles_and_they_land_for_review() {
+        let (rec, hub) = hub(None);
+        let tx = "464b2e3bc28b4c5ca733875d5d524404";
+        let diff = "--- a/res://game/hello.gd\n+++ b/res://game/hello.gd\n@@ -0,0 +1,4 @@\n+extends Node\n+\n+func _ready() -> void:\n+\tprint(\"hello\")";
+        let stream = [
+            json!({"kind": "connection", "state": "connected", "agent": "claude", "name": "Claude Code"}),
+            json!({"kind": "chat", "chat_id": "20261130-205634-cb2b39", "mode": "new"}),
+            json!({"kind": "turn_state", "turn_id": "f3", "state": "working", "request": "Create game/hello.gd"}),
+            json!({"kind": "progress", "text": "Thinking through your request…"}),
+            json!({"kind": "trail", "id": "toolu_1", "text": "Looking up tools", "state": "running", "work": ""}),
+            json!({"kind": "trail", "id": "toolu_1", "text": "Looking up tools", "state": "done"}),
+            json!({"kind": "trail", "id": "toolu_2", "text": "Editing hello.gd", "state": "running", "file": "hello.gd", "path": "res://game/hello.gd", "diff": diff, "work": "code"}),
+            json!({"kind": "progress", "text": "Checking game/hello.gd in Godot…"}),
+            json!({"kind": "trail", "id": "toolu_2", "text": "Editing hello.gd", "state": "done", "file": "hello.gd", "path": "res://game/hello.gd"}),
+            json!({"kind": "trail", "id": "toolu_3", "text": "Handing the change over", "state": "running"}),
+            json!({"kind": "file_preview", "transaction_id": tx, "summary": "Added game/hello.gd"}),
+            json!({"kind": "turn_state", "turn_id": "f3", "state": "in_review", "transaction_id": tx}),
+            json!({"kind": "trail", "id": "toolu_3", "text": "Handing the change over", "state": "done"}),
+            json!({"kind": "done", "ok": true}),
+        ];
+        let mut tiles_before_first_call = 0;
+        for (i, e) in stream.iter().enumerate() {
+            hub.ingest("h", e);
+            if i == 3 {
+                tiles_before_first_call = of_kind(&rec, "start").len();
+            }
+        }
+        // Prompting shows a tile at once: the request's, before any tool call.
+        assert_eq!(tiles_before_first_call, 1);
+        let starts = of_kind(&rec, "start");
+        assert_eq!(starts.len(), 2);
+        let turn = &starts[0];
+        assert_eq!((turn["tool"].as_str(), turn["mode"].as_str(), turn["target"].as_str()), (Some("claude"), Some("steps"), Some("Create game/hello.gd")));
+        // Work whose events name no chat goes under the chat its host runs.
+        assert!(starts.iter().all(|s| s["chat"]["id"] == "20261130-205634-cb2b39"));
+        let turn_id = turn["work"].as_str().unwrap();
+        let steps: Vec<String> = rec.0.lock().unwrap().iter().filter(|e| e["work"] == turn_id && e["kind"] == "step").map(|e| e["step"].as_str().unwrap().to_owned()).collect();
+        assert_eq!(steps, ["Thinking through your request…", "Looking up tools", "Editing hello.gd", "Checking game/hello.gd in Godot…", "Handing the change over"]);
+        assert_eq!(starts[1]["tool"], "code");
+        // Both land waiting for review, on the change the turn named.
+        let done = of_kind(&rec, "done");
+        assert_eq!(done.len(), 2);
+        assert!(done.iter().all(|d| d["transaction_id"] == tx));
+        assert_eq!(for_work(&rec, "h/20261130-205634-cb2b39/toolu_2"), ["start", "step", "diff", "step", "ended", "done"]);
+    }
+
+    #[test]
+    fn a_call_in_a_tool_is_a_tile_and_its_frames_go_to_it() {
+        let (rec, hub) = hub(None);
+        hub.ingest("h", &json!({"kind": "trail", "id": "call-9", "text": "Modelling the mug in Blender: bevel", "state": "running", "work": "blender", "path": "res://art/props/mug.blend"}));
+        let start = of_kind(&rec, "start")[1].clone();
+        assert_eq!((start["tool"].as_str(), start["mode"].as_str()), (Some("blender"), Some("steps")));
+        // The tool's frames come under the gateway's own call id: they go to that tile.
+        hub.ingest("h", &frame("g1", "/f/1.png", "Bevel"));
+        hub.ingest("h", &frame("g1", "/f/2.png", "Bevel"));
+        assert_eq!(of_kind(&rec, "start").len(), 2);
+        hub.set_visible(vec!["h//call-9".into()]);
+        assert_eq!(hub.next_frame(Instant::now()).unwrap().0, "h//call-9");
+        // A second call to Blender, then its frames: a tile each.
+        hub.ingest("h", &json!({"kind": "trail", "id": "call-10", "text": "Modelling the cup in Blender", "state": "running", "work": "blender"}));
+        hub.ingest("h", &frame("g2", "/f/3.png", "Cup"));
+        hub.set_visible(vec!["h//call-10".into()]);
+        assert_eq!(hub.next_frame(Instant::now()).unwrap().0, "h//call-10");
+    }
+
+    #[test]
+    fn helpers_and_plans() {
+        let (rec, hub) = hub(None);
+        hub.ingest("h", &json!({"kind": "connection", "state": "connected", "agent": "claude"}));
+        hub.ingest("h", &json!({"kind": "chat", "chat_id": "c1"}));
+        hub.ingest("h", &json!({"kind": "turn_state", "state": "working", "request": "Tidy the yard"}));
+        hub.ingest("h", &json!({"kind": "trail", "id": "p1", "text": "Updating the plan", "state": "running", "todos": [{"text": "Find the rakes", "state": "done"}, {"text": "Rake", "state": "started"}]}));
+        let todos = of_kind(&rec, "todos");
+        assert_eq!(todos[0]["chat"]["id"], "c1");
+        assert_eq!(todos[0]["items"], json!([{"text": "Find the rakes", "state": "done"}, {"text": "Rake", "state": "started"}]));
+        // A subagent: a helper's tile under the chat, titled by what it was asked.
+        hub.ingest("h", &json!({"kind": "trail", "id": "s1", "text": "Asking a helper: Find spawn code", "state": "running", "work": "helper"}));
+        let helper = of_kind(&rec, "start").last().unwrap().clone();
+        assert_eq!((helper["sub"].as_str(), helper["tool"].as_str()), (Some("Find spawn code"), Some("claude")));
+        // A lane of this request (a to-do step run as a task): a helper too, and its `done` ends only its own work.
+        hub.ingest("h", &json!({"kind": "task", "task_id": "t1", "title": "Step 2: Rake", "state": "working", "step": "Starting Claude Code…", "chat_id": "c1"}));
+        let lane = of_kind(&rec, "start").last().unwrap().clone();
+        assert_eq!(lane["sub"], "Step 2: Rake");
+        hub.ingest("h", &json!({"kind": "trail", "id": "l1", "text": "Editing rake.gd", "state": "running", "diff": "+x", "work": "code", "task_id": "t1", "chat_id": "c1"}));
+        hub.ingest("h", &json!({"kind": "done", "ok": true, "task_id": "t1", "chat_id": "c1"}));
+        assert!(of_kind(&rec, "done").is_empty(), "the lane's turn ending lands nothing yet");
+        assert_eq!(of_kind(&rec, "ended").last().unwrap()["work"], "h/c1/l1");
+        hub.ingest("h", &json!({"kind": "task", "task_id": "t1", "state": "in_review", "transaction_id": "txl", "chat_id": "c1"}));
+        let done = of_kind(&rec, "done");
+        assert_eq!(done.len(), 2, "the lane's tile and its edit");
+        assert!(done.iter().all(|d| d["transaction_id"] == "txl"));
+        // Joinery's to-do: its steps and their states.
+        hub.ingest("h", &json!({"kind": "todo", "todo_id": "d1", "steps": ["Gate", "Path"], "step_states": ["done", ""], "state": "going"}));
+        assert_eq!(of_kind(&rec, "todos").last().unwrap()["items"], json!([{"text": "Gate", "state": "done"}, {"text": "Path", "state": ""}]));
+        hub.ingest("h", &json!({"kind": "todo", "todo_id": "d1", "step": 2, "step_states": ["done", "started"]}));
+        assert_eq!(of_kind(&rec, "todos").last().unwrap()["items"][1]["state"], "started");
+        // The main request ends: its own tiles land, the helper's included.
+        hub.ingest("h", &json!({"kind": "done", "ok": true, "chat_id": "c1"}));
+        assert_eq!(of_kind(&rec, "done").len(), 4);
+    }
+
+    #[test]
+    fn a_stopped_request_fails_what_was_still_being_made() {
+        let (rec, hub) = hub(None);
+        hub.ingest("h", &json!({"kind": "trail", "id": "a", "text": "Writing a.gd", "state": "running", "diff": "+a", "work": "code"}));
+        hub.ingest("h", &json!({"kind": "trail", "id": "a", "text": "Writing a.gd", "state": "done"}));
+        hub.ingest("h", &json!({"kind": "trail", "id": "b", "text": "Writing b.gd", "state": "running", "diff": "+b", "work": "code"}));
+        hub.ingest("h", &json!({"kind": "done", "ok": false}));
+        assert_eq!(for_work(&rec, "h//a").last().unwrap(), "done");
+        assert_eq!(for_work(&rec, "h//b").last().unwrap(), "failed");
+    }
+
+    /// Replay a recorded real chat (`app/tests/fixtures/whiteboard-*.jsonl`, a `joinery
+    /// chat` run's events trimmed to what the hub reads) through the hub, at the
+    /// times they came. With JOINERY_WRITE_FIXTURES=1 it writes what the board got
+    /// beside it (`*.live.json`), which the e2e suite replays (tests/e2e/whiteboard-live.spec.ts).
+    fn replay(name: &str) -> Vec<Value> {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests/fixtures");
+        let text = std::fs::read_to_string(dir.join(format!("{name}.jsonl"))).unwrap();
+        let rec = Arc::new(Recorder::default());
+        let hub = LiveHub::new(rec.clone(), None);
+        for line in text.lines().filter(|l| !l.trim().is_empty()) {
+            let line: Value = serde_json::from_str(line).unwrap();
+            let at = line["at"].as_u64().unwrap();
+            let events = hub.hub.lock().unwrap().ingest("host", &line["event"], at);
+            rec.send(events);
+        }
+        let out = rec.0.lock().unwrap().clone();
+        if std::env::var_os("JOINERY_WRITE_FIXTURES").is_some() {
+            std::fs::write(dir.join(format!("{name}.live.json")), serde_json::to_string_pretty(&out).unwrap() + "\n").unwrap();
+        }
+        out
+    }
+
+    #[test]
+    fn a_recorded_real_chat_fills_the_board() {
+        for name in ["whiteboard-real-chat", "whiteboard-real-todo"] {
+            let out = replay(name);
+            let starts: Vec<&Value> = out.iter().filter(|e| e["kind"] == "start").collect();
+            assert!(starts.len() >= 2, "{name}: the request's tile and one per file written");
+            assert_eq!(starts[0]["turn"], true, "{name}");
+            assert!(starts.iter().any(|s| s["tool"] == "code" && s["mode"] == "diff"), "{name}");
+            // A plan, once sent, is never wiped by the trail lines that follow it.
+            let plans: Vec<&Value> = out.iter().filter(|e| e["kind"] == "todos").collect();
+            assert!(plans.iter().skip_while(|p| p["items"].as_array().unwrap().is_empty()).all(|p| !p["items"].as_array().unwrap().is_empty()), "{name}");
+            // Every tile lands: none is left being made once the chat is done.
+            for s in &starts {
+                let id = &s["work"];
+                let last = out.iter().rfind(|e| &e["work"] == id && e["kind"] != "step").unwrap();
+                assert!(last["kind"] == "done", "{name}: {id} ended with {last}");
+            }
+        }
     }
 
     #[test]

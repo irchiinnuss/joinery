@@ -238,6 +238,12 @@ class Calls:
         written = edit_diff(name, arguments) if file else ""
         if written:
             event = event.model_copy(update={"diff": written})
+        made = work(name, arguments)
+        if made:
+            event = event.model_copy(update={"work": made})
+        plan = plan_items(name, arguments)
+        if plan:
+            event = event.model_copy(update={"todos": plan})
         return event
 
     def start_line(
@@ -316,6 +322,85 @@ class Calls:
         self._open.clear()
         self._searches.clear()
         return ended
+
+
+#: Joinery's own tools that change the project, and the board's tool for each.
+_JOINERY_MAKES = {"edit_scene": "godot", "blockout": "godot", "grow_level": "godot"}
+
+
+def work(name: str, arguments: object = None) -> str:
+    """What a call makes, for the app's Whiteboard (``Trail.work``): "code" for an
+    edit or a write, the app's id for a call that works in a tool, "helper" for a
+    subagent, "" for a call that only looks."""
+    args = arguments if isinstance(arguments, dict) else {}
+    key = tool_name(name).lower()
+    if key in HELPERS:
+        return "helper"
+    if key in {"call_tool", "read_tool"} and isinstance(args.get("tool"), str):
+        if key == "read_tool":
+            return ""
+        inner = args.get("arguments")
+        server = str(args.get("server", "")).removeprefix("joinery-")
+        tool = str(args["tool"])
+        if tool in {"write_file", "edit_file", "create_file"}:
+            return "code"
+        if server == "godot":
+            return "godot"
+        if (server in {"", "joinery"}) and tool in _JOINERY_MAKES:
+            return _JOINERY_MAKES[tool]
+        if server in {"", "joinery"} and tool in JOINERY:
+            return ""
+        apps = _apps(server, tool, inner if isinstance(inner, dict) else {})
+        return _board_tool(apps[0]) if apps else ""
+    server = server_name(name).removeprefix("joinery-")
+    if (
+        server
+        and server not in {"joinery", "joinery-registry", "registry"}
+        and server in APPS
+    ):
+        return _board_tool(server)
+    if key in _JOINERY_MAKES:
+        return _JOINERY_MAKES[key]
+    if key in EDITS or key in WRITES or key == "apply_patch":
+        return "code"
+    return ""
+
+
+def _board_tool(app: str) -> str:
+    """An app's id as the board's tool glyphs name it."""
+    return {"materialmaker": "material-maker"}.get(app, app)
+
+
+#: An agent's plan item's state, in the board's words.
+_PLAN_STATES = {
+    "pending": "",
+    "in_progress": "started",
+    "completed": "done",
+    "cancelled": "skipped",
+}
+
+
+def plan_items(name: str, arguments: object = None) -> tuple[dict[str, str], ...]:
+    """The plan a plan call writes (Claude's TodoWrite, Codex's update_plan, Gemini's
+    write_todos), as ``{"text", "state"}`` items; () for any other call."""
+    args = arguments if isinstance(arguments, dict) else {}
+    if tool_name(name).lower() not in PLANS:
+        return ()
+    items = args.get("todos")
+    if not isinstance(items, list):
+        items = args.get("plan")
+    if not isinstance(items, list):
+        return ()
+    out: list[dict[str, str]] = []
+    for item in items[:50]:
+        if not isinstance(item, dict):
+            continue
+        text = item.get("content") or item.get("step") or item.get("description") or ""
+        if not str(text).strip():
+            continue
+        state = str(item.get("status", "")).lower()
+        out.append({"text": short(str(text)), "state": _PLAN_STATES.get(state, "")})
+    return tuple(out)
 
 
 def searches(name: str, arguments: object = None) -> bool:

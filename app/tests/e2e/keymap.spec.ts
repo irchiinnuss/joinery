@@ -12,7 +12,7 @@ const tab = (page: Page, name: string) => page.locator(".segnav button", { hasTe
 const keys = (page: Page) => page.getByRole("region", { name: "Keyboard shortcuts" });
 const row = (page: Page, id: string) => keys(page).locator(`[data-command="${id}"]`);
 const combo = (page: Page, label: string) => keys(page).getByRole("button", { name: `Shortcut for ${label}`, exact: true });
-const title = (page: Page) => page.locator(".bar h1");
+const title = (page: Page) => page.locator("h1.chat-title");
 const palette = (page: Page) => page.getByRole("dialog", { name: "Command menu" });
 const sheet = (page: Page) => page.getByRole("dialog", { name: "Keyboard shortcuts" });
 /** The keymap the menu bar was last rebuilt from (menu.rs set_menu_bindings). */

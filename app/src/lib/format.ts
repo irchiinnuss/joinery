@@ -71,6 +71,8 @@ const TOOLS: Record<string, ToolInfo> = {
   supercollider: { name: "SuperCollider", glyph: "SC", cls: "g-sc" },
   "surge-xt": { name: "Surge XT", glyph: "S", cls: "g-surge" },
   audacity: { name: "Audacity", glyph: "Au", cls: "g-aud" },
+  gimp: { name: "GIMP", glyph: "Gi", cls: "g-code" },
+  inkscape: { name: "Inkscape", glyph: "In", cls: "g-code" },
   code: { name: "Code", glyph: "GD", cls: "g-code" },
   joinery: { name: "Journeyman", glyph: "J", cls: "g-jm" },
 };

@@ -21,7 +21,7 @@ test.describe("sidebar", () => {
   test("chats show their agent's mark; one search button, in the top bar", async ({ app, page }) => {
     await app.open();
     await expect(page.locator(".thread", { hasText: "smoking cigarettes" }).getByRole("img", { name: "Claude Code" })).toBeVisible();
-    await expect(page.locator(".thread", { hasText: "also terrain" }).getByRole("img", { name: "opencode" })).toBeVisible();
+    await expect(page.locator(".thread", { hasText: "Terrain bumpy" }).getByRole("img", { name: "opencode" })).toBeVisible();
     await expect(page.locator(".side").getByRole("button", { name: /Search/ })).toHaveCount(0);
     await expect(page.getByRole("button", { name: /Search/ })).toHaveCount(1);
   });

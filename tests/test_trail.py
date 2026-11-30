@@ -591,3 +591,76 @@ def test_joinerys_redirects_are_quiet_steps_and_its_refusals_stay() -> None:
         "PreToolUse hook error: Blocked by Joinery policy: y"
     ) == ("Blocked by Joinery policy: y")
     assert trail.plain_reason("Krita isn't enabled.") == "Krita isn't enabled."
+
+
+@pytest.mark.parametrize(
+    ("name", "arguments", "made"),
+    [
+        (
+            "Edit",
+            {"file_path": "/p/game/a.gd", "old_string": "a", "new_string": "b"},
+            "code",
+        ),
+        ("Write", {"file_path": "/p/game/a.gd", "content": "x"}, "code"),
+        ("apply_patch", {"input": "*** Update File: a.gd"}, "code"),
+        (
+            "mcp__joinery-registry__call_tool",
+            {
+                "server": "blender",
+                "tool": "run_recipe",
+                "arguments": {"source": "art/mug.blend"},
+            },
+            "blender",
+        ),
+        (
+            "mcp__joinery-registry__call_tool",
+            {
+                "server": "godot",
+                "tool": "write_file",
+                "arguments": {"path": "res://a.gd"},
+            },
+            "code",
+        ),
+        ("mcp__krita__paint_map", {}, "krita"),
+        ("mcp__joinery-registry__edit_scene", {"summary": "move"}, "godot"),
+        ("Task", {"description": "Find spawn code"}, "helper"),
+        ("Read", {"file_path": "/p/a.gd"}, ""),
+        ("Grep", {"pattern": "x"}, ""),
+        ("Bash", {"command": "ls"}, ""),
+        ("TodoWrite", {"todos": []}, ""),
+        ("mcp__joinery-registry__discover_tools", {}, ""),
+    ],
+)
+def test_a_call_says_what_it_makes_for_the_whiteboard(
+    name: str, arguments: dict[str, Any], made: str
+) -> None:
+    # The app's Whiteboard gives every call that makes something a tile of its own;
+    # a call that only looks is a step of the request.
+    assert trail.work(name, arguments) == made
+    assert trail.Calls().start("c1", name, arguments).work == made
+
+
+def test_a_plan_call_carries_its_items() -> None:
+    todos = {
+        "todos": [
+            {"content": "Find the rakes", "status": "completed"},
+            {"content": "Rake the lawn", "status": "in_progress"},
+            {"content": "Bag the leaves", "status": "pending"},
+        ]
+    }
+    event = trail.Calls().start("p1", "TodoWrite", todos)
+    assert event.todos == (
+        {"text": "Find the rakes", "state": "done"},
+        {"text": "Rake the lawn", "state": "started"},
+        {"text": "Bag the leaves", "state": ""},
+    )
+    # Codex's plan and Gemini's to-dos read the same.
+    assert trail.plan_items(
+        "update_plan", {"plan": [{"step": "Gate", "status": "completed"}]}
+    ) == ({"text": "Gate", "state": "done"},)
+    assert trail.plan_items(
+        "write_todos", {"todos": [{"description": "Path", "status": "cancelled"}]}
+    ) == ({"text": "Path", "state": "skipped"},)
+    assert trail.plan_items("Read", {"file_path": "a"}) == ()
+    # Only the running line carries them.
+    assert trail.Calls().start("x", "Read", {"file_path": "a"}).todos == ()

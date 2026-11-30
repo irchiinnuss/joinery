@@ -18,6 +18,8 @@ pub mod commands;
 pub mod editor_link;
 pub mod error;
 pub mod host;
+// Settings → Agent: how many chats work at once, and a custom LLM endpoint for the agent.
+pub mod agent_config;
 pub mod setup;
 pub mod tools;
 pub mod wiring;
@@ -44,6 +46,10 @@ pub mod files;
 pub mod live;
 // The Team tab: `joinery team …` on clicks, streamed progress, refs watching and background fetch.
 pub mod team;
+// The app's own context menu: clipboard paste, a chat row's Rename and Delete.
+pub mod context;
+// Which Godot editor opens and plays a project (env, Settings, installs, stock Godot).
+pub mod godot_bin;
 
 use tauri::{Manager, RunEvent};
 
@@ -101,6 +107,8 @@ pub fn run() {
             // Open in Godot.
             godot_editor::open_project_in_godot,
             godot_editor::godot_editor_state,
+            godot_bin::godot_editor_setting,
+            godot_bin::set_godot_editor,
             caps::joinery_capabilities,
             caps::joinery_app_install,
             caps::use_app_install,
@@ -120,6 +128,15 @@ pub fn run() {
             commands::host_status,
             commands::send_message,
             commands::cancel_turn,
+            commands::todo_decide,
+            // Settings → Agent: chats at once, and a custom endpoint.
+            agent_config::parallel_read,
+            agent_config::parallel_write,
+            agent_config::endpoint_read,
+            agent_config::endpoint_write,
+            agent_config::endpoint_detect,
+            agent_config::endpoint_models,
+            agent_config::endpoint_test,
             // Review pictures.
             review::change_sides,
             // The diff view.
@@ -158,6 +175,10 @@ pub fn run() {
             team::team_activity,
             team::team_run,
             team::team_watch,
+            // The context menu.
+            context::clipboard_read_text,
+            context::chat_rename,
+            context::chat_delete,
         ])
         .build(tauri::generate_context!())
         .expect("error while building the Joinery app");

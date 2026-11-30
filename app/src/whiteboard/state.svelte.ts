@@ -6,7 +6,7 @@ import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type { Command } from "../components/Palette.svelte";
 import { app, data, go, txById } from "../lib/store.svelte";
-import type { GroupBy, LiveEvent, Show, Work } from "./types";
+import type { GroupBy, LiveEvent, Show, TodoItem, Work } from "./types";
 
 export const LIVE_EVENT = "live://work";
 /** Frames a piece of work keeps for its replay, as a change keeps for its review (ADR 0096). */
@@ -22,6 +22,8 @@ export const board = $state({
   /** Tools filtered out (empty: every tool shows). */
   hiddenTools: [] as string[],
   works: [] as Work[],
+  /** Each chat's plan as the channel last sent it, by chat id ("" the chat open in the app). */
+  todos: {} as Record<string, { items: TodoItem[]; at: number }>,
   /** The focused piece of work ("" none). */
   focus: "",
   /** The focused work's replay: the frame shown, or -1 to follow the live frame. */
@@ -48,12 +50,45 @@ export function closeFocus() {
 }
 
 export const workById = (id: string) => board.works.find((w) => w.id === id);
+// ---------- for the chat: which chats have live work, and the board on one chat ----------
+
+/** Whether a piece of work belongs to chat `chatId` ("" is the chat open in the app). */
+function inChat(w: Work, chatId: string): boolean {
+  return chatOf(w).id === (chatId || app.chatId);
+}
+
+/** Whether chat `chatId` has work being made right now (a tile still live, its own or its
+ *  helpers'). Stable API for the chat view ("" is the chat open in the app). */
+export function chatHasLiveWork(chatId: string): boolean {
+  return board.works.some((w) => w.state === "live" && inChat(w, chatId));
+}
+
+/** Chat `chatId`'s work on the board, oldest first: its own and its helpers'. */
+export function chatWorks(chatId: string): Work[] {
+  return board.works.filter((w) => inChat(w, chatId));
+}
+
+/** Show the Whiteboard on chat `chatId`: grouped by chat, nothing filtered out, its
+ *  newest live tile (else its newest) focused and centred. Stable API for the chat view;
+ *  returns false when the chat has nothing on the board (the board still opens). */
+export function focusChat(chatId: string): boolean {
+  go("whiteboard");
+  const list = chatWorks(chatId);
+  if (!list.length) return false;
+  board.groupBy = "chat";
+  board.show = "all";
+  board.hiddenTools = [];
+  const pick = [...list].reverse().find((w) => w.state === "live" && !w.sub) ?? [...list].reverse().find((w) => w.state === "live") ?? list[list.length - 1];
+  focusWork(pick.id);
+  return true;
+}
+
 
 export function visibleWorks(): Work[] {
   return board.works.filter(
     (w) =>
       !board.hiddenTools.includes(w.tool) &&
-      (board.show === "all" || (board.show === "live" ? w.state === "live" : w.state === "review")),
+      (board.show === "all" || (board.show === "live" ? w.state === "live" || w.state === "done" : w.state === "review")),
   );
 }
 
@@ -70,7 +105,10 @@ export interface Group {
   label: string;
   agent?: string;
   tool?: string;
+  /** The chat's own tiles (grouped by tool: every tile). */
   works: Work[];
+  /** Grouped by chat: its helpers' tiles (subagents, tasks), shown under its own. */
+  subs: Work[];
 }
 
 /** Work grouped by chat (with its agent) or by tool, in the order it started:
@@ -78,14 +116,15 @@ export interface Group {
 export function groups(list: Work[] = visibleWorks()): Group[] {
   const out = new Map<string, Group>();
   for (const w of [...list].sort((a, b) => a.startedAt - b.startedAt)) {
-    const key = board.groupBy === "chat" ? w.chat.id : w.tool;
+    const key = board.groupBy === "chat" ? chatOf(w).id : w.tool;
     let g = out.get(key);
     if (!g) {
       const c = chatOf(w);
-      g = board.groupBy === "chat" ? { key, label: c.title, agent: c.agent, works: [] } : { key, label: w.tool, tool: w.tool, works: [] };
+      g = board.groupBy === "chat" ? { key, label: c.title, agent: c.agent, works: [], subs: [] } : { key, label: w.tool, tool: w.tool, works: [], subs: [] };
       out.set(key, g);
     }
-    g.works.push(w);
+    if (board.groupBy === "chat" && w.sub) g.subs.push(w);
+    else g.works.push(w);
   }
   return [...out.values()];
 }
@@ -122,10 +161,14 @@ function frameUrl(e: { image?: string; path?: string }): string {
 
 /** Apply one live event. The newest frame is the live one; older ones stay for the replay, capped. */
 export function apply(e: LiveEvent) {
+  if (e.kind === "todos") {
+    board.todos[e.chat.id] = { items: e.items, at: e.at };
+    return;
+  }
   if (e.kind === "start") {
     if (workById(e.work)) return;
     board.works.push({
-      id: e.work, tool: e.tool, chat: e.chat, target: e.target, mode: e.mode, state: "live",
+      id: e.work, tool: e.tool, turn: !!e.turn, sub: e.sub ?? "", chat: e.chat, target: e.target, mode: e.mode, state: "live",
       startedAt: e.at, endedAt: 0, step: "Starting", progress: -1, frames: [], lines: [], peaks: [], seconds: 0,
       log: [{ at: e.at, step: "Started" }], txId: "", files: [], message: "", seq: 0, settledAt: 0,
     });
@@ -148,6 +191,8 @@ export function apply(e: LiveEvent) {
     case "frame": {
       const image = frameUrl(e);
       if (!image) break;
+      // A tool call shown by its steps becomes a picture once its tool sends one.
+      if (w.mode === "steps") w.mode = "frame";
       w.frames.push({ image, step: e.step, at: e.at });
       // The first frame stays (the "before"); the oldest after it go.
       if (w.frames.length > MAX_FRAMES) w.frames.splice(1, w.frames.length - MAX_FRAMES);
@@ -168,21 +213,37 @@ export function apply(e: LiveEvent) {
       w.seconds = e.seconds;
       w.seq++;
       break;
-    case "done":
+    case "ended":
       if (w.state !== "live") break;
-      w.state = e.transaction_id ? "review" : "accepted";
+      w.state = "done";
       w.endedAt = e.at;
-      w.settledAt = Date.now();
-      w.txId = e.transaction_id;
-      w.files = e.files ?? [];
       w.progress = 1;
-      w.step = "Done";
-      w.log.push({ at: e.at, step: e.transaction_id ? "Done, waiting for you" : "Done" });
+      // The channel's own last step ("Written", "Done") already says so.
+      if (!["Done", "Written"].includes(w.log[w.log.length - 1]?.step ?? "")) w.log.push({ at: e.at, step: "Done" });
+      break;
+    case "done":
+      // Live work, or work whose own part ended earlier, lands with its request.
+      if (w.state !== "live" && !(w.state === "done" && e.transaction_id)) break;
+      if (!w.endedAt || w.state === "live") w.endedAt = e.at;
+      w.progress = 1;
+      w.files = e.files ?? w.files;
+      if (e.transaction_id) {
+        w.state = "review";
+        w.settledAt = Date.now();
+        w.txId = e.transaction_id;
+        w.step = "Done";
+        w.log.push({ at: e.at, step: "Done, waiting for you" });
+      } else {
+        w.state = "done";
+        w.step = "Done";
+        if (w.log[w.log.length - 1]?.step !== "Done") w.log.push({ at: e.at, step: "Done" });
+      }
       break;
     case "decided":
       settle(w.id, e.accepted, e.at);
       break;
     case "failed":
+      if (w.state !== "live" && w.state !== "done") break;
       w.state = "failed";
       w.endedAt = e.at;
       w.message = e.message;
@@ -195,7 +256,7 @@ export function apply(e: LiveEvent) {
 /** Mark a decided piece of work (the decision itself goes through the store). */
 export function settle(id: string, accepted: boolean, at = Date.now()) {
   const w = workById(id);
-  if (!w || (w.state !== "review" && w.state !== "live")) return;
+  if (!w || (w.state !== "review" && w.state !== "live" && w.state !== "done")) return;
   w.state = accepted ? "accepted" : "discarded";
   if (!w.endedAt) w.endedAt = at;
   w.log.push({ at, step: accepted ? "Accepted" : "Discarded" });
@@ -292,4 +353,12 @@ export function workEnd(w: Work): number {
 
 export function fileName(path: string): string {
   return path.split("/").pop() ?? path;
+}
+
+/** What a tile is called: a helper by its title, the request's own tile by the request,
+ *  anything else by the file it makes (or its tool when it names none). */
+export function workName(w: Work): string {
+  if (w.sub) return w.sub;
+  if (w.turn) return w.target || "This request";
+  return fileName(w.target) || w.target || w.tool;
 }

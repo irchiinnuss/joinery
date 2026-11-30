@@ -23,8 +23,7 @@ import { untrack } from "svelte";
 import { listen } from "@tauri-apps/api/event";
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { cancelTurn } from "./api";
-import { app, closePreview, closeProject, decide, go, newChat, openChat, undo, type View } from "./store.svelte";
+import { app, closePreview, closeProject, decide, go, newChat, openChat, stopOpen, undo, type View } from "./store.svelte";
 import { openInGodot } from "./godot.svelte";
 import { openSceneMenu, playGame, stopGame } from "./play.svelte";
 import { togglePane } from "./panes.svelte";
@@ -44,7 +43,11 @@ export { isMac, keyLabel, shortcutLabel, tip } from "./keymap.svelte";
 export const ui = $state({ sheet: false, find: false, /** bumped to refocus an open find bar */ findSeq: 0 });
 
 /** App.svelte puts its palette opener here (it adds the selected change as context). */
-export const shortcutHooks = { openPalette: () => { app.paletteOpen = true; } };
+export const shortcutHooks = {
+  openPalette: () => { app.paletteOpen = true; },
+  /** The chat view's "jump to the latest message" (set while it shows). */
+  jumpLatest: (): boolean => false,
+};
 
 // ---------- actions ----------
 
@@ -159,7 +162,7 @@ const actions: Record<string, () => void> = {
   // ⌘.: a running game first, then the running turn.
   "stop": needsProject(() => {
     if (stopGame()) return;
-    if (app.busy) void cancelTurn();
+    if (app.busy) void stopOpen();
   }),
   "play": needsProject(() => void playGame(null)),
   "play-scene": needsProject(openSceneMenu),
@@ -185,6 +188,7 @@ const actions: Record<string, () => void> = {
   // A nested preview takes ⌘[ to go back to its asset; otherwise it's the previous chat.
   "chat-back": () => (previewDepth() > 1 ? backPreview() : app.view === "settings" ? toggleSettings() : stepChat(-1)),
   "chat-forward": () => stepChat(1),
+  "jump-latest": needsProject(() => void shortcutHooks.jumpLatest()),
   "toggle-sidebar": needsProject(() => togglePane("side")),
   "toggle-right-pane": needsProject(() => togglePane("right")),
   "shortcuts": () => (ui.sheet = !ui.sheet),

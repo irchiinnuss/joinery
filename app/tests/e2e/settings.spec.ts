@@ -31,7 +31,9 @@ test.describe("settings page", () => {
     await expect(page.getByRole("combobox", { name: "Wait for Go" })).toHaveValue("never");
     await expect(page.getByText("To-dos start at once")).toBeVisible();
     await cat(page, "Agent");
-    await expect(page.getByRole("combobox", { name: "Model" })).toBeDisabled();
+    // Claude's current models are listed before it starts (lib/models.ts).
+    await expect(page.getByRole("combobox", { name: "Model" })).toBeEnabled();
+    await expect(page.getByRole("combobox", { name: "Model" }).locator("option", { hasText: "Fable 5.2" })).toHaveCount(1);
     await expect(page.getByRole("combobox", { name: "Reply mode" })).toHaveValue("auto");
 
     // Appearance and Notifications

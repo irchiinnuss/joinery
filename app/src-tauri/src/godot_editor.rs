@@ -24,7 +24,7 @@ use std::process::Command;
 
 use serde::Serialize;
 
-use crate::cli::run_json;
+use crate::cli::run_json_env;
 use crate::commands::resolve_project;
 use crate::error::AppError;
 use crate::tools::repo_for;
@@ -204,6 +204,10 @@ pub struct OpenResult {
     /// "focused": an editor was already open on the project; "opened": one started.
     pub action: &'static str,
     pub pid: Option<u32>,
+    /// The editor binary started ("" when one was brought forward).
+    pub editor: String,
+    /// Said to the user: a stock Godot without Joinery's patches ("" otherwise).
+    pub warning: String,
 }
 
 /// Whether an editor is open on the project (the button's dot).
@@ -224,18 +228,25 @@ pub async fn open_project_in_godot(project: String) -> Result<OpenResult, AppErr
         tauri::async_runtime::spawn_blocking(move || focus(pid))
             .await
             .map_err(|e| AppError::Project(e.to_string()))??;
-        return Ok(OpenResult { action: "focused", pid: Some(pid) });
+        return Ok(OpenResult { action: "focused", pid: Some(pid), editor: String::new(), warning: String::new() });
     }
     let (repo, _) = repo_for(Some(&dir), None);
+    // The editor is chosen here (godot_bin: env, Settings, this install, the bundle,
+    // another install, stock Godot) and handed to the CLI, so an install with no
+    // built editor of its own still opens.
+    let root = repo.clone();
+    let choice = tauri::async_runtime::spawn_blocking(move || crate::godot_bin::choose(&root))
+        .await
+        .map_err(|e| AppError::Project(e.to_string()))??;
     let caps = crate::caps::for_repo(&repo).await;
     let argv = caps.editor_launch_args(&dir.to_string_lossy());
     let args: Vec<&str> = argv.iter().map(String::as_str).collect();
-    let out = run_json(&repo, &args).await?;
+    let out = run_json_env(&repo, &args, None, &[("JOINERY_GODOT_BIN", choice.path.as_os_str())]).await?;
     let pid = out.get("pid").and_then(serde_json::Value::as_u64).and_then(|p| u32::try_from(p).ok());
     if let Some(pid) = pid {
         write_pid(&dir, pid);
     }
-    Ok(OpenResult { action: "opened", pid })
+    Ok(OpenResult { action: "opened", pid, editor: choice.path.to_string_lossy().into_owned(), warning: choice.warning })
 }
 
 #[cfg(test)]

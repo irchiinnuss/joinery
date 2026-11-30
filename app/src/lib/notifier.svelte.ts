@@ -11,8 +11,9 @@
 // macOS activates the app when its notification is clicked.
 import { untrack } from "svelte";
 import * as api from "./api";
-import { allowed, clean, collect, describe, isSideEvent, SPACING_MS, title, type NotifyKind, type TurnFacts } from "./notify";
-import { app, openNotificationTarget, pendingTxs } from "./store.svelte";
+import { allowed, clean, describe, SPACING_MS, title, type NotifyKind, type TurnFacts } from "./notify";
+import { app, openNotificationTarget, openSession, pendingTxs } from "./store.svelte";
+import { onTurnEnded, type Session } from "./sessions.svelte";
 import { toast } from "./toast";
 
 /** How long after a notification the app coming to the front still opens its target. */
@@ -29,9 +30,6 @@ export const unread: Record<string, true> = $state({});
 let started = false;
 /** JOINERY_BACKGROUND / --background: the app runs for tests and never takes focus. */
 let background = false;
-let turn: TurnFacts = {};
-/** The chat on screen when the request started. */
-let turnChat = "";
 /** Focus as the window events last said (when asking the window fails). */
 let focusedNow = true;
 const sent = new Map<NotifyKind, number>();
@@ -43,9 +41,10 @@ let last: { target: NotifyTarget; at: number; used: boolean } | null = null;
 /** Set once the plugin reported a click; the activation fallback then stands down. */
 let clicksReported = false;
 
-/** The user stopped the request in progress: it ends without a notification. */
+/** The user stopped the open chat's request: it ends without a notification. */
 export function noteStopped() {
-  turn.stopped = true;
+  const s = openSession();
+  if (s) s.facts.stopped = true;
 }
 
 async function isFocused(): Promise<boolean> {
@@ -104,24 +103,19 @@ export async function notifyUser(kind: NotifyKind, line: string, target: NotifyT
   );
 }
 
-function onEvent(event: Parameters<Parameters<typeof api.onHostEvent>[0]>[0]) {
-  if (isSideEvent(event)) return;
-  if (event.kind !== "done") {
-    collect(turn, event);
-    return;
-  }
-  const facts = turn;
-  turn = {};
-  const chat = facts.chatId || turnChat;
-  // Not elsewhere while the chat on screen is the one it started in or the one it ran in.
-  const elsewhere = app.chatId !== turnChat && (!facts.chatId || app.chatId !== facts.chatId);
-  if (elsewhere && chat) unread[chat] = true;
+/** A chat's turn ended (each chat's own: several work at once). */
+function onEnded(s: Session, ok: boolean) {
+  const facts = s.facts;
+  const chat = s.chatId;
+  // Elsewhere while the chat on screen isn't the one it ran in.
+  const elsewhere = !chat || app.chatId !== chat || app.view !== "chat";
+  if (elsewhere && chat && app.chatId !== chat) unread[chat] = true;
   if (facts.stopped) return;
-  const [kind, line] = describe(facts, event.ok === true, elsewhere);
+  const [kind, line] = describe(facts, ok, elsewhere && app.chatId !== chat);
   const target = { chatId: chat, txId: kind === "review" ? facts.txId : undefined };
   void notifyUser(kind, line, target);
   void (async () => {
-    if (!background && (await isFocused())) toastTurn(facts, event.ok === true, kind, line, target, elsewhere);
+    if (!background && (await isFocused())) toastTurn(facts, ok, kind, line, target, elsewhere && app.chatId !== chat);
   })();
 }
 
@@ -168,16 +162,6 @@ export async function startNotifications() {
   if (started) return;
   started = true;
   $effect.root(() => {
-    // A request starting: its facts begin afresh.
-    let wasBusy = false;
-    $effect(() => {
-      const busy = app.busy;
-      if (busy && !wasBusy) {
-        turn = {};
-        turnChat = untrack(() => app.chatId);
-      }
-      wasBusy = busy;
-    });
     $effect(() => {
       setBadge(app.project ? pendingTxs().length : 0);
     });
@@ -186,7 +170,7 @@ export async function startNotifications() {
       if (untrack(() => unread[id])) delete unread[id];
     });
   });
-  await api.onHostEvent(onEvent);
+  onTurnEnded(onEnded);
   await api.onWindowFocus(onFocus).catch(() => []);
   void api.onNotifyAction(onClick).catch(() => {});
   try {

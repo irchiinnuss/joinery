@@ -139,11 +139,15 @@
             <p class="quiet">Its manifest isn't here, so there is nothing more to show.</p>
           {:else if hub.tab === "overview"}
             <p class="desc">{info.summary}</p>
+            <!-- Community add-ons aren't vetted by Joinery: said here, where the user decides. -->
+            <p class="caution" role="note"><Icon name="shield" cls="sm" /><span>Not vetted by Joinery. Check what it contacts and writes before you install it; only you install, turn on or remove it.</span></p>
             <dl class="kv">
               {#if kind === "library" && info.library_licences}<dt>Items</dt><dd>{#each info.library_licences as l (l)}<span class="tag code">{l}</span> {/each}· {credit(info)}</dd>{/if}
               <dt>Contacts</dt><dd>{#if info.hosts.length}{#each info.hosts as h (h)}<span class="mono">{h}</span>{/each}{:else}Nothing · works offline{/if}</dd>
               {#if info.writes.length}<dt>Writes</dt><dd>{#each info.writes as w (w)}<span class="mono">{w}</span>{/each}</dd>{/if}
               <dt>Made files</dt><dd>{madeAs(info)}</dd>
+              {#if info.licence}<dt>Licence</dt><dd><span class="tag code">{info.licence}</span></dd>{/if}
+              {#if gen}<dt>Cost</dt><dd>{info.cost?.note || costShort(info) || "Not stated"}</dd>{/if}
               <dt>Version</dt><dd class="num">{info.version}</dd>
               <dt>Author</dt><dd>{info.author}</dd>
               <dt>Homepage</dt><dd><button class="link" onclick={() => void openExternal(info.homepage)}>{info.homepage.replace(/^https:\/\//, "")}</button></dd>
@@ -256,7 +260,9 @@
 
 <style>
   .insp { border-left: 1px solid var(--line); background: var(--bg-raised); display: flex; flex-direction: column; min-height: 0; min-width: 0; height: 100%; }
-  .insp-head { padding: 16px 16px 0; flex: none; }
+  .insp-head { padding: 16px 48px 0 16px; flex: none; }
+  .caution { margin: 0; display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--bg-sunk); color: var(--text-2); font-size: 12px; line-height: 1.5; }
+  .caution :global(.ico) { flex: none; margin-top: 2px; color: var(--pending); }
   .insp-kicker { color: var(--text-3); font-size: 12px; }
   h2 { margin: 6px 0 8px; font-size: 15px; line-height: 1.35; font-weight: 500; }
   .labels { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }

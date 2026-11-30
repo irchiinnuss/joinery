@@ -3,9 +3,14 @@
   import type { Material, Mesh, MeshStandardMaterial, Object3D } from "three";
   import Icon from "../components/Icon.svelte";
   import { gltfBase } from "../lib/modelThumb";
-  import { addFloorGrid, addStudioLights, disposeModel, placeFitted } from "../lib/modelStudio";
+  import { addFloorGrid, addStudioLights, disposeModel, easeView, fittedView, placeFitted, wireOverlay } from "../lib/modelStudio";
+  import { animState, createAnimator, frameClock, type Animator } from "../lib/modelAnim";
+  import { reduced } from "../lib/motion";
+  import AnimationBar from "../components/AnimationBar.svelte";
 
-  /** A 3D model (glTF/GLB): orbit and zoom, a neutral lit studio, wireframe.
+  /** A 3D model (glTF/GLB): orbit and zoom, a neutral lit studio, a wireframe overlay
+   *  (dark edges over the shaded model, as Blender draws it), Reset view easing the
+   *  camera back, and the model's animations (lib/modelAnim).
    *  three.js loads with this component only (its own chunk). The camera shows on
    *  `data-camera` ("x,y,z;tx,ty,tz": position, then orbit target); `camera` puts one
    *  back (the preview's back stack). */
@@ -22,7 +27,10 @@
   let stats = $state("");
   let setWire: (on: boolean) => void = () => {};
   let reset: () => void = () => {};
+  let cancelEase: () => void = () => {};
   let stopPick: () => void = () => {};
+  const anim = $state(animState());
+  let animator = $state<Animator | null>(null);
 
   onMount(() => {
     // Gone before a load came back (another asset picked): drop what it made.
@@ -60,7 +68,9 @@
       ro.observe(host);
       resize();
       let frame = 0;
+      const delta = frameClock();
       const loop = () => {
+        animator?.tick(delta());
         controls.update();
         renderer.render(scene, camera);
         frame = requestAnimationFrame(loop);
@@ -68,6 +78,8 @@
       const dispose = disposeModel;
       stop = () => {
         cancelAnimationFrame(frame);
+        cancelEase();
+        animator?.dispose();
         ro.disconnect();
         controls.removeEventListener("change", showCamera);
         controls.dispose();
@@ -88,12 +100,24 @@
         const size = box.getSize(new THREE.Vector3());
         addFloorGrid(THREE, scene, box);
         // Fit the bounding sphere in both the vertical and horizontal field of view.
+        placeFitted(THREE, camera, controls.target, box);
+        controls.update();
+        showCamera();
+        // Reset view eases the camera back to that fit (300ms; at once with reduced motion).
         reset = () => {
-          placeFitted(THREE, camera, controls.target, box);
+          cancelEase();
+          // A drag's leftover drift ends first, so it doesn't fight the ease.
+          controls.enableDamping = false;
           controls.update();
-          showCamera();
+          controls.enableDamping = true;
+          const to = fittedView(THREE, camera, box);
+          host!.dataset.resetting = "true";
+          cancelEase = easeView(camera, controls.target, to, () => {
+            controls.update();
+            showCamera();
+            if (camera.position.distanceTo(to.position) < 1e-6 && host) delete host.dataset.resetting;
+          }, 300, reduced());
         };
-        reset();
         // The view the user left, put back (the preview's back stack).
         const back = /^([-\d.e]+),([-\d.e]+),([-\d.e]+);([-\d.e]+),([-\d.e]+),([-\d.e]+)$/.exec(start);
         if (back) {
@@ -114,7 +138,12 @@
             for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) materials.push(m);
           }
         });
-        setWire = (on) => materials.forEach((m) => ((m as MeshStandardMaterial).wireframe = on));
+        void materials;
+        setWire = wireOverlay(THREE, model);
+        // Its animations: the first clip, paused at frame 0.
+        const a = createAnimator(THREE, anim, () => {});
+        a.attach(model, gltf.animations ?? []);
+        animator = a;
         // ---- part picking ----
         const ray = new THREE.Raycaster();
         const ptr = new THREE.Vector2();
@@ -137,7 +166,7 @@
           const rect = renderer.domElement.getBoundingClientRect();
           ptr.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
           ray.setFromCamera(ptr, camera);
-          const first = ray.intersectObject(model, true).find((h) => (h.object as Mesh).isMesh);
+          const first = ray.intersectObject(model, true).find((h) => (h.object as Mesh).isMesh && !h.object.userData.wireTwin);
           return first ? { mesh: first.object as Mesh, rect } : null;
         };
         let down: { x: number; y: number } | null = null;
@@ -148,7 +177,7 @@
           const obj = objectOf(h.mesh);
           const mat = (Array.isArray(h.mesh.material) ? h.mesh.material[0] : h.mesh.material) as Material;
           const meshes: Mesh[] = [];
-          obj.traverse((o) => { const m = o as Mesh; if (m.isMesh && (by === "object" || m === h.mesh)) meshes.push(m); });
+          obj.traverse((o) => { const m = o as Mesh; if (m.isMesh && !m.userData.wireTwin && (by === "object" || m === h.mesh)) meshes.push(m); });
           light(meshes);
           const px = e.clientX - h.rect.left;
           hovered = { object: nameOf(obj) || "Object", material: by === "material" ? mat.name || "Material" : undefined, x: Math.max(0, Math.min(px, h.rect.width - 240)), y: e.clientY - h.rect.top };
@@ -204,6 +233,7 @@
     <button class="btn sm" onclick={() => reset()}>Reset view</button>
   </div>
   {#if stats}<p class="stats">{stats}</p>{/if}
+  {#if status === ""}<div class="animbar"><AnimationBar state={anim} anim={animator} /></div>{/if}
 </div>
 
 <style>
@@ -224,5 +254,8 @@
   .hover-tag { position: absolute; z-index: 3; pointer-events: none; display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 8px; border-radius: var(--r-sm); background: var(--bg-raised); color: var(--text); border: 1px solid var(--brass); box-shadow: var(--shadow-md); font-size: 12px; font-weight: 500; white-space: nowrap; }
   .hover-tag .hm { color: var(--text-2); font-weight: 400; }
   .hover-tag .hk { color: var(--text-3); font-weight: 400; font-size: 11px; margin-left: 4px; }
-  .stats { position: absolute; left: 8px; bottom: 8px; margin: 0; font-size: 12px; color: var(--on-viewport); background: color-mix(in srgb, var(--overlay) 70%, transparent); padding: 2px 8px; border-radius: var(--r-xs); }
+  /* The animation row along the bottom; the stats sit above it. */
+  .animbar { position: absolute; left: 8px; right: 8px; bottom: 8px; display: flex; justify-content: flex-start; }
+  .animbar :global(.anim) { flex: 1; }
+  .stats { position: absolute; left: 8px; bottom: 48px; margin: 0; font-size: 12px; color: var(--on-viewport); background: color-mix(in srgb, var(--overlay) 70%, transparent); padding: 2px 8px; border-radius: var(--r-xs); }
 </style>

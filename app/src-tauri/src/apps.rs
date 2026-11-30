@@ -76,6 +76,28 @@ pub(crate) fn which(program: &str) -> Option<PathBuf> {
     std::env::split_paths(&path).map(|d| d.join(program)).find(|p| p.is_file())
 }
 
+/// A launcher script whose `.app` is gone: that app's path (desktop.py `dangling_wrapper`).
+pub(crate) fn dangling_wrapper(command: &Path) -> Option<PathBuf> {
+    let real = command.canonicalize().ok()?;
+    let mut head = std::fs::read(&real).ok()?;
+    head.truncate(4096);
+    if !head.starts_with(b"#!") {
+        return None;
+    }
+    let text = String::from_utf8_lossy(&head);
+    for part in text.split(|c: char| c.is_whitespace() || c == '"' || c == '\'') {
+        if part.starts_with('/') {
+            if let Some(i) = part.find(".app/") {
+                let app = PathBuf::from(&part[..i + 4]);
+                if !app.is_dir() {
+                    return Some(app);
+                }
+            }
+        }
+    }
+    None
+}
+
 fn mac_app(name: &str) -> Option<PathBuf> {
     if !cfg!(target_os = "macos") {
         return None;
@@ -109,7 +131,11 @@ pub fn pane_apps_for(dir: &Path) -> Vec<PaneApp> {
                 let ok = which(command).is_some() || Path::new(command).is_dir();
                 (ok, if ok { String::new() } else { format!("Configured application not found: {command}") }, name.clone())
             } else if let Some((_, program, app, _)) = spec {
-                let ok = which(program).is_some() || mac_app(app).is_some();
+                // A launcher on PATH whose app is gone (a Homebrew cask wrapper left
+                // behind) would start nothing: it doesn't count (desktop.py `launcher`).
+                let ok = crate::app_icons::mac_app_by_id(id).is_some()
+                    || which(program).is_some_and(|p| dangling_wrapper(&p).is_none())
+                    || mac_app(app).is_some();
                 (ok, if ok { String::new() } else { format!("Application not found; configure [desktop.{id}] in joinery.toml") }, (*app).to_owned())
             } else {
                 (false, format!("Application not found; configure [desktop.{id}] in joinery.toml"), name.clone())
@@ -164,6 +190,20 @@ pub async fn open_in_app(project: String, tool: String, asset: String) -> Result
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_wrapper_whose_app_is_gone_is_dangling() {
+        let d = tempfile::tempdir().unwrap();
+        let gone = d.path().join("Applications/GIMP.app");
+        let wrapper = d.path().join("gimp");
+        std::fs::write(&wrapper, format!("#!/bin/sh\n\"{}/Contents/MacOS/gimp\" \"$@\"\n", gone.display())).unwrap();
+        assert_eq!(dangling_wrapper(&wrapper), Some(gone.clone()));
+        std::fs::create_dir_all(gone.join("Contents/MacOS")).unwrap();
+        assert_eq!(dangling_wrapper(&wrapper), None);
+        let binary = d.path().join("blender");
+        std::fs::write(&binary, b"\x7fELF").unwrap();
+        assert_eq!(dangling_wrapper(&binary), None);
+    }
 
     #[test]
     fn apps_follow_the_project_tools_and_custom_entries() {

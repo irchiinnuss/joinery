@@ -6,9 +6,12 @@ SuperCollider documents go to scide, not sclang (which executes them).
 
 from __future__ import annotations
 
+import shlex
 import shutil
 import subprocess
 import sys
+import tempfile
+import time
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
@@ -59,6 +62,83 @@ class DesktopOverride(BaseModel):
     command: str = Field(min_length=1)
     args: tuple[str, ...] = ()
     extensions: tuple[str, ...] = ()
+
+
+# macOS bundle identifiers: the app is found by LaunchServices wherever it is
+# installed (not only /Applications), before any command on PATH.
+BUNDLE_IDS: dict[str, tuple[str, ...]] = {
+    "blender": ("org.blenderfoundation.blender",),
+    "krita": ("org.kde.krita",),
+    "gimp": ("org.gimp.gimp-3", "org.gimp.gimp-3.0", "org.gimp.gimp-2.10", "org.gimp.gimp"),
+    "inkscape": ("org.inkscape.Inkscape",),
+    "audacity": ("org.audacityteam.audacity",),
+    "supercollider": ("net.sourceforge.supercollider",),
+    "material-maker": ("com.rodzlabs.materialmaker",),
+    "godot": ("org.godotengine.godot",),
+}
+
+
+class LaunchFailed(ValueError):
+    """The program was found but didn't start: what ran, its exit code and stderr."""
+
+    def __init__(self, message: str, command: list[str], code: int | None, stderr: str):
+        super().__init__(message)
+        self.command = command
+        self.code = code
+        self.stderr = stderr
+
+    def details(self) -> dict[str, object]:
+        return {
+            "command": shlex.join(self.command),
+            "code": self.code,
+            "stderr": self.stderr[-64 * 1024 :],
+        }
+
+
+def mac_app(tool: str, spec: DesktopTool | None) -> Path | None:
+    """The tool's .app on macOS: by bundle id (LaunchServices), then by name in
+    /Applications and ~/Applications."""
+    if sys.platform != "darwin":
+        return None
+    for bundle in BUNDLE_IDS.get(tool, ()):
+        try:
+            found = subprocess.run(
+                ["/usr/bin/mdfind", f"kMDItemCFBundleIdentifier == '{bundle}'"],
+                capture_output=True, text=True, timeout=10, check=False,
+            ).stdout.splitlines()
+        except (OSError, subprocess.SubprocessError):
+            found = []
+        apps = sorted(
+            (Path(a) for a in found if a.endswith(".app") and Path(a).is_dir()),
+            key=lambda a: not str(a).startswith("/Applications"),
+        )
+        if apps:
+            return apps[0]
+    if spec:
+        for folder in (Path("/Applications"), Path.home() / "Applications"):
+            app = folder / f"{spec.app}.app"
+            if app.is_dir():
+                return app
+    return None
+
+
+def dangling_wrapper(command: str) -> str:
+    """A launcher script (Homebrew's ``gimp`` cask wrapper) whose app is gone: the
+    missing ``.app`` path, else "". Running it would fail silently in the background."""
+    try:
+        head = Path(command).resolve().read_bytes()[:4096]
+    except OSError:
+        return ""
+    if not head.startswith(b"#!"):
+        return ""
+    text = head.decode("utf-8", "replace")
+    for line in text.splitlines():
+        for part in line.replace('"', " ").replace("'", " ").split():
+            if ".app/" in part and part.startswith("/"):
+                app = part[: part.index(".app/") + 4]
+                if not Path(app).is_dir():
+                    return app
+    return ""
 
 
 def overrides(project: Path) -> dict[str, DesktopOverride]:
@@ -126,27 +206,55 @@ def launcher(tool: str, settings: dict[str, DesktopOverride]) -> list[str]:
         editor = this_editor()
         if editor is not None:
             return [str(editor)]
+    # macOS: the installed app itself first (LaunchServices), so a stale command on
+    # PATH (a Homebrew wrapper left after the app was removed) never wins.
+    bundle = mac_app(tool, spec)
+    if bundle is not None:
+        return ["/usr/bin/open", "-a", str(bundle)]
     if spec:
         command = shutil.which(spec.command)
-        if command:
+        if command and not dangling_wrapper(command):
             return [command]
-        if sys.platform == "darwin":
-            for folder in (Path("/Applications"), Path.home() / "Applications"):
-                app = folder / f"{spec.app}.app"
-                if app.is_dir():
-                    return ["/usr/bin/open", "-a", str(app)]
     raise ValueError(
         f"Application not found; configure [desktop.{tool}] in joinery.toml"
     )
 
 
-def launch(argv: list[str], project: Path) -> None:
-    """Launch without a shell; detach so closing the CLI leaves the editor open."""
-    subprocess.Popen(
-        argv,
-        cwd=project,
-        stdin=subprocess.DEVNULL,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-        start_new_session=True,
-    )
+#: How long a started program is watched for failing at once (a missing library,
+#: a wrapper whose app is gone, a refused file) before it counts as opened.
+STARTUP_WATCH = 1.5
+
+
+def launch(argv: list[str], project: Path, watch: float | None = None) -> None:
+    """Launch without a shell; detach so closing the CLI leaves the editor open.
+
+    ``open -a`` is waited for (it returns once LaunchServices has the app, with a
+    non-zero code when it can't). Any other program is watched for ``watch``
+    seconds: if it ends with an error by then, LaunchFailed carries its command,
+    exit code and stderr instead of a silent "opened"."""
+    watch = STARTUP_WATCH if watch is None else watch
+    with tempfile.TemporaryFile() as err:
+        try:
+            child = subprocess.Popen(
+                argv,
+                cwd=project,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=err,
+                start_new_session=True,
+            )
+        except OSError as exc:
+            raise LaunchFailed(f"Couldn't start {Path(argv[0]).name}: {exc}", argv, None, str(exc)) from exc
+        waited = 0.0 if argv[0] != "/usr/bin/open" else 30.0
+        deadline = time.monotonic() + max(watch, waited)
+        code = child.poll()
+        while code is None and time.monotonic() < deadline:
+            time.sleep(0.05)
+            code = child.poll()
+        if code:
+            err.seek(0)
+            stderr = err.read().decode("utf-8", "replace").strip()
+            name = argv[2] if argv[0] == "/usr/bin/open" and len(argv) > 2 else argv[0]
+            raise LaunchFailed(
+                f"{Path(name).stem} didn't open (exit code {code}).", argv, code, stderr
+            )

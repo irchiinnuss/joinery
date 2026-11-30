@@ -1,4 +1,4 @@
-"""Claude Code offers Opus, Sonnet and Haiku, and a chosen one reaches its --model."""
+"""Claude Code offers the current Claude models, and a chosen one reaches its --model."""
 
 from __future__ import annotations
 
@@ -14,22 +14,59 @@ from bridge.claude_session import (
     claude_configured_model,
     claude_model_choices,
 )
-from bridge.models import Selection, route
+from bridge.models import Selection, route, unavailable
 from bridge.protocol import Prompt
 from joinery.wiring import decoded
 
+CURRENT = [
+    "claude-fable-5-2",
+    "claude-opus-5-5",
+    "claude-sonnet-5-5",
+    "claude-haiku-5-5",
+]
 
-def test_the_configured_alias_is_the_default() -> None:
+
+def test_the_configured_family_is_the_default() -> None:
     choices = claude_model_choices("claude-sonnet-4-5", ("low", "high"))
-    assert [c.id for c in choices] == ["opus", "sonnet", "haiku"]
-    assert [c.id for c in choices if c.is_default] == ["sonnet"]
+    assert [c.id for c in choices] == CURRENT
+    assert [c.name for c in choices] == [
+        "Fable 5.2",
+        "Opus 5.5",
+        "Sonnet 5.5",
+        "Haiku 5.5",
+    ]
+    assert all(c.hint for c in choices)
+    assert [c.id for c in choices if c.is_default] == ["claude-sonnet-5-5"]
     assert all(c.efforts == ("low", "high") for c in choices)
+
+
+@pytest.mark.parametrize(
+    ("configured", "default"),
+    [
+        ("opus", "claude-opus-5-5"),
+        ("sonnet", "claude-sonnet-5-5"),
+        ("haiku", "claude-haiku-5-5"),
+        ("fable", "claude-fable-5-2"),
+        ("claude-opus-5-5", "claude-opus-5-5"),
+        ("claude-fable-5-2", "claude-fable-5-2"),
+    ],
+)
+def test_old_aliases_and_full_ids_both_name_the_default(
+    configured: str, default: str
+) -> None:
+    choices = claude_model_choices(configured, ())
+    assert [c.id for c in choices if c.is_default] == [default]
+
+
+def test_the_hint_is_part_of_the_model_list() -> None:
+    dumped = claude_model_choices("opus", ())[0].model_dump()
+    assert dumped["hint"] == "Most capable, for the hardest work"
 
 
 def test_nothing_configured_keeps_claude_codes_own_default() -> None:
     choices = claude_model_choices("", ())
     assert choices[0].id == "" and choices[0].is_default
-    assert [c.id for c in choices[1:]] == ["opus", "sonnet", "haiku"]
+    assert [c.id for c in choices[1:]] == CURRENT
 
 
 def test_another_configured_model_comes_first() -> None:
@@ -39,9 +76,26 @@ def test_another_configured_model_comes_first() -> None:
 
 def test_modes_route_to_haiku_and_opus() -> None:
     choices = claude_model_choices("sonnet", ())
-    assert route(Selection(), "hello", choices)[0].id == "haiku"
-    assert route(Selection(), "debug this script", choices)[0].id == "opus"
-    assert route(Selection(), "make this better", choices)[0].id == "sonnet"
+    assert route(Selection(), "hello", choices)[0].id == "claude-haiku-5-5"
+    assert route(Selection(), "debug this script", choices)[0].id == "claude-opus-5-5"
+    assert route(Selection(), "make this better", choices)[0].id == "claude-sonnet-5-5"
+    assert route(Selection(mode="fast"), "x", choices)[0].id == "claude-haiku-5-5"
+    assert route(Selection(mode="thorough"), "x", choices)[0].id == "claude-opus-5-5"
+
+
+def test_thorough_takes_fable_when_no_opus_is_offered() -> None:
+    choices = [c for c in claude_model_choices("sonnet", ()) if "opus" not in c.id]
+    assert route(Selection(mode="thorough"), "x", choices)[0].id == "claude-fable-5-2"
+
+
+def test_an_old_alias_selection_still_picks_its_model() -> None:
+    """``light_model = "haiku"`` and saved selections name a family, not an id."""
+    choices = claude_model_choices("", ())
+    assert not unavailable(Selection(model="haiku"), choices)
+    assert route(Selection(model="haiku"), "debug it", choices)[0].id == (
+        "claude-haiku-5-5"
+    )
+    assert unavailable(Selection(model="gpt-5"), choices)
 
 
 def test_configured_model_reads_env_then_settings(

@@ -1,13 +1,21 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import Icon from "../components/Icon.svelte";
   import Steps from "../components/Steps.svelte";
+  import TodoList from "../components/TodoList.svelte";
+  import Helper from "../components/Helper.svelte";
   import ChangeCard from "../components/ChangeCard.svelte";
   import Composer from "../components/Composer.svelte";
   import FindBar from "../components/FindBar.svelte";
   import NewChatIdeas from "../components/NewChatIdeas.svelte";
   import OpenInGodot from "../components/OpenInGodot.svelte";
   import { needsEditor } from "../lib/godot.svelte";
-  import { ui } from "../lib/shortcuts.svelte";
+  import { shortcutHooks, ui } from "../lib/shortcuts.svelte";
+  import { todoDecide } from "../lib/api";
+  import { agentModel, prefs } from "../lib/prefs.svelte";
+  import { toast } from "../lib/toast";
+  // The Whiteboard's API for a chat: live work on the board, and the board on this chat.
+  import { chatHasLiveWork, focusChat } from "../whiteboard/state.svelte";
   import { clock, markdown } from "../lib/format";
   import { app, txById, data, openChat } from "../lib/store.svelte";
   import { errorText, failureOf, oneLine } from "../lib/errors";
@@ -18,6 +26,8 @@
   let scroller: HTMLDivElement | undefined = $state();
 
   const chat = $derived(app.chats.find((c) => c.id === app.chatId));
+  /** This chat's work is live on the Whiteboard: a badge opens the board on it. */
+  const onBoard = $derived(!!app.chatId && chatHasLiveWork(app.chatId));
   const all = $derived<Item[]>([...data.items, ...app.live]);
   /** Long chats draw their latest part first; earlier parts on request. */
   const WINDOW = 120;
@@ -70,13 +80,87 @@
   /** The reply still being written: its newest line fades in under a mask. */
   const streaming = $derived(app.busy && all.at(-1)?.kind === "agent" ? all.at(-1) : undefined);
 
+  // ---------- staying at the latest message, and jumping back to it ----------
+  /** Whether the newest message is in view: new words keep it there; scrolled up, they don't. */
+  let atBottom = $state(true);
+  /** Messages that arrived while scrolled up (the jump button's count). */
+  let seen = $state(0);
+  const unread = $derived(atBottom ? 0 : Math.max(0, countMessages(all) - seen));
+  function countMessages(list: Item[]): number {
+    return list.filter((i) => i.kind !== "user" && i.kind !== "steps").length;
+  }
+  let lastTop = 0;
+  /** A jump to the latest is on its way: scrolling meanwhile is its own. */
+  let jumping = false;
+  function onScroll() {
+    if (!scroller || jumping) return;
+    const bottom = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 48;
+    // Moving down (a jump on its way) never counts as leaving the bottom.
+    const down = scroller.scrollTop >= lastTop;
+    lastTop = scroller.scrollTop;
+    if (bottom !== atBottom && (bottom || !down)) atBottom = bottom;
+    if (bottom) seen = countMessages(all);
+  }
+  /** Scroll smoothly to the newest message. */
+  function jumpLatest(): boolean {
+    if (!scroller || app.view !== "chat") return false;
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.hasAttribute("data-reduce-motion");
+    scroller.scrollTo({ top: scroller.scrollHeight, behavior: reduce ? "auto" : "smooth" });
+    atBottom = true;
+    seen = countMessages(all);
+    // Turns drawn on the way in take their real height (content-visibility): follow the
+    // bottom until it holds still for a few frames.
+    jumping = true;
+    let frames = 0;
+    let still = 0;
+    let last = -1;
+    const follow = () => {
+      if (!scroller) return void (jumping = false);
+      const h = scroller.scrollHeight;
+      const left = h - scroller.scrollTop - scroller.clientHeight;
+      still = h === last && left <= 2 ? still + 1 : 0;
+      last = h;
+      if (still >= 3 || frames++ > 120) {
+        jumping = false;
+        atBottom = true;
+        seen = countMessages(all);
+        return;
+      }
+      // Smooth while far away; the last stretch (and with Reduce motion) at once.
+      if (left > 2 && (reduce || frames > 24 || left < scroller.clientHeight)) scroller.scrollTop = h;
+      requestAnimationFrame(follow);
+    };
+    requestAnimationFrame(follow);
+    return true;
+  }
+  $effect(() => {
+    shortcutHooks.jumpLatest = jumpLatest;
+    return () => {
+      if (shortcutHooks.jumpLatest === jumpLatest) shortcutHooks.jumpLatest = () => false;
+    };
+  });
+  // Another chat opens at its latest message.
+  $effect(() => {
+    void app.chatId;
+    atBottom = true;
+  });
+  // A record read in full (opening a chat, a turn ending) is all seen: only what
+  // arrives live while scrolled up counts as new.
+  $effect(() => {
+    void data.items;
+    seen = untrack(() => countMessages(all));
+  });
+
   let placing = 0;
-  // Opening a chat shows its latest change; new words in a turn keep the bottom in view.
+  // Opening a chat shows its latest change; new words in a turn keep the bottom in view
+  // while it is in view (scrolled up, the jump button counts them instead).
   $effect(() => {
     void items.length;
     void (items.at(-1) as { text?: string } | undefined)?.text;
+    void (items.at(-1) as { steps?: unknown[] } | undefined)?.steps?.length;
     let tries = 0;
     const run = ++placing;
+    const follow = untrack(() => atBottom);
     const place = () => {
       // A newer run took over (more items, or the card was placed): this one stops.
       if (!scroller || run !== placing) return;
@@ -84,20 +168,63 @@
       if (card) {
         app.revealCard = "";
         card.scrollIntoView({ block: "center" });
+        // Turns drawn around it take their real height (content-visibility): centre it
+        // again once they have, so it lands in the same place every time.
+        requestAnimationFrame(() => requestAnimationFrame(() => card.isConnected && card.scrollIntoView({ block: "center" })));
       } else if (app.revealCard && tries++ < 30) requestAnimationFrame(place);
-      else scroller.scrollTop = scroller.scrollHeight;
+      else if (follow) {
+        scroller.scrollTop = scroller.scrollHeight;
+        seen = countMessages(all);
+      }
     };
     requestAnimationFrame(place);
   });
+
+  // A turn's lines grow in place too (a plan ticking on, a helper's steps): while the
+  // newest is in view it stays in view.
+  $effect(() => {
+    const el = readEl;
+    if (!el || !scroller) return;
+    let frame = 0;
+    const ro = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        if (scroller && atBottom && !jumping && !app.revealCard && app.busy) scroller.scrollTop = scroller.scrollHeight;
+      });
+    });
+    ro.observe(el);
+    return () => {
+      cancelAnimationFrame(frame);
+      ro.disconnect();
+    };
+  });
+
+  /** Go or Cancel on a to-do waiting for Go. */
+  async function todoGo(id: string, go: boolean) {
+    try {
+      await todoDecide(id, go, { mode: prefs.mode, model: agentModel(app.agent, app.project?.path ?? "") });
+    } catch (e) {
+      toast.failure(go ? "Couldn't start the to-do" : "Couldn't cancel the to-do", e);
+    }
+  }
 </script>
 
-<div class="bar">
-  <h1>{chat?.title ?? "New chat"}</h1>
-  <span class="sp"></span>
-  {#if ui.find}<FindBar root={scroller} />{/if}
-</div>
+<!-- No header row: the chat's name is in the sidebar. Find and the Whiteboard badge float at the top. -->
+<div class="chat-wrap">
+<!-- The view's heading, for assistive tech and find-by-heading; it isn't drawn. -->
+<h1 class="sr-only chat-title">{chat?.title ?? "New chat"}</h1>
+{#if ui.find || onBoard}
+  <div class="float-top">
+    {#if onBoard}
+      <button type="button" class="on-board" title="This chat's work is live on the Whiteboard" onclick={() => focusChat(app.chatId)}>
+        <span class="live-dot" aria-hidden="true"></span><Icon name="whiteboard" cls="sm" />On the Whiteboard
+      </button>
+    {/if}
+    {#if ui.find}<FindBar root={scroller} />{/if}
+  </div>
+{/if}
 
-<div class="scroll" bind:this={scroller}>
+<div class="scroll" bind:this={scroller} onscroll={onScroll}>
   <div class="read" class:fill={!items.length && !app.historyLoading} bind:this={readEl}>
     {#if app.historyLoading}
       <div class="skel-list chat-skel" role="status" aria-label="Loading the chat…">
@@ -127,21 +254,7 @@
         {#if t.ask}
           <header class="ask-b"><span class="lbl">You asked{#if t.at}<time>{clock(t.at)}</time>{/if}</span><blockquote>{t.ask.text}</blockquote></header>
         {/if}
-        {#each t.items as item, j (j)}
-          {#if item.kind === "agent"}
-            <div class="reply" class:streaming={item === streaming}>
-              <div class="prose">{@html markdown(item.text)}</div>
-              {#if needsEditor(item.text) && item !== streaming}<OpenInGodot variant="inline" />{/if}
-            </div>
-          {:else if item.kind === "steps"}
-            <div class="block si"><Steps tool={item.tool} steps={item.steps} /></div>
-          {:else if item.kind === "change"}
-            <div class="block"><ChangeCard tx={txById(item.id)} fallback={item.summary} /></div>
-          {:else if item.kind !== "user"}
-            <div class="block notice {item.level}"><Icon name={item.level === "info" ? "info" : "warn"} cls="sm" /><span>{item.text}</span></div>
-            {#if needsEditor(item.text)}<div class="block"><OpenInGodot variant="inline" /></div>{/if}
-          {/if}
-        {/each}
+        {#each t.items as item, j (j)}{@render entry(item)}{/each}
       </section>
     {/each}
     {#if app.busy && app.live.at(-1)?.kind !== "agent"}
@@ -151,9 +264,51 @@
   </div>
 </div>
 
+{#if !atBottom && items.length}
+  <button type="button" class="jump" aria-label={unread ? `Jump to latest, ${unread} new` : "Jump to latest"} title="Jump to the latest (⌘↓)" onclick={jumpLatest}>
+    <Icon name="arrowDown" cls="sm" />
+    {#if unread}<span class="jump-n num">{unread > 99 ? "99+" : unread}</span>{/if}
+  </button>
+{/if}
+</div>
+
+{#snippet entry(item: Item)}
+  {#if item.kind === "agent"}
+    <div class="reply" class:streaming={item === streaming}>
+      <div class="prose">{@html markdown(item.text)}</div>
+      {#if needsEditor(item.text) && item !== streaming}<OpenInGodot variant="inline" />{/if}
+    </div>
+  {:else if item.kind === "steps"}
+    <div class="block si"><Steps tool={item.tool} steps={item.steps} /></div>
+  {:else if item.kind === "todo"}
+    <div class="block"><TodoList steps={item.steps} phase={item.state} source={item.source} ongo={item.source === "joinery" ? () => void todoGo(item.id, true) : undefined} oncancel={item.source === "joinery" ? () => void todoGo(item.id, false) : undefined} /></div>
+  {:else if item.kind === "helper"}
+    <div class="block"><Helper title={item.title} phase={item.state} started={item.started} ended={item.ended} count={item.items.length}>{#each item.items as sub, k (k)}{@render entry(sub)}{/each}</Helper></div>
+  {:else if item.kind === "change"}
+    <div class="block"><ChangeCard tx={txById(item.id)} fallback={item.summary} /></div>
+  {:else if item.kind !== "user"}
+    <div class="block notice {item.level}"><Icon name={item.level === "info" ? "info" : "warn"} cls="sm" /><span>{item.text}</span></div>
+    {#if needsEditor(item.text)}<div class="block"><OpenInGodot variant="inline" /></div>{/if}
+  {/if}
+{/snippet}
+
 <Composer placeholder={app.chatId ? "Reply to Journeyman…" : "What should Journeyman make or change?"} />
 
 <style>
+  /* The transcript's own box: the floating Find / Whiteboard badge and the jump button sit on it. */
+  .chat-wrap { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .chat-wrap > .scroll { flex: 1; min-height: 0; }
+  .float-top { position: absolute; top: 8px; right: 16px; z-index: 5; display: flex; align-items: center; gap: 8px; }
+  .on-board { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px 0 8px; border-radius: var(--r-full); border: 1px solid var(--line); background: var(--bg-raised); box-shadow: var(--shadow-sm); color: var(--text-2); font-size: 12px; font-weight: 500; transition: background var(--t-fast), color var(--t-fast), transform var(--t-fast); }
+  .on-board:hover { background: var(--bg-hover); color: var(--text); }
+  .on-board:active { transform: scale(var(--press)); }
+  .live-dot { width: 6px; height: 6px; border-radius: var(--r-full); background: var(--making); animation: live-pulse 1.6s var(--ease-io) infinite; }
+  @keyframes live-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+  /* Jump to the latest message: floats above the composer while scrolled up. */
+  .jump { position: absolute; left: 50%; bottom: 12px; translate: -50% 0; z-index: 5; display: inline-flex; align-items: center; gap: 6px; height: 32px; min-width: 32px; padding: 0 9px; justify-content: center; border-radius: var(--r-full); border: 1px solid var(--line-strong); background: var(--bg-raised); box-shadow: var(--shadow-md); color: var(--text); animation: rise var(--t-med) var(--ease-out); transition: background var(--t-fast), transform var(--t-fast); }
+  .jump:hover { background: var(--bg-hover); }
+  .jump:active { transform: scale(var(--press-icon)); }
+  .jump-n { min-width: 18px; height: 18px; padding: 0 5px; border-radius: var(--r-full); background: var(--accent); color: var(--on-accent); font-size: 11px; font-weight: 600; display: grid; place-items: center; }
   .read { max-width: 720px; margin: 0 auto; padding: 24px 24px 12px; display: flex; flex-direction: column; gap: 0; }
   .earlier { align-self: center; }
   /* An empty chat centres its hint in the space above the composer. */
