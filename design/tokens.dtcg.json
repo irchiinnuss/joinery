@@ -216,11 +216,11 @@
       "$value": {
         "colorSpace": "srgb",
         "components": [
-          0.541,
-          0.373,
-          0.133
+          0.49,
+          0.333,
+          0.118
         ],
-        "hex": "#8a5f22"
+        "hex": "#7d551e"
       }
     },
     "status-pending-soft": {
@@ -271,11 +271,11 @@
       "$value": {
         "colorSpace": "srgb",
         "components": [
-          0.153,
-          0.51,
-          0.294
+          0.122,
+          0.431,
+          0.247
         ],
-        "hex": "#27824b"
+        "hex": "#1f6e3f"
       }
     },
     "status-discarded": {

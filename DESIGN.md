@@ -22,12 +22,12 @@ colors:
   on-surface-variant: "#53504a"
   on-surface-muted: "#64605a"
   status-pending: "#b07d36"
-  status-pending-text: "#8a5f22"
+  status-pending-text: "#7d551e"
   status-pending-soft: "#f3ebdf"
   accent: "#8a5f22"
   status-making: "#50525d"
   status-accepted: "#2f9e5b"
-  status-accepted-text: "#27824b"
+  status-accepted-text: "#1f6e3f"
   status-discarded: "#8c8880"
   status-failed: "#d14b4b"
   status-failed-text: "#c24444"
@@ -895,12 +895,6 @@ components:
     backgroundColor: "{colors.viewport}"
     textColor: "{colors.on-viewport}"
     typography: "{typography.body-sm}"
-  whiteboard-live-tag:
-    backgroundColor: "{colors.overlay}"
-    textColor: "{colors.on-overlay}"
-    typography: "{typography.caption}"
-    rounded: "{rounded.full}"
-    height: 20px
   whiteboard-code:
     backgroundColor: "{colors.surface-sunk}"
     textColor: "{colors.on-surface}"
@@ -934,10 +928,9 @@ components:
     rounded: "{rounded.md}"
     width: 200px
   whiteboard-empty-icon:
-    backgroundColor: "{colors.surface-raised}"
-    textColor: "{colors.on-surface-variant}"
-    rounded: "{rounded.lg}"
-    size: 40px
+    backgroundColor: "{colors.surface-sunk}"
+    textColor: "{colors.on-surface-muted}"
+    size: 16px
   whiteboard-zoom:
     backgroundColor: "{colors.surface-raised}"
     textColor: "{colors.on-surface-variant}"
@@ -1078,7 +1071,7 @@ components:
     textColor: "{colors.on-surface-variant}"
     typography: "{typography.label-sm}"
     rounded: "{rounded.sm}"
-    height: 22px
+    height: "{spacing.control-sm}"
   app-dark:
     backgroundColor: "{colors.surface-dark}"
     textColor: "{colors.on-surface-dark}"
@@ -1750,12 +1743,6 @@ components:
     backgroundColor: "{colors.viewport-dark}"
     textColor: "{colors.on-viewport}"
     typography: "{typography.body-sm}"
-  whiteboard-live-tag-dark:
-    backgroundColor: "{colors.overlay}"
-    textColor: "{colors.on-overlay}"
-    typography: "{typography.caption}"
-    rounded: "{rounded.full}"
-    height: 20px
   whiteboard-code-dark:
     backgroundColor: "{colors.surface-sunk-dark}"
     textColor: "{colors.on-surface-dark}"
@@ -1789,10 +1776,9 @@ components:
     rounded: "{rounded.md}"
     width: 200px
   whiteboard-empty-icon-dark:
-    backgroundColor: "{colors.surface-raised-dark}"
-    textColor: "{colors.on-surface-variant-dark}"
-    rounded: "{rounded.lg}"
-    size: 40px
+    backgroundColor: "{colors.surface-sunk-dark}"
+    textColor: "{colors.on-surface-muted-dark}"
+    size: 16px
   whiteboard-zoom-dark:
     backgroundColor: "{colors.surface-raised-dark}"
     textColor: "{colors.on-surface-variant-dark}"
@@ -1933,7 +1919,7 @@ components:
     textColor: "{colors.on-surface-variant-dark}"
     typography: "{typography.label-sm}"
     rounded: "{rounded.sm}"
-    height: 22px
+    height: "{spacing.control-sm}"
   pane-divider-dark:
     backgroundColor: "{colors.divider-dark}"
     width: 1px
@@ -2052,7 +2038,7 @@ The palette is a graphite ramp warmed a few degrees toward bench wood (saturatio
 - **Brass (`accent` #8A5F22 / `accent-dark` #E6B66B):** the one accent. It marks what is yours to decide: the scribe line on the selected change, the inspector tab underline, focus rings, the current selection chip, and the pending status, which is the same brass. It covers a few percent of a screen at most. Never a fill behind text larger than a chip, never a gradient.
 - **Ink (`primary` #1B1C22 / `primary-dark` #EDEDED):** the single action colour. Primary buttons, the send button, the unread badge, the active inspector tab underline. In dark mode it inverts to near-white with near-black text (`on-primary-dark`).
 - **Surfaces:** `surface` is the reading area, `surface-sidebar` the chats list and tab bar, `surface-raised` cards, inspector, composer, menus and the palette, `surface-sunk` wells, keycaps and context chips. Hover and selected states (`surface-hover`, `surface-sidebar-hover`, `surface-selected`, `surface-selected-raised`) are the opaque results of the translucent overlays the app uses (`rgba(18,20,30,.045/.075)` light, `rgba(255,255,255,.045/.075)` dark). Implementations may keep the overlays as long as the result matches.
-- **Text:** `on-surface` for content, `on-surface-variant` for secondary text and icons, `on-surface-muted` for metadata, timestamps and placeholders. Never go lighter than `on-surface-muted` for text.
+- **Text:** `on-surface` for content, `on-surface-variant` for secondary text and icons, `on-surface-muted` for metadata, timestamps and placeholders. Never go lighter than `on-surface-muted` for text. On a hovered or selected row, and on a pressed chip, metadata steps up to `on-surface-variant` so it keeps 4.5:1.
 - **Lines:** `line` (hairlines inside panels), `line-strong` (control and card borders), `divider` (between panes, including the app-pane edge, which must read against the dark viewport in both themes).
 - **Status:** the only hues in the chrome.
   - `status-pending` (brass, the accent): waiting for you.
@@ -2060,7 +2046,7 @@ The palette is a graphite ramp warmed a few degrees toward bench wood (saturatio
   - `status-accepted` (green): in the project.
   - `status-discarded` (grey): thrown away, files restored.
   - `status-failed` (red): a tool or check failed.
-  - The base status colours are for dots, rings and icons (3:1 against their surface). Status **text** uses the `-text` variants, which reach 4.5:1 in light mode.
+  - The base status colours are for dots, rings and icons (3:1 against their surface). Status **text** uses the `-text` variants, which reach 4.5:1 in light mode, also on a hovered or selected row and on the green and brass washes (`status-pending-text` #7D551E, `status-accepted-text` #1F6E3F).
   - `status-pending-soft` is the tint behind the "N to review" chip.
 - **Tools:** each tool keeps a recognisable colour for its 16px glyph (`tool-godot`, `tool-blender`, `tool-krita`, `tool-material-maker`, `tool-supercollider`, `tool-surge`, `tool-code`, `tool-audio`). They are darkened enough to carry white 9px letters at 4.5:1. They appear only where a tool is named.
 - **Viewport:** stays a true neutral grey in both themes, unlike the warm chrome, because the user judges their game's colours against it. `viewport` is the background behind the docked app pane. `on-viewport` is the colour of its HUD text.
@@ -2093,20 +2079,21 @@ One family, **Inter**, with `cv11`, `ss01` and `ss03` on: single-storey a, open 
 - **Labels:** `label-lg` and `label-md` (13/500) for chat-row titles, buttons, tabs and menu items. `label-sm` (12/500) for small buttons and chips. `caption` (12/500) for section labels, counts and badges. `kbd` (11/500) for keycaps.
 - **Glyph:** `glyph` (9/600, no tracking) only inside 16px tool glyphs.
 
-One scale: 11, 12, 13, 14, 15 and 20px, nothing in between (no 10.5, 11.5, 12.5 or 13.5). Two weights, 400 and 500; hierarchy comes from size and colour, not weight, so 600 appears only in the 9px tool-glyph letters and 700 not at all. No negative letter spacing below 16px, and none on the 20px titles either. No italics for emphasis. No ALL CAPS or tracked labels, including the blueprint sketches in the new-project wizard.
+One scale: 11, 12, 13, 14, 15 and 20px, nothing in between (no 10.5, 11.5, 12.5 or 13.5). The one exception is `code-md`: JetBrains Mono at 11.5px, which matches Inter 12's x-height; only mono text uses it. Two weights, 400 and 500; hierarchy comes from size and colour, not weight, so 600 appears only in the 9px tool-glyph letters and 700 not at all. No negative letter spacing below 16px, and none on the 20px titles either. No italics for emphasis. No ALL CAPS or tracked labels, including the blueprint sketches in the new-project wizard.
 
 ## Layout
 
 The window is three columns: **sidebar (chats) · centre (tab bar + view) · right column (inspector, an asset preview, or the docked app pane in the Godot view)**.
 
-- **Sidebar:** `spacing.sidebar` 224px (248px above 1440px). It holds only the workspace switcher, a New chat button, an Add-ons row (`sidebar-addons-row`) directly under New chat, and the chat list. Each chat row shows its provider icon, title, status and last line.
-- **Centre:** a 40px top tab bar (`spacing.tabbar`: Chat · Review · Assets · Files · Timeline · Whiteboard, reached with ⌘1–⌘8 in the order shown and ⌘9 for the last, with Search at the right, its tooltip naming ⌘K). Below it is a 44px view header (`spacing.header`), then the view. Messages and the composer sit in a centred 720px reading column (`spacing.reading`).
+- **Sidebar:** `spacing.sidebar` 224px (248px above 1440px). It holds only the workspace switcher, a New chat button, an Add-ons row (`sidebar-addons-row`) directly under New chat, and the chat list. Each chat row shows its provider icon, title, status and last line. The meta line is the time and the turns ("5d ago · 3 turns"); the agent's name is in the tooltip, since the icon already says it.
+- **Centre:** a 40px top tab bar (`spacing.tabbar`: Chat · Review · Assets · Files · Timeline · Whiteboard, reached with ⌘1–⌘8 in the order shown and ⌘9 for the last, with Search at the right, its tooltip naming ⌘K). Below it is a 44px view header (`spacing.header`): the view's title in `title-sm`, a count in `body-sm` `on-surface-muted`, and the view's own action at the right (Assets: Refresh). Assets, Files, Timeline, Add-ons and the Whiteboard all have it; then the view. Messages and the composer sit in a centred 720px reading column (`spacing.reading`).
 - **Sidebar rail:** collapsed, the sidebar never disappears: it becomes a `sidebar-rail`, `spacing.sidebar-rail` 52px, holding the same items as icons only. ⌘B and the panel-left toggle switch between full and rail; there is no hidden state. Every icon, full or rail, sits on one column 26px from the window's left edge, so the switch only narrows the sidebar. The choice is remembered per window. On macOS the traffic lights overhang the rail's empty 40px top row into the tab bar, which keeps the rest of their 78px clear before its sidebar toggle.
-- **Files view:** the centre splits in three: a 264px `files-explorer` (the tree, or search in files) on `surface-sidebar`, the editor (36px `files-tab` row, a 36px breadcrumb bar, the code, a 28px `files-status-bar`), and a 232px `files-outline-panel` (hidden with its toggle). The right column stays closed unless an asset is previewed.
+- **Files view:** the centre splits in three: a 264px `files-explorer` (the tree, or search in files) on `surface-sidebar`, the editor (36px `files-tab` row, a 36px breadcrumb bar, the code, a 28px `files-status-bar`), and a 232px `files-outline-panel` (hidden with its toggle). The right column stays closed unless an asset is previewed. Below 1100px the outline folds and the explorer narrows to 220px, so the code keeps its room; the status bar's last change gives way (ellipsis) before the line, language and Read-only do.
+- **Whiteboard view:** the 44px header over a free canvas that fills the centre; the right column stays closed. Focusing a tile opens its 400px focus panel inside the centre, at the canvas's right edge. The header shrinks before it spills: below 560px the counts give way, then the controls wrap to a second row.
 - **Inspector:** `spacing.inspector` 360px (392px above 1440px) by default. The right pane is resizable from its inner edge between 320px and the smaller of 720px and half the window.
 - **Resizing the side panes:** a 6px edge with a col-resize cursor and a hairline on hover and while dragging; double-click resets to the default; ←/→ on the focused edge move 16px (it is a `separator` with its width as the value). The chats sidebar is 200–420px; dragging it below 120px folds it to the 52px rail, and dragging the rail out past 120px opens it again. The centre column never gets narrower than 480px: when the window shrinks, the right pane gives way first (down to 320px), then the sidebar (down to 200px). Widths are remembered per window; a narrower window never overwrites them.
 - **Spacing:** a 4px base with steps 4, 8, 12, 16, 24 and 32 (`spacing.1`–`spacing.8`). Control heights are 24 (`control-sm`), 28 (`control-md`) and 32 (`control-lg`). List and menu rows are 32px (`row`). Group related items with spacing first and borders second.
-- **Responsive:** built for 1280–1920 wide. Below 1440 the side columns step down (224 / 360) and the card thumbnail shrinks from 200 to 168px. Below 1100 the right column folds; below 860 the sidebar collapses to its rail, and widening restores both unless the user toggled one meanwhile.
+- **Responsive:** built for 1280–1920 wide. Below 1440 the side columns step down (224 / 360) and the card thumbnail shrinks from 200 to 168px. Below 1100 the right column folds; below 860 the sidebar collapses to its rail, and widening restores both unless the user toggled one meanwhile. A new chat with nothing picked folds the right column too (it would only say "Select a change to see it here"); the first pick brings it back, and the user's own setting is kept.
 
 ## Elevation & Depth
 
@@ -2151,11 +2138,12 @@ Motion confirms what happened and never decorates. The DESIGN.md token schema ha
 - **Enter:** ease-out, rising 3–4px into place. Popovers and the palette start at scale .95 from their trigger and fade in over 160–200ms. Never bounce.
 - **Exit:** 20% shorter with ease-in-out. A decided row slides 12px right and collapses in 140ms.
 - **Press:** scale .97 while held, with no tween during the hold.
-- **Decide:** Accept and Discard are optimistic. The row leaves right away, a toast offers Undo (⌘Z) for about 4s, and the inspector moves to the next pending change. In the Review view the next waiting change is selected.
+- **Decide:** Accept and Discard are optimistic. The row leaves right away, a toast offers Undo (⌘Z) for about 4s, and the inspector moves to the next pending change. In the Review view the next waiting change is selected. Both decisions are held for that Undo window and sent when it closes: Undo inside it calls the decision off and the change is waiting for you again, with nothing having reached the project. Once sent, an accepted change comes back only by Revert (a new change on the Timeline). Closing or switching the project sends what is held at once.
 - **Live work:** a "being made" item shows a slow shimmer and a progress bar easing over 600ms. The status ring spins at 1.6s per turn. Nothing loops unless it is live.
 - **Hover:** a colour or surface step only. Cards and thumbnails never scale on hover (the asset grid's 1.03 zoom goes).
 - **Tabs:** the inspector tab underline slides between tabs (200ms ease-in-out) rather than jumping.
 - **Sidebar full ↔ rail:** the sidebar's column changes in one step (one reflow of the centre); the sidebar eases its own width over it (200ms ease-in-out, overlapping the centre while it shrinks). Labels fade out in 120ms as it narrows and fade in over 200ms, a beat (60ms) after it widens. Nothing inside reflows beyond the sidebar.
+- **Toasts:** enter and move over `motion.duration-slow`, leave over `motion.duration-exit`; nothing in the stack runs longer.
 - **Reduced motion:** every animation and transition drops to 1ms when `prefers-reduced-motion` is set.
 
 ## Voice & Content Strategy
@@ -2167,7 +2155,7 @@ Joinery talks like a calm collaborator who knows the tools, never like a system 
 - **One word per idea:**
   - A unit of work is a **change**, never a "transaction", "diff" or "patch".
   - The two decisions are **Accept** and **Discard**, never "Approve", "Reject" or "Apply".
-  - Undoing an accepted change later is **Revert**. Undoing a decision you just made is **Undo**.
+  - Undoing an accepted change later is **Revert**. Undoing a decision you just made is **Undo**, offered only while it hasn't reached the project yet; after that it is Revert.
   - The agent is **Journeyman**. The tools keep their real names.
   - An add-on is **installed**, **turned on/off** and **removed**. A generative add-on's call is **allowed from your terminal**, never "approved" in the app: the app shows the command and the user runs it.
 - **Status words:** Waiting for you · Being made · Accepted · Discarded · Failed.
@@ -2313,15 +2301,15 @@ Each component exists in a light form and a `-dark` form with the same shape tok
   - **Assets** (images, models, sounds, materials, .blend and .kra sources) open in the asset preview in the right column, as from Assets.
 - **Signature, the scribe line:** the change you are deciding carries a 2px brass rule down its left edge, like a marking-gauge line on wood: the selected change card, the Godot pane's accept bar and the selected Review row. It appears nowhere else, and only one item has it at a time. The workspace tile in the sidebar is the dovetail mark, not a letter in a filled square.
 - **Whiteboard (`whiteboard-*`):** watch, live, what every agent is making.
-  - **What it is:** a read-only wall of everything being made right now, across every chat, agent and tool worker: Blender modelling, Krita painting, Material Maker graphs, SuperCollider and Surge XT sound, code being written. It never drives a tool; a "Watching only" `tag` with the eye icon says so in the `whiteboard-header`. It is the sixth tab (⌘6), after Timeline.
+  - **What it is:** a read-only wall of everything being made right now, across every chat, agent and tool worker: Blender modelling, Krita painting, Material Maker graphs, SuperCollider and Surge XT sound, code being written. It never drives a tool; the header's counts say so in their tooltip. It is the sixth tab (⌘6), after Timeline.
   - **Data:** one `live://work` stream that the app multiplexes across hosts and chats (`app/src-tauri/src/live.rs`, docs-rs/whiteboard.md): start, step, frame, diff, wave, done, decided, failed. Frames arrive downscaled to 512 px, at most 2 a second per tile and 12 in all, the newest winning; tiles out of sight (and a hidden window) get none. A piece of work keeps up to 48 frames for its replay, for the session only (ADR 0096; durable frames are ADR 0099, proposed). ⌘K "Whiteboard: demo feed" plays yard-day's real saved frames through the same stream; it is never on by default.
-  - **Empty:** the dotted canvas with a 40px `whiteboard-empty-icon`, "Nothing being made right now", one line in `on-surface-muted`, and one action: "Ask Journeyman for the next thing". When a filter hides everything, a floating note says "Nothing matches the filter" with "Show everything".
-  - **Header:** title, "N being made · N waiting for you", the Watching only tag, then tool filter chips (the app's own icons; a hidden tool's chip fades with a dashed border, and shown chips stay plain, since brass is for what is yours to decide), a Show `seg` (All · Live · Waiting) and a Group by `seg` (Chat · Tool).
-  - **Tile (`whiteboard-tile`):** `rounded.xl`, `line-strong` border, `shadow-sm` (`shadow-md` on hover). On top the live view in `whiteboard-frame`, the neutral viewport grey, so the art is judged as in the app pane: the tool's newest frame crossfades over the last one in 200ms; code is the file being written in `whiteboard-code` with added lines on a 7% `status-accepted` wash and a caret; sound is the waveform drawn as it renders, with a playhead. A `whiteboard-live-tag` ("Live", a breathing dot) sits top left while work runs. Under it: the tool glyph, the file name in `label-md` and the status circle; the step in `whiteboard-tile-step`; a 3px progress bar (indeterminate when the tool can't say); the chat's agent mark, chat title and elapsed time in `whiteboard-tile-meta`.
-  - **Lifecycle:** a tile rises 4px into place over 200ms (ease-out) when work starts and pulses once on every new frame (a 2px `status-making` inner ring fading over 900ms). When it settles into review it rings once in brass (a 3px `accent` ring at 50% fading over 700ms). With Reduce motion, none of it. When the change lands it settles: the step becomes "Done · waiting for you" in `whiteboard-tile-waiting` and Accept (`button-small` primary), Discard and Diff (the diff sheet) appear. Accept and Discard are the store's decisions, the same as Review, with their Undo toast. Accepted and discarded tiles dim their frame to 60%.
-  - **Focus (`whiteboard-focus-panel`):** clicking a tile focuses it with the brass scribe line on its left edge. The panel shows the bigger live view, the replay scrubber, the step, progress, "Agent · chat title" with the elapsed time, Accept/Discard/Diff when waiting, Go to chat, and the step log in `whiteboard-step-log` (time since start · step, the current one on `surface-hover`). Esc closes it.
-  - **Replay:** "How it was made" from the kept frames: play (two frames a second, ADR 0096's pace; hidden with Reduce motion, which shows the last frame), a range scrubber with a tick per frame, the time of the frame in `whiteboard-replay-time`, and Live (or Last, once done) to return. While replaying, a "Replay · frame N of M" tag replaces Live on the frame.
-  - **Canvas:** a free board on `whiteboard-canvas` (`surface-sunk` with a 20px dot grid in `line-strong` that pans and scales with it). Each chat (or tool) is a `whiteboard-section`: a translucent `surface` panel, `rounded.xl`, a 44px header with the agent mark (or tool glyph), the chat title and a count, and its tiles in up to three 248px columns. Sections flow left to right and wrap at 1440px; tiles keep their place as they settle (ordered by when work started). Drag the background or scroll to pan; a trackpad pinch or ⌘/Ctrl + scroll zooms around the pointer (25–200%); ⌘+ and ⌘− zoom; ⌘0 fits everything. It opens fitted, never below 72% so text stays readable, and keeps fitting as work arrives until you move it. Moves the app makes (fit, zoom keys, focus) ease over 220ms (ease-in-out); the hand's own moves follow at once. A `whiteboard-zoom` group sits bottom left (−, the zoom, +, Fit); a `whiteboard-minimap` bottom right draws the sections, a block per tile (`on-surface-muted` live, `status-pending` waiting, `status-accepted` accepted) the focused tile outlined in `accent`, and the viewport as a 1.5px `on-surface-variant` frame; click, drag or the arrow keys move there. The focus panel slides in from the right (24px, 200ms, ease-out) and the focused tile glides to the middle of what is left.
+  - **Empty:** the dotted canvas with the 16px `whiteboard-empty-icon` (no box, as every empty state), "Nothing being made right now", one line in `on-surface-muted`, and one action: "Ask Journeyman for the next thing". When a filter hides everything, a floating note says "Nothing matches the filter" with "Show everything".
+  - **Header:** title, "N being made · N waiting for you", then 24px tool filter chips (the app's own icons; a hidden tool's chip fades with a dashed border, and shown chips stay plain, since brass is for what is yours to decide), a Show `seg` (All · Live · Waiting) and a Group by `seg` (Chat · Tool).
+  - **Tile (`whiteboard-tile`):** `rounded.xl`, `line-strong` border, `shadow-sm` (`shadow-md` on hover). On top the live view in `whiteboard-frame`, the neutral viewport grey, so the art is judged as in the app pane: the tool's newest frame crossfades over the last one in 200ms; code is the file being written in `whiteboard-code` with added lines on a 7% `status-accepted` wash and a caret; sound is the waveform drawn as it renders, with a playhead. No tag sits on the frame: the status circle is the tile's one live mark. Under it: the tool glyph, the file name in `label-md` and the status circle; the step in `whiteboard-tile-step`; a 3px progress bar (indeterminate when the tool can't say); the chat's agent mark, chat title and elapsed time in `whiteboard-tile-meta`.
+  - **Lifecycle:** a tile rises 4px into place over 200ms (ease-out) when work starts and pulses once on every new frame while live (a 2px `status-making` inner ring fading over 200ms). When it settles into review it rings once in brass (a 3px `accent` ring at 50% fading over 200ms). With Reduce motion, none of it. When the change lands it settles: the step becomes "Done · waiting for you" in `whiteboard-tile-waiting` and Accept, Discard and Show changes (the diff sheet) appear, all `button-small` and none primary: among many tiles the one primary is the focus panel's Accept. Accept and Discard are the store's decisions, the same as Review, with their Undo toast. Accepted and discarded tiles dim their frame to 60%.
+  - **Focus (`whiteboard-focus-panel`):** clicking a tile focuses it with the brass scribe line on its left edge. The panel shows the bigger live view, the replay scrubber, the step, progress, "Agent · chat title" with the elapsed time, Accept (primary), Discard and Show changes when waiting, Go to chat, and the step log in `whiteboard-step-log` (time since start · step, the current one on `surface-hover`). Esc closes it, and so does a filter that hides its tile. The status circle in its header is the live mark; no Live tag repeats it on the frame. A resize keeps the focused tile centred. While a tile is focused the zoom bar and minimap fold away so they never sit on the tiles around it (⌘+, ⌘− and ⌘0 still work).
+  - **Replay:** "How it was made" from the kept frames: play (two frames a second, ADR 0096's pace; hidden with Reduce motion, which shows the last frame), a range scrubber with a tick per frame, the time of the frame in `whiteboard-replay-time`, and Live (or Last, once done) to return. The scrubber's end is the same as Last: moving it there leaves the replay. Its hit area is 24px tall. While replaying, a "Replay · frame N of M" tag sits on the frame.
+  - **Canvas:** a free board on `whiteboard-canvas` (`surface-sunk` with a 20px dot grid in `line-strong` that pans and scales with it). Each chat (or tool) is a `whiteboard-section`: a translucent `surface` panel, `rounded.xl`, a 44px header with the agent mark (or tool glyph), the chat title and a count, and its tiles in up to three 248px columns. Sections flow left to right and wrap at 1440px; tiles keep their place as they settle (ordered by when work started). Drag the background or scroll to pan; a trackpad pinch or ⌘/Ctrl + scroll zooms around the pointer (25–200%); ⌘+ and ⌘− zoom; ⌘0 fits everything. It opens fitted, never below 72% so text stays readable, and keeps fitting as work arrives until you move it. Moves the app makes (fit, zoom keys, focus) ease over 200ms (`motion.duration-slow`, ease-in-out); the hand's own moves, and keyboard focus, follow at once. Fitting keeps clear of the zoom bar and minimap. Panning stops with about one tile still in view, and a move that leaves only a gap between sections in view eases the nearest tile back in. Tabbing onto a tile that is off the canvas pans to it; the canvas itself never scrolls. − and + are disabled at 25% and 200%. Leaving the Whiteboard and coming back keeps the view as the user left it. A `whiteboard-zoom` group sits bottom left (−, the zoom, +, Fit); a `whiteboard-minimap` bottom right draws the sections, a block per tile (`on-surface-muted` live, waiting outlined by a 1px `status-pending` ring and never filled, `status-accepted` accepted) the focused tile outlined in `accent`, and the viewport as a 1.5px `on-surface-variant` frame; click, drag or the arrow keys move there. The focus panel slides in from the right (24px, 200ms, ease-out) and the focused tile glides to the middle of what is left.
 - **Status dot (`status-dot-*`):** 7px circles for connection and agent state (pending, making, accepted, discarded, failed). Status labels use `status-label-*`.
 - **Buttons:**
   - `button-primary`, `button-secondary` and `button-ghost` at 28px. `button-small` is 24px and `button-large` 32px. All use `rounded.sm` and `label-md`.
@@ -2341,19 +2329,24 @@ Each component exists in a light form and a `-dark` form with the same shape tok
   - A toast never grows with its error: title and description clamp to two lines each and the toast stops at 96px. An error toast stays 8s, longer than the 4s of the others, so Details can be reached.
   - Raw words that reach a toast anyway (an older backend that sends a dump) are cut to their first line and the rest goes to Details.
 - **Error notice (`error-notice`):** the inline form of the same rule, for errors that belong to a view (the Add-ons hub, a library search, an add-on's panel). One line in `status-failed-text` inside a 1px `status-failed` hairline box, with Details and Retry as `button-small` at its right. Never a red block of output.
+  - A chat whose record can't be read says "Couldn't open this chat" and "Its record couldn't be read" with Retry and Details, in place of the conversation; never the new-chat greeting, and never the backend's words (ids, paths) in the view.
+  - A list that can't be read says so where it would be ("Couldn't list the chats", with Retry); "No chats yet" is only for a list that is truly empty. A failed background refresh is its toast alone.
 - **Play (`play-button`, `play-button-running`, `play-menu`):**
-  - A split button in the top bar, left of Open in Godot: Play (a `play` icon in `status-accepted`, then "Play") runs the game's main scene; the narrow ▾ beside it opens the scene menu. ⌘R plays, ⇧⌘R opens the menu with its search focused; the Run menu and ⌘K have the same items.
+  - A split button in the top bar, left of Open in Godot: Play (a `play` icon in `status-accepted`, then "Play") runs the game's main scene; the ▾ beside it, a 24px-wide target, opens the scene menu. ⌘R plays, ⇧⌘R opens the menu with its search focused; the Run menu and ⌘K have the same items.
   - The scene menu (`play-menu`, 320px): a search field ("Find a scene…"), then Main scene with its path, Current scene (the `.tscn` in the preview, the selected asset or the selected change), Recent (the last five played here) and All scenes (`.godot/`, `.joinery/` and `addons/` left out). A typed query filters every scene. Each row is a `menu-item`: name, then its path muted at the right. Arrows move, Enter plays, Esc closes.
   - While a game runs the button is Stop (`play-button-running`: a filled `stop` square in `status-failed`, then the elapsed time in tabular figures, m:ss). Stop, ⌘. or the Run menu ends it; ⌘. stops a running game before a running turn. Play again restarts it.
   - A game that ends with a non-zero code is an error toast ("The game stopped with exit code 1") with Retry and View log, which opens the Details sheet on the end of what the game printed. A Stop is not an error and shows nothing.
   - The game runs as the app's own process with the project's Godot, never muted or in the background mode Joinery's tools use: it is the user's play.
 - **Older Joinery notice:** when the project's Joinery predates a feature (Add-ons need 1.0), the view shows one calm notice in `on-surface-variant` on `surface-raised` ("This project uses Joinery 0.8.4 (at ~/joinery). Add-ons need Joinery 1.0.") with one action, "Use Joinery 1.0 for this project". It asks first in a `.dialog` that says it repoints the agent hooks of all four agents, with Cancel focused. Nothing repoints silently.
-- **Toast (`toast`):** 38px, `rounded.md`, bottom centre, with an Undo button (⌘Z also undoes). It leaves after about 4s.
-- **Keyboard shortcuts (Settings):** one `card` listing every command by group (General, Window, Chat, Review, Diff, Files, Whiteboard, Projects, Run), with a search field and Reset all at its top.
+- **Toast (`toast`):** 38px, `rounded.md`, in the lower right, 16px from the window's edges. While the right pane shows a decision footer (Accept and Discard in the inspector), the stack rises to sit 8px above it, easing over `motion.duration-slow`, so a toast never covers a decision. A decision's toast has an Undo button; like every button it carries no keycap, and its tooltip names the key from the keymap ("Undo (⌘Z)"). It leaves after about 4s, when the decision is sent.
+- **Keyboard shortcuts (Settings):** one `card` listing every command by group (General, Window, Chat, Review, Changes, Files, Whiteboard, Projects, Run), with a search field and Reset all at its top.
   - Each row is the command and its keys as keycaps. Clicking the keys records new ones ("Press keys…"); Esc stops.
   - A combo another command has opens a confirm row under it: "⌘N is already New chat — swap?" with Cancel and Swap (primary).
   - A reserved combo (⌘Q, ⌘H, ⌘M, ⌘W, ⌘, and the like) or a key without ⌘ is refused with one line under the row, in `status-failed-text`.
   - A changed row has a Reset link. Fixed rows (⌘, ⌘W, Esc, Enter, the arrows) show their keys with no button.
+- **Agent (Settings):** one `card-row` per agent the project offers: its 22px glyph, its name and one status line. The agent in use says "Connected", "Starting…" or "Used for this project, not connected yet" beside Connect or Disconnect; the others say "Ready to use" beside Use. Every button there is a plain `button-small`: nothing in the card is primary. A last row, "Change sign-in…", goes back to the connect screen.
+- **Accent (Settings → Appearance):** 24px swatches for Brass (the default), Ink, Blue and Green. They retint focus, selection and links only; brass stays the chrome's one accent.
+- **Project menu:** every item's mark (the project's letter, a tool glyph, an icon) sits in one 20px box, so every label starts at the same edge.
 - **Tags, wells, progress:**
   - `tag` is a 20px pill.
   - `well` is a sunk panel for code or logs.
@@ -2361,8 +2354,8 @@ Each component exists in a light form and a `-dark` form with the same shape tok
 - **Empty states:** a 16px icon, a `title-md` line and one `body-md` sentence, centred, with at most one button.
 - **New chat (`new-chat`):** a new or empty chat has no icon, title or paragraph. It has a greeting in the middle and one line of ideas right above the composer.
   - **Greeting (`new-chat-greeting`, `title-md`, `on-surface`):** short and plain, centred. It varies lightly: "Good morning", "Good afternoon" or "Good evening" by the hour ("Working late?" after 22:00), "Hello!", or the project's name ("Back to Yard Day?"). The same day and project always give the same kind, so it never changes while you look.
-  - **Saw (`new-chat-saw`, `code-md` at 11px, `on-surface-muted`):** above the greeting, a four-line ASCII hand saw stroking through a plank with a little sawdust falling. Hand-written frames at about 10 per second. It pauses while the window is hidden, shows its first frame still under reduced motion (the system setting or Settings → Reduce motion), and is hidden from assistive tech. Decoration only: never a progress or status signal.
-  - **Ideas (`new-chat-idea-chip`):** one line of 4 round chips, 28px, `line` border, `rounded.full`, `label-md`, 6px apart, at the foot of the 720px column right above the composer. Each is a short, verb-first request with the 14px glyph of the tool that would do the work ("Write the brief's pitch", "Add a hit sound to the fence panel", "Try again: Carry downed friends…"). The chips share the line equally, each no wider than its words; a long idea is cut with an ellipsis and shows in full on hover. The line never wraps. Clicking an idea writes it in the composer and focuses it; nothing is sent.
+  - **Workshop piece (`new-chat-saw`, `code-md` at 11px, `on-surface-muted`):** above the greeting, one small hand-drawn ASCII piece, four to seven lines: a hand saw stroking through a plank, a dovetail sliding home, a chisel tapped by a mallet, a plane curling a shaving, a lathe spinning, a hammer driving a nail, or a push mower crossing the lawn. One at random per new chat, never the one shown last time; a click moves on to the next. Hand-written frames at about 10 per second. It pauses while the window is hidden, shows its first frame still under reduced motion (the system setting or Settings → Reduce motion), and is hidden from assistive tech. Decoration only: never a progress or status signal.
+  - **Ideas (`new-chat-idea-chip`):** one line of 4 round chips, 28px, `line` border, `rounded.full`, `label-md`, 6px apart, at the foot of the 720px column right above the composer. Each is a short, verb-first request with the 16px glyph (with its letter) of the tool that would do the work ("Write the brief's pitch", "Add a hit sound to the fence panel", "Try again: Carry downed friends…"). The chips share the line equally, each no wider than its words; a long idea is cut with an ellipsis and shows in full on hover. The line never wraps. A chip whose first words repeat an earlier chip's shows only where it differs ("…tone"), so no two chips cut down to the same words. Clicking an idea writes it in the composer and focuses it; nothing is sent.
   - **More ideas (`new-chat-more`, `label-md`, `on-surface-muted`):** at the end of the line; shows the next four and reads the project again.
   - Ideas come in this order: the chat host's offers, the brief and its open features, recent discarded or not-as-asked changes, then assets the game is missing. The sidebar's starting requests fill a short list.
   The Review view is the exception: with its history right below, nothing waiting is a single `review-empty` line on the list's edge.

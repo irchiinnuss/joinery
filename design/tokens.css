@@ -19,12 +19,12 @@
   --color-on-surface-variant: #53504a;
   --color-on-surface-muted: #64605a;
   --color-status-pending: #b07d36;
-  --color-status-pending-text: #8a5f22;
+  --color-status-pending-text: #7d551e;
   --color-status-pending-soft: #f3ebdf;
   --color-accent: #8a5f22;
   --color-status-making: #50525d;
   --color-status-accepted: #2f9e5b;
-  --color-status-accepted-text: #27824b;
+  --color-status-accepted-text: #1f6e3f;
   --color-status-discarded: #8c8880;
   --color-status-failed: #d14b4b;
   --color-status-failed-text: #c24444;
