@@ -1497,6 +1497,12 @@ def claims_list(project: Path, fetch: bool = True) -> dict[str, Any]:
 
 
 def _describe(action: str, data: dict[str, Any]) -> str:
+    if action == "activity":
+        lines = [f"{data.get('branch') or 'No branch'}: {data.get('state', '')}"]
+        for entry in data.get("branches", []):
+            titles = "; ".join(change["title"] for change in entry["changes"][:3])
+            lines.append(f"{entry['name']} · {entry['author']} · {titles}".rstrip(" ·"))
+        return "\n".join(lines)
     if action == "status":
         if not data.get("connected"):
             return str(data.get("message", ""))
@@ -1539,6 +1545,10 @@ def run(args: argparse.Namespace) -> int:
                 data = connect(project, args.remote)
             elif args.action == "status":
                 data = status(project, fetch=args.fetch)
+            elif args.action == "activity":
+                from joinery.team_activity import activity
+
+                data = activity(project)
             elif args.action == "pull":
                 data = pull(project)
             elif args.action == "push":
@@ -1569,7 +1579,7 @@ def run(args: argparse.Namespace) -> int:
 
 
 def register(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Add ``team connect|status|pull|push|claim|release|claims|recent|approve|clone``."""
+    """Add ``team connect|status|activity|pull|push|claim|release|claims|recent|approve|clone``."""
     parser = subparsers.add_parser(
         "team",
         help="work together through a shared git remote: connect, pull, push, claims",
@@ -1579,6 +1589,7 @@ def register(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) ->
         choices=[
             "connect",
             "status",
+            "activity",
             "pull",
             "push",
             "claim",

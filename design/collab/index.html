@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Team collaboration: version A with a branch graph</title>
+<style>
+:root { --bg:#fafafa; --raised:#fff; --line:#eaeaeb; --text:#1b1c22; --t3:#62646e; --amber:#905f18; color-scheme: light dark; }
+@media (prefers-color-scheme: dark) { :root { --bg:#101010; --raised:#171717; --line:#2a2a2a; --text:#e8e9ed; --t3:#868893; --amber:#e0a43a; } }
+body { margin:0; background:var(--bg); color:var(--text); font:14px/1.5 -apple-system, BlinkMacSystemFont, "Inter", system-ui, sans-serif; }
+main { max-width:1400px; margin:0 auto; padding:32px 24px 64px; }
+h1 { font-size:22px; margin:0 0 4px; } h2 { font-size:16px; margin:40px 0 12px; } h3 { font-size:14px; margin:28px 0 4px; }
+.t3 { color:var(--t3); } code { font-size:12px; } a { color:inherit; }
+.two { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; align-items:start; margin-top:8px; }
+figure { margin:0; } figure img { display:block; width:100%; height:auto; border:1px solid var(--line); border-radius:8px; }
+figcaption { text-align:center; font-size:12px; color:var(--t3); margin-top:6px; }
+.decide { border-left:3px solid var(--amber); padding:4px 0 4px 14px; margin:16px 0; }
+ul { margin:6px 0; padding-left:20px; } li { margin:3px 0; font-size:13.5px; }
+@media (max-width:700px) { .two { grid-template-columns:1fr; } }
+</style></head>
+<body><main>
+<h1>Team collaboration: version A with a branch graph</h1>
+<p><b>Picked: A</b>, a Team tab with the teammates list, an activity feed and a sync bar, with C's lanes: the feed is drawn as a git graph. B and C stay at the bottom for comparison. Design record: <code>docs/adr/0100-team-collaboration.md</code> (Proposed). Plan: <code>docs-rs/collab.md</code>. Tokens and prose: <a href="../proposals/collab-a.DESIGN.md"><code>design/proposals/collab-a.DESIGN.md</code></a> (lint 0 errors, 0 warnings; <code>collab-a.diff.json</code>: 37 new components (light and dark), 3 teammate avatar colours, no changed tokens). The proposal still needs your acceptance before it replaces DESIGN.md.</p>
+<p class="t3">Static mocks from <code>design/tokens.css</code> with Lucide icons (<code>icons.js</code>, taken from the app's <code>@lucide/svelte</code>): <code>mock.html?v=a&amp;screen=ahead|behind|diverged|review|merge|resolved|scene|asset|offline|noremote&amp;theme=dark|light</code>. Headless Chromium at 1440×900. Names and pictures are made up.</p>
+
+<h2>Why the graph runs top to bottom</h2>
+<ul>
+<li><b>Newest on top, lanes vertical.</b> It reads like Review and the Timeline: one 44px row per change, titles at full width. A left-to-right graph would cut titles to fit nodes and would scroll sideways.</li>
+<li><b>Grey lanes, people by avatar.</b> DESIGN.md keeps hue for status, tools and the game. Lane colours per person would add five hues; avatars already name people. A branch shared for <i>your</i> review is the one brass lane, because it is yours to decide.</li>
+<li><b>Where things are, as sections.</b> "On origin, not here yet", "Only on this computer", "Shared for review", "Working on", then the history. Dashed nodes are not pulled yet; hollow nodes are not pushed.</li>
+</ul>
+<div class="decide"><b>Decided (2026-11-30)</b><ul>
+<li>Words: Pull / Push / Fetch, git's own words, as in the Timeline.</li>
+<li>A shared branch is taken with "Accept into main".</li>
+<li>Branch per chat is opt-in: a chat can choose "Work on a branch"; <code>[team] branch_per_chat = false</code> by default.</li>
+<li>Merge conflicts: Journeyman resolves first, you review the result as a change (Accept / Discard / Resolve myself); push waits until you accept.</li>
+<li>LFS locks: ask each time (<code>[team] lock_binaries = "ask"</code>).</li>
+<li>The Team tab appears only once the project has a remote; until then "Share with a team…" is in the project menu and Settings → Sharing (the "Not shared yet" shot).</li>
+</ul></div>
+
+<h2>Version A, every state</h2>
+<p class="t3">After an unslop polish pass (22 signs fixed: repeated counts and branch names, filler notes, heavy boxes, off-grid spacing). Audit and before/after: <a href="unslop/audit.md"><code>unslop/audit.md</code></a>, <code>unslop/before/</code>, <code>unslop/after/</code>. Method: unslop by Damir Sokolovsky (@heydamir), CC BY 4.0.</p>
+<h3>Ahead</h3><p class="t3">Your commits are new. Push 2 is the one primary action; the teammates column shows who pushed what, on which branch.</p><div class="two">
+<figure><a href="shots/a-ahead-dark.png"><img src="shots/a-ahead-dark.png" alt="Ahead, dark"></a><figcaption>Dark</figcaption></figure>
+<figure><a href="shots/a-ahead-light.png"><img src="shots/a-ahead-light.png" alt="Ahead, light"></a><figcaption>Light</figcaption></figure></div>
+<h3>Behind, with a forecast</h3><p class="t3">Pull 3. Before pulling, one strip says Mira changed the same scene and model and that Journeyman will settle them after the pull. Incoming commits sit on a dashed lane.</p><div class="two">
+<figure><a href="shots/a-behind-dark.png"><img src="shots/a-behind-dark.png" alt="Behind, with a forecast, dark"></a><figcaption>Dark</figcaption></figure>
+<figure><a href="shots/a-behind-light.png"><img src="shots/a-behind-light.png" alt="Behind, with a forecast, light"></a><figcaption>Light</figcaption></figure></div>
+<h3>Ahead and behind</h3><p class="t3">Pull first, then push. Never a force push, so there is no control for one.</p><div class="two">
+<figure><a href="shots/a-diverged-dark.png"><img src="shots/a-diverged-dark.png" alt="Ahead and behind, dark"></a><figcaption>Dark</figcaption></figure>
+<figure><a href="shots/a-diverged-light.png"><img src="shots/a-diverged-light.png" alt="Ahead and behind, light"></a><figcaption>Light</figcaption></figure></div>
+<h3>Shared for review</h3><p class="t3">Mira's branch (brass lane, the pending colour) opens in the inspector like a local change: before/after, what merges cleanly, checks from her computer, a comment, Accept into main.</p><div class="two">
+<figure><a href="shots/a-review-dark.png"><img src="shots/a-review-dark.png" alt="Shared for review, dark"></a><figcaption>Dark</figcaption></figure>
+<figure><a href="shots/a-review-light.png"><img src="shots/a-review-light.png" alt="Shared for review, light"></a><figcaption>Light</figcaption></figure></div>
+<h3>Journeyman settles the merge</h3><p class="t3">Git, the scene merge and the lock union run first; Journeyman takes what they leave: code with tests, scene picks with reasons and a Godot load, the model by replaying your recipe on Mira's in Blender. Nothing is committed or pushed until you accept.</p><div class="two">
+<figure><a href="shots/a-merge-dark.png"><img src="shots/a-merge-dark.png" alt="Journeyman settles the merge, dark"></a><figcaption>Dark</figcaption></figure>
+<figure><a href="shots/a-merge-light.png"><img src="shots/a-merge-light.png" alt="Journeyman settles the merge, light"></a><figcaption>Light</figcaption></figure></div>
+<h3>Journeyman resolved this</h3><p class="t3">One ordinary change waiting for you: Yours · Mira's · Result per file, why, and the checks. Accept, Discard or Resolve myself. Push waits.</p><div class="two">
+<figure><a href="shots/a-resolved-dark.png"><img src="shots/a-resolved-dark.png" alt="Journeyman resolved this, dark"></a><figcaption>Dark</figcaption></figure>
+<figure><a href="shots/a-resolved-light.png"><img src="shots/a-resolved-light.png" alt="Journeyman resolved this, light"></a><figcaption>Light</figcaption></figure></div>
+<h3>Resolve myself: scene</h3><p class="t3">yard.tscn node by node, opening on Journeyman's picks (Mix for Hive). Change only what you disagree with.</p><div class="two">
+<figure><a href="shots/a-scene-dark.png"><img src="shots/a-scene-dark.png" alt="Resolve myself: scene, dark"></a><figcaption>Dark</figcaption></figure>
+<figure><a href="shots/a-scene-light.png"><img src="shots/a-scene-light.png" alt="Resolve myself: scene, light"></a><figcaption>Light</figcaption></figure></div>
+<h3>Resolve myself: model</h3><p class="t3">beehive.blend: Use Mira's / Keep mine / Open both in Blender, with a lock hint from origin's file locking.</p><div class="two">
+<figure><a href="shots/a-asset-dark.png"><img src="shots/a-asset-dark.png" alt="Resolve myself: model, dark"></a><figcaption>Dark</figcaption></figure>
+<figure><a href="shots/a-asset-light.png"><img src="shots/a-asset-light.png" alt="Resolve myself: model, light"></a><figcaption>Light</figcaption></figure></div>
+<h3>Offline</h3><p class="t3">Can't reach origin; accepted changes still commit here.</p><div class="two">
+<figure><a href="shots/a-offline-dark.png"><img src="shots/a-offline-dark.png" alt="Offline, dark"></a><figcaption>Dark</figcaption></figure>
+<figure><a href="shots/a-offline-light.png"><img src="shots/a-offline-light.png" alt="Offline, light"></a><figcaption>Light</figcaption></figure></div>
+<h3>Not shared yet</h3><p class="t3">No Team tab yet: Share with a team… in the project menu (and Settings → Sharing) opens the add-a-remote dialog. Sign-in stays with git.</p><div class="two">
+<figure><a href="shots/a-noremote-dark.png"><img src="shots/a-noremote-dark.png" alt="Not shared yet, dark"></a><figcaption>Dark</figcaption></figure>
+<figure><a href="shots/a-noremote-light.png"><img src="shots/a-noremote-light.png" alt="Not shared yet, light"></a><figcaption>Light</figcaption></figure></div>
+
+<h2>Compared: B and C</h2>
+<p class="t3">B puts sync in a title-bar pill and teammates' branches into Review. C is a full Branches view. A took C's lanes and kept its own teammates column and sync bar.</p>
+<div class="two">
+<figure><a href="shots/b-review-dark.png"><img src="shots/b-review-dark.png" alt="B"></a><figcaption>B: title-bar sync, teammates in Review</figcaption></figure>
+<figure><a href="shots/c-graph-dark.png"><img src="shots/c-graph-dark.png" alt="C"></a><figcaption>C: Branches graph view</figcaption></figure>
+</div>
+</main></body></html>

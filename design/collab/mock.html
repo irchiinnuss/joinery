@@ -1,0 +1,621 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Team view mock</title>
+<link rel="stylesheet" href="../tokens.css">
+<script src="icons.js"></script>
+<style>
+/* Static mock for the collaboration board.
+   ?v=a|b|c&screen=ahead|behind|diverged|review|merge|scene|asset|offline|noremote&theme=dark|light
+   Values come from design/tokens.css (DESIGN.md). Icons are Lucide (icons.js). Pictures are CSS patterns. */
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--color-surface); color: var(--color-on-surface); font: 400 13px/1.45 Inter, -apple-system, BlinkMacSystemFont, system-ui, sans-serif; font-feature-settings: "cv11", "ss01", "ss03"; -webkit-font-smoothing: antialiased; overflow: hidden; }
+.mono { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+.muted { color: var(--color-on-surface-muted); } .variant { color: var(--color-on-surface-variant); } .num { font-variant-numeric: tabular-nums; }
+.pend { color: var(--color-status-pending-text); } .okt { color: var(--color-status-accepted-text); } .bad { color: var(--color-status-failed-text); }
+svg.i { width: 16px; height: 16px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+svg.i.sm { width: 14px; height: 14px; } svg.i.xs { width: 12px; height: 12px; }
+.app { display: grid; grid-template-columns: var(--spacing-sidebar) 1fr; height: 100vh; }
+/* sidebar */
+.sidebar { background: var(--color-surface-sidebar); border-right: 1px solid var(--color-divider); padding: 8px; display: flex; flex-direction: column; gap: 2px; }
+.ws { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 6px; font-weight: 500; font-size: 13px; }
+.ws .mark { width: 18px; height: 18px; position: relative; }
+.ws .mark::before, .ws .mark::after { content: ""; position: absolute; width: 8px; height: 8px; border: 2px solid var(--color-accent); }
+.ws .mark::before { left: 0; top: 0; border-right: 0; border-bottom: 0; } .ws .mark::after { right: 0; bottom: 0; border-left: 0; border-top: 0; }
+.ws .end { margin-left: auto; color: var(--color-on-surface-muted); }
+.newchat { margin: 4px 0 2px; height: 32px; display: flex; align-items: center; gap: 8px; padding: 0 10px; border: 1px solid var(--color-line-strong); border-radius: var(--rounded-sm); background: var(--color-surface-raised); box-shadow: 0 1px 2px rgba(0,0,0,.06); font-weight: 500; }
+.newchat .k { margin-left: auto; }
+.navrow { height: 32px; display: flex; align-items: center; gap: 8px; padding: 0 10px; border-radius: var(--rounded-md); font-weight: 500; color: var(--color-on-surface-variant); }
+.side-label { font-size: 12px; font-weight: 500; color: var(--color-on-surface-muted); padding: 14px 10px 4px; }
+.chat { padding: 6px 10px; border-radius: var(--rounded-md); display: grid; grid-template-columns: 16px 1fr; gap: 2px 8px; }
+.chat svg { margin-top: 2px; color: var(--color-on-surface-variant); }
+.chat b { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chat span { grid-column: 2; font-size: 12px; color: var(--color-on-surface-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sidefoot { margin-top: auto; height: 36px; display: flex; align-items: center; gap: 8px; padding: 0 10px; color: var(--color-on-surface-variant); border-top: 1px solid var(--color-line); margin-left: -8px; margin-right: -8px; padding: 0 18px; }
+.sidefoot .end { margin-left: auto; display: flex; gap: 12px; }
+/* tab bar */
+.main { display: flex; flex-direction: column; min-width: 0; }
+.tabbar { height: var(--spacing-tabbar); display: flex; align-items: center; gap: 4px; padding: 0 10px; background: var(--color-surface-sidebar); border-bottom: 1px solid var(--color-divider); flex: none; }
+.tabbar .nav { display: flex; gap: 8px; color: var(--color-on-surface-muted); margin-right: 14px; }
+.tab { height: 28px; display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; border-radius: var(--rounded-sm); font-weight: 500; color: var(--color-on-surface-variant); }
+.tab.on { background: var(--color-surface-selected); color: var(--color-on-surface); }
+.tab .c { color: var(--color-status-pending-text); font-variant-numeric: tabular-nums; }
+.tabbar .sp { flex: 1; }
+.tabbar .tright { display: flex; align-items: center; gap: 10px; color: var(--color-on-surface-variant); font-weight: 500; }
+.kbd { font-size: 11px; font-weight: 500; padding: 0 5px; border-radius: var(--rounded-xs); background: var(--color-surface-sunk); color: var(--color-on-surface-variant); line-height: 18px; border: 1px solid var(--color-line); }
+.syncpill { height: 26px; display: inline-flex; align-items: center; gap: 6px; padding: 0 9px; border-radius: var(--rounded-full); border: 1px solid var(--color-line-strong); background: var(--color-surface-raised); font-size: 12px; font-weight: 500; color: var(--color-on-surface); }
+.syncpill .sep { width: 1px; height: 12px; background: var(--color-line-strong); }
+/* content */
+.content { flex: 1; display: grid; grid-template-columns: 1fr var(--spacing-inspector); min-height: 0; }
+.content.full { grid-template-columns: 1fr; }
+.centre { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.header { height: var(--spacing-header); display: flex; align-items: center; gap: 10px; padding: 0 20px; border-bottom: 1px solid var(--color-line); flex: none; }
+.header h1 { font-size: 14px; font-weight: 500; margin: 0; }
+.header .sub { color: var(--color-on-surface-muted); }
+.sp { flex: 1; }
+/* buttons */
+.btn { height: 28px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0 11px; border-radius: var(--rounded-sm); font-weight: 500; border: 1px solid var(--color-line-strong); background: var(--color-surface-raised); color: var(--color-on-surface); box-shadow: 0 1px 2px rgba(0,0,0,.06); white-space: nowrap; }
+.btn.primary { background: var(--color-primary); color: var(--color-on-primary); border-color: transparent; }
+.btn.ghost { background: transparent; border-color: transparent; box-shadow: none; color: var(--color-on-surface-variant); }
+.btn.sm { height: 24px; padding: 0 9px; font-size: 12px; } .btn.lg { height: 32px; }
+.btn.dis { opacity: .5; }
+.btn .n { font-variant-numeric: tabular-nums; }
+.tag { height: 20px; display: inline-flex; align-items: center; gap: 4px; padding: 0 8px; border-radius: var(--rounded-full); font-size: 12px; font-weight: 500; background: var(--color-surface-sunk); color: var(--color-on-surface-variant); white-space: nowrap; }
+.tag.br { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 11px; background: transparent; border: 1px solid var(--color-line-strong); }
+.tag.br.trunk { color: var(--color-on-surface); }
+.tag.br.pend { border-color: var(--color-status-pending); color: var(--color-status-pending-text); }
+.tag.dash { background: transparent; border: 1px dashed var(--color-line-strong); }
+.dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; flex: none; }
+.dot.ok { background: var(--color-status-accepted); } .dot.pend { background: var(--color-status-pending); } .dot.off { background: var(--color-status-discarded); } .dot.bad { background: var(--color-status-failed); }
+.av { width: 20px; height: 20px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 11px; font-weight: 500; color: #fff; flex: none; }
+.av.lg { width: 28px; height: 28px; font-size: 12px; }
+.av.me { background: var(--color-avatar-user); }
+.av.mira { background: var(--color-avatar-teammate-a, #7e5a93); } .av.theo { background: var(--color-avatar-teammate-b, #3f6a93); } .av.sam { background: var(--color-avatar-teammate-c, #94573a); }
+.av.jm { background: var(--color-avatar-journeyman); }
+.tg { width: 16px; height: 16px; border-radius: var(--rounded-xs); display: inline-grid; place-items: center; font-size: 9px; font-weight: 600; color: var(--color-on-tool); flex: none; }
+.tg.godot { background: var(--color-tool-godot); } .tg.blender { background: var(--color-tool-blender); } .tg.krita { background: var(--color-tool-krita); } .tg.code { background: var(--color-tool-code); } .tg.sc { background: var(--color-tool-supercollider); } .tg.mm { background: var(--color-tool-material-maker); } .tg.audio { background: var(--color-tool-audio); }
+/* sync bar */
+.syncbar { min-height: 48px; display: flex; align-items: center; gap: 10px; padding: 8px 20px; border-bottom: 1px solid var(--color-line); flex: none; }
+.picker { height: 28px; display: inline-flex; align-items: center; gap: 6px; padding: 0 9px; border-radius: var(--rounded-sm); border: 1px solid var(--color-line-strong); background: var(--color-surface-raised); font-weight: 500; }
+.picker .mono { font-size: 12px; }
+.state { display: flex; align-items: center; gap: 12px; font-weight: 500; }
+.state .seg { display: inline-flex; align-items: center; gap: 5px; }
+.state .quiet { color: var(--color-on-surface-muted); font-weight: 400; }
+.forecast { margin: 12px 20px 0; padding: 8px 12px; background: var(--color-status-pending-soft); border-radius: var(--rounded-md); display: flex; align-items: center; gap: 12px; }
+.forecast svg { color: var(--color-status-pending); }
+.forecast .t { flex: 1; }
+
+.forecast.bad svg { color: var(--color-status-failed); }
+.choose .forecast { margin: 0; }
+.forecast.quiet { background: transparent; padding: 8px 0; border-radius: 0; border-bottom: 1px solid var(--color-line); }
+.forecast.quiet svg { color: var(--color-on-surface-variant); }
+/* graph feed */
+.feed { flex: 1; overflow: hidden; padding: 6px 12px 12px; }
+.grow { position: relative; display: grid; grid-template-columns: var(--gw) 1fr auto; align-items: center; height: 44px; padding-right: 12px; border-radius: var(--rounded-sm); }
+.grow.sel { background: var(--color-surface-selected); }
+.grow.sel::before { content: ""; position: absolute; left: 0; top: 6px; bottom: 6px; width: 2px; background: var(--color-accent); border-radius: 1px; }
+.grow .body { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.grow .t1 { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.grow .t1 b { font-weight: 500; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.grow .t2 { font-size: 12px; color: var(--color-on-surface-muted); display: flex; gap: 6px; align-items: center; white-space: nowrap; }
+.grow .meta { display: flex; align-items: center; gap: 8px; color: var(--color-on-surface-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.grow .tools { display: flex; gap: 3px; }
+.grow.dim .t1 b { color: var(--color-on-surface-variant); font-weight: 400; }
+.gsec { height: 28px; display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 500; color: var(--color-on-surface-muted); padding-right: 12px; position: relative; }
+.gsec .lbl { display: inline-flex; align-items: center; gap: 6px; }
+.gsec .rule { flex: 1; height: 1px; background: var(--color-line); }
+.graphwrap { position: relative; }
+.graphwrap > svg.g { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; z-index: 1; }
+/* right column */
+.right { background: var(--color-surface-raised); border-left: 1px solid var(--color-divider); display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.right .kicker { font-size: 12px; color: var(--color-on-surface-muted); padding: 16px 16px 4px; display: flex; gap: 6px; align-items: center; }
+.right h2 { font-size: 15px; font-weight: 500; margin: 0; padding: 0 16px; }
+.right .lede { padding: 4px 16px 0; color: var(--color-on-surface-variant); }
+.tabs { display: flex; gap: 16px; padding: 0 16px; border-bottom: 1px solid var(--color-line); height: 34px; align-items: stretch; margin-top: 10px; flex: none; }
+.tabs span { display: flex; align-items: center; gap: 5px; font-weight: 500; color: var(--color-on-surface-muted); border-bottom: 2px solid transparent; }
+.tabs span.on { color: var(--color-on-surface); border-color: var(--color-accent); }
+.rbody { padding: 16px; flex: 1; overflow: hidden; display: flex; flex-direction: column; gap: 16px; min-height: 0; }
+.rfoot { padding: 12px 16px; border-top: 1px solid var(--color-line); display: flex; flex-direction: column; gap: 8px; flex: none; }
+.rfoot .row2 { display: flex; gap: 8px; } .rfoot .row2 .btn { flex: 1; }
+.rfoot .btn.full { width: 100%; }
+.note { font-size: 12px; color: var(--color-on-surface-variant); }
+.capt { font-size: 12px; font-weight: 500; color: var(--color-on-surface-muted); }
+/* teammates */
+.mate { display: grid; grid-template-columns: 28px 1fr auto; gap: 4px 12px; padding: 12px 0; border-top: 1px solid var(--color-line); align-items: start; }
+.mate:first-of-type { border-top: 0; }
+.mate b { font-weight: 500; }
+.mate .l2 { grid-column: 2 / 4; font-size: 12px; color: var(--color-on-surface-muted); display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.mate .l3 { grid-column: 2 / 4; font-size: 12px; color: var(--color-on-surface-variant); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mate .when { font-size: 12px; color: var(--color-on-surface-muted); font-variant-numeric: tabular-nums; }
+.lockrow { display: flex; align-items: center; gap: 8px; font-size: 12px; padding: 4px 0; color: var(--color-on-surface-variant); }
+.lockrow .mono { color: var(--color-on-surface); }
+.kv { display: grid; grid-template-columns: 96px 1fr; gap: 8px 12px; font-size: 12px; margin: 0; }
+.kv dt { color: var(--color-on-surface-muted); } .kv dd { margin: 0; }
+/* before after */
+.ba { position: relative; height: 170px; border-radius: var(--rounded-md); overflow: hidden; border: 1px solid var(--color-line); flex: none; }
+.ba .half { position: absolute; top: 0; bottom: 0; }
+.ba .l { left: 0; width: 50%; } .ba .r { right: 0; width: 50%; }
+.ba .handle { position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; background: #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.25); }
+.ba .handle::after { content: ""; position: absolute; top: 50%; left: -7px; width: 16px; height: 16px; margin-top: -8px; border-radius: 50%; background: #fff; }
+.ba .lab { position: absolute; top: 8px; font-size: 11px; font-weight: 500; padding: 1px 6px; border-radius: var(--rounded-xs); background: var(--color-overlay); color: var(--color-on-overlay); }
+.pic-hive-old { background: radial-gradient(circle at 50% 58%, #c9a25a 0 22%, transparent 23%), radial-gradient(ellipse at 50% 85%, #3d5d2e 0 40%, transparent 41%), linear-gradient(#7a8a93, #5f6d74); }
+.pic-hive-new { background: radial-gradient(circle at 50% 58%, transparent 0 0), repeating-conic-gradient(from 30deg at 50% 55%, #d9a63c 0 30deg, #b98326 30deg 60deg) 50% 55%/90px 90px no-repeat, radial-gradient(ellipse at 50% 85%, #3d5d2e 0 40%, transparent 41%), linear-gradient(#7a8a93, #5f6d74); }
+.pic-hive-mine { background: radial-gradient(circle at 50% 56%, #b5772c 0 24%, transparent 25%), radial-gradient(circle at 50% 56%, #7c4f1c 0 26%, transparent 27%), radial-gradient(ellipse at 50% 88%, #3d5d2e 0 40%, transparent 41%), linear-gradient(#7a8a93, #5f6d74); }
+.pic-yard { background: linear-gradient(180deg, #8fb6e0 0 45%, #6f9a4c 45% 100%); }
+.pic-fence { background: repeating-linear-gradient(90deg, #6d4c3d 0 10px, transparent 10px 34px), linear-gradient(180deg, #8fb6e0 0 55%, #6f9a4c 55%); }
+/* checks */
+.checks { display: flex; flex-direction: column; gap: 6px; }
+.ck { display: grid; grid-template-columns: 16px 1fr; gap: 8px; align-items: start; }
+.ck svg { margin-top: 2px; } .ck .ok { color: var(--color-status-accepted); } .ck .warn { color: var(--color-status-pending); } .ck .md { width: 4px; height: 4px; border-radius: 50%; background: var(--color-on-surface-muted); margin: 7px 6px; }
+.comment { display: grid; grid-template-columns: 20px 1fr; gap: 8px; }
+.comment .who { font-size: 12px; color: var(--color-on-surface-muted); }
+.comment .who b { color: var(--color-on-surface); font-weight: 500; }
+.comment p { margin: 2px 0 0; }
+.reply { height: 32px; border: 1px solid var(--color-line-strong); border-radius: var(--rounded-md); display: flex; align-items: center; padding: 0 10px; color: var(--color-on-surface-muted); background: var(--color-surface); }
+/* merge steps */
+.steps { display: flex; flex-direction: column; border: 1px solid var(--color-line); border-radius: var(--rounded-md); overflow: hidden; }
+.step { display: grid; grid-template-columns: 16px 1fr auto; gap: 12px; padding: 12px; border-top: 1px solid var(--color-line); align-items: start; }
+.step:first-child { border-top: 0; }
+.step b { font-weight: 500; } .step .s2 { font-size: 12px; color: var(--color-on-surface-muted); }
+.step svg { margin-top: 2px; }
+.step.need { background: var(--color-surface-selected-raised); }
+/* resolution */
+.rfile { display: flex; flex-direction: column; gap: 8px; padding-bottom: 16px; border-bottom: 1px solid var(--color-line); }
+.rfile:last-child { border-bottom: 0; padding-bottom: 0; }
+.rfile .hd { display: flex; align-items: center; gap: 8px; }
+.rfile .hd .mono { color: var(--color-on-surface); }
+.rfile .why { color: var(--color-on-surface-variant); }
+.trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+.trio div { height: 64px; border-radius: var(--rounded-sm); position: relative; overflow: hidden; }
+.trio div span { position: absolute; left: 4px; bottom: 4px; font-size: 11px; font-weight: 500; padding: 0 4px; border-radius: var(--rounded-xs); background: var(--color-overlay); color: var(--color-on-overlay); }
+.trio div.res { box-shadow: inset 0 0 0 2px var(--color-primary); }
+.opline { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--color-on-surface-muted); }
+.spin { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--color-line-strong); border-top-color: var(--color-on-surface); flex: none; }
+/* scene resolver */
+.resolver { display: grid; grid-template-columns: 260px 1fr; flex: 1; min-height: 0; }
+.tree { border-right: 1px solid var(--color-line); padding: 12px 8px; overflow: hidden; background: var(--color-surface-sidebar); }
+.tn { height: 28px; display: flex; align-items: center; gap: 6px; padding: 0 8px; border-radius: var(--rounded-sm); color: var(--color-on-surface-variant); }
+.tn .nm { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tn.sel { background: var(--color-surface-selected); color: var(--color-on-surface); }
+.tn .why { font-size: 11px; }
+.nodecard { padding: 16px 20px; display: flex; flex-direction: column; gap: 14px; overflow: hidden; }
+.three { display: grid; grid-template-columns: 150px repeat(3, minmax(0, 1fr)); border: 1px solid var(--color-line); border-radius: var(--rounded-md); overflow: hidden; }
+.three > div { padding: 8px 12px; border-top: 1px solid var(--color-line); font-size: 12px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.three > .h { border-top: 0; background: var(--color-surface-sunk); font-weight: 500; color: var(--color-on-surface-variant); display: flex; gap: 6px; align-items: center; }
+.three .k { color: var(--color-on-surface-muted); }
+.three .chg { color: var(--color-on-surface); font-weight: 500; }
+.three .chg.both { box-shadow: inset 2px 0 0 var(--color-status-failed); }
+.three .pick { background: var(--color-surface-selected); }
+.choice { display: inline-flex; border: 1px solid var(--color-line-strong); border-radius: var(--rounded-sm); overflow: hidden; }
+.choice span { height: 28px; display: inline-flex; align-items: center; gap: 6px; padding: 0 12px; font-weight: 500; color: var(--color-on-surface-variant); border-left: 1px solid var(--color-line-strong); background: var(--color-surface-raised); }
+.choice span:first-child { border-left: 0; }
+.choice span.on { background: var(--color-surface-selected); color: var(--color-on-surface); box-shadow: inset 0 -2px 0 var(--color-accent); }
+.suggest { border-radius: var(--rounded-md); padding: 12px; background: var(--color-surface-sunk); display: grid; grid-template-columns: 20px 1fr; gap: 8px; background: var(--color-surface-raised); }
+.preview2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.preview2 .pv { height: 140px; border-radius: var(--rounded-md); border: 1px solid var(--color-line); position: relative; overflow: hidden; }
+.preview2 .pv .lab { position: absolute; top: 8px; left: 8px; font-size: 11px; font-weight: 500; padding: 1px 6px; border-radius: var(--rounded-xs); background: var(--color-overlay); color: var(--color-on-overlay); }
+/* asset chooser */
+.choose { flex: 1; padding: 20px 24px; display: flex; flex-direction: column; gap: 16px; min-height: 0; }
+.vs { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; flex: 1; min-height: 0; }
+.ver { border: 1px solid var(--color-line-strong); border-radius: var(--rounded-xl); background: var(--color-surface-raised); display: flex; flex-direction: column; overflow: hidden; }
+.ver.on { border-color: var(--color-primary); box-shadow: 0 0 0 1px var(--color-primary); }
+.ver .stage { flex: 1; min-height: 200px; position: relative; background: var(--color-viewport); }
+.ver .stage .hud { position: absolute; left: 10px; bottom: 10px; display: flex; gap: 6px; }
+.ver .stage .hud span { font-size: 11px; padding: 2px 7px; border-radius: var(--rounded-xs); background: var(--color-overlay); color: var(--color-on-overlay); }
+.ver .info { padding: 12px 16px; display: flex; flex-direction: column; gap: 8px; }
+.ver .info .top { display: flex; align-items: center; gap: 8px; }
+.ver .info .top b { font-weight: 500; font-size: 14px; }
+.ver .info .btn { align-self: flex-start; }
+/* empty */
+.empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; padding: 40px; }
+.empty h3 { font-size: 15px; font-weight: 500; margin: 0; }
+.empty p { margin: 0; color: var(--color-on-surface-variant); max-width: 460px; }
+.well { background: var(--color-surface-sunk); border-radius: var(--rounded-md); padding: 8px 10px; display: flex; align-items: center; gap: 8px; text-align: left; }
+.well code { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 12px; flex: 1; }
+/* review list (B) */
+.rv { max-width: 760px; margin: 0 auto; width: 100%; padding: 16px 0; }
+.rv h2 { font-size: 20px; font-weight: 500; margin: 6px 12px 14px; }
+.rrow { height: 44px; display: grid; grid-template-columns: 22px 1fr auto; gap: 10px; align-items: center; padding: 0 12px; border-radius: var(--rounded-sm); position: relative; }
+.rrow.sel { background: var(--color-surface-selected); }
+.rrow.sel::before { content: ""; position: absolute; left: 0; top: 6px; bottom: 6px; width: 2px; background: var(--color-accent); }
+.rrow b { font-weight: 500; font-size: 14px; } .rrow .s { font-size: 12px; color: var(--color-on-surface-muted); }
+.rsec { font-size: 12px; font-weight: 500; color: var(--color-on-surface-muted); padding: 14px 12px 6px; display: flex; gap: 6px; align-items: center; }
+.ring { width: 14px; height: 14px; border-radius: 50%; border: 1.5px dashed var(--color-status-pending); }
+.ring.ok { border: 0; background: var(--color-status-accepted); }
+</style></head>
+<body>
+<div id="root"></div>
+<script>
+const q = new URLSearchParams(location.search);
+const V = q.get("v") || "a", S = q.get("screen") || "ahead";
+document.documentElement.dataset.theme = q.get("theme") || "dark";
+const ico = (n, c = "") => `<svg class="i ${c}" viewBox="0 0 24 24">${LUCIDE[n] || ""}</svg>`;
+const av = (who, c = "") => `<span class="av ${who} ${c}">${({ me: "Y", mira: "M", theo: "T", sam: "S", jm: "J" })[who]}</span>`;
+const tg = t => `<span class="tg ${t}">${({ godot: "Gd", blender: "Bl", krita: "Kr", code: "{}", sc: "SC", mm: "MM", audio: "Au" })[t]}</span>`;
+
+function sidebar() {
+  return `<aside class="sidebar">
+    <div class="ws"><span class="mark"></span>Yard Day ${ico("chevron-down", "xs")}<span class="end">${ico("panel-left", "sm")}</span></div>
+    <div class="newchat">${ico("plus", "sm")}New chat<span class="k kbd">C</span></div>
+    <div class="navrow">${ico("puzzle", "sm")}Add-ons</div>
+    <div class="side-label">Chats</div>
+    ${[["Darken the fence posts", "Claude Code · 20m ago · 2 turns"], ["Day-night sky", "Claude Code · 2h ago · 5 turns"], ["Bee buzz at dusk", "opencode · 1d ago · 3 turns"], ["Fence gate hinge", "Claude Code · 2d ago · 4 turns"], ["Claw hammer remake", "opencode · 3d ago · 7 turns"]]
+      .map(([t, s]) => `<div class="chat">${ico("message-square", "sm")}<b>${t}</b><span>${s}</span></div>`).join("")}
+    <div class="sidefoot">${ico("circle-dot", "sm")}Claude Code<span class="end">${ico("sun", "sm")}${ico("settings", "sm")}</span></div>
+  </aside>`;
+}
+function tabbar(active = "Team", extra = "") {
+  const tabs = ["Chat", "Review", "Assets", "Files", "Timeline", ...(S === "noremote" ? [] : ["Team"])];
+  return `<div class="tabbar"><span class="nav">${ico("chevron-left", "sm")}${ico("chevron-right", "sm")}</span>
+    ${tabs.map(t => `<span class="tab ${t === active ? "on" : ""}">${t}${t === "Review" ? ` <span class="c">${V === "b" ? 2 : 1}</span>` : ""}${t === "Team" && V === "a" && TEAMCOUNT[S] ? ` <span class="c">${TEAMCOUNT[S]}</span>` : ""}</span>`).join("")}
+    <span class="sp"></span>${extra}<span class="tright">${ico("play", "sm")}Play ${ico("search", "sm")}Search <span class="kbd">⌘K</span></span></div>`;
+}
+const TEAMCOUNT = { behind: 3, diverged: 3, review: 1, merge: "", resolved: 1, scene: "", asset: "" };
+
+/* ------------- graph ------------- */
+// rows: {lane, title, who, branch tags, tools, time, sub, state, kind:'commit'|'sec', parents:[idx], style}
+const LANE = 16, X0 = 14, ROW = 44, SEC = 28;
+function graph(rows, opts = {}) {
+  const lanes = Math.max(...rows.filter(r => r.lane != null).map(r => r.lane)) + 1;
+  const gw = X0 + lanes * LANE + 6;
+  let y = 0; const ys = [];
+  rows.forEach(r => { const h = r.sec ? SEC : ROW; ys.push(y + h / 2); y += h; });
+  const H = y;
+  const lx = l => X0 + l * LANE;
+  const laneStyle = l => (opts.laneStyle && opts.laneStyle[l]) || (l === 0 ? "main" : "side");
+  const stroke = s => s === "main" ? "var(--color-on-surface-variant)" : s === "pend" ? "var(--color-status-pending)" : s === "bad" ? "var(--color-status-failed)" : "var(--color-on-surface-muted)";
+  let paths = "";
+  // continuous lane lines through section rows
+  rows.forEach((r, i) => {
+    if (r.sec) return;
+    (r.parents || []).forEach((p, k) => {
+      const a = r.lane, b = rows[p].lane, y1 = ys[i], y2 = ys[p];
+      const ls = k === 0 ? laneStyle(a) : laneStyle(b);
+      const dash = (r.remote || rows[p].remote) && opts.dashRemote ? ` stroke-dasharray="3 3"` : "";
+      const w = ls === "main" ? 2 : 1.5;
+      let d;
+      if (a === b) d = `M${lx(a)} ${y1} L${lx(b)} ${y2}`;
+      else if (k > 0) { // merge: curve near the child
+        const yc = y1 + ROW * .75; d = `M${lx(a)} ${y1} C${lx(a)} ${yc} ${lx(b)} ${y1 + 4} ${lx(b)} ${yc} L${lx(b)} ${y2}`;
+      } else { // fork: run down own lane, curve into parent lane near the parent
+        const yc = y2 - ROW * .75; d = `M${lx(a)} ${y1} L${lx(a)} ${yc} C${lx(a)} ${y2 - 4} ${lx(b)} ${yc} ${lx(b)} ${y2}`;
+      }
+      paths += `<path d="${d}" fill="none" stroke="${stroke(ls)}" stroke-width="${w}"${dash}/>`;
+    });
+    if (r.tail) paths += `<path d="M${lx(r.lane)} ${ys[i]} L${lx(r.lane)} ${H}" stroke="${stroke(laneStyle(r.lane))}" stroke-width="${r.lane === 0 ? 2 : 1.5}" fill="none"/>`;
+  });
+  let nodes = "";
+  rows.forEach((r, i) => {
+    if (r.sec) return;
+    const x = lx(r.lane), y0 = ys[i];
+    const bg = "var(--color-surface)";
+    if (r.node === "pend") nodes += `<circle cx="${x}" cy="${y0}" r="5.5" fill="${bg}" stroke="var(--color-status-pending)" stroke-width="1.6" stroke-dasharray="2.4 1.8"/>`;
+    else if (r.node === "remote") nodes += `<circle cx="${x}" cy="${y0}" r="4.5" fill="${bg}" stroke="var(--color-on-surface-variant)" stroke-width="1.5" stroke-dasharray="2 1.6"/>`;
+    else if (r.node === "local") nodes += `<circle cx="${x}" cy="${y0}" r="4.5" fill="${bg}" stroke="var(--color-on-surface)" stroke-width="1.6"/>`;
+    else if (r.node === "bad") nodes += `<circle cx="${x}" cy="${y0}" r="5.5" fill="var(--color-status-failed)"/><path d="M${x - 2.2} ${y0 - 2.2}l4.4 4.4M${x + 2.2} ${y0 - 2.2}l-4.4 4.4" stroke="#fff" stroke-width="1.4"/>`;
+    else if (r.node === "making") nodes += `<circle cx="${x}" cy="${y0}" r="5.5" fill="${bg}" stroke="var(--color-line-strong)" stroke-width="1.6"/><path d="M${x} ${y0 - 5.5} A5.5 5.5 0 0 1 ${x + 5.5} ${y0}" stroke="var(--color-on-surface)" stroke-width="1.6" fill="none"/>`;
+    else if (r.node === "merge") nodes += `<circle cx="${x}" cy="${y0}" r="5" fill="${bg}" stroke="var(--color-on-surface-variant)" stroke-width="2"/><circle cx="${x}" cy="${y0}" r="1.8" fill="var(--color-on-surface-variant)"/>`;
+    else nodes += `<circle cx="${x}" cy="${y0}" r="4" fill="${r.lane === 0 ? "var(--color-on-surface-variant)" : "var(--color-on-surface-muted)"}"/>`;
+  });
+  const svg = `<svg class="g" width="${gw}" height="${H}" viewBox="0 0 ${gw} ${H}">${paths}${nodes}</svg>`;
+  const html = rows.map(r => r.sec
+    ? `<div class="gsec" style="padding-left:${gw}px"><span class="lbl">${r.icon ? ico(r.icon, "sm") : ""}${r.sec}</span><span class="rule"></span>${r.act || ""}</div>`
+    : `<div class="grow ${r.sel ? "sel" : ""} ${r.dim ? "dim" : ""}" style="--gw:${gw}px"><span></span>
+        <div class="body"><div class="t1">${r.tags || ""}<b>${r.title}</b></div>
+          <div class="t2">${r.who ? av(r.who) : ""}${r.sub}</div></div>
+        <div class="meta">${r.right || ""}<span class="tools">${(r.tools || []).map(tg).join("")}</span><span>${r.time || ""}</span></div></div>`).join("");
+  return `<div class="graphwrap">${svg}${html}</div>`;
+}
+const br = (n, c = "") => `<span class="tag br ${c}">${ico("git-branch", "xs")}${n}</span>`;
+
+// shared history rows (appended under each feed)
+function history(startIdx, mainLink) {
+  // returns rows; indices relative; caller passes absolute offset
+  return [
+    { lane: 0, title: "Bee buzz loops at dusk", who: "sam", sub: "Sam · merged from sam/bee-buzz", tools: ["sc", "audio"], time: "Yesterday", node: "merge", parents: [startIdx + 1, startIdx + 2] },
+    { lane: 0, title: "Add a hinge to the fence gate", who: "theo", sub: "Theo", tools: ["godot", "code"], time: "Yesterday", parents: [startIdx + 3] },
+    { lane: 1, title: "Buzz pitch follows the sun", who: "sam", sub: "Sam · sam/bee-buzz", tools: ["sc"], time: "2 days ago", parents: [startIdx + 3] },
+    { lane: 0, title: "Yard fence textures from wood planks", who: "me", sub: "You", tools: ["mm"], time: "3 days ago", parents: [], tail: true },
+  ];
+}
+
+/* scenario feeds */
+function feedAhead() {
+  const rows = [
+    { sec: "Only on this computer · 2", icon: "upload" },
+    { lane: 0, title: "Darken the fence posts", who: "me", sub: "You · main · from chat “Darken the fence posts”", tools: ["mm", "godot"], time: "12:40", node: "local", parents: [2], tags: br("main", "trunk") },
+    { lane: 0, title: "Day-night sky gradient", who: "me", sub: "You", tools: ["godot", "code"], time: "11:05", node: "local", parents: [4] },
+    { sec: "On origin", icon: "cloud" },
+    { lane: 0, title: "Remake the beehive with hex cells", who: "mira", sub: "Mira · merged from mira/beehive", tools: ["blender"], time: "09:12", node: "merge", parents: [5, 6], tags: br("origin/main") },
+    { lane: 0, title: "Bee buzz loops at dusk", who: "sam", sub: "Sam", tools: ["sc", "audio"], time: "Yesterday", parents: [7] },
+    { lane: 1, title: "Hex cells on the beehive", who: "mira", sub: "Mira · mira/beehive", tools: ["blender", "krita"], time: "Yesterday", parents: [7] },
+    { lane: 0, title: "Add a hinge to the fence gate", who: "theo", sub: "Theo", tools: ["godot", "code"], time: "2 days ago", parents: [8] },
+    { lane: 0, title: "Yard fence textures from wood planks", who: "me", sub: "You", tools: ["mm"], time: "3 days ago", parents: [], tail: true },
+  ];
+  return graph(rows);
+}
+function feedBehind(diverged) {
+  const rows = [
+    { sec: "On origin, not here yet · 3", icon: "download" },
+    { lane: 1, title: "Move the hive under the oak", who: "mira", sub: "Mira · changes yard.tscn", tools: ["godot"], time: "12:52", node: "remote", parents: [2], tags: br("origin/main"), remote: true, right: `<span class="pend" title="You changed yard.tscn too">${ico("triangle-alert", "sm")}</span>` },
+    { lane: 1, title: "Remake the beehive with hex cells", who: "mira", sub: "Mira", tools: ["blender", "krita"], time: "12:30", node: "remote", parents: [3], remote: true, right: `<span class="pend" title="You changed beehive.blend too">${ico("triangle-alert", "sm")}</span>` },
+    { lane: 1, title: "Gate creaks when it swings", who: "theo", sub: "Theo", tools: ["sc"], time: "11:48", node: "remote", parents: [diverged ? 8 : 5], remote: true },
+    ...(diverged ? [
+      { sec: "Only on this computer · 2", icon: "upload" },
+      { lane: 0, title: "Darken the fence posts", who: "me", sub: "You · changes yard.tscn", tools: ["mm", "godot"], time: "12:40", node: "local", parents: [6], tags: br("main", "trunk") },
+      { lane: 0, title: "Warmer beehive wood", who: "me", sub: "You · changes beehive.blend", tools: ["blender"], time: "11:05", node: "local", parents: [8] },
+      { sec: "Shared", icon: "cloud" },
+      { lane: 0, title: "Bee buzz loops at dusk", who: "sam", sub: "Sam · merged from sam/bee-buzz", tools: ["sc", "audio"], time: "Yesterday", node: "merge", parents: [9, 10] },
+      { lane: 0, title: "Add a hinge to the fence gate", who: "theo", sub: "Theo", tools: ["godot", "code"], time: "Yesterday", parents: [11] },
+      { lane: 2, title: "Buzz pitch follows the sun", who: "sam", sub: "Sam · sam/bee-buzz", tools: ["sc"], time: "2 days ago", parents: [11] },
+      { lane: 0, title: "Yard fence textures from wood planks", who: "me", sub: "You", tools: ["mm"], time: "3 days ago", parents: [], tail: true },
+    ] : [
+      { sec: "Shared", icon: "cloud" },
+      { lane: 0, title: "Darken the fence posts", who: "me", sub: "You", tools: ["mm", "godot"], time: "Yesterday", parents: [6], tags: br("main", "trunk") },
+      { lane: 0, title: "Bee buzz loops at dusk", who: "sam", sub: "Sam · merged from sam/bee-buzz", tools: ["sc", "audio"], time: "Yesterday", node: "merge", parents: [7, 8] },
+      { lane: 0, title: "Add a hinge to the fence gate", who: "theo", sub: "Theo", tools: ["godot", "code"], time: "2 days ago", parents: [9] },
+      { lane: 2, title: "Buzz pitch follows the sun", who: "sam", sub: "Sam · sam/bee-buzz", tools: ["sc"], time: "2 days ago", parents: [9] },
+      { lane: 0, title: "Yard fence textures from wood planks", who: "me", sub: "You", tools: ["mm"], time: "3 days ago", parents: [], tail: true },
+    ]),
+  ];
+  return graph(rows, { laneStyle: { 1: "side" }, dashRemote: true });
+}
+function feedReview(merging) {
+  const rows = [
+    { sec: "Shared for review · 1", icon: "git-pull-request" },
+    { lane: 1, title: "Beehive remake", who: "mira", sub: "Mira · 3 changes · asks you to look", tools: ["blender", "krita", "godot"], time: "12:30", node: merging ? "making" : "pend", parents: [2], tags: br("mira/beehive-remake", "pend"), sel: true },
+    { lane: 1, title: "Hex cells on the beehive", who: "mira", sub: "Mira", tools: ["blender"], time: "11:10", parents: [3], dim: true },
+    { lane: 1, title: "Honey drip texture", who: "mira", sub: "Mira", tools: ["krita"], time: "10:40", parents: [7], dim: true },
+    { sec: "Working on", icon: "git-branch" },
+    { lane: 2, title: "Fence gate swings both ways", who: "theo", sub: "Theo", tools: ["godot", "code"], time: "12:15", parents: [7], tags: br("theo/gate-swing") },
+    { sec: "main", icon: "git-commit-horizontal" },
+    { lane: 0, title: "Darken the fence posts", who: "me", sub: "You", tools: ["mm", "godot"], time: "Yesterday", parents: [8], tags: br("main", "trunk") },
+    { lane: 0, title: "Bee buzz loops at dusk", who: "sam", sub: "Sam · merged from sam/bee-buzz", tools: ["sc", "audio"], time: "Yesterday", node: "merge", parents: [9, 10] },
+    { lane: 0, title: "Add a hinge to the fence gate", who: "theo", sub: "Theo", tools: ["godot", "code"], time: "2 days ago", parents: [11] },
+    { lane: 3, title: "Buzz pitch follows the sun", who: "sam", sub: "Sam · sam/bee-buzz", tools: ["sc"], time: "2 days ago", parents: [11] },
+    { lane: 0, title: "Yard fence textures from wood planks", who: "me", sub: "You", tools: ["mm"], time: "3 days ago", parents: [], tail: true },
+  ];
+  if (merging) rows.unshift({ sec: merging === "run" ? "Being made" : "Waiting for you", icon: merging === "run" ? "bot" : "git-merge" }, { lane: 0, title: "Settle Mira's beehive remake with yours", who: "jm", sub: merging === "run" ? "Journeyman · 2 of 4 files" : "Journeyman · 4 files · checks passed", tools: merging === "run" ? ["godot"] : ["godot", "blender"], time: "now", node: merging === "run" ? "making" : "pend", parents: [2, 8], tags: br("main", "trunk") });
+  if (merging) { // shift parent indices by 2 for the original rows
+    rows.slice(2).forEach(r => { if (r.parents) r.parents = r.parents.map(p => p + 2); });
+    rows[1].parents = [9, 3]; rows[3].sel = false; rows[3].node = null; rows[3].tags = br("mira/beehive-remake"); rows[3].sub = "Mira · 3 changes"; rows[2].sec = "Merging into main"; rows[2].icon = "git-merge";
+    rows[1].sel = true;
+  }
+  return graph(rows, { laneStyle: { 1: merging ? "side" : "pend" } });
+}
+
+/* ------------- right column: teammates ------------- */
+function teammates(extra = "") {
+  return `<aside class="right"><h2 style="padding-top:16px">Teammates</h2>
+    <div class="rbody">
+      <div>
+        <div class="mate">${av("mira", "lg")}<b>Mira</b><span class="when">12 min ago</span>
+          <div class="l2">${br("mira/beehive-remake", "pend")}</div>
+          <div class="l3">Beehive remake · Hex cells · Honey drip texture</div></div>
+        <div class="mate">${av("theo", "lg")}<b>Theo</b><span class="when">40 min ago</span>
+          <div class="l2">${br("theo/gate-swing")}</div>
+          <div class="l3">Fence gate swings both ways</div></div>
+        <div class="mate">${av("sam", "lg")}<b>Sam</b><span class="when">Yesterday</span>
+          <div class="l2">${br("main")}</div>
+          <div class="l3">Bee buzz loops at dusk</div></div>
+      </div>
+      <div><div class="capt" style="margin-bottom:4px">Locked by a teammate</div>
+        <div class="lockrow">${ico("lock", "sm")}<span class="mono">art/beehive.blend</span><span class="sp"></span>${av("mira")}<span>Mira</span></div>
+        <div class="lockrow">${ico("lock", "sm")}<span class="mono">art/gate.kra</span><span class="sp"></span>${av("theo")}<span>Theo</span></div>
+</div>
+      ${extra}
+    </div>
+</aside>`;
+}
+
+/* ------------- sync bar ------------- */
+function syncbar(kind) {
+  const branch = `<span class="picker">${ico("git-branch", "sm")}<span class="mono">main</span>${ico("chevron-down", "xs")}</span>`;
+  const fetched = "";
+  const fetch = `<span class="btn ghost sm">${ico("refresh-cw", "sm")}Fetch</span>`;
+  const st = {
+    ahead: `<span class="seg">${ico("arrow-up", "sm")}Ahead of origin/main</span>`,
+    behind: `<span class="seg pend">${ico("arrow-down", "sm")}Behind origin/main</span>`,
+    diverged: `<span class="seg pend">${ico("arrow-up-down", "sm")}Ahead and behind origin/main</span><span class="quiet">Pull first, then push</span>`,
+    review: `<span class="seg quiet">${ico("check", "sm")}Up to date with origin/main</span>`,
+    merge: `<span class="seg">${ico("git-merge", "sm")}Merging Mira's branch</span><span class="quiet">Push waits until you decide</span>`,
+    resolved: `<span class="seg">${ico("git-merge", "sm")}Merged Mira's branch</span><span class="quiet">Push waits until you decide</span>`,
+    offline: `<span class="seg">${ico("cloud-off", "sm")}Can't reach origin</span><span class="quiet">2 changes push when it's back</span>`,
+  }[kind];
+  const btns = {
+    ahead: `${fetch}<span class="btn primary">${ico("upload", "sm")}Push <span class="n">2</span></span>`,
+    behind: `${fetch}<span class="btn primary">${ico("download", "sm")}Pull <span class="n">3</span></span>`,
+    diverged: `${fetch}<span class="btn primary">${ico("download", "sm")}Pull <span class="n">3</span></span>`,
+    review: `${fetch}<span class="btn">${ico("git-pull-request", "sm")}Share a branch…</span>`,
+    merge: `<span class="btn">Stop</span>`,
+    resolved: ``,
+    offline: `<span class="btn">${ico("refresh-cw", "sm")}Try again</span>`,
+  }[kind];
+  return `<div class="syncbar">${branch}<span class="state">${st}</span><span class="sp"></span>${btns}</div>`;
+}
+const header = (sub) => `<div class="header"><h1>Team</h1><span class="sub">${sub}</span></div>`;
+
+/* ------------- inspector: incoming branch ------------- */
+function reviewInspector() {
+  return `<aside class="right"><div class="kicker">Shared for review by Mira · 12 min ago</div><h2>Beehive remake</h2>
+    <div class="tabs"><span class="on">Change</span><span>Files <span class="muted">9</span></span><span>Comments <span class="muted">2</span></span></div>
+    <div class="rbody">
+      <div class="ba"><div class="half l pic-hive-old"></div><div class="half r pic-hive-new" style="background-position:-90px 0, 0 0, 0 0, 0 0"></div><span class="lab" style="left:8px">Before</span><span class="lab" style="right:8px">After</span><span class="handle"></span></div>
+      <div class="checks">
+        <div class="capt">Merges into main</div>
+        <div class="ck">${ico("check", "sm ok")}<span>7 files merge cleanly</span></div>
+        <div class="ck">${ico("triangle-alert", "sm warn")}<span><span class="mono">yard.tscn</span> and <span class="mono">beehive.blend</span> were changed by you both. Journeyman settles them and you review the result.</span></div>
+      </div>
+      <div class="checks">
+        <div class="capt">Checks on Mira's computer</div>
+        <div class="ck"><span class="md"></span><span>Art bible, tests and the scene check passed</span></div>
+        <div class="ck"><span class="md"></span><span>Made in Blender and Krita, with the steps to remake them</span></div>
+      </div>
+      <div class="comment">${av("mira")}<div><div class="who"><b>Mira</b> · 12 min ago</div><p>Kept the hive's size; only the cells and the drip are new. The oak move is in a separate change.</p></div></div>
+    </div>
+    <div class="rfoot"><div class="row2"><span class="btn">${ico("message-square", "sm")}Comment</span><span class="btn">${ico("play", "sm")}Play it</span></div>
+      <span class="btn primary lg full">${ico("git-merge", "sm")}Accept into main</span></div></aside>`;
+}
+function mergeInspector() {
+  const row = (state, file, what) => `<div class="step">${state === "ok" ? ico("check", "sm okt") : state === "run" ? `<span class="spin" style="margin-top:2px"></span>` : ico("circle-dashed", "sm")}<div><b class="mono" style="font-weight:400">${file}</b><div class="s2">${what}</div></div><span></span></div>`;
+  return `<aside class="right"><div class="kicker">Being made · Journeyman</div><h2>Settle Mira's beehive remake with yours</h2>
+    <div class="rbody"><div class="steps">
+      ${row("ok", "7 files", "Merged by git")}
+      ${row("ok", "joinery.lock", "3 new assets recorded as Mira's")}
+      ${row("run", "game/yard.tscn", "12 nodes merged · deciding Hive and FencePost2")}
+      ${row("wait", "art/beehive.blend", "Next: your wood colour replayed on Mira's model in Blender")}
+      ${row("wait", "Checks", "Godot loads the scene, tests, asset records")}
+    </div>
+    <div class="note">Nothing is committed or pushed until you accept.</div></div>
+    <div class="rfoot"><span class="btn full">Stop and resolve myself</span></div></aside>`;
+}
+function resolvedInspector() {
+  const pic = (cls, lab, res) => `<div class="${cls} ${res ? "res" : ""}"><span>${lab}</span></div>`;
+  return `<aside class="right"><div class="kicker">Waiting for you · Journeyman</div><h2>Settle Mira's beehive remake with yours</h2>
+    <div class="tabs"><span class="on">Change</span><span>Files <span class="muted">4</span></span><span>Tools</span></div>
+    <div class="rbody">
+      <div class="rfile"><div class="hd">${tg("godot")}<span class="mono">game/yard.tscn</span></div>
+        <div class="trio">${pic("pic-yard", "Yours")}${pic("pic-yard", "Mira's")}${pic("pic-yard", "Result", true)}</div>
+        <div class="why">Hive goes under the oak as Mira placed it, at your 1.2 scale. FencePost2 keeps your dark oak; Mira's pine came only from her texture swap.</div></div>
+      <div class="rfile"><div class="hd">${tg("blender")}<span class="mono">art/beehive.blend</span></div>
+        <div class="trio">${pic("pic-hive-mine", "Yours")}${pic("pic-hive-new", "Mira's")}${pic("pic-hive-new", "Result", true)}</div>
+        <div class="why">Kept Mira's hex cells and replayed your Warmer beehive wood on them in Blender, 4 steps.</div></div>
+      <div class="rfile"><div class="hd">${tg("code")}<span class="mono">game/gate/fence.gd</span></div>
+        <div class="why">Both edits to swing() kept, yours first.</div></div>
+      <div class="checks"><div class="capt">Checks</div>
+        <div class="ck">${ico("check", "sm ok")}<span>Godot loads yard.tscn</span></div>
+        <div class="ck">${ico("check", "sm ok")}<span>12 tests pass</span></div>
+        <div class="ck">${ico("check", "sm ok")}<span>Every asset keeps its record; 3 are Mira's</span></div></div>
+    </div>
+    <div class="rfoot"><div class="row2"><span class="btn">Discard <span class="kbd">D</span></span><span class="btn">Resolve myself</span></div>
+      <span class="btn primary lg full">Accept <span class="kbd" style="background:transparent;color:inherit;border-color:currentColor;opacity:.6">A</span></span></div></aside>`;
+}
+
+/* ------------- scene resolver ------------- */
+function sceneResolver() {
+  const nodes = [["Yard", "", 0], ["Ground", "", 1], ["Oak", "", 1], ["Hive", "both", 1], ["HiveMesh", "theirs", 2], ["BuzzPlayer", "theirs", 2], ["Fence", "", 1], ["FencePost1", "mine", 2], ["FencePost2", "both", 2], ["Gate", "", 2], ["Sun", "mine", 1]];
+  const why = { both: `<span class="why bad">both</span>`, theirs: `<span class="why muted">Mira</span>`, mine: `<span class="why muted">you</span>` };
+  return `<section class="centre">
+    <div class="header"><span class="btn ghost sm">${ico("arrow-left", "sm")}Journeyman's merge</span><h1 class="mono" style="font-size:13px">game/yard.tscn</h1><span class="sp"></span><span class="btn sm">${ico("columns-2", "sm")}Open both in Godot</span></div>
+    <div class="resolver">
+      <div class="tree"><div class="capt" style="padding:2px 8px 6px">Nodes</div>
+        ${nodes.map(([n, w, d]) => `<div class="tn ${n === "Hive" ? "sel" : ""}" style="padding-left:${8 + d * 14}px">${w === "both" ? `<span class="dot bad"></span>` : w ? `<span class="dot off"></span>` : `<span class="dot" style="background:transparent"></span>`}<span class="nm">${n}</span>${why[w] || ""}</div>`).join("")}
+</div>
+      <div class="nodecard">
+        <div style="display:flex;align-items:center;gap:10px"><b style="font-size:15px;font-weight:500">Hive</b><span class="tag mono">Node3D</span><span class="sp"></span><span class="muted">1 of 2</span></div>
+        <div class="three">
+          <div class="h"></div><div class="h">Before</div><div class="h">${av("me")}Yours</div><div class="h">${av("mira")}Mira's</div>
+          <div class="k">position</div><div>(4, 0, -2)</div><div class="chg both">(4, 0.3, -2)</div><div class="chg both pick">(-1.5, 0, 3.2)</div>
+          <div class="k">rotation_degrees</div><div>(0, 0, 0)</div><div>(0, 0, 0)</div><div class="chg pick">(0, 35, 0)</div>
+          <div class="k">scale</div><div>(1, 1, 1)</div><div class="chg pick">(1.2, 1.2, 1.2)</div><div>(1, 1, 1)</div>
+          <div class="k">children</div><div>2</div><div>2</div><div class="chg">3, with BuzzPlayer</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:12px"><span class="choice"><span>Yours</span><span>Mira's</span><span class="on">Mix</span></span><span class="note">Scale yours, position and rotation Mira's</span></div>
+        <div class="preview2"><div class="pv pic-yard"><span class="lab">Yours</span><div style="position:absolute;left:62%;top:46%;width:28px;height:28px;border-radius:50%;background:#b5772c"></div></div>
+          <div class="pv pic-yard"><span class="lab">Mira's</span><div style="position:absolute;left:24%;top:38%;width:46px;height:46px;border-radius:50%;background:#3d5d2e"></div><div style="position:absolute;left:30%;top:52%;width:24px;height:24px;border-radius:50%;background:#d9a63c"></div></div></div>
+        <div class="suggest">${ico("bot", "sm")}<div><b style="font-weight:500">Journeyman's pick</b><div class="note">You raised the hive and made it 20% bigger; Mira moved it under the oak. Her position with your scale keeps both ideas.</div></div></div>
+      </div></div></section>
+    <aside class="right"><div class="kicker">Resolving yourself</div><h2>yard.tscn</h2>
+      <div class="rbody"><div class="steps">
+        <div class="step">${ico("check", "sm okt")}<div><b>6 nodes</b><div class="s2">Changed by one of you, taken as they are</div></div><span></span></div>
+        <div class="step need">${ico("circle-dot", "sm pend")}<div><b>Hive</b><div class="s2">Mix · Journeyman's pick</div></div><span></span></div>
+        <div class="step">${ico("circle-dashed", "sm")}<div><b>FencePost2</b><div class="s2">Yours · Journeyman's pick</div></div><span></span></div>
+      </div>
+</div>
+      <div class="rfoot"><span class="btn primary lg full">Next: FencePost2</span></div></aside>`;
+}
+
+/* ------------- asset chooser ------------- */
+function assetChooser() {
+  const ver = (who, name, title, when, pic, on, origin) => `<div class="ver ${on ? "on" : ""}"><div class="stage"><div class="${pic}" style="position:absolute;inset:0"></div></div>
+    <div class="info"><div class="top">${av(who)}<b>${name}</b><span class="sp"></span><span class="muted">${when}</span></div>
+      <div class="note">${title}</div>
+</div></div>`;
+  return `<section class="centre">
+    <div class="header"><span class="btn ghost sm">${ico("arrow-left", "sm")}Journeyman's merge</span><h1 class="mono" style="font-size:13px">art/beehive.blend</h1><span class="sp"></span><span class="btn sm">${ico("external-link", "sm")}Open both in Blender</span></div>
+    <div class="choose">
+      <div class="forecast quiet">${ico("lock", "sm")}<span class="t">Mira locked this file at 10:42, after you'd started</span></div>
+      <div class="vs">${ver("me", "Yours", "Warmer beehive wood · from chat “Day-night sky”", "11:05", "pic-hive-mine", false, "Blender · tool-created")}
+        ${ver("mira", "Mira's", "Hex cells on the beehive", "11:10", "pic-hive-new", true, "Blender · tool-created")}</div>
+    </div></section>
+    <aside class="right"><div class="kicker">Resolving yourself</div><h2>beehive.blend</h2>
+      <div class="rbody">
+        <div class="checks"><div class="capt">Asset record (joinery.lock)</div>
+          <div class="ck"><span class="md"></span><span>Follows the version you keep</span></div></div>
+        <div class="checks"><div class="capt">Used by</div>
+          <div class="ck"><span class="md"></span><span class="mono">game/yard.tscn</span></div>
+          <div class="ck"><span class="md"></span><span class="mono">game/hive/hive.tscn</span></div></div>
+      </div>
+      <div class="rfoot"><span class="btn primary lg full">Use Mira's</span><span class="btn full">Keep mine</span><span class="btn ghost full">Back to Journeyman's result</span></div></aside>`;
+}
+
+/* ------------- version A ------------- */
+function A() {
+  if (S === "scene") return shell(sceneResolver(), false);
+  if (S === "asset") return shell(assetChooser(), false);
+  if (S === "noremote") return `<div class="app">${sidebar()}<div class="main">${tabbar("Timeline")}<div class="content full"><section class="centre"><div class="header"><h1>Timeline</h1><span class="sub">42 changes · all time</span></div></section></div></div></div>
+    <div style="position:fixed;inset:0;background:var(--color-overlay);opacity:.5"></div>
+    <div style="position:fixed;left:8px;top:40px;width:220px;background:var(--color-surface-raised);border:1px solid var(--color-line-strong);border-radius:var(--rounded-lg);padding:4px;box-shadow:0 16px 48px rgba(0,0,0,.3)">
+      ${[["settings", "Project settings…"], ["folder-git-2", "Share with a team…"], ["external-link", "Show in file manager"]].map(([i, t], k) => `<div class="navrow" style="${k === 1 ? "background:var(--color-surface-selected-raised);color:var(--color-on-surface)" : ""}">${ico(i, "sm")}${t}</div>`).join("")}</div>
+    <div style="position:fixed;left:50%;top:120px;transform:translateX(-50%);width:640px;background:var(--color-surface-raised);border:1px solid var(--color-line-strong);border-radius:var(--rounded-xl);box-shadow:0 16px 48px rgba(0,0,0,.3);display:flex">
+      <div class="empty" style="padding:32px">${ico("folder-git-2")}<h3>Share with a team</h3>
+        <p>Add a shared copy (a git remote on GitHub, GitLab, Gitea or your own server) and teammates can pull your changes and share theirs. Your sign-in stays with git; Joinery never sees it.</p>
+        <span class="btn primary">${ico("plus", "sm")}Add a remote…</span>
+        <div class="well" style="margin-top:6px;width:520px">${ico("terminal", "sm")}<code>git remote add origin git@example.org:studio/yard-day.git</code></div>
+        <p class="note">Models, paintings and sounds go through Git LFS, already set up here</p></div></div>`;
+  const sub = { ahead: "4 teammates · fetched 2 min ago", behind: "4 teammates · fetched 2 min ago", diverged: "4 teammates · fetched 2 min ago", review: "4 teammates · fetched 2 min ago", merge: "4 teammates", resolved: "4 teammates", offline: "4 teammates · fetched 3 h ago" }[S];
+  let fore = "";
+  if (S === "behind") fore = `<div class="forecast">${ico("triangle-alert", "sm")}<span class="t">Mira changed <span class="mono">yard.tscn</span> and <span class="mono">beehive.blend</span>, which you also changed yesterday. Journeyman settles those two after the pull, and you review the result.</span><span class="btn sm">Show overlap</span></div>`;
+  if (S === "diverged") fore = `<div class="forecast">${ico("triangle-alert", "sm")}<span class="t">Your changes and Mira's both touch <span class="mono">yard.tscn</span> and <span class="mono">beehive.blend</span>. Journeyman settles them after the pull; push once you accept.</span></div>`;
+  if (S === "offline") fore = `<div class="forecast quiet">${ico("cloud-off", "sm")}<span class="t">Working offline. Accepted changes still commit here.</span></div>`;
+  const feed = S === "ahead" || S === "offline" ? feedAhead() : S === "behind" ? feedBehind(false) : S === "diverged" ? feedBehind(true) : feedReview(S === "merge" ? "run" : S === "resolved" ? "done" : false);
+  const right = S === "review" ? reviewInspector() : S === "merge" ? mergeInspector() : S === "resolved" ? resolvedInspector() : teammates();
+  return shell(`<section class="centre">${header(sub)}${syncbar(S)}${fore}<div class="feed">${feed}</div></section>${right}`, false);
+}
+function shell(content, full) {
+  return `<div class="app">${sidebar()}<div class="main">${tabbar("Team")}<div class="content ${full ? "full" : ""}">${content}</div></div></div>`;
+}
+
+/* ------------- version B: titlebar sync + Review ------------- */
+function B() {
+  const pill = `<span class="syncpill">${ico("git-branch", "xs")}<span class="mono" style="font-size:11px">main</span><span class="sep"></span>${ico("arrow-up", "xs")}2<span class="pend" style="display:inline-flex;gap:3px;align-items:center">${ico("arrow-down", "xs")}3</span></span>`;
+  const tabs = ["Chat", "Review", "Assets", "Files", "Timeline"];
+  const bar = `<div class="tabbar"><span class="nav">${ico("chevron-left", "sm")}${ico("chevron-right", "sm")}</span>${tabs.map(t => `<span class="tab ${t === "Review" ? "on" : ""}">${t}${t === "Review" ? ` <span class="c">3</span>` : ""}</span>`).join("")}<span class="sp"></span>${pill}<span class="tright">${ico("play", "sm")}Play ${ico("search", "sm")}Search <span class="kbd">⌘K</span></span></div>`;
+  const row = (sel, who, t, s, tools, time, ok) => `<div class="rrow ${sel ? "sel" : ""}"><span class="${ok ? "ring ok" : "ring"}"></span><div><b>${t}</b><div class="s" style="display:flex;gap:6px;align-items:center">${who ? av(who) : ""}${s}</div></div><span style="display:flex;gap:6px;align-items:center" class="muted">${tools.map(tg).join("")}${time}</span></div>`;
+  return `<div class="app">${sidebar()}<div class="main">${bar}<div class="content"><section class="centre"><div class="rv"><h2>3 waiting for you</h2>
+    <div class="rsec">${ico("message-square", "xs")}From your chats</div>
+    ${row(false, "", "Darken the fence posts", "Darken the fence posts", ["mm", "godot"], "12:40")}
+    <div class="rsec">${ico("git-pull-request", "xs")}From teammates</div>
+    ${row(true, "mira", "Beehive remake", "Mira · mira/beehive-remake · 3 changes", ["blender", "krita"], "12:30")}
+    ${row(false, "theo", "Fence gate swings both ways", "Theo · theo/gate-swing", ["godot", "code"], "12:15")}
+    <div class="rsec">Recently decided</div>
+    ${row(false, "sam", "Bee buzz loops at dusk", "Sam · merged", ["sc"], "Yesterday", true)}
+    ${row(false, "", "Day-night sky gradient", "You · pushed", ["godot"], "Yesterday", true)}
+    </div></section>${reviewInspector()}</div></div></div>`;
+}
+
+/* ------------- version C: full graph ------------- */
+function C() {
+  const rows = [
+    { lane: 2, title: "Beehive remake", who: "mira", sub: "Mira · shared for review", tools: ["blender", "krita"], time: "12:30", node: "pend", parents: [3], tags: br("mira/beehive-remake", "pend"), sel: true },
+    { lane: 0, title: "Darken the fence posts", who: "me", sub: "You · not pushed", tools: ["mm"], time: "12:40", node: "local", parents: [2], tags: br("main", "trunk") },
+    { lane: 1, title: "Fence gate swings both ways", who: "theo", sub: "Theo · theo/gate-swing", tools: ["godot"], time: "12:15", parents: [5], tags: br("theo/gate-swing") },
+    { lane: 2, title: "Hex cells on the beehive", who: "mira", sub: "Mira", tools: ["blender"], time: "11:10", parents: [4] },
+    { lane: 2, title: "Honey drip texture", who: "mira", sub: "Mira", tools: ["krita"], time: "10:40", parents: [5] },
+    { lane: 0, title: "Bee buzz loops at dusk", who: "sam", sub: "Sam · merged", tools: ["sc"], time: "Yesterday", node: "merge", parents: [6, 7] },
+    { lane: 0, title: "Add a hinge to the fence gate", who: "theo", sub: "Theo", tools: ["godot"], time: "Yesterday", parents: [8] },
+    { lane: 3, title: "Buzz pitch follows the sun", who: "sam", sub: "Sam · sam/bee-buzz", tools: ["sc"], time: "2 days ago", parents: [8] },
+    { lane: 0, title: "Yard fence textures from wood planks", who: "me", sub: "You", tools: ["mm"], time: "3 days ago", parents: [], tail: true },
+  ];
+  rows[1].parents = [5];
+  const bar = `<div class="tabbar"><span class="nav">${ico("chevron-left", "sm")}${ico("chevron-right", "sm")}</span>${["Chat", "Review", "Assets", "Files", "Timeline", "Branches"].map(t => `<span class="tab ${t === "Branches" ? "on" : ""}">${t}</span>`).join("")}<span class="sp"></span><span class="tright">${ico("play", "sm")}Play ${ico("search", "sm")}Search <span class="kbd">⌘K</span></span></div>`;
+  return `<div class="app">${sidebar()}<div class="main">${bar}<div class="content"><section class="centre">
+    <div class="header"><h1>Branches</h1><span class="sub">4 lanes · origin fetched 2 min ago</span><span class="sp"></span><span class="btn ghost sm">${ico("refresh-cw", "sm")}Fetch</span><span class="btn sm">${ico("download", "sm")}Pull</span><span class="btn sm primary">${ico("upload", "sm")}Push 1</span></div>
+    <div style="display:flex;gap:6px;padding:10px 20px 0">${br("main", "trunk")}${br("mira/beehive-remake", "pend")}${br("theo/gate-swing")}${br("sam/bee-buzz")}</div>
+    <div class="feed">${graph(rows, { laneStyle: { 2: "pend" } })}</div></section>${reviewInspector()}</div></div></div>`;
+}
+
+document.getElementById("root").innerHTML = ({ a: A, b: B, c: C })[V]();
+</script>
+</body></html>
