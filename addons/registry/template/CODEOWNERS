@@ -1,0 +1,15 @@
+# CODEOWNERS for the community add-on registry repository (template).
+# Copy to .github/CODEOWNERS in the registry repo. Replace the team names with
+# the real GitHub teams; branch protection must require code-owner review.
+#
+# Every change needs a Joinery maintainer. Generative add-ons need two
+# (enforced by .github/workflows/index.yml, which counts approvals from
+# @joinery/maintainers on any pull request that touches a manifest with
+# "kind": "generative"; CODEOWNERS alone can only require one).
+
+*                               @joinery/maintainers
+/addons/                        @joinery/maintainers
+/REVIEWING.md                   @joinery/maintainers
+/.github/                       @joinery/maintainers
+/index.json                     @joinery/maintainers
+/index.json.sigstore.json       @joinery/maintainers

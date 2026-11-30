@@ -36,7 +36,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
-from joinery import generative_approval, read_budget
+from joinery import addon_guard, addons, generative_approval, read_budget
 from joinery.agents import StopMode
 from joinery.agents import get as get_agent
 from joinery.catalog import (
@@ -54,6 +54,7 @@ from joinery.policy import (
     command_violation,
     generative_names,
     load_denylist,
+    mentions_host,
     normalise,
     url_violation,
     user_only_violation,
@@ -201,7 +202,10 @@ def mcp_violation(
         return Verdict(Severity.DENY, "MCP call with no resolvable server name")
     catalog = load_catalog()
     config = project_dir / "joinery.toml"
-    enabled = allowed_servers(catalog, config)
+    # An installed, enabled add-on's MCP server is allowed exactly like the
+    # user's custom tool (ADR 0097): only after the user's own install, and only
+    # while its reviewed manifest is intact.
+    enabled = allowed_servers(catalog, config) | addons.mcp_servers(project_dir)
     if server not in enabled:
         # Some providers normalize MCP namespaces from '-' to '_'. Resolve
         # only an unambiguous enabled identity; this grants no new server.
@@ -226,7 +230,12 @@ def mcp_violation(
         return Verdict(
             Severity.DENY, f"MCP server {server!r} is not enabled for this project"
         )
-    if tool in generative_tools(catalog, server):
+    # Being enabled never skips the generative check: a tool an installed
+    # generative add-on declares stops on every call, whichever server list let
+    # the server in (preferred, custom or add-on), until the user approves it.
+    if tool in generative_tools(catalog, server) or tool in addons.generative_tools(
+        project_dir, server
+    ):
         return Verdict(
             Severity.STOP,
             f"{tool} on {server} runs a generative model (Rule Zero)",
@@ -245,6 +254,47 @@ def mcp_violation(
     return None
 
 
+def addon_host_violation(event: Event) -> Verdict | None:
+    """Per-project stops the installed add-ons add (ADR 0097); never a release.
+
+    A host an installed generative add-on declares stops an agent's direct call
+    like a denylisted service, with the host as the target the user may approve.
+    A host an installed library add-on declares is an asset site for this
+    project: the user imports from it in the Add-ons hub, an agent never fetches.
+    """
+    if event.kind not in {"bash", "fetch"}:
+        return None
+    from urllib.parse import urlparse
+
+    project = event.project_dir
+    if event.kind == "fetch":
+        host = (urlparse(event.url).hostname or "").lower()
+
+        def hit(candidate: str) -> bool:
+            return host == candidate or host.endswith("." + candidate)
+    else:
+        lowered = event.command.lower()
+
+        def hit(candidate: str) -> bool:
+            return mentions_host(lowered, candidate)
+
+    for host_name in addons.generative_hosts(project):
+        if hit(host_name):
+            return Verdict(
+                Severity.STOP,
+                f"{host_name} is a generative service an add-on declares",
+                host_name,
+            )
+    for host_name in addons.library_hosts(project):
+        if hit(host_name):
+            return Verdict(
+                Severity.STOP,
+                f"{host_name} is an asset library: only the user imports from it, "
+                "in the Add-ons hub",
+            )
+    return None
+
+
 def rule_zero(event: Event) -> Verdict | None:
     """The call's own verdict, whatever the role: Rule Zero and the allowlist."""
     if event.kind == "mcp":
@@ -252,11 +302,13 @@ def rule_zero(event: Event) -> Verdict | None:
             event.server, event.tool, event.project_dir, event.arguments
         )
     if event.kind == "bash":
-        return command_violation(event.command, load_denylist()) or user_only_violation(
-            event.command
+        return (
+            command_violation(event.command, load_denylist())
+            or addon_host_violation(event)
+            or user_only_violation(event.command)
         )
     if event.kind == "fetch":
-        return url_violation(event.url, load_denylist())
+        return url_violation(event.url, load_denylist()) or addon_host_violation(event)
     return None
 
 
@@ -356,6 +408,23 @@ def canonical_call(raw: dict[str, Any], event: Event) -> dict[str, Any]:
     return {**raw, key: call_target(values)}
 
 
+def addon_record_violation(event: Event, raw: dict[str, Any]) -> Verdict | None:
+    """Any agent, any role, writing an add-on's record (joinery.addon_guard):
+    the ``[addons]`` section of joinery.toml or ``.joinery/addons/``."""
+    values = raw.get("tool_input") or raw.get("args") or {}
+    if event.kind == "bash":
+        place = shell_place(event, raw)
+        return addon_guard.shell_violation(
+            event.command, read_only_command(event.command, place)
+        )
+    if event.kind == "mcp":
+        return addon_guard.mcp_violation(values, read_only(event.server, event.tool))
+    if event.kind == "other":
+        native = str(raw.get("tool_name") or raw.get("tool") or "")
+        return addon_guard.file_tool_violation(native, values)
+    return None
+
+
 def _judged(raw: dict[str, Any]) -> Verdict | None:
     event = normalise_event(raw)
     canonical = canonical_call(raw, event)
@@ -367,6 +436,9 @@ def _judged(raw: dict[str, Any]) -> Verdict | None:
     stop = rule_zero(event)
     if stop is not None and stop.severity == Severity.STOP:
         return stop
+    record = addon_record_violation(event, raw)
+    if record is not None:
+        return record
     folders = staged_folders(event, raw, role)
     if folders is not None:
         return folders

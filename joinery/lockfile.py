@@ -81,6 +81,12 @@ class HumanImport(_Entry):
     origin: Literal["human-import"]
     imported_by: str = Field(min_length=1)
     licence: str = Field(min_length=1)
+    #: Set when the user imported it from a library add-on in the Add-ons hub
+    #: (ADR 0097): the item's own page, the add-on's id, and the credit line its
+    #: licence asks for (also written to CREDITS.md). Empty for other imports.
+    source: str = Field(default="", pattern=r"^(?:https://\S+)?$")
+    addon: str = ""
+    attribution: str = ""
 
 
 class CustomOutput(_Entry):

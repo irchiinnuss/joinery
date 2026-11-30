@@ -48,7 +48,33 @@ hosts = [
 ]
 
 # Asset sites: assets are never fetched, for any approval.
+# FOSS asset libraries are here too (ADR 0097): an agent never fetches from one;
+# only the user imports from it, through an installed library add-on in the
+# Add-ons hub, recorded as their own import (origin: human-import).
 assets = [
   "polyhaven.com",
   "sketchfab.com",
+  # Textures, materials and HDRIs.
+  "3dtextures.me",
+  "ambientcg.com",
+  "cc0textures.com",
+  "cgbookcase.com",
+  "sharetextures.com",
+  "texturecan.com",
+  # Models, sprites and icons.
+  "game-icons.net",
+  "kenney.nl",
+  "openclipart.org",
+  "opengameart.org",
+  "poly.pizza",
+  "quaternius.com",
+  # Sound and music.
+  "freepd.com",
+  "freesound.org",
+  "incompetech.com",
+  "mixkit.co",
+  "pixabay.com",
+  "sonniss.com",
+  "soundbible.com",
+  "zapsplat.com",
 ]

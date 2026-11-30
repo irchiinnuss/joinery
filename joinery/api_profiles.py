@@ -15,6 +15,7 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from pydantic import BaseModel, ConfigDict, SecretStr, ValidationError
 
+from joinery import secret_store
 from joinery.platform_support import private_file
 from joinery.provider_support import require_supported, usability
 
@@ -28,6 +29,9 @@ class Profile(BaseModel):
     model: str
     key: SecretStr
     verified: bool = False
+    #: Where the key lives: "keychain" (the OS store, joinery.secret_store; the
+    #: file holds "" for it) or "file" (this private 0600 file, the fallback).
+    key_store: Literal["file", "keychain"] = "file"
 
 
 class _NoRedirect(HTTPRedirectHandler):
@@ -86,9 +90,25 @@ def _read() -> list[Profile]:
         data = json.loads(path.read_text())
         if not isinstance(data, list):
             raise TypeError
-        return [Profile.model_validate(entry) for entry in data]
+        profiles = [Profile.model_validate(entry) for entry in data]
     except (OSError, TypeError, ValueError) as exc:
         raise ValueError("Could not read saved API connections.") from exc
+    loaded = []
+    for profile in profiles:
+        if profile.key_store == "keychain":
+            key = secret_store.get(_account(profile.id)) or ""
+            profile = profile.model_copy(update={"key": SecretStr(key)})
+        loaded.append(profile)
+    # A key still in the file moves to the keychain once one is available.
+    if (
+        any(p.key_store == "file" and p.key.get_secret_value() for p in profiles)
+        and secret_store.backend() is not None
+    ):
+        try:
+            _store(loaded)
+        except (OSError, ValueError):
+            pass
+    return loaded
 
 
 def public(profile: Profile) -> dict[str, Any]:
@@ -180,26 +200,48 @@ def configure(data: Any) -> dict[str, Any]:
         p for p in profiles if p.id not in {profile.id, existing.id if existing else ""}
     ]
     updated.append(profile)
+    _store(updated)
+    if existing and existing.id != profile.id:
+        secret_store.delete(_account(existing.id))
+    return public(profile)
+
+
+def _account(profile_id: str) -> str:
+    return "api-profile:" + profile_id
+
+
+def _row(profile: Profile) -> dict[str, Any]:
+    """One profile as the file keeps it: the key goes to the OS keychain when
+    there is one (joinery.secret_store), else stays in this private file."""
+    key = profile.key.get_secret_value()
+    if key and secret_store.put(_account(profile.id), key):
+        return {
+            **profile.model_dump(exclude={"key", "key_store"}),
+            "key": "",
+            "key_store": "keychain",
+        }
+    return {
+        **profile.model_dump(exclude={"key", "key_store"}),
+        "key": key,
+        "key_store": "file",
+    }
+
+
+def _store(profiles: list[Profile]) -> None:
+    rows = [_row(p) for p in profiles]
     path = store_path()
     path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     descriptor, filename = tempfile.mkstemp(prefix=".connections-", dir=path.parent)
     try:
         with os.fdopen(descriptor, "w") as stream:
             private_file(Path(filename))
-            json.dump(
-                [
-                    {**p.model_dump(exclude={"key"}), "key": p.key.get_secret_value()}
-                    for p in updated
-                ],
-                stream,
-            )
+            json.dump(rows, stream)
             stream.flush()
             os.fsync(stream.fileno())
         os.chmod(filename, 0o600)
         os.replace(filename, path)
     finally:
         Path(filename).unlink(missing_ok=True)
-    return public(profile)
 
 
 def runtime(profile_id: str) -> tuple[str, list[str], dict[str, str]]:

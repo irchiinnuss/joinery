@@ -1,0 +1,383 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Add-ons hub mock</title>
+<link rel="stylesheet" href="../tokens.css">
+<style>
+/* Static mock for the board: ?v=a|b|c&screen=hub|detail|import&theme=dark|light.
+   All values come from design/tokens.css (DESIGN.md). Thumbnails are CSS patterns. */
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  background: var(--color-surface); color: var(--color-on-surface);
+  font: 400 13px/1.45 Inter, -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  font-feature-settings: "cv11", "ss01", "ss03";
+  -webkit-font-smoothing: antialiased;
+}
+.mono { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+.muted { color: var(--color-on-surface-muted); }
+.variant { color: var(--color-on-surface-variant); }
+.num { font-variant-numeric: tabular-nums; }
+.app { display: grid; grid-template-columns: var(--spacing-sidebar) 1fr; height: 100vh; }
+.app.with-right { grid-template-columns: var(--spacing-sidebar) 1fr var(--spacing-inspector); }
+/* sidebar */
+.sidebar { background: var(--color-surface-sidebar); border-right: 1px solid var(--color-divider); padding: 10px 8px; display: flex; flex-direction: column; gap: 2px; }
+.ws { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 6px; font-weight: 600; font-size: 13px; }
+.ws .logo { width: 18px; height: 18px; border-radius: var(--rounded-xs); background: var(--color-primary); }
+.newchat { margin: 6px 0 2px; height: 30px; display: flex; align-items: center; gap: 8px; padding: 0 10px; border: 1px solid var(--color-line-strong); border-radius: var(--rounded-sm); background: var(--color-surface-raised); box-shadow: 0 1px 2px rgba(0,0,0,.06); font-weight: 500; font-size: 12.5px; }
+.navrow { height: 32px; display: flex; align-items: center; gap: 8px; padding: 0 10px; border-radius: var(--rounded-md); font-weight: 500; font-size: 12.5px; color: var(--color-on-surface-variant); }
+.navrow.on { background: var(--color-surface-selected); color: var(--color-on-surface); }
+.navrow .count { margin-left: auto; font-size: 11.5px; color: var(--color-status-pending-text); }
+.side-label { font-size: 11.5px; font-weight: 500; color: var(--color-on-surface-muted); padding: 14px 10px 4px; }
+.chat { padding: 6px 10px; border-radius: var(--rounded-md); }
+.chat b { display: block; font-weight: 500; font-size: 13px; }
+.chat span { font-size: 12px; color: var(--color-on-surface-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+svg.i { width: 16px; height: 16px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+svg.i.sm { width: 14px; height: 14px; }
+/* centre */
+.centre { display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
+.header { height: var(--spacing-header); display: flex; align-items: center; gap: 10px; padding: 0 20px; border-bottom: 1px solid var(--color-line); flex: none; }
+.header h1 { font-size: 14px; font-weight: 600; margin: 0; }
+.header .sub { color: var(--color-on-surface-muted); font-size: 12px; }
+.header .spacer { flex: 1; }
+.search { height: 28px; width: 260px; display: flex; align-items: center; gap: 8px; padding: 0 10px; border: 1px solid var(--color-line-strong); border-radius: var(--rounded-sm); background: var(--color-surface-raised); color: var(--color-on-surface-muted); font-size: 12.5px; }
+.search.filled { color: var(--color-on-surface); }
+.kbd { font-size: 11px; font-weight: 500; padding: 0 5px; border-radius: var(--rounded-xs); background: var(--color-surface-sunk); color: var(--color-on-surface-variant); line-height: 18px; margin-left: auto; }
+.body { flex: 1; overflow: hidden; padding: 20px 24px; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; }
+.chip { height: 26px; display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; border-radius: var(--rounded-sm); font-size: 12px; font-weight: 500; color: var(--color-on-surface-variant); border: 1px solid var(--color-line-strong); background: var(--color-surface-raised); }
+.chip.on { background: var(--color-surface-selected); border-color: transparent; color: var(--color-on-surface); }
+.chip .n { color: var(--color-on-surface-muted); font-variant-numeric: tabular-nums; }
+/* buttons */
+.btn { height: 28px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0 12px; border-radius: var(--rounded-sm); font-weight: 500; font-size: 12.5px; border: 1px solid var(--color-line-strong); background: var(--color-surface-raised); color: var(--color-on-surface); box-shadow: 0 1px 2px rgba(0,0,0,.06); white-space: nowrap; }
+.btn.primary { background: var(--color-primary); color: var(--color-on-primary); border-color: transparent; }
+.btn.ghost { background: transparent; border-color: transparent; box-shadow: none; color: var(--color-on-surface-variant); }
+.btn.sm { height: 24px; padding: 0 9px; font-size: 12px; }
+.btn.lg { height: 32px; }
+/* tags */
+.tag { height: 20px; display: inline-flex; align-items: center; gap: 4px; padding: 0 8px; border-radius: var(--rounded-full); font-size: 11.5px; font-weight: 500; background: var(--color-surface-sunk); color: var(--color-on-surface-variant); white-space: nowrap; }
+.tag.gen { background: transparent; border: 1px solid var(--color-status-pending); color: var(--color-status-pending-text); }
+.tag.ok { color: var(--color-status-accepted-text); }
+.tag.lic { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 11px; }
+.dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; flex: none; }
+.dot.ok { background: var(--color-status-accepted); }
+.dot.off { background: var(--color-status-discarded); }
+/* glyphs */
+.glyph { width: 32px; height: 32px; border-radius: var(--rounded-md); display: grid; place-items: center; color: #fff; font-weight: 700; font-size: 12px; flex: none; }
+.glyph.lg { width: 44px; height: 44px; font-size: 15px; border-radius: var(--rounded-lg); }
+.g-lib { background: var(--color-tool-supercollider); }
+.g-gen { background: var(--color-tool-blender); }
+.g-tool { background: var(--color-tool-krita); }
+.g-mcp { background: var(--color-tool-code); }
+.g-snd { background: var(--color-tool-audio); }
+/* cards */
+.grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.card { background: var(--color-surface-raised); border: 1px solid var(--color-line-strong); border-radius: var(--rounded-xl); padding: 14px; box-shadow: 0 1px 2px rgba(0,0,0,.05); display: flex; flex-direction: column; gap: 10px; min-height: 148px; }
+.card.sel { border-color: var(--color-primary); box-shadow: 0 0 0 1px var(--color-primary); }
+.card .top { display: flex; gap: 10px; align-items: flex-start; }
+.card h3 { margin: 0; font-size: 13.5px; font-weight: 600; }
+.card .by { font-size: 12px; color: var(--color-on-surface-muted); }
+.card p { margin: 0; font-size: 12.5px; color: var(--color-on-surface-variant); flex: 1; }
+.card .foot { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.card .foot .end { margin-left: auto; }
+.sends { font-size: 12px; color: var(--color-on-surface-variant); border-top: 1px solid var(--color-line); padding-top: 8px; }
+.section-label { font-size: 11.5px; font-weight: 500; color: var(--color-on-surface-muted); margin: 18px 0 8px; }
+/* list rows */
+.list { border: 1px solid var(--color-line); border-radius: var(--rounded-md); background: var(--color-surface-raised); overflow: hidden; }
+.row { display: grid; grid-template-columns: 32px 1fr auto; gap: 12px; align-items: center; padding: 10px 12px; border-top: 1px solid var(--color-line); }
+.row:first-child { border-top: 0; }
+.row.sel { background: var(--color-surface-selected-raised); }
+.row b { font-weight: 500; font-size: 13px; }
+.row .line2 { font-size: 12px; color: var(--color-on-surface-muted); }
+.row .tags { display: flex; gap: 6px; align-items: center; }
+/* right column */
+.right { background: var(--color-surface-raised); border-left: 1px solid var(--color-divider); display: flex; flex-direction: column; min-width: 0; }
+.right .kicker { font-size: 11.5px; color: var(--color-on-surface-muted); padding: 16px 18px 2px; }
+.right h2 { font-size: 15px; font-weight: 600; margin: 0; padding: 0 18px; }
+.tabs { display: flex; gap: 18px; padding: 0 18px; border-bottom: 1px solid var(--color-line); height: 34px; align-items: stretch; margin-top: 10px; }
+.tabs span { display: flex; align-items: center; font-size: 12.5px; font-weight: 500; color: var(--color-on-surface-muted); border-bottom: 2px solid transparent; }
+.tabs span.on { color: var(--color-on-surface); border-color: var(--color-primary); }
+.rbody { padding: 14px 18px; flex: 1; overflow: hidden; display: flex; flex-direction: column; gap: 12px; }
+.rfoot { padding: 12px 18px; border-top: 1px solid var(--color-line); display: flex; flex-direction: column; gap: 8px; }
+.rfoot .btn { width: 100%; }
+/* permission list */
+.perms { border: 1px solid var(--color-line); border-radius: var(--rounded-md); overflow: hidden; }
+.perm { display: grid; grid-template-columns: 20px 1fr; gap: 10px; padding: 9px 12px; border-top: 1px solid var(--color-line); align-items: start; }
+.perm:first-child { border-top: 0; }
+.perm .k { font-weight: 500; font-size: 12.5px; }
+.perm .v { font-size: 12px; color: var(--color-on-surface-variant); }
+.perm.warn svg { color: var(--color-status-pending); }
+.perm svg { color: var(--color-on-surface-variant); margin-top: 1px; }
+.well { background: var(--color-surface-sunk); border-radius: var(--rounded-md); padding: 8px 10px; display: flex; align-items: center; gap: 8px; }
+.well code { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 12px; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.note { font-size: 12px; color: var(--color-on-surface-variant); }
+.sendbox { border: 1px solid var(--color-status-pending); border-radius: var(--rounded-md); padding: 10px 12px; display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 12.5px; background: var(--color-status-pending-soft); }
+.sendbox dt { color: var(--color-on-surface-muted); }
+.sendbox dd { margin: 0; color: var(--color-on-surface); }
+.kv { display: grid; grid-template-columns: 110px 1fr; gap: 6px 12px; font-size: 12.5px; }
+.kv dt { color: var(--color-on-surface-muted); }
+.kv dd { margin: 0; }
+/* thumbs */
+.thumbs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.thumb { border: 1px solid var(--color-line-strong); border-radius: var(--rounded-lg); overflow: hidden; background: var(--color-surface-raised); position: relative; }
+.thumb.sel { border-color: var(--color-primary); box-shadow: 0 0 0 1px var(--color-primary); }
+.thumb .pic { aspect-ratio: 1 / 1; }
+.thumb .meta { padding: 7px 9px; display: flex; align-items: center; gap: 6px; }
+.thumb .meta b { font-weight: 500; font-size: 12.5px; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.thumb .check { position: absolute; top: 8px; left: 8px; width: 18px; height: 18px; border-radius: 5px; border: 1.5px solid rgba(255,255,255,.85); background: rgba(0,0,0,.25); display: grid; place-items: center; }
+.thumb.sel .check { background: var(--color-primary); border-color: var(--color-primary); }
+.thumb.sel .check svg { stroke: var(--color-on-primary); }
+.p1 { background: repeating-linear-gradient(90deg, #8a5a34 0 7px, #9c6a40 7px 11px, #7a4e2c 11px 19px); }
+.p2 { background: radial-gradient(circle at 30% 30%, #9aa0a6 0 12%, transparent 13%) 0 0/28px 28px, radial-gradient(circle at 70% 60%, #6e747a 0 10%, transparent 11%) 0 0/22px 22px, #858b91; }
+.p3 { background: repeating-linear-gradient(0deg, #a5442f 0 14px, #d9d2c6 14px 16px), #a5442f; background-image: repeating-linear-gradient(0deg, transparent 0 14px, #d9d2c6 14px 16px), repeating-linear-gradient(90deg, #a5442f 0 30px, #d9d2c6 30px 32px); }
+.p4 { background: linear-gradient(160deg, #3d6b3a, #6f9a4c 60%, #4b7a3c); }
+.p5 { background: repeating-linear-gradient(45deg, #b8b2a7 0 6px, #a39d92 6px 12px); }
+.p6 { background: linear-gradient(180deg, #8fb6e0 0 50%, #d8c7a4 50% 100%); }
+.p7 { background: repeating-radial-gradient(circle at 50% 50%, #5c4033 0 4px, #6d4c3d 4px 9px); }
+.p8 { background: linear-gradient(135deg, #2b2f36 25%, #3a3f48 25% 50%, #2b2f36 50% 75%, #3a3f48 75%) 0 0/24px 24px; }
+.importbar { margin-top: 14px; display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--color-line-strong); border-radius: var(--rounded-xl); background: var(--color-surface-raised); box-shadow: 0 4px 12px rgba(0,0,0,.08), 0 1px 3px rgba(0,0,0,.06); }
+.importbar .what { flex: 1; font-size: 12.5px; }
+/* chat backdrop (version C) */
+.chatview { flex: 1; padding: 28px; display: flex; flex-direction: column; align-items: center; gap: 14px; filter: saturate(.9); }
+.bubble { max-width: 720px; width: 100%; font-size: 13.5px; color: var(--color-on-surface-variant); }
+.scrim { position: fixed; inset: 0; background: rgba(20,22,30,.28); }
+:root[data-theme="dark"] .scrim { background: rgba(0,0,0,.45); }
+.sheet { position: fixed; left: 50%; top: 48px; transform: translateX(-50%); width: 960px; height: calc(100vh - 96px); background: var(--color-surface-raised); border-radius: var(--rounded-xl); box-shadow: 0 16px 48px rgba(0,0,0,.18), 0 2px 8px rgba(0,0,0,.08); display: grid; grid-template-columns: 200px 1fr; overflow: hidden; border: 1px solid var(--color-line-strong); }
+:root[data-theme="dark"] .sheet { box-shadow: 0 16px 48px rgba(0,0,0,.6), 0 2px 8px rgba(0,0,0,.4); }
+.sheet nav { background: var(--color-surface-sidebar); border-right: 1px solid var(--color-line); padding: 14px 8px; display: flex; flex-direction: column; gap: 2px; }
+.sheet nav .title { font-size: 14px; font-weight: 600; padding: 4px 10px 12px; }
+.sheet main { display: flex; flex-direction: column; min-width: 0; }
+.sheet .shead { height: 52px; display: flex; align-items: center; gap: 10px; padding: 0 18px; border-bottom: 1px solid var(--color-line); }
+.sheet .sbody { padding: 16px 18px; flex: 1; overflow: hidden; }
+.steps { display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--color-on-surface-muted); }
+.steps .on { color: var(--color-on-surface); font-weight: 500; }
+.back { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; color: var(--color-on-surface-variant); font-weight: 500; }
+.detail-head { display: flex; gap: 14px; align-items: flex-start; }
+.detail-head h2 { margin: 0; font-size: 20px; font-weight: 600; }
+.cols { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 24px; }
+.cols.narrow { grid-template-columns: minmax(0, 1fr) 280px; }
+</style></head>
+<body>
+<div id="root"></div>
+<script>
+const q = new URLSearchParams(location.search);
+const V = q.get("v") || "a", SCREEN = q.get("screen") || "hub";
+document.documentElement.dataset.theme = q.get("theme") || "dark";
+
+const I = {
+  plus: '<path d="M8 3v10M3 8h10"/>',
+  puzzle: '<path d="M6 2.5h2.2a1.3 1.3 0 1 1 2.6 0H13v3.2a1.3 1.3 0 1 1 0 2.6v3.2H9.8a1.3 1.3 0 1 0-2.6 0H4v-3.2a1.3 1.3 0 1 0 0-2.6V2.5z"/>',
+  search: '<circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/>',
+  globe: '<circle cx="8" cy="8" r="6"/><path d="M2 8h12M8 2c2 2 2 10 0 12M8 2c-2 2-2 10 0 12"/>',
+  plug: '<path d="M6 2v3M10 2v3M4.5 5h7v2.5a3.5 3.5 0 0 1-7 0V5zM8 11v3"/>',
+  folder: '<path d="M2 4.5h4l1.5 1.5H14v6.5H2z"/>',
+  spark: '<circle cx="8" cy="8" r="5.5"/><path d="M8 2.5a5.5 5.5 0 0 1 0 11z" fill="currentColor"/>',
+  download: '<path d="M8 2.5v8M4.5 7 8 10.5 11.5 7M3 13.5h10"/>',
+  key: '<circle cx="5.5" cy="10.5" r="2.5"/><path d="M7.3 8.7 13 3M11 5l1.5 1.5"/>',
+  tag: '<path d="M2.5 2.5h5l6 6-5 5-6-6z"/><circle cx="5.3" cy="5.3" r=".8"/>',
+  check: '<path d="M3.5 8.5 6.5 11.5 12.5 4.5"/>',
+  copy: '<rect x="5" y="5" width="8.5" height="8.5" rx="1.5"/><path d="M3 10.5V3.5A1 1 0 0 1 4 2.5h6.5"/>',
+  left: '<path d="M10 3.5 5.5 8l4.5 4.5"/>',
+  shield: '<path d="M8 2 13 4v4c0 3-2.2 5-5 6-2.8-1-5-3-5-6V4z"/>',
+  coin: '<circle cx="8" cy="8" r="5.5"/><path d="M8 5v6M6.2 6.5h2.8a1.2 1.2 0 0 1 0 2.4H7a1.2 1.2 0 0 0 0 2.4h2.8"/>',
+  chat: '<path d="M2.5 3.5h11v7h-6l-3 2.5v-2.5h-2z"/>',
+  file: '<path d="M4 2h5l3 3v9H4z"/><path d="M9 2v3h3"/>',
+  terminal: '<rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="M5 7l2 1.5L5 10M8.5 10.5H11"/>',
+};
+const ico = (n, cls = "") => `<svg class="i ${cls}" viewBox="0 0 16 16">${I[n]}</svg>`;
+
+const ADDONS = [
+  { id: "ambientcg", name: "ambientCG textures", by: "Community", kind: "library", g: "g-lib", L: "aC", sum: "CC0 PBR textures and HDRIs. Browse and import the ones you choose.", lic: "CC0-1.0", installed: true, on: true },
+  { id: "gen3d", name: "Example 3D generator", by: "Example 3D Inc.", kind: "generative", g: "g-gen", L: "3D", sum: "Text and image to 3D through a paid cloud service.", sends: "Prompt, reference image", to: "Example 3D Inc.", cost: "Credits per generation", lic: "Apache-2.0" },
+  { id: "aseprite", name: "Aseprite sheets", by: "Community", kind: "tool", g: "g-tool", L: "As", sum: "Export sprite sheets from your own Aseprite install. Works offline.", lic: "MIT", installed: true, on: true },
+  { id: "opensfx", name: "Open sound library", by: "Community", kind: "library", g: "g-snd", L: "♪", sum: "CC0 and CC-BY sound effects. Credits are written for you.", lic: "MIT" },
+  { id: "pixel", name: "Example pixel sprites", by: "Example Pixel Ltd.", kind: "generative", g: "g-gen", L: "Px", sum: "Pixel-art sprites from a text description.", sends: "Prompt, palette", to: "Example Pixel Ltd.", cost: "Per call, about $0.02", lic: "MIT" },
+  { id: "ldtk", name: "LDtk levels", by: "Community", kind: "mcp", g: "g-mcp", L: "Ld", sum: "Read and write LDtk level files through an MCP server.", lic: "MIT", installed: true, on: false },
+];
+const KIND = { library: "Library", tool: "Tool", mcp: "Tool", generative: "Generative" };
+const kindTag = a => a.kind === "generative"
+  ? `<span class="tag gen">${ico("spark", "sm")}Generative</span>`
+  : `<span class="tag">${KIND[a.kind]}</span>`;
+const state = a => a.installed ? (a.on ? `<span class="tag ok"><span class="dot ok"></span>On</span>` : `<span class="tag"><span class="dot off"></span>Off</span>`) : "";
+
+function sidebar(active = true) {
+  return `<aside class="sidebar">
+    <div class="ws"><span class="logo"></span>yard-day</div>
+    <div class="newchat">${ico("plus")}New chat</div>
+    <div class="navrow ${active ? "on" : ""}">${ico("puzzle")}Add-ons<span class="count num">${active ? "" : ""}</span></div>
+    <div class="side-label">Chats</div>
+    <div class="chat"><b>Beehive and bee buzz</b><span>Accepted 2 changes</span></div>
+    <div class="chat"><b>Claw hammer remake</b><span>Waiting for you</span></div>
+    <div class="chat"><b>Yard fence textures</b><span>Use the wood from ambientCG</span></div>
+    <div class="chat"><b>Day-night sky</b><span>SuperCollider ambience done</span></div>
+  </aside>`;
+}
+
+function card(a, sel = false) {
+  const extra = a.kind === "generative"
+    ? `<div class="sends">Sends ${a.sends.toLowerCase()} to ${a.to} · ${a.cost}</div>` : "";
+  return `<div class="card ${sel ? "sel" : ""}">
+    <div class="top"><div class="glyph ${a.g}">${a.L}</div>
+      <div style="flex:1;min-width:0"><h3>${a.name}</h3><div class="by">${a.by}</div></div>${state(a)}</div>
+    <p>${a.sum}</p>${extra}
+    <div class="foot">${kindTag(a)}<span class="tag lic">${a.lic}</span>
+      <span class="end">${a.installed ? `<span class="btn sm ghost">Settings</span>` : `<span class="btn sm">Review</span>`}</span></div>
+  </div>`;
+}
+
+function chips(active = "All") {
+  const counts = { All: 6, Installed: 3, Libraries: 2, Tools: 2, Generative: 2 };
+  return `<div class="chips">${Object.entries(counts).map(([k, n]) =>
+    `<span class="chip ${k === active ? "on" : ""}">${k === "Generative" ? ico("spark", "sm") : ""}${k} <span class="n">${n}</span></span>`).join("")}</div>`;
+}
+
+function permsGen() {
+  return `<div class="perms">
+    <div class="perm warn">${ico("spark")}<div><div class="k">Runs a generative model</div><div class="v">Every generating call stops until you allow it from your terminal. Made files are labelled as made with your custom tool.</div></div></div>
+    <div class="perm">${ico("globe")}<div><div class="k">Contacts 1 host</div><div class="v mono">api.example-3d.invalid</div></div></div>
+    <div class="perm">${ico("plug")}<div><div class="k">Journeyman can call it</div><div class="v">As <span class="mono">example-3d</span>: text_to_3d, image_to_3d and retexture stop each time</div></div></div>
+    <div class="perm">${ico("folder")}<div><div class="k">Writes files</div><div class="v mono">art/generated/example-3d/**</div></div></div>
+    <div class="perm">${ico("key")}<div><div class="k">Needs an API key</div><div class="v">Kept privately on this computer, never in the project</div></div></div>
+  </div>`;
+}
+
+function sendBox() {
+  return `<dl class="sendbox"><dt>Sends</dt><dd>Your text prompt and, when you give one, a reference image</dd><dt>To</dt><dd>Example 3D Inc., a commercial service</dd><dt>Cost</dt><dd>Paid credits per generation, on your own account</dd></dl>`;
+}
+
+function aboutKv() {
+  return `<dl class="kv"><dt>Version</dt><dd class="num">0.1.0</dd><dt>Author</dt><dd>Example contributor</dd><dt>Licence</dt><dd><span class="tag lic">Apache-2.0</span></dd><dt>Made files</dt><dd>Your custom tool, never “made with the tools”</dd><dt>Checked</dt><dd><span class="mono">sha256 06a6…23d8</span> · signed list</dd></dl>`;
+}
+
+function commandRow() {
+  return `<div class="note">After install, a generating call stops and Journeyman tells you which one. To allow it once, run this in your own terminal:</div>
+  <div class="well">${ico("terminal")}<code>joinery approve generation example-3d/text_to_3d --by &lt;name&gt;</code><span class="btn sm">${ico("copy", "sm")}Copy</span></div>`;
+}
+
+const ITEMS = [
+  { n: "Wood planks 049", p: "p1", l: "CC0-1.0", sel: true },
+  { n: "Gravel 022", p: "p2", l: "CC0-1.0" },
+  { n: "Bricks 076", p: "p3", l: "CC-BY-4.0", sel: true },
+  { n: "Grass 004", p: "p4", l: "CC0-1.0" },
+  { n: "Concrete 031", p: "p5", l: "CC0-1.0" },
+  { n: "Sky field HDRI", p: "p6", l: "CC0-1.0" },
+  { n: "Bark 012", p: "p7", l: "CC-BY-4.0" },
+  { n: "Metal plate 007", p: "p8", l: "CC0-1.0" },
+];
+function thumbs(cols = 4, items = ITEMS) {
+  return `<div class="thumbs" style="grid-template-columns:repeat(${cols},minmax(0,1fr))">${items.map(t => `
+    <div class="thumb ${t.sel ? "sel" : ""}"><div class="pic ${t.p}"></div><span class="check">${t.sel ? ico("check", "sm") : ""}</span>
+    <div class="meta"><b>${t.n}</b><span class="tag lic">${t.l.replace("-1.0", "").replace("-4.0", "")}</span></div></div>`).join("")}</div>`;
+}
+const importNote = `Recorded as your import with its page and licence. Bricks 076 needs credit, so a line goes in CREDITS.md. Journeyman can use these files but can't search or download from the library.`;
+
+/* ---------------- A · Full page ---------------- */
+function A() {
+  if (SCREEN === "hub") return `<div class="app">${sidebar()}<section class="centre">
+    <div class="header"><h1>Add-ons</h1><span class="sub">yard-day · 3 installed</span><span class="spacer"></span>
+      <span class="search">${ico("search", "sm")}Search add-ons</span><span class="btn">Install from file…</span></div>
+    <div class="body">${chips()}
+      <div class="section-label">Installed</div>
+      <div class="grid">${ADDONS.filter(a => a.installed).map(a => card(a)).join("")}</div>
+      <div class="section-label">From the community list · not vetted by Joinery</div>
+      <div class="grid">${ADDONS.filter(a => !a.installed).map(a => card(a, a.id === "gen3d")).join("")}</div>
+    </div></section></div>`;
+  if (SCREEN === "detail") { const a = ADDONS[1]; return `<div class="app">${sidebar()}<section class="centre">
+    <div class="header"><span class="back">${ico("left", "sm")}Add-ons</span><span class="spacer"></span></div>
+    <div class="body"><div class="cols">
+      <div style="display:flex;flex-direction:column;gap:16px">
+        <div class="detail-head"><div class="glyph lg ${a.g}">${a.L}</div><div style="flex:1">
+          <h2>${a.name}</h2><div class="muted">${a.by} · example.invalid/generative-3d</div>
+          <div style="display:flex;gap:6px;margin-top:8px">${kindTag(a)}<span class="tag">Not vetted by Joinery</span></div></div></div>
+        ${sendBox()}
+        <div class="note" style="font-size:13px">Text and image to 3D through a paid cloud service. Installing makes it available in this project. It is never Journeyman's first choice: the tools come first, and each generation waits for you.</div>
+        <div class="section-label" style="margin:4px 0 0">What it can do</div>${permsGen()}
+      </div>
+      <div style="display:flex;flex-direction:column;gap:14px">
+        <div class="card" style="min-height:0;gap:12px"><span class="btn primary lg">Install in yard-day</span>
+          <div class="note">You'll add your API key after installing.</div></div>
+        <div class="card" style="min-height:0">${aboutKv()}</div>
+        <div class="card" style="min-height:0;gap:8px">${commandRow()}</div>
+      </div></div></div></section></div>`; }
+  return `<div class="app">${sidebar()}<section class="centre">
+    <div class="header"><span class="back">${ico("left", "sm")}Add-ons</span><h1>Open textures</h1><span class="tag">Library</span><span class="spacer"></span>
+      <span class="search filled">${ico("search", "sm")}wood, brick<span class="kbd">↵</span></span></div>
+    <div class="body"><div class="chips"><span class="chip on">Textures <span class="n">1,904</span></span><span class="chip">HDRIs <span class="n">412</span></span><span class="chip">CC0 only</span><span class="chip">1K</span><span class="chip on">2K</span><span class="chip">4K</span></div>
+      ${thumbs(4)}
+      <div class="importbar"><span class="glyph g-lib" style="width:28px;height:28px">2</span><div class="what"><b>2 chosen</b> · Wood planks 049 <span class="tag lic">CC0</span> · Bricks 076 <span class="tag lic">CC-BY</span><div class="note">${importNote}</div></div>
+        <span class="mono muted">art/imports/textures/</span><span class="btn primary">${ico("download", "sm")}Import 2</span></div>
+    </div></section></div>`;
+}
+
+/* ---------------- B · List + inspector ---------------- */
+function rowsB(selId) {
+  return `<div class="list">${ADDONS.map(a => `<div class="row ${a.id === selId ? "sel" : ""}"><div class="glyph ${a.g}">${a.L}</div>
+    <div><b>${a.name}</b><div class="line2">${a.kind === "generative" ? `Sends ${a.sends.toLowerCase()} to ${a.to} · ${a.cost}` : a.sum}</div></div>
+    <div class="tags">${kindTag(a)}${state(a)}</div></div>`).join("")}</div>`;
+}
+function B() {
+  if (SCREEN === "hub" || SCREEN === "detail") {
+    const a = ADDONS[1];
+    const right = SCREEN === "hub"
+      ? `<div class="kicker">Library · installed</div><h2>ambientCG textures</h2>
+        <div class="tabs"><span class="on">Overview</span><span>Permissions</span><span>Settings</span></div>
+        <div class="rbody"><div class="note">CC0 PBR textures and HDRIs. You browse and import; Journeyman can use what you import but can't reach the library.</div>
+          <dl class="kv"><dt>Items</dt><dd><span class="tag lic">CC0-1.0</span> · no credit needed</dd><dt>Contacts</dt><dd class="mono">ambientcg.com</dd><dt>Writes</dt><dd class="mono">art/imports/ambientcg/**</dd><dt>Made files</dt><dd>Your import, with page and licence</dd><dt>Imported</dt><dd class="num">14 files · last on 28 Nov</dd></dl></div>
+        <div class="rfoot"><span class="btn primary lg">${ico("search", "sm")}Browse library</span><span class="btn">Turn off</span></div>`
+      : `<div class="kicker">Generative · not installed</div><h2 style="display:flex;gap:8px;align-items:center">${a.name}</h2>
+        <div style="padding:8px 18px 0;display:flex;gap:6px">${kindTag(a)}<span class="tag lic">${a.lic}</span></div>
+        <div class="tabs"><span>Overview</span><span class="on">Permissions</span><span>Settings</span></div>
+        <div class="rbody">${sendBox()}${permsGen()}${commandRow()}</div>
+        <div class="rfoot"><span class="btn primary lg">Install in yard-day</span><span class="note" style="text-align:center">Not vetted by Joinery · sha256 06a6…23d8</span></div>`;
+    return `<div class="app with-right">${sidebar()}<section class="centre">
+      <div class="header"><h1>Add-ons</h1><span class="sub">3 installed · 3 available</span><span class="spacer"></span><span class="search">${ico("search", "sm")}Search add-ons<span class="kbd">/</span></span></div>
+      <div class="body">${chips(SCREEN === "hub" ? "All" : "All")}${rowsB(SCREEN === "hub" ? "ambientcg" : "gen3d")}
+        <div class="note" style="margin-top:12px">Community add-ons aren't vetted by Joinery. Only you install, turn on or remove them.</div></div></section>
+      <aside class="right">${right}</aside></div>`;
+  }
+  const t = ITEMS[2];
+  return `<div class="app with-right">${sidebar()}<section class="centre">
+    <div class="header"><span class="back">${ico("left", "sm")}Add-ons</span><h1>Open textures</h1><span class="spacer"></span><span class="search filled">${ico("search", "sm")}wood, brick</span></div>
+    <div class="body"><div class="chips"><span class="chip on">Textures</span><span class="chip">HDRIs</span><span class="chip">CC0 only</span><span class="chip on">2K</span></div>${thumbs(3, ITEMS.slice(0, 6))}</div></section>
+    <aside class="right"><div class="kicker">2 chosen</div><h2>Import into yard-day</h2>
+      <div class="rbody">
+        <div class="list">${ITEMS.filter(i => i.sel).map(i => `<div class="row" style="grid-template-columns:40px 1fr auto"><div class="${i.p}" style="width:40px;height:40px;border-radius:6px"></div><div><b>${i.n}</b><div class="line2">5 maps · 2K · 18 MB</div></div><span class="tag lic">${i.l}</span></div>`).join("")}</div>
+        <dl class="kv"><dt>Into</dt><dd class="mono">art/imports/textures/</dd><dt>Recorded as</dt><dd>Your import</dd><dt>Credit</dt><dd>“Bricks 076 by M. Rivera, CC-BY 4.0” added to CREDITS.md</dd><dt>Source</dt><dd class="mono" style="overflow:hidden;text-overflow:ellipsis">textures.example.org/bricks-076</dd></dl>
+        <div class="note">Journeyman can use imported files, but can't search or download from this library.</div></div>
+      <div class="rfoot"><span class="btn primary lg">${ico("download", "sm")}Import 2</span><span class="btn">Clear</span></div></aside></div>`;
+}
+
+/* ---------------- C · Sheet over the chat ---------------- */
+function C() {
+  const back = `<div class="app">${sidebar()}<section class="centre"><div class="header"><h1>Yard fence textures</h1></div>
+    <div class="chatview"><div class="bubble">Use the wood from ambientCG for the fence, and make the posts darker.</div><div class="bubble">I'll use Wood planks 049 from your imports and darken the posts in Material Maker.</div></div></section></div><div class="scrim"></div>`;
+  const nav = sel => `<nav><div class="title">Add-ons</div>
+    ${["Installed:3", "Libraries:2", "Tools:2", "Generative:2"].map(s => { const [k, n] = s.split(":"); return `<div class="navrow ${k === sel ? "on" : ""}">${k === "Generative" ? ico("spark") : k === "Libraries" ? ico("folder") : k === "Tools" ? ico("plug") : ico("check")}${k}<span class="count num" style="color:var(--color-on-surface-muted)">${n}</span></div>`; }).join("")}
+    <div style="flex:1"></div><div class="navrow">${ico("file")}Install from file…</div></nav>`;
+  if (SCREEN === "hub") return back + `<div class="sheet">${nav("Installed")}<main>
+    <div class="shead"><span class="search" style="flex:1">${ico("search", "sm")}Search add-ons<span class="kbd">esc</span></span></div>
+    <div class="sbody"><div class="section-label" style="margin-top:0">Installed in yard-day</div>
+      <div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr))">${ADDONS.filter(a => a.installed).slice(0, 2).map(a => card(a)).join("")}</div>
+      <div class="section-label">Available · not vetted by Joinery</div>
+      <div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr))">${ADDONS.filter(a => !a.installed).slice(0, 2).map(a => card(a)).join("")}</div></div></main></div>`;
+  if (SCREEN === "detail") { const a = ADDONS[1]; return back + `<div class="sheet">${nav("Generative")}<main>
+    <div class="shead"><span class="back">${ico("left", "sm")}Generative</span><span class="spacer" style="flex:1"></span><span class="steps"><span class="on">1 Review</span>›<span>2 Install</span>›<span>3 Add key</span></span></div>
+    <div class="sbody"><div class="detail-head" style="margin-bottom:14px"><div class="glyph lg ${a.g}">${a.L}</div><div style="flex:1"><h2>${a.name}</h2><div class="muted">${a.by}</div>
+      <div style="display:flex;gap:6px;margin-top:8px">${kindTag(a)}<span class="tag lic">${a.lic}</span><span class="tag">Not vetted by Joinery</span></div></div><span class="btn primary lg">Install</span></div>
+      <div class="cols narrow"><div style="display:flex;flex-direction:column;gap:12px">${sendBox()}${permsGen()}</div>
+      <div style="display:flex;flex-direction:column;gap:12px">${aboutKv()}${commandRow()}</div></div></div></main></div>`; }
+  return back + `<div class="sheet">${nav("Libraries")}<main>
+    <div class="shead"><span class="back">${ico("left", "sm")}Open textures</span><span style="flex:1"></span><span class="steps"><span>1 Choose</span>›<span class="on">2 Check licences</span>›<span>3 Import</span></span></div>
+    <div class="sbody"><div class="cols narrow">
+      <div><div class="list">${ITEMS.filter(i => i.sel).map(i => `<div class="row" style="grid-template-columns:56px 1fr auto"><div class="${i.p}" style="width:56px;height:56px;border-radius:8px"></div>
+        <div><b>${i.n}</b><div class="line2">Colour, normal, roughness, AO, height · 2K</div><div class="line2 mono">textures.example.org/${i.n.toLowerCase().replace(/ /g, "-")}</div></div>
+        <div style="text-align:right"><span class="tag lic">${i.l}</span><div class="line2" style="margin-top:4px">${i.l.startsWith("CC-BY") ? "Credit needed" : "No credit needed"}</div></div></div>`).join("")}</div>
+        <div class="section-label">Credit line for CREDITS.md</div><div class="well"><code>Bricks 076 by M. Rivera (textures.example.org), CC-BY 4.0</code></div></div>
+      <div style="display:flex;flex-direction:column;gap:12px"><dl class="kv"><dt>Into</dt><dd class="mono">art/imports/textures/</dd><dt>Files</dt><dd class="num">10 · 36 MB</dd><dt>Recorded as</dt><dd>Your import, with page, licence and credit</dd></dl>
+        <div class="note">Journeyman can use these files once imported. It can't search or download from the library.</div>
+        <span class="btn primary lg">${ico("download", "sm")}Import 2</span><span class="btn">Back</span></div></div></div></main></div>`;
+}
+
+document.getElementById("root").innerHTML = ({ a: A, b: B, c: C })[V]();
+</script>
+</body></html>

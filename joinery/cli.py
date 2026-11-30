@@ -16,6 +16,7 @@ from typing import Any
 
 from joinery import (
     __version__,
+    addons_cli,
     auto_accept,
     blueprints,
     brief,
@@ -1444,6 +1445,10 @@ def _parser() -> argparse.ArgumentParser:
         "kit", help="export a shared kit, import one for review, remove one, list them"
     )
     kit_share_cli.add_arguments(kit_cmd)
+    addons_cmd = commands.add_parser(
+        "addons", help="list, install, enable, disable, configure or remove add-ons"
+    )
+    addons_cli.add_arguments(addons_cmd)
     setup = commands.add_parser("setup", help="change a project's tools")
     setup.add_argument("--tools", help="comma-separated ids; skips the menu")
     setup.add_argument("--project", type=Path, default=ROOT)
@@ -2183,6 +2188,8 @@ def main(argv: list[str] | None = None) -> int:
         return kits_cli.main(args)
     if args.command == "kit":
         return kit_share_cli.main(args)
+    if args.command == "addons":
+        return addons_cli.main(args)
     if args.command == "sound-pass":
         return sound_pass.main(args)
     if args.command == "feature":

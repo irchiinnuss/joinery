@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Add-ons hub: three versions</title>
+<style>
+:root { --bg:#fafafa; --raised:#fff; --line:#eaeaeb; --text:#1b1c22; --t3:#62646e; --amber:#905f18; color-scheme: light dark; }
+@media (prefers-color-scheme: dark) { :root { --bg:#101010; --raised:#171717; --line:#2a2a2a; --text:#e8e9ed; --t3:#868893; --amber:#e0a43a; } }
+body { margin:0; background:var(--bg); color:var(--text); font:14px/1.5 -apple-system, BlinkMacSystemFont, "Inter", system-ui, sans-serif; }
+main { max-width:1400px; margin:0 auto; padding:32px 24px 64px; }
+h1 { font-size:22px; margin:0 0 4px; } h2 { font-size:16px; margin:40px 0 12px; } h3 { font-size:13px; margin:24px 0 8px; color:var(--t3); font-weight:500; }
+.t3 { color:var(--t3); } code { font-size:12px; } a { color:inherit; }
+.cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:12px; margin-top:20px; }
+article { background:var(--raised); border:1px solid var(--line); border-radius:10px; padding:14px 16px; } article h3 { color:var(--text); font-size:14px; margin:0 0 6px; } article p { margin:4px 0; font-size:13px; }
+.three { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; align-items:start; }
+figure { margin:0; } figure img { display:block; width:100%; height:auto; border:1px solid var(--line); border-radius:8px; }
+figcaption { text-align:center; font-size:12px; color:var(--t3); margin-top:6px; }
+.decide { border-left:3px solid var(--amber); padding:4px 0 4px 14px; margin:16px 0; }
+ul { margin:6px 0; padding-left:20px; } li { margin:3px 0; font-size:13.5px; }
+@media (max-width:700px) { .three { grid-template-columns:1fr; } }
+</style></head>
+<body><main>
+<h1>Add-ons hub: three versions</h1>
+<p><b>Chosen: B · List and inspector</b> (2026-11-30). The app builds B. A and C stay below as the options that were compared. B is written up as <a href="../proposals/addons-hub-b.DESIGN.md"><code>design/proposals/addons-hub-b.DESIGN.md</code></a> (lint: 0 errors, 0 warnings; diff in <code>addons-hub-b.diff.json</code>: 10 new components plus their dark twins, and the hub-only generative-label amendment). That proposal still needs your acceptance before it replaces DESIGN.md.</p>
+<p>An <b>Add-ons</b> row sits under New chat in the sidebar. Pressing it opens a hub where you browse, install, set up and remove add-ons for this project. Each version shows three screens: the hub, a generative add-on's detail page (permissions, labels, licence), and importing from a library.</p>
+<p class="t3">Static mocks built from <code>design/tokens.css</code>, in dark and light themes (<code>mock.html?v=a|b|c&amp;screen=hub|detail|import&amp;theme=dark|light</code>), screenshotted with headless Chrome at 1440×900. Click any shot for full size. The generative services shown are made up (<code>api.example-3d.invalid</code>). Design record: <code>docs/adr/0097-add-ons.md</code>.</p>
+
+<div class="decide"><b>What all three share (from the rules, not the layout)</b>
+<ul>
+<li><b>Generative</b> add-ons carry an amber outlined label on the card and the detail page, plus a "Sends · To · Cost" box. The label is never filled and never the main action. This needs the DESIGN.md amendment in <code>design/proposals/addons-hub-b.DESIGN.md</code>, which only you can accept.</li>
+<li>No "Approve" button anywhere. A generating call is allowed only from your own terminal, so the detail page shows the exact <code>joinery approve generation &lt;server&gt;/&lt;tool&gt;</code> command with a Copy button.</li>
+<li>Libraries: you pick items, see each item's licence and whether it needs credit, and press Import. Files are recorded as your import with their page and licence, and credit lines go to CREDITS.md. Each version says Journeyman can use the files but can't reach the library.</li>
+<li>Community add-ons are marked "not vetted by Joinery". Installing, turning on or off, and removing are buttons you press. Journeyman can only say what is installed.</li>
+</ul></div>
+
+<div class="cards">
+<article><h3>A · Full page</h3><p>The hub takes over the centre: filter chips and cards in two groups (Installed, From the community list). The detail page puts the permissions on the left and an Install card, facts and the terminal command on the right. Import is a big thumbnail grid with a floating import bar.</p><p class="t3">Room for everything, and good for browsing libraries. It leaves the chat completely.</p></article>
+<article style="border-color:var(--text)"><h3>B · List and inspector · chosen</h3><p>Uses the existing layout: a dense list in the centre, and details in the right column with Overview, Permissions and Settings tabs and the action pinned at the bottom. Import keeps the grid in the centre, and the right column becomes the import summary (licences, credit, source, folder).</p><p class="t3">Closest to the rest of the app (inspector pattern). The right column is tight for long permission lists.</p></article>
+<article><h3>C · Sheet over the chat</h3><p>A large sheet opens over the current chat, with categories on the left. The detail page has explicit steps (Review › Install › Add key). Import becomes Choose › Check licences › Import, with the credit line shown before anything is downloaded.</p><p class="t3">You stay in context and the steps are explicit. It's a modal, so it's less good for long browsing.</p></article>
+</div>
+
+<h2>Hub</h2>
+<h3>Dark</h3>
+<div class="three"><figure><a href="shots/a-hub-dark.png"><img src="shots/a-hub-dark.png" alt="A, hub, dark"></a><figcaption>A · Full page</figcaption></figure><figure><a href="shots/b-hub-dark.png"><img src="shots/b-hub-dark.png" alt="B, hub, dark"></a><figcaption>B · List and inspector</figcaption></figure><figure><a href="shots/c-hub-dark.png"><img src="shots/c-hub-dark.png" alt="C, hub, dark"></a><figcaption>C · Sheet</figcaption></figure></div>
+<h3>Light</h3>
+<div class="three"><figure><a href="shots/a-hub-light.png"><img src="shots/a-hub-light.png" alt="A, hub, light"></a><figcaption>A · Full page</figcaption></figure><figure><a href="shots/b-hub-light.png"><img src="shots/b-hub-light.png" alt="B, hub, light"></a><figcaption>B · List and inspector</figcaption></figure><figure><a href="shots/c-hub-light.png"><img src="shots/c-hub-light.png" alt="C, hub, light"></a><figcaption>C · Sheet</figcaption></figure></div>
+
+<h2>Generative add-on detail: permissions, labels, licence</h2>
+<h3>Dark</h3>
+<div class="three"><figure><a href="shots/a-detail-dark.png"><img src="shots/a-detail-dark.png" alt="A, detail, dark"></a><figcaption>A · Full page</figcaption></figure><figure><a href="shots/b-detail-dark.png"><img src="shots/b-detail-dark.png" alt="B, detail, dark"></a><figcaption>B · List and inspector</figcaption></figure><figure><a href="shots/c-detail-dark.png"><img src="shots/c-detail-dark.png" alt="C, detail, dark"></a><figcaption>C · Sheet</figcaption></figure></div>
+<h3>Light</h3>
+<div class="three"><figure><a href="shots/a-detail-light.png"><img src="shots/a-detail-light.png" alt="A, detail, light"></a><figcaption>A · Full page</figcaption></figure><figure><a href="shots/b-detail-light.png"><img src="shots/b-detail-light.png" alt="B, detail, light"></a><figcaption>B · List and inspector</figcaption></figure><figure><a href="shots/c-detail-light.png"><img src="shots/c-detail-light.png" alt="C, detail, light"></a><figcaption>C · Sheet</figcaption></figure></div>
+
+<h2>Importing from a library</h2>
+<h3>Dark</h3>
+<div class="three"><figure><a href="shots/a-import-dark.png"><img src="shots/a-import-dark.png" alt="A, import, dark"></a><figcaption>A · Full page</figcaption></figure><figure><a href="shots/b-import-dark.png"><img src="shots/b-import-dark.png" alt="B, import, dark"></a><figcaption>B · List and inspector</figcaption></figure><figure><a href="shots/c-import-dark.png"><img src="shots/c-import-dark.png" alt="C, import, dark"></a><figcaption>C · Sheet</figcaption></figure></div>
+<h3>Light</h3>
+<div class="three"><figure><a href="shots/a-import-light.png"><img src="shots/a-import-light.png" alt="A, import, light"></a><figcaption>A · Full page</figcaption></figure><figure><a href="shots/b-import-light.png"><img src="shots/b-import-light.png" alt="B, import, light"></a><figcaption>B · List and inspector</figcaption></figure><figure><a href="shots/c-import-light.png"><img src="shots/c-import-light.png" alt="C, import, light"></a><figcaption>C · Sheet</figcaption></figure></div>
+
+<h2>Open questions for you</h2>
+<ul>
+<li><s>Which version: A, B or C.</s> Decided: B.</li>
+<li>Whether to accept <code>design/proposals/addons-hub-b.DESIGN.md</code>, which includes the amendment allowing generative labels in the Add-ons hub only.</li>
+<li>Whether the sidebar's Add-ons row shows a count (an update to review, or an add-on not set up on this computer) or stays quiet.</li>
+</ul>
+</main></body></html>

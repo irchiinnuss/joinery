@@ -16,6 +16,14 @@ def _no_remote_server(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture(autouse=True)
+def _no_real_keychain(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Secrets go to their private files under test, never this machine's own
+    Keychain or Secret Service (joinery.secret_store): a test of the keychain
+    path installs a fake backend itself."""
+    monkeypatch.setenv("JOINERY_SECRET_STORE", "file")
+
+
+@pytest.fixture(autouse=True)
 def _as_the_user(monkeypatch: pytest.MonkeyPatch) -> None:
     """Tests run as the user, even inside an agent's shell: a test that wants an
     agent sets its variables itself (joinery.agents.running_agent)."""
