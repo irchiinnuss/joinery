@@ -2,6 +2,8 @@
 // Every change action here runs from a click handler in the hub; nothing calls them
 // on its own, and none is offered to Journeyman.
 import * as api from "./api";
+import { joineryCaps, joineryAppInstall, useAppInstall } from "../lib/api";
+import { failureOf, shortError, type Failure } from "../lib/errors";
 import type { AddonEntry, AddonInfo, AddonRow, ConfigField, HubFilter, ImportReport, LibraryItem } from "./types";
 
 const BY_KEY = "joinery.addons.by";
@@ -30,8 +32,12 @@ export const hub = $state({
   /** The step built into the inspector: reviewing an install, or confirming a remove. */
   step: null as null | "review" | "remove",
   busy: false,
-  /** The last error, in the CLI's own words. */
+  /** The last error, one short line (the CLI's own words when they are one). */
   error: "",
+  /** The command, exit code and stderr behind `error` (its Details), keyed by that line. */
+  detail: null as null | { line: string; failure: Failure },
+  /** The project's Joinery is older than add-ons (1.0): the hub shows a notice, not the CLI. */
+  tooOld: null as null | { version: string; repo: string },
   /** What the last action did, in a few words. */
   note: "",
   fields: {} as Record<string, ConfigField[]>,
@@ -50,6 +56,7 @@ export const hub = $state({
     chosen: [] as string[],
     loading: false,
     error: "",
+    detail: null as null | { line: string; failure: Failure },
     report: null as ImportReport | null,
   },
 });
@@ -136,7 +143,19 @@ function rememberFile(project: string, file: string) {
   }
 }
 
-const words = (e: unknown) => (typeof e === "string" ? e : e instanceof Error ? e.message : String(e));
+/** An error as one short line, its command, exit code and stderr kept for Details. */
+function fail(e: unknown, fallback = "The add-ons command didn't finish.") {
+  const line = shortError(e, fallback);
+  const failure = failureOf(e);
+  hub.error = line;
+  hub.detail = failure ? { line, failure } : null;
+}
+function failLib(e: unknown) {
+  const line = shortError(e, "Couldn't search this library.");
+  const failure = failureOf(e);
+  hub.lib.error = line;
+  hub.lib.detail = failure ? { line, failure } : null;
+}
 
 /** Read the installed add-ons and the local manifests (read-only `list` and `info`). */
 export async function loadHub(project: string, force = false) {
@@ -147,6 +166,16 @@ export async function loadHub(project: string, force = false) {
   hub.project = project;
   hub.loading = true;
   try {
+    // An install without `addons` (before 1.0) would only answer with usage text:
+    // ask what it can do first, and show a calm notice instead of calling it.
+    const caps = await joineryCaps(project).catch(() => null);
+    if (caps?.version && !caps.addons) {
+      hub.tooOld = { version: caps.version, repo: caps.repo };
+      hub.error = "";
+      hub.loaded = true;
+      return;
+    }
+    hub.tooOld = null;
     const [list, files] = await Promise.all([api.listAddons(project), api.availableManifests(project).catch(() => [] as string[])]);
     hub.rows = list.addons;
     const infos: Record<string, AddonInfo> = {};
@@ -174,9 +203,33 @@ export async function loadHub(project: string, force = false) {
     hub.loaded = true;
     if (!hub.selected || !entries().some((e) => e.id === hub.selected)) hub.selected = visible()[0]?.id ?? "";
   } catch (e) {
-    hub.error = words(e);
+    fail(e, "Couldn't read the add-ons.");
   } finally {
     hub.loading = false;
+  }
+}
+
+/** The install this app came with, for the confirm sheet ("Use Joinery 1.0 for this project"). */
+export const appInstall = () => joineryAppInstall();
+
+/** Only on the user's click, after the confirm sheet: repoint the project's agent hooks
+ *  (all four agents) at this app's install with its own wiring, then reload. */
+export async function useThisInstall(project: string, reload: () => Promise<void>) {
+  hub.busy = true;
+  hub.error = "";
+  hub.detail = null;
+  try {
+    await useAppInstall(project);
+    hub.tooOld = null;
+    hub.loaded = false;
+    await reload();
+    await loadHub(project, true);
+    return true;
+  } catch (e) {
+    fail(e, "Couldn't repoint this project's agent hooks.");
+    return false;
+  } finally {
+    hub.busy = false;
   }
 }
 
@@ -211,7 +264,7 @@ async function act(fn: () => Promise<unknown>, done: string): Promise<boolean> {
     hub.note = done;
     return true;
   } catch (e) {
-    hub.error = words(e);
+    fail(e);
     return false;
   } finally {
     hub.busy = false;
@@ -235,7 +288,7 @@ export async function installFromFile() {
     hub.step = "review";
     void loadFields(info.id);
   } catch (e) {
-    hub.error = words(e);
+    fail(e);
   }
 }
 
@@ -286,7 +339,7 @@ export async function saveSettings(id: string, values: Record<string, string | b
 
 export async function browseLibrary(id: string) {
   hub.mode = "library";
-  hub.lib = { id, query: "", filter: "", into: "", items: [], chosen: [], loading: false, error: "", report: null };
+  hub.lib = { id, query: "", filter: "", into: "", items: [], chosen: [], loading: false, error: "", detail: null, report: null };
   await searchLib();
 }
 
@@ -302,7 +355,7 @@ export async function searchLib() {
     hub.lib.items = page.items;
     hub.lib.into = page.into;
   } catch (e) {
-    hub.lib.error = words(e);
+    failLib(e);
     hub.lib.items = [];
   } finally {
     hub.lib.loading = false;
@@ -332,7 +385,7 @@ export async function importChosen() {
     hub.lib.report = await api.importItems(hub.project, hub.lib.id, JSON.parse(JSON.stringify(items)) as LibraryItem[], by);
     hub.lib.chosen = [];
   } catch (e) {
-    hub.lib.error = words(e);
+    failLib(e);
   } finally {
     hub.lib.loading = false;
   }

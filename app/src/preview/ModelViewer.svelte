@@ -4,8 +4,10 @@
   import { gltfBase } from "../lib/modelThumb";
 
   /** A 3D model (glTF/GLB): orbit and zoom, a neutral lit studio, wireframe.
-   *  three.js loads with this component only (its own chunk). */
-  let { url }: { url: string } = $props();
+   *  three.js loads with this component only (its own chunk). The camera shows on
+   *  `data-camera` ("x,y,z;tx,ty,tz": position, then orbit target); `camera` puts one
+   *  back (the preview's back stack). */
+  let { url, camera: start = "" }: { url: string; camera?: string } = $props();
   let host: HTMLDivElement | undefined = $state();
   let wire = $state(false);
   let status = $state("Loading the model…");
@@ -14,12 +16,14 @@
   let reset: () => void = () => {};
 
   onMount(() => {
+    // Gone before a load came back (another asset picked): drop what it made.
+    let dead = false;
     let stop = () => {};
     void (async () => {
       const THREE = await import("three");
       const { OrbitControls } = await import("three/examples/jsm/controls/OrbitControls.js");
       const { GLTFLoader } = await import("three/examples/jsm/loaders/GLTFLoader.js");
-      if (!host) return;
+      if (dead || !host) return;
       const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
       renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
       renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -36,6 +40,12 @@
       const camera = new THREE.PerspectiveCamera(40, 1, 0.01, 1000);
       const controls = new OrbitControls(camera, renderer.domElement);
       controls.enableDamping = true;
+      const showCamera = () => {
+        if (!host) return;
+        const f = (v: { x: number; y: number; z: number }) => [v.x, v.y, v.z].map((n) => n.toFixed(4)).join(",");
+        host.dataset.camera = `${f(camera.position)};${f(controls.target)}`;
+      };
+      controls.addEventListener("change", showCamera);
       const resize = () => {
         if (!host) return;
         const w = host.clientWidth, h = host.clientHeight;
@@ -52,15 +62,32 @@
         renderer.render(scene, camera);
         frame = requestAnimationFrame(loop);
       };
+      const dispose = (root: { traverse: (fn: (o: unknown) => void) => void }) =>
+        root.traverse((o) => {
+          const mesh = o as Mesh;
+          if (!mesh.isMesh) return;
+          mesh.geometry?.dispose();
+          for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+            for (const v of Object.values(m ?? {})) if (v && typeof v === "object" && (v as { isTexture?: boolean }).isTexture) (v as { dispose: () => void }).dispose();
+            m?.dispose();
+          }
+        });
       stop = () => {
         cancelAnimationFrame(frame);
         ro.disconnect();
+        controls.removeEventListener("change", showCamera);
         controls.dispose();
+        dispose(scene);
         renderer.dispose();
+        renderer.forceContextLoss();
         renderer.domElement.remove();
       };
       try {
         const gltf = await new GLTFLoader().setResourcePath(gltfBase(url)).loadAsync(url);
+        if (dead) {
+          dispose(gltf.scene);
+          return;
+        }
         const model = gltf.scene;
         scene.add(model);
         const box = new THREE.Box3().setFromObject(model);
@@ -82,8 +109,18 @@
           camera.position.copy(centre).addScaledVector(dir, dist);
           controls.target.copy(centre);
           controls.update();
+          showCamera();
         };
         reset();
+        // The view the user left, put back (the preview's back stack).
+        const back = /^([-\d.e]+),([-\d.e]+),([-\d.e]+);([-\d.e]+),([-\d.e]+),([-\d.e]+)$/.exec(start);
+        if (back) {
+          const n = back.slice(1).map(Number);
+          camera.position.set(n[0], n[1], n[2]);
+          controls.target.set(n[3], n[4], n[5]);
+          controls.update();
+        }
+        showCamera();
         let tris = 0, meshes = 0;
         const materials: Material[] = [];
         model.traverse((o) => {
@@ -100,11 +137,15 @@
         status = "";
         host.dataset.loaded = "true";
       } catch (e) {
+        if (dead) return;
         status = `The model couldn't be shown: ${e instanceof Error ? e.message : e}`;
       }
       loop();
     })();
-    return () => stop();
+    return () => {
+      dead = true;
+      stop();
+    };
   });
   $effect(() => setWire(wire));
 </script>

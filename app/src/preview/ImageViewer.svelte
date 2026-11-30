@@ -20,6 +20,11 @@
     };
     i.onerror = () => (failed = true);
     i.src = u;
+    // Another file before this one came in: it never draws over it.
+    return () => {
+      i.onload = i.onerror = null;
+      i.src = "";
+    };
   });
   $effect(() => {
     void channel;

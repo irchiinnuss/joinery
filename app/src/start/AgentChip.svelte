@@ -18,7 +18,7 @@
         id: "updates",
         loading: "Checking for updates…",
         success: (r) => String(r.message ?? r.summary ?? (r.available ? `Joinery ${updateVersion(r)} is available` : "Joinery is up to date.")),
-        error: (e) => String(e),
+        error: "Couldn't check for updates",
         retry: () => void updates(),
       });
       const version = updateVersion(r);

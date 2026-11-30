@@ -84,12 +84,14 @@ test.describe("tab bar and palette", () => {
 
   test("number keys switch views", async ({ app, page }) => {
     await app.open();
-    await page.keyboard.press("4");
+    await page.keyboard.press("5");
     await expect(page.locator(".segnav button", { hasText: "Timeline" })).toHaveAttribute("aria-current", "page");
+    await page.keyboard.press("4");
+    await expect(page.locator(".segnav button", { hasText: "Files" })).toHaveAttribute("aria-current", "page");
     await page.keyboard.press("3");
     await expect(page.locator(".segnav button", { hasText: "Assets" })).toHaveAttribute("aria-current", "page");
-    // 5 is no view any more.
-    await page.keyboard.press("5");
+    // 6 is no view.
+    await page.keyboard.press("6");
     await expect(page.locator(".segnav button", { hasText: "Assets" })).toHaveAttribute("aria-current", "page");
     await page.keyboard.press("2");
     await expect(page.locator(".segnav button", { hasText: "Review" })).toHaveAttribute("aria-current", "page");

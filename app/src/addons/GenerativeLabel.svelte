@@ -1,10 +1,10 @@
 <script lang="ts">
   // `generative-label`: a 20px outlined pill, status-pending border and words, a
   // half-filled circle. Only in the Add-ons hub; never filled, never animated.
-  import AddonIcon from "./AddonIcon.svelte";
+  import Icon from "../components/Icon.svelte";
 </script>
 
-<span class="generative-label"><AddonIcon name="half" cls="sm" />Generative</span>
+<span class="generative-label"><Icon name="half" cls="sm" />Generative</span>
 
 <style>
   .generative-label {

@@ -16,8 +16,9 @@ import type {
   Workspace,
 } from "./types";
 
-export type View = "chat" | "review" | "assets" | "timeline" | "settings" | "addons";
-export const VIEWS: View[] = ["chat", "review", "assets", "timeline", "settings", "addons"];
+// "files": the Files view prototype (src/files), shown only while its layout flag is set.
+export type View = "chat" | "review" | "assets" | "files" | "timeline" | "settings" | "addons";
+export const VIEWS: View[] = ["chat", "review", "assets", "files", "timeline", "settings", "addons"];
 
 export interface Ask {
   chatId: string;
@@ -298,7 +299,7 @@ export async function refreshChats() {
     app.chats = await api.listChats(app.project.path);
   } catch (e) {
     app.error = String(e);
-    refreshFailed("chats", refreshChats);
+    refreshFailed("chats", refreshChats, e);
   }
 }
 
@@ -310,14 +311,14 @@ export async function refreshTxs() {
     app.txLoaded = true;
   } catch (e) {
     app.error = String(e);
-    refreshFailed("changes", refreshTxs);
+    refreshFailed("changes", refreshTxs, e);
   }
 }
 
 /** A listing refreshed in the background couldn't be read: one toast per listing,
- *  with Retry. The reason is in app.error, shown where the listing is. */
-function refreshFailed(what: "chats" | "changes" | "assets" | "timeline", retry: () => Promise<void>) {
-  toast.error(`Couldn't refresh the ${what}`, { id: `refresh:${what}`, action: { label: "Retry", run: () => void retry() } });
+ *  with Retry and Details. The reason is in app.error, shown where the listing is. */
+function refreshFailed(what: "chats" | "changes" | "assets" | "timeline", retry: () => Promise<void>, e?: unknown) {
+  toast.failure(`Couldn't refresh the ${what}`, e, { id: `refresh:${what}`, retry: () => void retry() });
 }
 
 /** Open a chat and show its record. */
@@ -396,7 +397,7 @@ export async function loadAssets(refresh = false) {
     if (!app.asset && data.assets.assets.length) app.asset = data.assets.assets[0].path;
   } catch (e) {
     app.error = String(e);
-    refreshFailed("assets", () => loadAssets(refresh));
+    refreshFailed("assets", () => loadAssets(refresh), e);
   } finally {
     app.assetsLoading = false;
   }
@@ -412,7 +413,7 @@ export async function loadTimeline() {
     data.timeline = await api.listTimeline(app.project.path);
   } catch (e) {
     app.error = String(e);
-    refreshFailed("timeline", loadTimeline);
+    refreshFailed("timeline", loadTimeline, e);
   }
 }
 
@@ -480,7 +481,7 @@ async function sendDecision(project: string, id: string, accept: boolean) {
   } catch (e) {
     held.delete(id);
     app.undoStack = app.undoStack.filter((u) => u.id !== id);
-    toast.error(`${accept ? "Accepting" : "Discarding"} failed: ${e}`, { id: `decision:${id}`, action: { label: "Retry", run: () => void decide(accept, id) } });
+    toast.failure(`Couldn't ${accept ? "accept" : "discard"} the change`, e, { id: `decision:${id}`, retry: () => void decide(accept, id) });
     data.txs = data.txs.map((t) => (t.id === id ? { ...t, state: "review" } : t));
     return;
   }
@@ -510,7 +511,20 @@ export async function undo() {
     await api.revertChange(app.project.path, last.id);
     toast.success("Reverted");
   } catch (e) {
-    toast.error(`Reverting failed: ${e}`, { action: { label: "Retry", run: () => { app.undoStack.push(last); void undo(); } } });
+    toast.failure("Couldn't revert the change", e, { retry: () => { app.undoStack.push(last); void undo(); } });
+  }
+  await refreshTxs();
+}
+
+/** Revert an accepted change: its files go back to how they were before it. */
+export async function revert(id = app.selected) {
+  if (!app.project || !id) return;
+  try {
+    await api.revertChange(app.project.path, id);
+    toast.success("Reverted");
+  } catch (e) {
+    toast.failure("Couldn't revert the change", e, { retry: () => void revert(id) });
+    return;
   }
   await refreshTxs();
 }

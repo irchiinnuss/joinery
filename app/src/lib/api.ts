@@ -1,5 +1,7 @@
 // The only place the UI touches Tauri: typed wrappers over commands and events.
-import { convertFileSrc, invoke } from "@tauri-apps/api/core";
+import { convertFileSrc } from "@tauri-apps/api/core";
+// A failed command rejects with a CommandError: a short line, its detail kept (lib/errors.ts).
+import { invoke } from "./errors";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { open } from "@tauri-apps/plugin-dialog";
 import type {
@@ -196,6 +198,44 @@ export const openProjectInGodot = (project: string) =>
   invoke<{ action: "focused" | "opened"; pid: number | null }>("open_project_in_godot", { project });
 /** Whether an editor is open on the project now. */
 export const godotEditorState = (project: string) => invoke<GodotEditorState>("godot_editor_state", { project });
+
+// ---------- what the project's Joinery install can do (src-tauri/src/caps.rs) ----------
+export interface JoineryCaps {
+  repo: string;
+  /** "0.8.4"; empty when the install couldn't be asked. */
+  version: string;
+  commands: string[];
+  launch_editor: boolean;
+  addons: boolean;
+}
+export const joineryCaps = (project: string) => invoke<JoineryCaps>("joinery_capabilities", { project });
+/** The install this app came with. */
+export const joineryAppInstall = () => invoke<JoineryCaps>("joinery_app_install");
+/** Repoint the project's agent hooks (all four agents) at this app's install. Only on a confirmed click. */
+export const useAppInstall = (project: string) => invoke<string[]>("use_app_install", { project });
+
+// ---------- Play (src-tauri/src/play.rs: the game as a child process the app owns) ----------
+export interface Playing {
+  project: string;
+  /** Project-relative; null for the main scene. */
+  scene: string | null;
+  pid: number | null;
+  started_ms: number;
+}
+export interface PlayExit {
+  project: string;
+  scene: string | null;
+  code: number | null;
+  stopped: boolean;
+  crashed: boolean;
+  command: string;
+  log: string;
+}
+export const playScenes = (project: string) => invoke<{ main: string | null; scenes: string[] }>("play_scenes", { project });
+export const playStart = (project: string, scene: string | null) => invoke<Playing>("play_start", { project, scene });
+export const playStop = () => invoke<boolean>("play_stop");
+export const playState = () => invoke<Playing | null>("play_state");
+export const onPlayExit = (fn: (e: PlayExit) => void) => listen<PlayExit>("play://exit", (e) => fn(e.payload));
 
 // ---------- new-chat ideas (src-tauri/src/ideas.rs: the brief, its features, missing sounds) ----------
 export interface ProjectIdea {

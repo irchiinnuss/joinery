@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onDestroy, untrack } from "svelte";
   import Icon from "../components/Icon.svelte";
   import Status from "../components/Status.svelte";
   import ToolGlyph from "../components/ToolGlyph.svelte";
@@ -10,10 +11,11 @@
   import { KIND_LABEL, bytes, kindOf } from "./kinds";
   import { assetInfo, fileUrl, readText } from "../lib/api";
   import { ago, splitPath, txStatus } from "../lib/format";
-  import { app, closePreview, data, loadAssets, openPreview, select } from "../lib/store.svelte";
+  import { app, data, loadAssets, select } from "../lib/store.svelte";
   import type { AssetInfo } from "../lib/types";
   import Thumb from "../components/Thumb.svelte";
-  import { itemFor, partsOf, fileTitle, type WorkspaceAsset } from "../lib/assetItems";
+  import { defaultPart, itemFor, sourcesOf, stripOf, stripRole, fileTitle, type WorkspaceAsset } from "../lib/assetItems";
+  import { backPreview, previewEntries, previewHooks, pushDiff, pushPreview, replacePreview, resetPreviewStack, restoreView, showPart, type ViewState } from "./stack.svelte";
   import { crossfade } from "../lib/motion";
 
   /** An asset's preview in the right-hand pane: the viewer fills the column,
@@ -36,15 +38,18 @@
     try { localStorage.setItem(CARD_KEY, cardOpen ? "open" : "closed"); } catch { /* private mode */ }
   }
 
+  // One load per file shown: an answer for a file shown earlier never lands.
+  let load = 0;
   $effect(() => {
     const p = path;
+    const n = ++load;
     info = null;
     text = "";
     textError = "";
     if (!p || !project) return;
-    void assetInfo(project, p).then((i) => { if (p === path) info = i; }).catch(() => {});
+    void assetInfo(project, p).then((i) => { if (n === load) info = i; }).catch(() => {});
     if (kind === "text" || kind === "material") {
-      void readText(project, p).then((t) => { if (p === path) text = t; }).catch((e) => (textError = String(e)));
+      void readText(project, p).then((t) => { if (n === load) text = t; }).catch((e) => { if (n === load) textError = String(e); });
     }
   });
 
@@ -77,10 +82,82 @@
       .sort((a, b) => (b.decided ?? b.created) - (a.decided ?? a.created)),
   );
   const owner = $derived(info?.lock?.tool || asset?.tool || "");
-  // The item this file belongs to (a model's source, textures, recipe; a sound file's
-  // sounds) as a strip of parts, each previewed here when picked.
-  const item = $derived(path && data.assets ? itemFor(data.assets.assets as WorkspaceAsset[], path) : null);
-  const parts = $derived(item ? partsOf(item) : []);
+  // The back stack (stack.svelte.ts): the asset first, then what was opened from it.
+  const entries = $derived(previewEntries());
+  const nested = $derived(entries.length > 1);
+  // The item the preview started from (a model's source, textures, recipe; a sound
+  // file's sounds): its parts that render something make the strip, its sources go
+  // in the details card with where they open.
+  const item = $derived.by(() => {
+    if (!path || !data.assets) return null;
+    const all = data.assets.assets as WorkspaceAsset[];
+    return itemFor(all, entries[0]?.path ?? path) ?? itemFor(all, path);
+  });
+  const parts = $derived(item ? stripOf(item) : []);
+  const sources = $derived([...new Set([...(item ? sourcesOf(item) : []), ...(asset?.sources ?? []).filter((s) => !stripRole(s))])]);
+  const recipe = $derived(info?.lock?.recipe || asset?.recipe || item?.recipe || "");
+  /** Where a source opens: the listing's options for it, else any app whose documents it is. */
+  function openFor(source: string): OpenOption[] {
+    const out: OpenOption[] = [];
+    for (const o of [...(item?.open_options ?? []), ...(asset?.open_options ?? [])]) {
+      if (o.path === source && !out.some((x) => x.tool === o.tool)) out.push({ tool: o.tool, name: o.name, path: o.path, available: o.available, reason: o.reason });
+    }
+    if (!out.length) {
+      for (const a of app.paneApps) {
+        if (a.extensions.some((e) => source.toLowerCase().endsWith(e))) out.push({ tool: a.id, name: a.name, path: source, available: a.available, reason: a.reason });
+      }
+    }
+    return out;
+  }
+  // A source opened as the asset itself shows its default part: the model, else the first.
+  $effect(() => {
+    const p = path;
+    if (nested || !item || !sources.includes(p)) return;
+    const first = defaultPart(parts);
+    if (first && first.path !== p) untrack(() => replacePreview(first.path));
+  });
+
+  // What the view looks like, saved when a nested view opens and put back after it.
+  let cardBody: HTMLDivElement | undefined = $state();
+  previewHooks.capture = (): ViewState => {
+    const camera = full?.querySelector<HTMLElement>('[data-testid="model-viewer"]')?.dataset.camera;
+    const scroll: NonNullable<ViewState["scroll"]> = [];
+    full?.querySelectorAll("*").forEach((el, i) => {
+      if (el.scrollTop || el.scrollLeft) scroll.push({ i, top: el.scrollTop, left: el.scrollLeft });
+    });
+    return { camera, scroll, card: cardBody?.scrollTop ?? 0 };
+  };
+  onDestroy(() => {
+    previewHooks.capture = () => ({});
+    resetPreviewStack();
+  });
+  const restore = $derived(restoreView());
+  // Scroll comes back once the content is there to scroll (text loads after the file shows).
+  $effect(() => {
+    void path;
+    const v = untrack(() => restore);
+    if (!v || (!v.scroll?.length && !v.card)) return;
+    let tries = 0;
+    let frame = 0;
+    const step = () => {
+      let done = true;
+      const els = full ? [...full.querySelectorAll("*")] : [];
+      for (const s of v.scroll ?? []) {
+        const el = els[s.i];
+        if (!el) { done = false; continue; }
+        el.scrollTop = s.top;
+        el.scrollLeft = s.left;
+        if (Math.abs(el.scrollTop - s.top) > 1) done = false;
+      }
+      if (v.card && cardBody) {
+        cardBody.scrollTop = v.card;
+        if (Math.abs(cardBody.scrollTop - v.card) > 1) done = false;
+      }
+      if (!done && ++tries < 60) frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+  });
   // Another file in the same pane crossfades in (the pane itself slid in once).
   let full: HTMLDivElement | undefined = $state();
   let lastPath = "";
@@ -89,14 +166,15 @@
     if (lastPath && p !== lastPath) crossfade(full);
     lastPath = p;
   });
-  const partIcon: Record<string, string> = { source: "file", model: "cube", texture: "image", sound: "sound", recipe: "file", file: "file" };
+  const partIcon: Record<string, string> = { model: "cube", texture: "image", sound: "sound", material: "image", code: "file" };
+  const parentName = $derived(nested ? (entries[entries.length - 2].path.split("/").pop() ?? "") : "");
 </script>
 
 {#snippet viewer()}
   {#if missing}
     <p class="none"><Icon name="warn" />This file isn't in the project any more</p>
   {:else if kind === "model"}
-    {#await import("./ModelViewer.svelte") then m}<m.default {url} />{/await}
+    {#await import("./ModelViewer.svelte") then m}<m.default {url} camera={restore?.camera} />{/await}
   {:else if kind === "image"}
     <ImageViewer {url} />
   {:else if kind === "audio"}
@@ -117,9 +195,15 @@
     {#if info?.exists}<dt>Size</dt><dd>{bytes(info.size)}</dd><dt>Changed</dt><dd>{ago(info.modified)}</dd>{/if}
     {#if owner}<dt>Owning tool</dt><dd><ToolGlyph tool={owner} named /></dd>{/if}
     <dt>Origin</dt><dd>{info?.lock?.origin || asset?.origin || "Not in joinery.lock"}</dd>
-    {#if info?.lock?.recipe || asset?.recipe}<dt>Recipe</dt><dd class="mono">{info?.lock?.recipe || asset?.recipe}</dd>{/if}
+    {#if recipe}<dt>Recipe</dt><dd><button class="link mono" title="Show the tool steps" onclick={() => pushPreview(recipe)}>{recipe}</button></dd>{/if}
     {#if asset?.integrity}<dt>Integrity</dt><dd>{asset.integrity}</dd>{/if}
-    {#if asset?.sources?.length}<dt>Sources</dt><dd class="col">{#each asset.sources as s (s)}<span class="mono">{s}</span>{/each}</dd>{/if}
+    {#each sources as s (s)}
+      <dt>Source</dt>
+      <dd class="src" data-source={s}>
+        {#if kindOf(s) !== "other"}<button class="link mono" title="Show {s}" onclick={() => pushPreview(s)}>{s}</button>{:else}<span class="mono">{s}</span>{/if}
+        <OpenButton options={openFor(s)} />
+      </dd>
+    {/each}
     {#if touched.length}<dt>Last change</dt><dd>{touched[0].summary} · {ago(touched[0].decided ?? touched[0].created)}</dd>{/if}
   </dl>
 {/snippet}
@@ -127,7 +211,7 @@
 {#snippet strip()}
   <div class="parts" role="group" aria-label="Parts of {item ? fileTitle(item.path) : ''}">
     {#each parts as part (part.path)}
-      <button class="part" aria-pressed={part.path === path} title={part.path} onclick={() => openPreview(part.path)}>
+      <button class="part" aria-pressed={part.path === path} title={part.path} onclick={() => showPart(part.path)}>
         <span class="pt">{#if part.role === "texture"}<Thumb {project} path={part.path} />{:else}<Icon name={partIcon[part.role]} cls="sm" />{/if}</span>
         <span class="pl">{part.label}</span>
       </button>
@@ -137,7 +221,7 @@
 
 {#snippet history()}
   {#each touched as t (t.id)}
-    <button class="hrow" onclick={() => { select(t.id); closePreview(); }}>
+    <button class="hrow" title="Show what this change did to the file" onclick={() => { select(t.id); pushDiff(t.id, path, (t.files ?? []).map((f) => f.path)); }}>
       <Status status={txStatus(t.state)} /><span class="hs">{t.summary}</span><span class="t3 hw">{ago(t.decided ?? t.created)}</span>
     </button>
   {:else}
@@ -146,16 +230,16 @@
 {/snippet}
 
 <aside class="prev" aria-label="Preview">
-  <div class="full" class:with-parts={parts.length > 1} bind:this={full}>{@render viewer()}</div>
+  <div class="full" class:with-parts={parts.length > 1} bind:this={full}>{#key path}{@render viewer()}{/key}</div>
   {#if parts.length > 1}{@render strip()}{/if}
-  <button class="icon-btn float-close" aria-label="Close preview" title="Close preview" onclick={closePreview}><Icon name="x" /></button>
+  <button class="icon-btn float-close" aria-label={nested ? `Back to ${parentName}` : "Close preview"} title={nested ? `Back to ${parentName} (Esc)` : "Close preview (Esc)"} data-depth={entries.length} onclick={backPreview}><Icon name="x" /></button>
   <div class="float-open"><OpenButton {options} /></div>
   <div class="card" class:closed={!cardOpen}>
     <button class="card-head" aria-expanded={cardOpen} onclick={toggleCard}>
       <span class="kicker">{KIND_LABEL[kind]}</span><span class="nm">{name}</span><span class="dir mono">{dir}</span><Icon name="chevD" cls="sm {cardOpen ? '' : 'rot'}" />
     </button>
     {#if cardOpen}
-      <div class="card-body">{@render details()}{#if touched.length}<h4>Changes</h4>{@render history()}{/if}</div>
+      <div class="card-body" bind:this={cardBody}>{@render details()}{#if touched.length}<h4>Changes</h4>{@render history()}{/if}</div>
     {/if}
   </div>
 </aside>
@@ -167,7 +251,9 @@
   .none { margin: 0; padding: 56px 24px 24px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: var(--on-viewport-2); font-size: 13px; text-align: center; text-wrap: balance; }
   .kv { display: grid; grid-template-columns: 92px 1fr; gap: 8px 12px; font-size: 13px; margin: 0; }
   .kv dt { color: var(--text-3); } .kv dd { margin: 0; min-width: 0; word-break: break-all; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
-  .kv dd.col { flex-direction: column; align-items: flex-start; }
+  .link { color: var(--text); text-align: left; text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 2px; transition: text-decoration-color var(--t-fast); }
+  .link:hover { text-decoration-color: currentColor; }
+  .kv dd.src { justify-content: space-between; }
   .hrow { display: flex; align-items: center; gap: 8px; width: 100%; min-height: var(--row); border-bottom: 1px solid var(--line); text-align: left; font-size: 13px; transition: color var(--t-fast); }
   .hrow:hover { color: var(--text); }
   .hrow:active { transform: scale(var(--press)); }

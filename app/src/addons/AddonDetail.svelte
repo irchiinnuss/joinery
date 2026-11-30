@@ -4,9 +4,10 @@
   // Installing goes through a review step here; removing through a confirm step.
   // No button here approves anything: a generative call is allowed only from the
   // user's own terminal, with the command shown in a command-row.
-  import AddonIcon from "./AddonIcon.svelte";
+  import Icon from "../components/Icon.svelte";
   import CommandRow from "./CommandRow.svelte";
   import GenerativeLabel from "./GenerativeLabel.svelte";
+  import ErrorNotice from "../components/ErrorNotice.svelte";
   import {
     approveCommand, browseLibrary, confirmInstall, confirmRemove, costShort, hub, isGenerative, kindOf, KIND_WORD, loadFields,
     saveSettings, selectedEntry, setEnabled, shortSha,
@@ -114,7 +115,7 @@
             <span>Installed by</span>
             <input class="input sm" placeholder="Your name" bind:value={hub.by} autocomplete="name" />
           </label>
-          {#if hub.error}<p class="addon-error" role="alert">{hub.error}</p>{/if}
+          {#if hub.error}<ErrorNotice text={hub.error} failure={hub.detail?.line === hub.error ? hub.detail.failure : null} />{/if}
         </div>
       </div>
       <div class="insp-foot inspector-footer col">
@@ -177,7 +178,7 @@
                     <span id="lbl-{f.key}">{f.label}{#if f.required}<span class="t3"> · needed</span>{/if}</span>
                     {#if f.kind === "secret"}
                       {#if saved.includes(f.key) && !replacing[f.key]}
-                        <div class="saved"><AddonIcon name="lock" cls="sm" /><span>Saved</span><button type="button" class="btn sm" onclick={() => (replacing[f.key] = true)}>Replace</button></div>
+                        <div class="saved"><Icon name="lock" cls="sm" /><span>Saved</span><button type="button" class="btn sm" onclick={() => (replacing[f.key] = true)}>Replace</button></div>
                       {:else}
                         <input class="input sm" type="password" autocomplete="off" spellcheck="false" aria-labelledby="lbl-{f.key}" value={String(values[f.key] ?? "")} oninput={(ev) => (values[f.key] = (ev.currentTarget as HTMLInputElement).value)} />
                       {/if}
@@ -198,7 +199,7 @@
               </form>
             {/if}
           {/if}
-          {#if hub.error}<p class="addon-error" role="alert">{hub.error}</p>{/if}
+          {#if hub.error}<ErrorNotice text={hub.error} failure={hub.detail?.line === hub.error ? hub.detail.failure : null} />{/if}
           {#if hub.note}<p class="note" role="status">{hub.note}</p>{/if}
         </div>
       </div>
@@ -215,7 +216,7 @@
           <p class="fine">{info ? `Not vetted by Joinery · sha256 ${shortSha(info.sha256)}` : "Not vetted by Joinery"}</p>
         {:else}
           {#if kind === "library" && e.row?.active}
-            <button class="btn primary lg wide" onclick={() => void browseLibrary(e.id)}><AddonIcon name="search" cls="sm" />Browse library</button>
+            <button class="btn primary lg wide" onclick={() => void browseLibrary(e.id)}><Icon name="search" cls="sm" />Browse library</button>
           {/if}
           <div class="row">
             {#if !e.row?.problem}
@@ -232,23 +233,23 @@
 {#snippet permissions(i: AddonInfo)}
   <ul class="perms" aria-label="Permissions">
     {#if i.generative}
-      <li class="addon-permission-row"><span class="pi gen"><AddonIcon name="half" /></span><div><b>Runs a generative model</b><span>Every generating call stops until you allow it from your terminal. Made files are labelled as made with your custom tool.</span></div></li>
+      <li class="addon-permission-row"><span class="pi gen"><Icon name="half" /></span><div><b>Runs a generative model</b><span>Every generating call stops until you allow it from your terminal. Made files are labelled as made with your custom tool.</span></div></li>
     {/if}
-    <li class="addon-permission-row"><span class="pi"><AddonIcon name="globe" /></span><div>
+    <li class="addon-permission-row"><span class="pi"><Icon name="globe" /></span><div>
       {#if i.hosts.length}<b>Contacts {hostWord(i.hosts.length)}</b>{#each i.hosts as h (h)}<span class="mono">{h}</span>{/each}
       {:else}<b>Works offline</b><span>Contacts nothing over the network.</span>{/if}
     </div></li>
     {#if i.mcp_server}
-      <li class="addon-permission-row"><span class="pi"><AddonIcon name="plug" /></span><div><b>Journeyman can call it</b>
+      <li class="addon-permission-row"><span class="pi"><Icon name="plug" /></span><div><b>Journeyman can call it</b>
         <span>As <code class="mono inline">{i.mcp_server}</code>{#if i.generative && i.generative_tools?.length}: {and(i.generative_tools)} stop each time{/if}</span></div></li>
     {:else if i.kind === "library"}
-      <li class="addon-permission-row"><span class="pi"><AddonIcon name="plug" /></span><div><b>Only you import from it</b><span>Journeyman can use imported files, but can't search or download from this library.</span></div></li>
+      <li class="addon-permission-row"><span class="pi"><Icon name="plug" /></span><div><b>Only you import from it</b><span>Journeyman can use imported files, but can't search or download from this library.</span></div></li>
     {/if}
     {#if i.writes.length}
-      <li class="addon-permission-row"><span class="pi"><AddonIcon name="folder" /></span><div><b>Writes files</b>{#each i.writes as w (w)}<span class="mono">{w}</span>{/each}</div></li>
+      <li class="addon-permission-row"><span class="pi"><Icon name="folder" /></span><div><b>Writes files</b>{#each i.writes as w (w)}<span class="mono">{w}</span>{/each}</div></li>
     {/if}
     {#if needsKey}
-      <li class="addon-permission-row"><span class="pi"><AddonIcon name="key" /></span><div><b>Needs an API key</b><span>Kept privately on this computer, never in the project</span></div></li>
+      <li class="addon-permission-row"><span class="pi"><Icon name="key" /></span><div><b>Needs an API key</b><span>Kept privately on this computer, never in the project</span></div></li>
     {/if}
   </ul>
 {/snippet}
@@ -294,7 +295,6 @@
   .commands { display: flex; flex-direction: column; gap: 6px; }
   .problem { margin: 0; color: var(--pending-text); font-size: 13px; }
   .note { margin: 0; color: var(--ok-text); font-size: 13px; }
-  .addon-error { margin: 0; padding: 10px 12px; border: 1px solid color-mix(in srgb, var(--bad) 40%, var(--line)); border-radius: var(--r-md); color: var(--bad-text); font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
   .field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
   .field > span { color: var(--text-2); }
   .field small { color: var(--text-3); font-size: 12px; }

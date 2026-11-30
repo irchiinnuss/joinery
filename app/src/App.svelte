@@ -19,6 +19,8 @@
     settings: () => import("./views/SettingsView.svelte"),
     // The Add-ons hub: the list in the centre, the add-on in the right column.
     addons: () => import("./addons/AddonsHub.svelte"),
+    // The Files view (src/files): the project's files, read-only.
+    files: () => import("./files/FilesView.svelte"),
     addonsPane: () => import("./addons/AddonsPane.svelte"),
     preview: () => import("./preview/PreviewPane.svelte"),
     connect: () => import("./start/ConnectScreen.svelte"),
@@ -35,15 +37,22 @@
   import ShortcutsSheet from "./components/ShortcutsSheet.svelte";
   // The diff sheet, opened from the inspector's Files tab (src/diff); its own chunk.
   import { diffView } from "./diff/state.svelte";
+  // The Files view: quick open (⌘P) and search in files (⇧⌘F).
+  import { files, openQuick, openSearch } from "./files/state.svelte";
+  const quickOpen = () => import("./files/QuickOpen.svelte");
   const diffSheet = () => import("./diff/DiffView.svelte");
   // Open in Godot (⇧⌘G, the top bar, the project menu, the File menu).
   import { openInGodot } from "./lib/godot.svelte";
+  // Play (⌘R, ⇧⌘R, the top bar, the Run menu) and an error's Details sheet.
+  import { currentScene, openSceneMenu, play, playGame, sceneName, stopGame } from "./lib/play.svelte";
+  import ErrorDetails from "./components/ErrorDetails.svelte";
+  import { details } from "./lib/details.svelte";
   import { handleKey, initShortcuts, keyLabel, openFind, run as runShortcut, shortcutHooks, ui, toggleSettings } from "./lib/shortcuts.svelte";
   // Voice input (⌥⌘V, the composer's mic, the Chat menu).
   import { voice, voiceShown } from "./lib/voice.svelte";
 
   /** The Timeline shows the inspector only once a change on it is clicked. */
-  const noInspector = $derived((app.view === "timeline" && !timelineLayout.inspect) || app.view === "settings");
+  const noInspector = $derived((app.view === "timeline" && !timelineLayout.inspect) || app.view === "settings" || (app.view === "files" && !app.preview));
   /** Whether the current view has a right pane at all (the preview, or the inspector). */
   const hasRight = $derived(!noInspector);
   /** Set once the launch project is open and its first chat shown (tests wait for it). */
@@ -112,7 +121,7 @@
     d: () => app.view !== "assets" && void decide(false),
     z: () => void undo(),
     c: () => newChat(),
-    "1": () => go("chat"), "2": () => go("review"), "3": () => go("assets"), "4": () => go("timeline"),
+    "1": () => go("chat"), "2": () => go("review"), "3": () => go("assets"), "4": () => go("files"), "5": () => go("timeline"),
   };
   function onkey(e: KeyboardEvent) {
     if (handleKey(e)) return; // ⌘ combos and Esc (lib/shortcuts.svelte.ts)
@@ -141,10 +150,11 @@
     { group: "Go to", label: "Chat", icon: "chat", keys: ["1"], run: () => go("chat") },
     { group: "Go to", label: "Review", icon: "inbox", keys: ["2"], run: () => go("review") },
     { group: "Go to", label: "Assets", icon: "cube", keys: ["3"], run: () => go("assets") },
-    { group: "Go to", label: "Timeline", icon: "clock", keys: ["4"], run: () => go("timeline") },
+    { group: "Go to", label: "Files", icon: "folder", keys: ["4"], run: () => go("files") },
+    { group: "Go to", label: "Timeline", icon: "clock", keys: ["5"], run: () => go("timeline") },
     { group: "Go to", label: "Add-ons", icon: "grid", run: () => go("addons") },
     { group: "Go to", label: "Settings", icon: "settings", keys: [keyLabel("Mod+,")], run: toggleSettings },
-    { group: "View", label: panes.side ? "Hide sidebar" : "Show sidebar", icon: "panelLeft", keys: [keyLabel("Mod+B")], run: () => togglePane("side") },
+    { group: "View", label: panes.side ? "Collapse sidebar" : "Expand sidebar", icon: "panelLeft", keys: [keyLabel("Mod+B")], run: () => togglePane("side") },
     { group: "View", label: panes.right ? "Hide right pane" : "Show right pane", icon: "panelRight", keys: [keyLabel("Alt+Mod+B")], run: () => togglePane("right") },
     { group: "Chats", label: "New chat", icon: "plus", keys: ["C"], run: newChat },
     ...(app.busy ? [{ group: "Chats", label: "Stop the running turn", icon: "stop", keys: [keyLabel("Mod+.")], run: () => runShortcut("stop") }] : []),
@@ -159,11 +169,17 @@
     { group: "Project", label: "Open project…", icon: "folder", keys: [keyLabel("Mod+O")], run: () => closeProject("import") },
     { group: "Project", label: "All projects", icon: "grid", run: () => closeProject() },
     { group: "Project", label: "Open in Godot", icon: "viewport", keys: [keyLabel("Shift+Mod+G")], run: () => void openInGodot() },
+    { group: "Run", label: "Play", icon: "play", keys: [keyLabel("Mod+R")], run: () => void playGame(null) },
+    ...((s) => (s ? [{ group: "Run", label: `Play current scene: ${sceneName(s)}`, icon: "play", run: () => void playGame(s) }] : []))(currentScene()),
+    { group: "Run", label: "Play scene…", icon: "play", keys: [keyLabel("Shift+Mod+R")], run: openSceneMenu },
+    ...(play.running ? [{ group: "Run", label: "Stop the game", icon: "stop", keys: [keyLabel("Mod+.")], run: () => void stopGame() }] : []),
     ...(app.project?.agents ?? []).filter((a) => a !== app.agent).map((a) => ({ group: "Agent", label: `Use ${agentName(a)} for this project`, icon: "user", run: () => void setAgent(a) })),
     { group: "Agent", label: "Change agent…", icon: "user", run: () => { closeProject(); changeAgent(); } },
     { group: "Project", label: "Refresh changes, assets and timeline", icon: "refresh", run: () => { void refreshTxs(); void loadAssets(true); void loadTimeline(); } },
     { group: "Preferences", label: "Toggle dark / light theme", icon: app.theme === "dark" ? "sun" : "moon", run: toggleTheme },
     { group: "Help", label: "Keyboard shortcuts", icon: "grid", keys: [keyLabel("Mod+/")], run: () => (ui.sheet = true) },
+    { group: "Files", label: "Go to file", icon: "search", keys: [keyLabel("Mod+P")], run: () => openQuick() },
+    { group: "Files", label: "Search in files", icon: "textSearch", keys: [keyLabel("Shift+Mod+F")], run: openSearch },
   ]);
 </script>
 
@@ -172,15 +188,15 @@
 {#if !app.project}
   {#await (app.stage === "connect" ? lazy.connect() : lazy.projects()) then m}<m.default />{/await}
 {:else}
-  <!-- Each side pane is a slot whose column exists only while the pane does: the
-       column changes once, the pane's content slides and fades (lib/panes.svelte.ts). -->
-  <div class="app" style:--side-w="{panes.sideWidth}px" style:--right-w="{panes.rightWidth}px">
-    {#if panes.side}
-      <div class="slot side" in:paneSlide={{ edge: "side" }} out:paneSlide={{ edge: "side", out: true }}>
-        <Sidebar />
-        <PaneHandle pane="side" label="Resize sidebar" />
-      </div>
-    {/if}
+  <!-- Each side pane is a slot. The right one's column exists only while the pane
+       does: the column changes once, the pane's content slides and fades (lib/panes.svelte.ts). -->
+  <!-- The sidebar is always there: full, or collapsed to its icon rail. Its column
+       changes in one step; the sidebar eases its own width over it (Sidebar.svelte). -->
+  <div class="app" style:--side-w="{panes.sideColumn}px" style:--right-w="{panes.rightWidth}px">
+    <div class="slot side">
+      <Sidebar />
+      {#if panes.side}<PaneHandle pane="side" label="Resize sidebar" />{/if}
+    </div>
     <main class="centre">
       <SegNav />
       <!-- A view swap fades and rises in. -->
@@ -189,7 +205,7 @@
           {#if app.view === "chat"}<ChatView />
           {:else if app.view === "addons"}{#await lazy.addons() then m}<m.default />{/await}
           {:else}
-            {#await lazy[app.view === "review" ? "review" : app.view === "assets" ? "assets" : app.view === "timeline" ? "timeline" : "settings"]() then m}<m.default />{/await}
+            {#await lazy[app.view === "files" ? "files" : app.view === "review" ? "review" : app.view === "assets" ? "assets" : app.view === "timeline" ? "timeline" : "settings"]() then m}<m.default />{/await}
           {/if}
         </div>
       {/key}
@@ -206,8 +222,10 @@
 {/if}
 
 {#if app.paletteOpen}<Palette {commands} context={app.paletteCtx} />{/if}
+{#if files.quickOpen && app.project}{#await quickOpen() then m}<m.default />{/await}{/if}
 {#if diffView.open && app.project}{#await diffSheet() then m}<m.default />{/await}{/if}
 {#if ui.sheet}<ShortcutsSheet />{/if}
+{#if details.open}<ErrorDetails />{/if}
 <Toasts />
 
 <style>
@@ -216,7 +234,8 @@
   .centre { grid-area: centre; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--bg); }
   .slot { position: relative; display: grid; grid-template-rows: minmax(0, 1fr); min-height: 0; }
   .slot > :global(aside) { min-width: 0; }
-  .slot.side { grid-area: side; width: var(--side-w); }
+  /* Above the centre: while the sidebar shrinks to the rail it overlaps it. */
+  .slot.side { grid-area: side; width: var(--side-w); z-index: 2; }
   .slot.right { grid-area: right; width: var(--right-w); }
   /* While an edge is dragged: the resize cursor everywhere, and no text selection. */
   :global(html[data-resizing]) { cursor: col-resize; user-select: none; }

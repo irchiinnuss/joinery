@@ -23,8 +23,9 @@ export interface MockOptions {
   palette?: boolean;
   /** Transactions shown as waiting for review (a copy of real ones with state "review"). */
   pending?: string[];
-  /** Commands that fail with this message. */
-  fail?: Record<string, string>;
+  /** Commands that fail with this message, or with a command failure as Rust sends
+   *  it ({message, command, code, stderr}: src-tauri/src/error.rs). */
+  fail?: Record<string, string | { message: string; command: string; code: number | null; stderr: string }>;
   /** Host events sent, in order, after a message is sent. */
   script?: { event: string; payload: unknown; delay?: number }[];
   /** No chats, no changes, no assets, no timeline (a new project). */
@@ -48,6 +49,11 @@ export interface MockOptions {
   reverted?: boolean;
   /** Preview at launch (JOINERY_PREVIEW). */
   previewPath?: string;
+  /** The Files view: yard-day's tree and a few real files (tests/fixtures/yard-tree.json,
+   *  tests/fixtures/yard-files) by default; `bigTree` answers files_list with that many files,
+   *  `bigFile` adds game/big.gd with that many lines. */
+  bigTree?: number;
+  bigFile?: number;
   /** Add assets backed by tests/fixtures/files (a model, texture, sound, script, scene, material). */
   previewFiles?: boolean;
   /** The diff sheet (src-tauri/src/diff.rs): change_files answers by transaction id, file_diff by
@@ -63,6 +69,9 @@ export interface MockOptions {
   // "write:<key>" over the captured fixtures, and keys whose call fails with a message.
   settings?: Record<string, unknown>;
   settingsFail?: Record<string, string>;
+  /** The project is wired to an install older than add-ons (0.8.4) until "Use Joinery 1.0
+   *  for this project" runs (use_app_install, mocked: nothing is rewired). */
+  oldInstall?: boolean;
   /** Commands that answer only after this many ms (a loading toast shows meanwhile). */
   delay?: Record<string, number>;
   /** The Add-ons hub (src-tauri/src/addons.rs): installed rows, `info` answers by id or
@@ -417,7 +426,48 @@ function backend(data: {
         const known = FIXTURE_ASSETS.find((a) => a.path === p);
         return { exists: !!known, size: known ? 1528 : 0, modified: 1795900000, lock: known ? { origin: known.origin, tool: known.tool, recipe: known.recipe ?? "", sha256: "abc" } : null };
       }
+      // ---- the Files view prototype (src-tauri/src/files.rs) over the yard-day snapshot ----
+      case "files_list": {
+        const show = (args.show as string[]) ?? [];
+        if (opts.bigTree) {
+          const rows = Array.from({ length: opts.bigTree }, (_, i) => ({ path: `game/area_${Math.floor(i / 500)}/part_${Math.floor(i / 50) % 10}/node_${i}.gd`, size: 900 + i }));
+          return opts.bigFile ? [...rows, { path: "game/big.gd", size: opts.bigFile * 30 }] : rows;
+        }
+        const tree = (await (await fetch("/tests/fixtures/yard-tree.json")).json()) as { files: [string, number][] };
+        const root = (p: string) => [".godot", ".joinery"].find((h) => p.startsWith(`${h}/`));
+        const rows = tree.files.filter(([p]) => { const h = root(p); return !h || show.includes(h); }).map(([path, size]) => ({ path, size }));
+        return opts.bigFile ? [...rows, { path: "game/big.gd", size: opts.bigFile * 30 }] : rows;
+      }
+      case "files_search": {
+        const index = (await (await fetch("/tests/fixtures/yard-files/index.json")).json()) as string[];
+        const q = String(args.query).toLowerCase();
+        const exts = (args.exts as string[]) ?? [];
+        const matches: { path: string; line: number; col: number; text: string }[] = [];
+        let searched = 0;
+        for (const path of index.sort()) {
+          if (exts.length && !exts.includes(path.split(".").pop() ?? "")) continue;
+          searched++;
+          const text = await (await fetch(`/tests/fixtures/yard-files/${path}`)).text();
+          text.split("\n").forEach((line, i) => {
+            const col = line.toLowerCase().indexOf(q);
+            if (col >= 0) matches.push({ path, line: i + 1, col, text: line });
+          });
+        }
+        return { matches, files_searched: searched, files_matched: new Set(matches.map((m) => m.path)).size, truncated: false, elapsed_ms: 3 };
+      }
+      case "files_reveal":
+      case "files_open_external":
+        return null;
+      // ---- end Files view ----
       case "read_text": {
+        {
+          const p = String(args.path).replace(/^res:\/\//, "");
+          if (opts.bigFile && p === "game/big.gd") {
+            return Array.from({ length: opts.bigFile }, (_, i) => (i % 40 === 0 ? `func step_${i}(delta: float) -> void:` : `\tvar speed_${i} := ${i}.0  # line ${i + 1}, see res://game/fire/fire_field.gd`)).join("\n");
+          }
+          const index = (await (await fetch("/tests/fixtures/yard-files/index.json")).json()) as string[];
+          if (index.includes(p)) return await (await fetch(`/tests/fixtures/yard-files/${p}`)).text();
+        }
         const r = await fetch(`/tests/fixtures/files/${String(args.path).split("/").pop()}`);
         if (!r.ok) throw `${args.path} isn't in the project.`;
         return await r.text();
@@ -434,6 +484,36 @@ function backend(data: {
       case "open_project_in_godot":
         return { action: "opened", pid: 4242 };
       // ---- end Open in Godot ----
+      // What the project's Joinery install can do (src-tauri/src/caps.rs): 1.0 unless a test answers.
+      case "joinery_capabilities": {
+        const old = opts.oldInstall && !(w as unknown as { __rewired?: boolean }).__rewired;
+        return old
+          ? { repo: "/home/dev/joinery", version: "0.8.4", commands: ["launch", "playtest", "review-play", "played"], launch_editor: false, addons: false }
+          : { repo: "/home/dev/joinery", version: "1.0.0", commands: ["launch", "addons", "playtest"], launch_editor: true, addons: true };
+      }
+      case "joinery_app_install":
+        return { repo: "/home/dev/joinery-rs", version: "1.0.0", commands: ["launch", "addons"], launch_editor: true, addons: true };
+      case "use_app_install":
+        (w as unknown as { __rewired?: boolean }).__rewired = true;
+        return [".claude/settings.json", ".codex/hooks.json", ".gemini/settings.json", ".opencode/plugin/joinery-gate.js"];
+      // ---- Play (src-tauri/src/play.rs): a game that runs until Stop or a test's play://exit ----
+      case "play_scenes":
+        return { main: "game/main.tscn", scenes: ["game/level.tscn", "game/main.tscn", "game/menus/title.tscn", "game/player/player.tscn", "levels/yard.tscn"] };
+      case "play_start": {
+        const pl = w as unknown as { __playing?: unknown };
+        pl.__playing = { project: args.project, scene: args.scene ?? null, pid: 5150, started_ms: Date.now() };
+        return pl.__playing;
+      }
+      case "play_stop": {
+        const pl = w as unknown as { __playing?: { project: string; scene: string | null } | null };
+        const was = pl.__playing;
+        pl.__playing = null;
+        if (was) later(10, () => w.__emit("play://exit", { project: was.project, scene: was.scene, code: null, stopped: true, crashed: false, command: "godot --path /home/dev/yard-day", log: "" }));
+        return !!was;
+      }
+      case "play_state":
+        return (w as unknown as { __playing?: unknown }).__playing ?? null;
+      // ---- end Play ----
       case "open_external":
       case "warm_up":
       case "perf_mark":

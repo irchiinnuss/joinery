@@ -319,10 +319,14 @@ test.describe("settings page", () => {
     expect(await app.calls("send_message")).toEqual([]);
   });
 
-  test("Back and Esc leave Settings", async ({ app, page }) => {
+  test("no Back button: ⌘[ and Esc leave Settings for the previous view", async ({ app, page }) => {
     await app.open();
+    await page.locator(".segnav button", { hasText: "Review" }).click();
     await page.locator(".side-foot").getByRole("button", { name: "Settings" }).click();
-    await page.locator("main").getByRole("button", { name: "Back", exact: true }).click();
+    await expect(page.locator("main").getByRole("button", { name: "Back", exact: true })).toHaveCount(0);
+    await page.keyboard.press("ControlOrMeta+BracketLeft");
+    await expect(page.locator(".segnav button", { hasText: "Review" })).toHaveAttribute("aria-current", "page");
+    await page.locator(".segnav button", { hasText: "Chat" }).click();
     await expect(page.locator(".segnav button", { hasText: "Chat" })).toHaveAttribute("aria-current", "page");
     await page.locator(".side-foot").getByRole("button", { name: "Settings" }).click();
     await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();

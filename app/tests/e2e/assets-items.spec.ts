@@ -42,26 +42,28 @@ test.describe("assets as items", () => {
     await expect(page.locator("h4.asub", { hasText: "Ambience" })).toBeVisible();
   });
 
-  test("an item card opens its main file and lists its parts; each part previews", async ({ app, page }) => {
+  test("an item card opens its main file and lists the parts that preview; each part previews", async ({ app, page }) => {
     await app.open({ view: "assets" });
     await card(page, "art/sources/alligator.blend").click();
     const p = pane(page);
     await expect(p.locator(".card-head")).toContainText("alligator.glb");
     await expect(card(page, "art/sources/alligator.blend")).toHaveAttribute("aria-pressed", "true");
     const parts = p.getByRole("group", { name: "Parts of Alligator" });
-    await expect(parts.getByRole("button")).toHaveCount(19);
+    // The model and its 16 textures; the .blend and the recipe render nothing here, so they aren't tiles.
+    await expect(parts.getByRole("button")).toHaveCount(17);
     await expect(parts.getByRole("button", { name: "Model" })).toHaveAttribute("aria-pressed", "true");
-    await expect(parts.getByRole("button", { name: "Source" })).toBeVisible();
-    await expect(parts.getByRole("button", { name: "Tool steps" })).toBeVisible();
+    await expect(parts.getByRole("button", { name: "Source" })).toHaveCount(0);
+    await expect(parts.getByRole("button", { name: "Tool steps" })).toHaveCount(0);
     // A texture shows in the image viewer; the strip stays and marks it.
     await parts.getByRole("button", { name: "Belly albedo" }).click();
     await expect(p.locator(".card-head")).toContainText("alligator_belly_albedo.png");
     await expect(parts.getByRole("button", { name: "Belly albedo" })).toHaveAttribute("aria-pressed", "true");
     await expect(card(page, "art/sources/alligator.blend")).toHaveAttribute("aria-pressed", "true");
-    // The source opens in its tool.
-    await parts.getByRole("button", { name: "Source" }).click();
-    await expect(p.locator(".card-head")).toContainText("alligator.blend");
-    await expect(p.getByRole("button", { name: /Blender/ }).first()).toBeVisible();
+    // The source is in the details card, with where it opens.
+    await p.locator(".card-head").click();
+    const source = p.locator('.kv dd[data-source="art/sources/alligator.blend"]');
+    await expect(source).toContainText("art/sources/alligator.blend");
+    await expect(source.getByRole("button", { name: "Open in Blender" })).toBeVisible();
     // A sound file's card opens its first sound.
     await page.locator("h3.agroup", { hasText: "Models" }).getByRole("button").click();
     await card(page, "audio/sources/sfx/critters.scd").click();

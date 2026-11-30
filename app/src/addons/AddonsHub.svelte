@@ -2,9 +2,12 @@
   // The Add-ons hub's centre column (layout B): the list of add-ons, or a library's
   // search when the user browses one. Nothing here installs or imports by itself.
   import { onMount } from "svelte";
-  import AddonIcon from "./AddonIcon.svelte";
+  import Icon from "../components/Icon.svelte";
   import AddonGlyph from "./AddonGlyph.svelte";
   import GenerativeLabel from "./GenerativeLabel.svelte";
+  // Errors as one line with Details and Retry; the notice for an install before add-ons.
+  import ErrorNotice from "../components/ErrorNotice.svelte";
+  import InstallTooOld from "./InstallTooOld.svelte";
   import { previewSrc } from "./api";
   import {
     backToHub, detailLine, entries, hub, installFromFile, isGenerative, kindOf, KIND_WORD, licenceShort, loadHub, matches,
@@ -61,11 +64,11 @@
 <section class="hub" aria-label="Add-ons">
   {#if hub.mode === "library"}
     <header class="bar hub-head">
-      <button class="back" onclick={backToHub}><AddonIcon name="chevL" cls="sm" />Add-ons</button>
+      <button class="back" onclick={backToHub}><Icon name="chevL" cls="sm" />Add-ons</button>
       <h1>{library?.name ?? hub.lib.id}</h1>
       <span class="sp"></span>
       <label class="search">
-        <AddonIcon name="search" cls="sm" />
+        <Icon name="search" cls="sm" />
         <input bind:this={search} type="search" placeholder="Search this library" aria-label="Search this library" bind:value={hub.lib.query} oninput={libSearch} onkeydown={(e) => e.key === "Enter" && void searchLib()} />
         <span class="kbd">/</span>
       </label>
@@ -80,7 +83,7 @@
         </div>
       {/if}
       {#if hub.lib.error && !hub.lib.items.length}
-        <p class="addon-error" role="alert">{hub.lib.error}</p>
+        <ErrorNotice text={hub.lib.error} failure={hub.lib.detail?.line === hub.lib.error ? hub.lib.detail.failure : null} retry={() => void searchLib()} />
       {:else if hub.lib.loading && !hub.lib.items.length}
         <p class="quiet">Searching…</p>
       {:else if !libItems.length}
@@ -92,7 +95,7 @@
             <li>
               <button class="import-thumb" class:selected={on} aria-pressed={on} onclick={() => toggleItem(item.id)}>
                 <span class="pic">{#if item.preview}<img src={previewSrc(item.preview)} alt="" />{/if}</span>
-                <span class="box" aria-hidden="true">{#if on}<AddonIcon name="check" cls="sm" />{/if}</span>
+                <span class="box" aria-hidden="true">{#if on}<Icon name="check" cls="sm" />{/if}</span>
                 <span class="cap"><span class="nm">{item.name}</span><span class="tag lic">{licenceShort(item.licence)}</span></span>
               </button>
             </li>
@@ -106,7 +109,7 @@
       <span class="sub num">{installed} installed · {available} available</span>
       <span class="sp"></span>
       <label class="search">
-        <AddonIcon name="search" cls="sm" />
+        <Icon name="search" cls="sm" />
         <input bind:this={search} type="search" placeholder="Search add-ons" aria-label="Search add-ons" bind:value={hub.query} />
         <span class="kbd">/</span>
       </label>
@@ -116,14 +119,16 @@
         <div class="chips" role="group" aria-label="Filter add-ons">
           {#each FILTERS as [f, label] (f)}
             <button class="chip" aria-pressed={hub.filter === f} onclick={() => (hub.filter = f)}>
-              {#if f === "generative"}<AddonIcon name="half" cls="sm" />{/if}{label}<span class="n num">{count(f)}</span>
+              {#if f === "generative"}<Icon name="half" cls="sm" />{/if}{label}<span class="n num">{count(f)}</span>
             </button>
           {/each}
         </div>
-        <button class="btn sm" onclick={() => void installFromFile()}><AddonIcon name="file" cls="sm" />Install from file…</button>
+        <button class="btn sm" onclick={() => void installFromFile()}><Icon name="file" cls="sm" />Install from file…</button>
       </div>
-      {#if hub.error && !hub.selected}<p class="addon-error" role="alert">{hub.error}</p>{/if}
-      {#if hub.loading && !all.length}
+      {#if hub.error && !hub.selected}<ErrorNotice text={hub.error} failure={hub.detail?.line === hub.error ? hub.detail.failure : null} retry={app.project ? () => void loadHub(app.project!.path, true) : undefined} />{/if}
+      <InstallTooOld />
+      {#if hub.tooOld}<!-- nothing to list: the notice says why -->
+      {:else if hub.loading && !all.length}
         <p class="quiet">Reading add-ons…</p>
       {:else if !rows.length}
         <p class="quiet">{all.length ? "No add-ons match." : "No add-ons yet. Install one from a file."}</p>
@@ -188,7 +193,6 @@
   .state.on .dot { background: var(--ok); }
   .foot { margin: 0; color: var(--text-3); font-size: 12px; }
   .quiet { margin: 0; color: var(--text-3); font-size: 13px; }
-  .addon-error { margin: 0; padding: 10px 12px; border: 1px solid color-mix(in srgb, var(--bad) 40%, var(--line)); border-radius: var(--r-md); color: var(--bad-text); font-size: 12px; white-space: pre-wrap; }
   .thumbs { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
   .import-thumb { position: relative; width: 100%; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: var(--r-md); overflow: hidden; background: var(--bg-raised); text-align: left; transition: border-color var(--t-fast), box-shadow var(--t-fast); }
   .import-thumb:hover { border-color: var(--line-strong); }

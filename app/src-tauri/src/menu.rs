@@ -1,4 +1,4 @@
-//! The native app menu bar: Joinery, File, Edit, View, Chat, Window and Help.
+//! The native app menu bar: Joinery, File, Edit, View, Run, Chat, Window and Help.
 //!
 //! Every custom item has an id that names a shortcut action in the UI
 //! (`app/src/lib/shortcuts.svelte.ts`). Choosing it emits `menu://action` with
@@ -34,21 +34,31 @@ const FILE: &[Item] = &[
     ("new-project", "New Project…", Some("CmdOrCtrl+Shift+N")),
     ("open-project", "Open Project…", Some("CmdOrCtrl+O")),
     ("open-godot", "Open in Godot", Some("CmdOrCtrl+Shift+G")),
+    // The Files view: open a project file by name (read-only).
+    ("quick-open", "Go to File", Some("CmdOrCtrl+P")),
     ("close", "Close Preview or Pane", Some("CmdOrCtrl+W")),
 ];
-const EDIT: &[Item] = &[("find", "Find in Chat", Some("CmdOrCtrl+F"))];
+const EDIT: &[Item] = &[("find", "Find in Chat", Some("CmdOrCtrl+F")), ("find-in-files", "Find in Files", Some("CmdOrCtrl+Shift+F"))];
 const VIEW: &[Item] = &[
     ("palette", "Command Palette", Some("CmdOrCtrl+K")),
     ("view-chat", "Chat", Some("CmdOrCtrl+1")),
     ("view-review", "Review", Some("CmdOrCtrl+2")),
     ("view-assets", "Assets", Some("CmdOrCtrl+3")),
-    ("view-timeline", "Timeline", Some("CmdOrCtrl+4")),
+    ("view-files", "Files", Some("CmdOrCtrl+4")),
+    ("view-timeline", "Timeline", Some("CmdOrCtrl+5")),
     // ⌘\ also toggles the right pane, from the webview only: an item has one accelerator.
     ("toggle-sidebar", "Toggle Sidebar", Some("CmdOrCtrl+B")),
     ("toggle-right-pane", "Toggle Right Pane", Some("CmdOrCtrl+Alt+B")),
     // The diff sheet's files (j/k in the sheet too); nothing happens while it is closed.
     ("diff-next-file", "Next File in Changes", Some("CmdOrCtrl+Alt+Down")),
     ("diff-prev-file", "Previous File in Changes", Some("CmdOrCtrl+Alt+Up")),
+];
+// Play the game (src-tauri/src/play.rs). Stop has no accelerator of its own: ⌘.
+// is Chat's Stop, which stops a running game first (shortcuts.svelte.ts).
+const RUN: &[Item] = &[
+    ("play", "Play", Some("CmdOrCtrl+R")),
+    ("play-scene", "Play Scene…", Some("CmdOrCtrl+Shift+R")),
+    ("play-stop", "Stop Game", None),
 ];
 const CHAT: &[Item] = &[
     ("chat-back", "Previous Chat", Some("CmdOrCtrl+[")),
@@ -58,7 +68,7 @@ const CHAT: &[Item] = &[
 ];
 const HELP: &[Item] = &[("shortcuts", "Keyboard Shortcuts", Some("CmdOrCtrl+/"))];
 
-const ALL: &[&[Item]] = &[JOINERY, FILE, EDIT, VIEW, CHAT, HELP];
+const ALL: &[&[Item]] = &[JOINERY, FILE, EDIT, VIEW, RUN, CHAT, HELP];
 
 fn add<'m, R: Runtime>(
     app: &'m AppHandle<R>,
@@ -90,11 +100,12 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
     let edit = SubmenuBuilder::new(app, "Edit").undo().redo().separator().cut().copy().paste().select_all().separator();
     let edit = add(app, edit, EDIT)?.build()?;
     let view = add(app, SubmenuBuilder::new(app, "View"), VIEW)?.build()?;
+    let run = add(app, SubmenuBuilder::new(app, "Run"), RUN)?.build()?;
     let chat = add(app, SubmenuBuilder::new(app, "Chat"), CHAT)?.build()?;
     let window: Submenu<R> = SubmenuBuilder::with_id(app, WINDOW_SUBMENU_ID, "Window").minimize().maximize_with_text("Zoom").build()?;
     let help = add(app, SubmenuBuilder::with_id(app, HELP_SUBMENU_ID, "Help"), HELP)?.build()?;
 
-    Menu::with_items(app, &[&joinery, &file, &edit, &view, &chat, &window, &help])
+    Menu::with_items(app, &[&joinery, &file, &edit, &view, &run, &chat, &window, &help])
 }
 
 /// Whether an id is one of ours (predefined items are handled by the platform).
@@ -144,13 +155,26 @@ mod tests {
     }
 
     #[test]
-    fn open_in_godot_is_in_file_and_views_are_numbered_one_to_four() {
+    fn open_in_godot_is_in_file_and_views_are_numbered_one_to_five() {
         assert!(FILE.contains(&("open-godot", "Open in Godot", Some("CmdOrCtrl+Shift+G"))));
         assert!(!is_action("view-godot"));
         let views: Vec<_> = VIEW.iter().filter(|(id, ..)| id.starts_with("view-")).map(|(id, _, a)| (*id, a.unwrap_or(""))).collect();
         assert_eq!(
             views,
-            [("view-chat", "CmdOrCtrl+1"), ("view-review", "CmdOrCtrl+2"), ("view-assets", "CmdOrCtrl+3"), ("view-timeline", "CmdOrCtrl+4")]
+            [
+                ("view-chat", "CmdOrCtrl+1"),
+                ("view-review", "CmdOrCtrl+2"),
+                ("view-assets", "CmdOrCtrl+3"),
+                ("view-files", "CmdOrCtrl+4"),
+                ("view-timeline", "CmdOrCtrl+5")
+            ]
         );
+    }
+
+    #[test]
+    fn run_has_play_play_scene_and_stop() {
+        assert_eq!(RUN.iter().map(|(id, ..)| *id).collect::<Vec<_>>(), ["play", "play-scene", "play-stop"]);
+        assert!(RUN.contains(&("play", "Play", Some("CmdOrCtrl+R"))));
+        assert!(RUN.contains(&("play-scene", "Play Scene…", Some("CmdOrCtrl+Shift+R"))));
     }
 }

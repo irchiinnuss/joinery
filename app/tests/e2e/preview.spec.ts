@@ -17,7 +17,7 @@ test.describe("asset preview", () => {
     await p.locator(".card-head").click();
     await expect(p.locator(".kv")).toContainText("tool-created");
     await expect(p.locator(".kv")).toContainText("recipes/cube.toml");
-    await p.getByRole("button", { name: "Open in Blender" }).click();
+    await p.locator(".float-open").getByRole("button", { name: "Open in Blender" }).click();
     expect((await app.calls("open_in_app"))[0].args).toEqual({ project: PROJECT, tool: "blender", asset: "art/sources/cube.blend" });
     await expect(page.locator("[data-sonner-toast]", { hasText: "Opened cube.blend in Blender" })).toBeVisible();
     // Several ways to open: the split menu.
@@ -87,15 +87,27 @@ test.describe("asset preview", () => {
     await expect(code.locator(".sec").first()).toContainText("[gd_scene");
   });
 
-  test("history: the changes that touched it; one opens that change", async ({ app, page }) => {
+  test("history: the changes that touched it; one opens its diff over the preview, and closing it comes back", async ({ app, page }) => {
     await app.open({ chat: CIGARETTE_CHAT, previewPath: "art/props/cigarette.glb" });
     const p = pane(page);
     await p.locator(".card-head").click();
     const row = p.getByRole("button", { name: /Cigarette needs lighting/ });
     await expect(row).toBeVisible();
     await row.click();
+    const diff = page.getByTestId("diff-view");
+    await expect(diff).toBeVisible();
+    await expect(diff.locator('.frow[aria-current="true"]')).toHaveAttribute("data-path", "art/props/cigarette.glb");
+    await page.keyboard.press("Escape");
+    await expect(diff).toHaveCount(0);
+    await expect(p.locator(".card-head")).toContainText("cigarette.glb");
+    // ⌘[ pops the diff too, and × at the asset closes the pane.
+    await row.click();
+    await expect(diff).toBeVisible();
+    await page.keyboard.press("ControlOrMeta+BracketLeft");
+    await expect(diff).toHaveCount(0);
+    await expect(p).toBeVisible();
+    await p.getByRole("button", { name: "Close preview" }).click();
     await expect(pane(page)).toHaveCount(0);
-    await expect(page.getByRole("complementary", { name: "Inspector" }).getByRole("heading", { level: 2 })).toContainText("Cigarette needs lighting");
   });
 
   test("a change's Files tab (through the diff sheet) and its card picture open the preview; Close returns", async ({ app, page }) => {

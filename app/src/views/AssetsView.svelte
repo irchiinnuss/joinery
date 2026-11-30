@@ -164,8 +164,43 @@
     app.focus = "asset";
     openPreview(i.main);
   }
+
+  // The keyboard moves the pick over the cards: ←/→ (or k/j) to the previous/next
+  // card, ↑/↓ to the card above/below; the preview follows.
+  let grid: HTMLDivElement | undefined = $state();
+  const cardRows = $derived(rows.filter((r): r is Extract<Row, { kind: "cards" }> => r.kind === "cards"));
+  const STEPS: Record<string, [number, number]> = { ArrowRight: [0, 1], j: [0, 1], ArrowLeft: [0, -1], k: [0, -1], ArrowDown: [1, 0], ArrowUp: [-1, 0] };
+  function onkey(e: KeyboardEvent) {
+    const step = STEPS[e.key];
+    if (!step || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || app.paletteOpen || app.menuOpen || !cardRows.length) return;
+    if (document.querySelector('[role="dialog"], [role="menu"]')) return;
+    const t = e.target as HTMLElement | null;
+    if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
+    e.preventDefault();
+    let ri = cardRows.findIndex((r) => r.items.some(picked));
+    let ci = ri < 0 ? -1 : cardRows[ri].items.findIndex(picked);
+    if (ri < 0) [ri, ci] = [0, 0];
+    else if (step[0]) {
+      ri = Math.max(0, Math.min(cardRows.length - 1, ri + step[0]));
+      ci = Math.min(ci, cardRows[ri].items.length - 1);
+    } else {
+      const flat = cardRows.flatMap((r, a) => r.items.map((_, b) => [a, b] as const));
+      const at = flat.findIndex(([a, b]) => a === ri && b === ci);
+      [ri, ci] = flat[Math.max(0, Math.min(flat.length - 1, at + step[1]))];
+    }
+    const row = cardRows[ri];
+    pick(row.items[ci]);
+    // The grid is virtual: scroll by the row's place, not by its element.
+    if (scroller && grid) {
+      const y = grid.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop + row.y;
+      if (y < scroller.scrollTop) scroller.scrollTop = y - PAD;
+      else if (y + row.h > scroller.scrollTop + scroller.clientHeight) scroller.scrollTop = y + row.h - scroller.clientHeight + PAD;
+    }
+  }
   const files = (n: number) => `${n} ${n === 1 ? "file" : "files"}`;
 </script>
+
+<svelte:window onkeydown={onkey} />
 
 <div class="scroll" bind:this={scroller} onscroll={() => (top = scroller?.scrollTop ?? 0)}>
   <div class="read">
@@ -195,7 +230,7 @@
       {#if !found.length && !categories.length}
         <div class="empty"><Icon name="search" /><h4>Nothing matches</h4><p>Try other words, or another app or tag</p></div>
       {/if}
-      <div class="virtual" style:height="{total}px">
+      <div class="virtual" style:height="{total}px" bind:this={grid}>
         {#each visible as r (r.key)}
           {#if r.kind === "head"}
             {#if r.level === 0}

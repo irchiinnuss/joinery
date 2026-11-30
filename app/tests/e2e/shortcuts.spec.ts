@@ -93,9 +93,9 @@ test.describe("shortcuts", () => {
     await expect(page.getByRole("dialog", { name: "New project" })).toBeVisible();
   });
 
-  test("⌘1–4 switch views", async ({ app, page }) => {
+  test("⌘1–5 switch views", async ({ app, page }) => {
     await app.open({ chat: CIGARETTE_CHAT });
-    for (const [key, name] of [["2", "Review"], ["3", "Assets"], ["4", "Timeline"], ["1", "Chat"]]) {
+    for (const [key, name] of [["2", "Review"], ["3", "Assets"], ["4", "Files"], ["5", "Timeline"], ["1", "Chat"]]) {
       await page.keyboard.press(`ControlOrMeta+${key}`);
       await expect(tab(page, name)).toHaveAttribute("aria-current", "page");
     }

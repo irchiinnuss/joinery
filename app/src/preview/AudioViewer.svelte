@@ -30,20 +30,33 @@
     const u = url;
     playing = false;
     time = 0;
+    // Another sound before this one decoded: it never draws over it.
+    const abort = new AbortController();
     void (async () => {
       try {
-        const buf = await (await fetch(u)).arrayBuffer();
+        const buf = await (await fetch(u, { signal: abort.signal })).arrayBuffer();
         const rate = fileRate(buf);
         const ctx = new OfflineAudioContext(1, 1, 44100);
         const audioBuf = await ctx.decodeAudioData(buf);
-        if (u !== url) return;
+        if (abort.signal.aborted) return;
         duration = audioBuf.duration;
         info = `${audioBuf.duration.toFixed(2)} s · ${(rate ?? audioBuf.sampleRate).toLocaleString()} Hz · ${audioBuf.numberOfChannels === 1 ? "mono" : `${audioBuf.numberOfChannels} channels`}`;
         drawWave(audioBuf.getChannelData(0));
       } catch {
-        info = "The waveform couldn't be read";
+        if (!abort.signal.aborted) info = "The waveform couldn't be read";
       }
     })();
+    return () => abort.abort();
+  });
+  // Leaving the sound stops it and lets the element go.
+  $effect(() => {
+    const a = audio;
+    return () => {
+      if (!a) return;
+      a.pause();
+      a.removeAttribute("src");
+      a.load();
+    };
   });
   function drawWave(data: Float32Array) {
     if (!canvas) return;

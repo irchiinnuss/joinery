@@ -5,6 +5,10 @@
 //! and decisions. The Godot editor link is a stub (`editor_link`).
 
 pub mod apps;
+// What the project's Joinery install can do (its version, commands and flags).
+pub mod caps;
+// Play: the game run from the app, as a child process it owns.
+pub mod play;
 // Tool app icons, read from each app's local install.
 pub mod app_icons;
 pub mod cache;
@@ -34,6 +38,8 @@ pub mod ideas;
 pub mod voice;
 // The Add-ons hub: fixed `joinery addons` actions on the user's clicks, and library imports.
 pub mod addons;
+// The Files view (prototype): the file list, search, reveal and open with the system.
+pub mod files;
 
 use tauri::{Manager, RunEvent};
 
@@ -81,6 +87,14 @@ pub fn run() {
             // Open in Godot.
             godot_editor::open_project_in_godot,
             godot_editor::godot_editor_state,
+            caps::joinery_capabilities,
+            caps::joinery_app_install,
+            caps::use_app_install,
+            // Play.
+            play::play_scenes,
+            play::play_start,
+            play::play_stop,
+            play::play_state,
             // Tool app icons.
             app_icons::app_icon,
             commands::asset_info,
@@ -117,11 +131,18 @@ pub fn run() {
             addons::addons_configure,
             addons::addons_library_search,
             addons::addons_library_import,
+            // The Files view (prototype).
+            files::files_list,
+            files::files_search,
+            files::files_reveal,
+            files::files_open_external,
         ])
         .build(tauri::generate_context!())
         .expect("error while building the Joinery app");
     app.run(|handle, event| {
         if let RunEvent::Exit = event {
+            // A game the app started ends with it.
+            play::stop();
             // The host also ends by itself once this process is gone (--editor-pid).
             let state = handle.state::<commands::AppState>();
             if let Ok(slot) = state.host.try_lock() {

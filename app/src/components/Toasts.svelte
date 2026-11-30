@@ -3,6 +3,7 @@
   // dismiss) in the lower-right corner, themed to DESIGN.md's Toast. lib/toast.ts
   // is how the app shows one.
   import { Toaster } from "svelte-sonner";
+  import Icon from "./Icon.svelte";
   import ToastIcon from "./ToastIcon.svelte";
   import { app } from "../lib/store.svelte";
   import { TOAST_MS } from "../lib/toast";
@@ -24,7 +25,7 @@
   {#snippet warningIcon()}<ToastIcon kind="warning" />{/snippet}
   {#snippet infoIcon()}<ToastIcon kind="info" />{/snippet}
   {#snippet loadingIcon()}<ToastIcon kind="loading" />{/snippet}
-  {#snippet closeIcon()}<svg class="ico sm" viewBox="0 0 16 16" aria-hidden="true"><path d="m4.5 4.5 7 7M11.5 4.5l-7 7" /></svg>{/snippet}
+  {#snippet closeIcon()}<Icon name="x" cls="sm" />{/snippet}
 </Toaster>
 
 <style>
@@ -76,6 +77,19 @@
     color: var(--text-2);
     font-size: 12px;
   }
+  /* A toast is a line or two, never a log (DESIGN.md Error details): the title and
+     description clamp to two lines each and the toast to 96px; the rest is in Details. */
+  :global(.jt-toasts [data-sonner-toast][data-styled="true"]) { max-height: 96px; overflow: hidden; }
+  :global(.jt-toasts [data-sonner-toast] [data-title]),
+  :global(.jt-toasts[data-sonner-toaster] [data-sonner-toast] [data-description]) {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+  }
+  :global(.jt-toasts [data-sonner-toast] [data-content]) { min-width: 0; }
   :global(.jt-toasts [data-sonner-toast] [data-icon]) {
     width: 14px;
     height: 14px;
@@ -90,7 +104,7 @@
   :global(.jt-toasts .toast-ico.discarded) { color: var(--muted); }
   /* Working is grey (status-making); brass is only for what waits for you. */
   :global(.jt-toasts .toast-ico.loading) { color: var(--making); }
-  :global(.jt-toasts .toast-ico.loading .arc) { transform-origin: 8px 8px; animation: spin var(--spin) linear infinite; }
+  :global(.jt-toasts .toast-ico.loading) { animation: spin var(--spin) linear infinite; }
 
   /* The action (Undo, Open, Retry, View change): a small secondary button. */
   :global(.jt-toasts [data-sonner-toast][data-styled="true"] [data-button]) {

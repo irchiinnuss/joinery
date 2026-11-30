@@ -1,6 +1,132 @@
-<script lang="ts">
-  import { ICONS } from "../lib/icons";
-  let { name, cls = "" }: { name: string; cls?: string } = $props();
+<script lang="ts" module>
+  // Lucide icons (ISC licence), one import per icon so the build keeps only
+  // the ones the app names (DESIGN.md Shapes): 16px, 14px small, stroke 1.5,
+  // round caps and joins. The app's names stay; each maps to a Lucide icon.
+  import ArrowUp from "@lucide/svelte/icons/arrow-up";
+  import Box from "@lucide/svelte/icons/box";
+  import Check from "@lucide/svelte/icons/check";
+  import ChevronDown from "@lucide/svelte/icons/chevron-down";
+  import ChevronLeft from "@lucide/svelte/icons/chevron-left";
+  import ChevronRight from "@lucide/svelte/icons/chevron-right";
+  import CircleX from "@lucide/svelte/icons/circle-x";
+  import Clock from "@lucide/svelte/icons/clock";
+  import Contrast from "@lucide/svelte/icons/contrast";
+  import Copy from "@lucide/svelte/icons/copy";
+  import Download from "@lucide/svelte/icons/download";
+  import File from "@lucide/svelte/icons/file";
+  import Folder from "@lucide/svelte/icons/folder";
+  import Globe from "@lucide/svelte/icons/globe";
+  import Image from "@lucide/svelte/icons/image";
+  import Inbox from "@lucide/svelte/icons/inbox";
+  import Info from "@lucide/svelte/icons/info";
+  import Key from "@lucide/svelte/icons/key";
+  import LayoutGrid from "@lucide/svelte/icons/layout-grid";
+  import LoaderCircle from "@lucide/svelte/icons/loader-circle";
+  import Lock from "@lucide/svelte/icons/lock";
+  import MessageSquare from "@lucide/svelte/icons/message-square";
+  import Mic from "@lucide/svelte/icons/mic";
+  import MonitorPlay from "@lucide/svelte/icons/monitor-play";
+  import Moon from "@lucide/svelte/icons/moon";
+  import PanelLeft from "@lucide/svelte/icons/panel-left";
+  import PanelRight from "@lucide/svelte/icons/panel-right";
+  import Pause from "@lucide/svelte/icons/pause";
+  import Play from "@lucide/svelte/icons/play";
+  import Plug from "@lucide/svelte/icons/plug";
+  import Plus from "@lucide/svelte/icons/plus";
+  import Puzzle from "@lucide/svelte/icons/puzzle";
+  import RefreshCw from "@lucide/svelte/icons/refresh-cw";
+  import RotateCcw from "@lucide/svelte/icons/rotate-ccw";
+  import Search from "@lucide/svelte/icons/search";
+  import Settings from "@lucide/svelte/icons/settings";
+  import Square from "@lucide/svelte/icons/square";
+  import SquareTerminal from "@lucide/svelte/icons/square-terminal";
+  import Sun from "@lucide/svelte/icons/sun";
+  import Target from "@lucide/svelte/icons/target";
+  import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
+  import Undo2 from "@lucide/svelte/icons/undo-2";
+  import User from "@lucide/svelte/icons/user";
+  import Volume2 from "@lucide/svelte/icons/volume-2";
+  // The Files view (src/files).
+  import FileCode from "@lucide/svelte/icons/file-code";
+  import FileText from "@lucide/svelte/icons/file-text";
+  import FolderOpen from "@lucide/svelte/icons/folder-open";
+  import ExternalLink from "@lucide/svelte/icons/external-link";
+  import ListTree from "@lucide/svelte/icons/list-tree";
+  import Eye from "@lucide/svelte/icons/eye";
+  import EyeOff from "@lucide/svelte/icons/eye-off";
+  import TextSearch from "@lucide/svelte/icons/text-search";
+  import MapIcon from "@lucide/svelte/icons/map";
+  import X from "@lucide/svelte/icons/x";
+  import Zap from "@lucide/svelte/icons/zap";
+
+  const ICONS: Record<string, typeof Settings> = {
+    bolt: Zap,
+    chat: MessageSquare,
+    check: Check,
+    chevD: ChevronDown,
+    chevL: ChevronLeft,
+    chevR: ChevronRight,
+    circleX: CircleX,
+    clock: Clock,
+    cog: Settings,
+    copy: Copy,
+    cube: Box,
+    download: Download,
+    file: File,
+    folder: Folder,
+    globe: Globe,
+    grid: LayoutGrid,
+    // A generative add-on: the half-filled circle.
+    half: Contrast,
+    image: Image,
+    inbox: Inbox,
+    // A note from Journeyman or the app: no sparkle for anything AI.
+    info: Info,
+    key: Key,
+    loader: LoaderCircle,
+    lock: Lock,
+    mic: Mic,
+    moon: Moon,
+    panel: PanelRight,
+    panelLeft: PanelLeft,
+    panelRight: PanelRight,
+    pause: Pause,
+    play: Play,
+    plug: Plug,
+    plus: Plus,
+    puzzle: Puzzle,
+    refresh: RefreshCw,
+    revert: RotateCcw,
+    search: Search,
+    send: ArrowUp,
+    settings: Settings,
+    sound: Volume2,
+    stop: Square,
+    sun: Sun,
+    target: Target,
+    terminal: SquareTerminal,
+    undo: Undo2,
+    user: User,
+    viewport: MonitorPlay,
+    warn: TriangleAlert,
+    x: X,
+    // The Files view (src/files).
+    fileCode: FileCode,
+    fileText: FileText,
+    folderOpen: FolderOpen,
+    external: ExternalLink,
+    listTree: ListTree,
+    eye: Eye,
+    eyeOff: EyeOff,
+    textSearch: TextSearch,
+    minimap: MapIcon,
+  };
 </script>
 
-<svg class="ico {cls}" viewBox="0 0 16 16" aria-hidden="true">{@html ICONS[name] ?? ""}</svg>
+<script lang="ts">
+  let { name, cls = "" }: { name: string; cls?: string } = $props();
+  const Glyph = $derived(ICONS[name]);
+  const size = $derived(/(^|\s)sm(\s|$)/.test(cls) ? 14 : 16);
+</script>
+
+{#if Glyph}<Glyph class="ico {cls}" {size} strokeWidth={1.5} aria-hidden="true" />{:else}<svg class="ico {cls}" viewBox="0 0 24 24" aria-hidden="true"></svg>{/if}

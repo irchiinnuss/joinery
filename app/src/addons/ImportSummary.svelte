@@ -1,7 +1,7 @@
 <script lang="ts">
   // The import summary beside a library's search: the chosen items, where they go,
   // how they are recorded and credited. Import N downloads them now, from the app.
-  import AddonIcon from "./AddonIcon.svelte";
+  import Icon from "../components/Icon.svelte";
   import { previewSrc } from "./api";
   import { chosenItems, hub, importChosen } from "./state.svelte";
   import { app } from "../lib/store.svelte";
@@ -58,7 +58,7 @@
     </div>
   </div>
   <div class="insp-foot">
-    <button class="btn primary lg" disabled={!chosen.length || hub.lib.loading || !hub.by.trim()} onclick={() => void importChosen()}><AddonIcon name="download" cls="sm" />Import {chosen.length}</button>
+    <button class="btn primary lg" disabled={!chosen.length || hub.lib.loading || !hub.by.trim()} onclick={() => void importChosen()}><Icon name="download" cls="sm" />Import {chosen.length}</button>
     <button class="btn lg" disabled={!chosen.length || hub.lib.loading} onclick={() => (hub.lib.chosen = [])}>Clear</button>
   </div>
 </aside>

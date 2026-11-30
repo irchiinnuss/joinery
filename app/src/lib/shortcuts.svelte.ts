@@ -8,18 +8,27 @@
 // guard for a platform that delivers both, `run` drops the same action coming
 // from the other source within DEDUPE_MS.
 //
-// ⌘ on macOS, Ctrl on Linux and Windows. Plain letters (j/k/a/d/z/c, 1–4) live in
+// ⌘ on macOS, Ctrl on Linux and Windows. Plain letters (j/k/a/d/z/c, 1–5) live in
 // App.svelte's keymap and never fire while typing; the ⌘ combos here, Esc and
 // ⌘Enter (Composer) work in inputs too.
+//
+// The preview keeps a back stack (preview/stack.svelte.ts): Esc and its × go back
+// one level, to the asset a part, the recipe, a file or a diff was opened from,
+// and close the pane only at the asset itself. ⌘[ is "Previous chat", except while
+// the preview is inside a nested view: then it goes back in the preview instead.
 import { untrack } from "svelte";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { cancelTurn } from "./api";
 import { app, closePreview, closeProject, go, newChat, openChat, type View } from "./store.svelte";
 import { openInGodot } from "./godot.svelte";
+import { openSceneMenu, playGame, stopGame } from "./play.svelte";
 import { togglePane } from "./panes.svelte";
 import { stepFile } from "../diff/state.svelte";
+import { backPreview, previewDepth } from "../preview/stack.svelte";
 import { cancelVoice, toggleVoice, voice } from "./voice.svelte";
+// The Files view (src/files): ⌘4, quick open ⌘P, search in files ⇧⌘F.
+import { files, openQuick, openSearch } from "../files/state.svelte";
 
 export const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 
@@ -54,13 +63,19 @@ export const SHORTCUTS: Shortcut[] = [
   { id: "palette", group: "General", label: "Command palette", keys: ["Mod+K"] },
   { id: "settings", group: "General", label: "Settings", keys: ["Mod+,"] },
   { id: "shortcuts", group: "General", label: "Keyboard shortcuts", keys: ["Mod+/"] },
-  { id: "escape", group: "General", label: "Close a popover, the palette or the preview", keys: ["Esc"] },
+  { id: "escape", group: "General", label: "Close a popover or the palette; in the preview, go back", keys: ["Esc"] },
+  // The preview's back stack: from a part, the recipe, a file or a diff opened from an asset.
+  { id: "preview-back", group: "General", label: "Preview: back to the asset you came from (closes at the asset)", keys: ["Esc", "Mod+["] },
   { id: "close", group: "General", label: "Close the preview or pane", keys: ["Mod+W"] },
   { id: "new-project", group: "Projects", label: "New project", keys: ["Shift+Mod+N"] },
   { id: "open-project", group: "Projects", label: "Open project", keys: ["Mod+O"] },
   { id: "open-godot", group: "Projects", label: "Open in Godot", keys: ["Shift+Mod+G"] },
+  // Play (lib/play.svelte.ts): the game runs as a process of the app's own.
+  { id: "play", group: "Run", label: "Play the main scene", keys: ["Mod+R"] },
+  { id: "play-scene", group: "Run", label: "Play a scene…", keys: ["Shift+Mod+R"] },
+  { id: "play-stop", group: "Run", label: "Stop the game (else the running turn)", keys: ["Mod+."] },
   { id: "new-chat", group: "Chat", label: "New chat", keys: ["Mod+N", "C"] },
-  { id: "chat-back", group: "Chat", label: "Previous chat", keys: ["Mod+["] },
+  { id: "chat-back", group: "Chat", label: "Previous chat (in a nested preview: back)", keys: ["Mod+["] },
   { id: "chat-forward", group: "Chat", label: "Next chat", keys: ["Mod+]"] },
   { id: "find", group: "Chat", label: "Find in chat", keys: ["Mod+F"] },
   { id: "send", group: "Chat", label: "Send", keys: ["Enter", "Mod+Enter"] },
@@ -69,8 +84,9 @@ export const SHORTCUTS: Shortcut[] = [
   { id: "view-chat", group: "Views", label: "Chat", keys: ["Mod+1", "1"] },
   { id: "view-review", group: "Views", label: "Review", keys: ["Mod+2", "2"] },
   { id: "view-assets", group: "Views", label: "Assets", keys: ["Mod+3", "3"] },
-  { id: "view-timeline", group: "Views", label: "Timeline", keys: ["Mod+4", "4"] },
-  { id: "toggle-sidebar", group: "Views", label: "Show or hide the sidebar", keys: ["Mod+B"] },
+  { id: "view-files", group: "Views", label: "Files", keys: ["Mod+4", "4"] },
+  { id: "view-timeline", group: "Views", label: "Timeline", keys: ["Mod+5", "5"] },
+  { id: "toggle-sidebar", group: "Views", label: "Expand or collapse the sidebar", keys: ["Mod+B"] },
   { id: "toggle-right-pane", group: "Views", label: "Show or hide the right pane", keys: ["Alt+Mod+B", "Mod+\\"] },
   { id: "review-move", group: "Review", label: "Next / previous change", keys: ["J", "K"] },
   { id: "review-accept", group: "Review", label: "Accept the selected change", keys: ["A"] },
@@ -81,6 +97,10 @@ export const SHORTCUTS: Shortcut[] = [
   { id: "diff-mode", group: "Diff", label: "Unified or split", keys: ["U"] },
   { id: "diff-expand", group: "Diff", label: "Expand every unchanged run", keys: ["E"] },
   { id: "diff-preview", group: "Diff", label: "Preview the file", keys: ["P"] },
+  // The Files view (src/files): read-only; changes go through Journeyman.
+  { id: "quick-open", group: "Files", label: "Go to file (: a line, @ a symbol)", keys: ["Mod+P"] },
+  { id: "find-in-files", group: "Files", label: "Search in files", keys: ["Shift+Mod+F"] },
+  { id: "go-to-line", group: "Files", label: "Go to line", keys: ["Ctrl+G"] },
 ];
 
 // ---------- actions ----------
@@ -138,7 +158,7 @@ function escape(): boolean {
   else if (app.paletteOpen) app.paletteOpen = false;
   else if (app.menuOpen) app.menuOpen = false;
   else if (ui.find) ui.find = false;
-  else if (app.preview) closePreview();
+  else if (app.preview) backPreview();
   else return false;
   return true;
 }
@@ -183,9 +203,14 @@ const view = (v: View) => needsProject(() => go(v));
 
 const actions: Record<string, () => void> = {
   "palette": needsProject(togglePalette),
+  // ⌘.: a running game first, then the running turn.
   "stop": needsProject(() => {
+    if (stopGame()) return;
     if (app.busy) void cancelTurn();
   }),
+  "play": needsProject(() => void playGame(null)),
+  "play-scene": needsProject(openSceneMenu),
+  "play-stop": () => void stopGame(),
   "settings": needsProject(toggleSettings),
   "new-chat": () => (app.project ? newChat() : startProject("new")),
   "new-project": () => startProject("new"),
@@ -197,7 +222,12 @@ const actions: Record<string, () => void> = {
   "view-review": view("review"),
   "view-assets": view("assets"),
   "view-timeline": view("timeline"),
-  "chat-back": () => stepChat(-1),
+  "view-files": view("files"),
+  "quick-open": needsProject(() => (files.quickOpen ? (files.quickOpen = false) : openQuick())),
+  "find-in-files": needsProject(openSearch),
+  // In Settings, ⌘[ goes back to the view you came from (there is no Back button).
+  // A nested preview takes ⌘[ to go back to its asset; otherwise it's the previous chat.
+  "chat-back": () => (previewDepth() > 1 ? backPreview() : app.view === "settings" ? toggleSettings() : stepChat(-1)),
   "chat-forward": () => stepChat(1),
   "toggle-sidebar": needsProject(() => togglePane("side")),
   "toggle-right-pane": needsProject(() => togglePane("right")),
@@ -227,11 +257,14 @@ function match(e: KeyboardEvent): string | null {
   // ⌥ changes e.key (⌥B is "∫" on a Mac layout), so the panes go by the key's place.
   if (e.altKey) return e.shiftKey ? null : e.code === "KeyB" ? "toggle-right-pane" : e.code === "KeyV" ? "voice" : e.key === "ArrowDown" ? "diff-next-file" : e.key === "ArrowUp" ? "diff-prev-file" : null;
   if (e.code === "Backslash" || k === "\\") return "toggle-right-pane";
-  if (e.shiftKey) return k === "n" ? "new-project" : k === "g" ? "open-godot" : null;
-  const digit = /^Digit([1-4])$/.exec(e.code)?.[1] ?? (/^[1-4]$/.test(k) ? k : "");
-  if (digit) return ["view-chat", "view-review", "view-assets", "view-timeline"][Number(digit) - 1];
+  if (e.shiftKey) return k === "n" ? "new-project" : k === "g" ? "open-godot" : k === "r" ? "play-scene" : k === "f" ? "find-in-files" : null;
+  if (k === "p") return "quick-open";
+  const views = ["view-chat", "view-review", "view-assets", "view-files", "view-timeline"];
+  const digit = /^Digit([1-9])$/.exec(e.code)?.[1] ?? (/^[1-9]$/.test(k) ? k : "");
+  if (digit && Number(digit) <= views.length) return views[Number(digit) - 1];
   switch (k) {
     case "k": return "palette";
+    case "r": return "play";
     case ".": return "stop";
     case ",": return "settings";
     case "n": return "new-chat";

@@ -32,7 +32,8 @@ export async function openInGodot() {
     await toast.promise(api.openProjectInGodot(project), {
       loading: "Starting Godot…",
       success: (r) => (r.action === "focused" ? "Brought the Godot editor forward" : "Opening the project in Godot"),
-      error: (e) => String(e),
+      // One short line; the command, exit code and stderr are behind Details.
+      error: "Couldn't open Godot",
       retry: () => void openInGodot(),
     });
     godot.running = true;

@@ -204,12 +204,8 @@ async fn run(project: &str, op: &Op, stdin: Option<String>) -> Result<Value, App
     }
     match parsed {
         Some(value) if output.status.success() => Ok(value),
-        _ => {
-            let stderr = String::from_utf8_lossy(&output.stderr);
-            let tail: Vec<&str> = stderr.lines().rev().take(8).collect();
-            let tail: Vec<&str> = tail.into_iter().rev().collect();
-            Err(AppError::Cli(format!("`joinery addons` failed ({}).\n{}", output.status, tail.join("\n"))))
-        }
+        // One short line; the command, exit code and stderr go to the Details sheet.
+        _ => Err(crate::cli::failure(&args, output.status.code(), &String::from_utf8_lossy(&output.stderr))),
     }
 }
 

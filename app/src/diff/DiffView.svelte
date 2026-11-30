@@ -5,7 +5,8 @@
   // views with one orbit; sounds A/B. Esc closes. A pending change keeps Accept
   // and Discard here; a decided one is read-only.
   import Icon from "../components/Icon.svelte";
-  import { app, decide, openPreview, txById } from "../lib/store.svelte";
+  import { app, decide, txById } from "../lib/store.svelte";
+  import { previewFromDiff } from "../preview/stack.svelte";
   import { splitPath, txStatus } from "../lib/format";
   import { ui } from "../lib/shortcuts.svelte";
   import { changeFiles, fileDiff, sideUrl, type ChangeFile, type FileDiff } from "./api";
@@ -80,9 +81,7 @@
     void decide(yes, tx.id);
   }
   function preview() {
-    const p = diffView.path;
-    closeDiff();
-    openPreview(p);
+    previewFromDiff(diffView.path);
   }
 
   /** Keys while the sheet is open, ahead of the app's own: plain letters act here, never on the view under it. */

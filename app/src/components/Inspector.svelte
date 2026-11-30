@@ -52,7 +52,7 @@
       await revertChange(app.project.path, tx.id);
       toast.success("Reverted");
     } catch (e) {
-      toast.error(String(e), { action: { label: "Retry", run: () => void revert() } });
+      toast.failure("Couldn't revert the change", e, { retry: () => void revert() });
     }
   }
   function askInChat() {

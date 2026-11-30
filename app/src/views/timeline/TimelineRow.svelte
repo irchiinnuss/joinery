@@ -3,11 +3,21 @@
   import Status from "../../components/Status.svelte";
   import ToolGlyph from "../../components/ToolGlyph.svelte";
   import { plural } from "../../lib/format";
+  import TimelineDetail from "./TimelineDetail.svelte";
   import { dayStart, shortDate, STATE_WORD, type TlChange } from "../../lib/timelineData";
 
   /** One change on the Timeline: status, title, the tools it used, files and when.
-   *  A change with a record opens in the inspector; a bare timeline entry doesn't. */
-  let { c, selected = false, now, index = 0, onopen }: { c: TlChange; selected?: boolean; now: number; index?: number; onopen: (c: TlChange) => void } = $props();
+   *  A change with a record opens in place under its row (one at a time); a bare
+   *  timeline entry doesn't. */
+  let {
+    c, selected = false, open = false, now, index = 0, onopen, oninspect,
+  }: { c: TlChange; selected?: boolean; open?: boolean; now: number; index?: number; onopen: (c: TlChange) => void; oninspect: (c: TlChange) => void } = $props();
+  /** The details mount the first time the row opens and stay while it folds away. */
+  let seen = $state(false);
+  $effect(() => {
+    if (open) seen = true;
+  });
+  const detailId = $derived(`tl-detail-${c.key}`);
   const when = $derived(
     c.time >= dayStart(now) ? new Date(c.time * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : shortDate(c.time),
   );
@@ -23,18 +33,25 @@
   <span class="tools">{#each c.tools.slice(0, 4) as tool (tool)}<ToolGlyph {tool} />{/each}</span>
   <span class="f num">{plural(c.files, "file")}</span>
   <time class="w num" datetime={new Date(c.time * 1000).toISOString()} title={full}>{when}</time>
+  {#if c.txId}<span class="chev" aria-hidden="true"><Icon name="chevR" cls="sm" /></span>{/if}
 {/snippet}
 
 {#if c.txId}
-  <button
-    class="tl-row {c.state}"
-    class:sel={selected}
-    data-card={c.txId}
-    data-state={c.state}
-    aria-pressed={selected}
-    aria-label="{STATE_WORD[c.state]}: {c.title}"
-    style:animation-delay="{Math.min(index, 12) * 30}ms"
-    onclick={() => onopen(c)}>{@render body()}</button>
+  <div class="tl-item" data-open={open}>
+    <button
+      class="tl-row {c.state}"
+      class:sel={selected || open}
+      data-card={c.txId}
+      data-state={c.state}
+      aria-expanded={open}
+      aria-controls={detailId}
+      aria-label="{STATE_WORD[c.state]}: {c.title}"
+      style:animation-delay="{Math.min(index, 12) * 30}ms"
+      onclick={() => onopen(c)}>{@render body()}</button>
+    <div class="tl-more" id={detailId} role="region" aria-label="{c.title}, details" inert={!open}>
+      <div>{#if seen}<TimelineDetail {c} {oninspect} />{/if}</div>
+    </div>
+  </div>
 {:else}
   <div class="tl-row {c.state} entry" data-state={c.state} title="On the timeline, with no change record" style:animation-delay="{Math.min(index, 12) * 30}ms">{@render body()}</div>
 {/if}
@@ -58,4 +75,13 @@
   .tools { display: inline-flex; gap: 4px; min-width: 16px; justify-content: flex-end; }
   .f { font-size: 12px; color: var(--text-3); min-width: 56px; text-align: right; }
   .w { color: var(--text-3); font-size: 12px; width: 52px; text-align: right; }
+  .chev { display: inline-grid; place-items: center; width: 14px; flex: none; color: var(--text-3); transition: transform var(--t-med) var(--ease-out); }
+  .tl-item[data-open="true"] .chev { transform: rotate(90deg); }
+  /* The details open in place: height through grid-template-rows, as the steps do. */
+  .tl-more { display: grid; grid-template-rows: 0fr; transition: grid-template-rows var(--t-slow) var(--ease-out); }
+  .tl-item[data-open="true"] .tl-more { grid-template-rows: 1fr; }
+  .tl-more > div { overflow: hidden; min-height: 0; opacity: 0; transition: opacity var(--t-med) var(--ease-out); }
+  .tl-item[data-open="true"] .tl-more > div { opacity: 1; }
+  @media (prefers-reduced-motion: reduce) { .tl-more, .tl-more > div, .chev { transition: none; } }
+  .tl-item[data-open="true"] { background: color-mix(in srgb, var(--bg-active) 40%, transparent); border-radius: var(--r-sm); }
 </style>

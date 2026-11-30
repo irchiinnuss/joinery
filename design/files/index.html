@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Files view: three layouts</title>
+<style>
+:root { --bg:#fafafa; --raised:#fff; --line:#eaeaeb; --text:#1b1c22; --t3:#62646e; color-scheme: light dark; }
+@media (prefers-color-scheme: dark) { :root { --bg:#101010; --raised:#171717; --line:#2a2a2a; --text:#e8e9ed; --t3:#868893; } }
+body { margin:0; background:var(--bg); color:var(--text); font:14px/1.5 -apple-system, BlinkMacSystemFont, "Inter", system-ui, sans-serif; }
+main { max-width:1500px; margin:0 auto; padding:32px 24px 64px; }
+h1 { font-size:22px; margin:0 0 4px; } h2 { font-size:16px; margin:40px 0 12px; } h3 { font-size:14px; margin:24px 0 8px; }
+.t3 { color:var(--t3); } code { font-size:12px; } a { color:inherit; }
+.cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:12px; margin-top:20px; }
+article { background:var(--raised); border:1px solid var(--line); border-radius:10px; padding:14px 16px; } article h3 { font-size:14px; margin:0 0 6px; } article p { margin:4px 0; font-size:13px; }
+.three { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; align-items:start; }
+.two { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; align-items:start; }
+figure { margin:0; } figure img { display:block; max-width:100%; height:auto; border:1px solid var(--line); border-radius:8px; }
+figcaption { text-align:center; font-size:12px; color:var(--t3); margin-top:6px; }
+ul { font-size:13px; padding-left:20px; }
+@media (max-width:700px) { .three, .two { grid-template-columns:1fr; } }
+</style></head>
+<body><main>
+<h1>Files view: three layouts</h1>
+<p class="t3">A read-only Files tab between Assets and Timeline (⌘4; the Timeline moves to ⌘5 while it is on). The tree follows .gitignore with <code>.godot/</code> and <code>.joinery/</code> hidden behind an eye toggle; ⌘P opens a file by name (<code>:</code> a line, <code>@</code> a symbol), ⇧⌘F searches in files with Code · Art · Audio · Recipes filters. Code is coloured, numbered and drawn only where you look; <code>res://</code> paths and <code>preload()</code> open their file. Each file says the last change that touched it (linked to its chat) and, when a change waiting for you changes it, a badge that opens its diff. Ask Journeyman adds the file, or the lines you picked, as a context chip; Open in Godot, Open in external editor, Copy path and Reveal in Finder sit beside it. Images, models, sounds and materials open in the asset preview.</p>
+<p class="t3">Screenshots: the Playwright harness with yard-day's real tree (5,790 files, plus the hidden folders) and real files (<code>game/fire/fire_field.gd</code>, 1,571 lines; <code>game/critters/raccoon.tscn</code>), its real change history, and one real change touching <code>game/ui/hud.gd</code> shown as waiting (<code>BOARD=1 npx playwright test filesboard</code>). Click a picture for the full window.</p>
+<h2>Chosen: A, IDE-like, built</h2>
+<p class="t3">The tree with kind chips (All · Code · Art · Audio · Recipes) and an eye menu for <code>.godot/</code> and <code>.joinery/</code>; tabs over the code; the outline on the right; the status line with the waiting-change badge, the last change and its chat, and Ln (⌃G). Search in files runs in Rust over every text file git sees, on all cores (yard-day, 4,053 text files: about 0.3 s in a debug build). Proposal: <a href="../proposals/files-a.DESIGN.md"><code>design/proposals/files-a.DESIGN.md</code></a>. B and C below were not picked.</p>
+<div class="two"><figure><a href="chosen-dark.png"><img src="chosen-dark.png" alt="Files view, dark"></a><figcaption>fire_field.gd at line 150 · dark</figcaption></figure><figure><a href="chosen-light.png"><img src="chosen-light.png" alt="Files view, light"></a><figcaption>light</figcaption></figure></div>
+<div class="two" style="margin-top:16px"><figure><a href="chosen-search-dark.png"><img src="chosen-search-dark.png" alt="Search in files, dark"></a><figcaption>Search in files · dark</figcaption></figure><figure><a href="chosen-filters-light.png"><img src="chosen-filters-light.png" alt="Kind filter and hidden folders, light"></a><figcaption>Code filter, .joinery shown · light</figcaption></figure></div>
+<h2>The three layouts proposed</h2>
+<div class="cards">
+<article><h3>A · IDE-like</h3><p>Tree (or search) on the left, open files as tabs over the editor, the outline on the right, a status line with the last change, line and language.</p><p class="t3">Most familiar to anyone who has used an editor; most chrome, and the outline column takes width from the code.</p><p class="t3">Chosen and built. Proposal: <a href="../proposals/files-a.DESIGN.md"><code>design/proposals/files-a.DESIGN.md</code></a></p></article>
+<article><h3>B · One combined view</h3><p>A 320px Files pane (tree with its own filter, or search in files) and the file on the right under a two-row header: name, path, actions; then the waiting-change badge, the last change, facts and a Symbols menu. No tabs.</p><p class="t3">Closest to the Assets view: one file at a time with what Joinery knows about it up front.</p><p class="t3">Not picked. Proposal: <a href="../proposals/files-b.DESIGN.md"><code>design/proposals/files-b.DESIGN.md</code></a></p></article>
+<article><h3>C · Palette-first</h3><p>No standing tree. Breadcrumbs (a folder opens quick open on it), the last change and actions, recent files as chips, then the code at full width. With nothing open: quick open, Recent and Changed by Journeyman lately. Search takes the whole centre.</p><p class="t3">Calmest and widest for reading; finding a file you can't name means a search or the breadcrumbs.</p><p class="t3">Not picked. Proposal: <a href="../proposals/files-c.DESIGN.md"><code>design/proposals/files-c.DESIGN.md</code></a></p></article>
+</div>
+
+<h2>A script with its outline (fire_field.gd, line 150)</h2>
+<h3>Dark</h3><div class="three"><figure><a href="shots/files-a-dark.png"><img src="shots/files-a-dark.png" alt="A, script, dark"></a><figcaption>A · IDE-like</figcaption></figure><figure><a href="shots/files-b-dark.png"><img src="shots/files-b-dark.png" alt="B, script, dark"></a><figcaption>B · Combined</figcaption></figure><figure><a href="shots/files-c-dark.png"><img src="shots/files-c-dark.png" alt="C, script, dark"></a><figcaption>C · Palette-first</figcaption></figure></div>
+<h3>Light</h3><div class="three"><figure><a href="shots/files-a-light.png"><img src="shots/files-a-light.png" alt="A, script, light"></a><figcaption>A · IDE-like</figcaption></figure><figure><a href="shots/files-b-light.png"><img src="shots/files-b-light.png" alt="B, script, light"></a><figcaption>B · Combined</figcaption></figure><figure><a href="shots/files-c-light.png"><img src="shots/files-c-light.png" alt="C, script, light"></a><figcaption>C · Palette-first</figcaption></figure></div>
+
+<h2>A scene (raccoon.tscn)</h2>
+<h3>Dark</h3><div class="three"><figure><a href="shots/a-dark-tscn.png"><img src="shots/a-dark-tscn.png" alt="A, scene, dark"></a><figcaption>A · nodes in the outline</figcaption></figure><figure><a href="shots/b-dark-tscn.png"><img src="shots/b-dark-tscn.png" alt="B, scene, dark"></a><figcaption>B</figcaption></figure><figure><a href="shots/c-dark-tscn.png"><img src="shots/c-dark-tscn.png" alt="C, scene, dark"></a><figcaption>C</figcaption></figure></div>
+<h3>Light</h3><div class="three"><figure><a href="shots/a-light-tscn.png"><img src="shots/a-light-tscn.png" alt="A, scene, light"></a><figcaption>A</figcaption></figure><figure><a href="shots/b-light-tscn.png"><img src="shots/b-light-tscn.png" alt="B, scene, light"></a><figcaption>B</figcaption></figure><figure><a href="shots/c-light-tscn.png"><img src="shots/c-light-tscn.png" alt="C, scene, light"></a><figcaption>C</figcaption></figure></div>
+
+<h2>Search in files (⇧⌘F, “Flammable”)</h2>
+<h3>Dark</h3><div class="three"><figure><a href="shots/a-dark-search.png"><img src="shots/a-dark-search.png" alt="A, search, dark"></a><figcaption>A · in the explorer</figcaption></figure><figure><a href="shots/b-dark-search.png"><img src="shots/b-dark-search.png" alt="B, search, dark"></a><figcaption>B · “In files” in the pane</figcaption></figure><figure><a href="shots/c-dark-search.png"><img src="shots/c-dark-search.png" alt="C, search, dark"></a><figcaption>C · the whole centre</figcaption></figure></div>
+<h3>Light</h3><div class="three"><figure><a href="shots/a-light-search.png"><img src="shots/a-light-search.png" alt="A, search, light"></a><figcaption>A</figcaption></figure><figure><a href="shots/b-light-search.png"><img src="shots/b-light-search.png" alt="B, search, light"></a><figcaption>B</figcaption></figure><figure><a href="shots/c-light-search.png"><img src="shots/c-light-search.png" alt="C, search, light"></a><figcaption>C</figcaption></figure></div>
+
+<h2>Quick open (⌘P, “racc”)</h2>
+<h3>Dark</h3><div class="three"><figure><a href="shots/a-dark-quick.png"><img src="shots/a-dark-quick.png" alt="A, quick open, dark"></a><figcaption>A</figcaption></figure><figure><a href="shots/b-dark-quick.png"><img src="shots/b-dark-quick.png" alt="B, quick open, dark"></a><figcaption>B</figcaption></figure><figure><a href="shots/c-dark-quick.png"><img src="shots/c-dark-quick.png" alt="C, quick open, dark"></a><figcaption>C</figcaption></figure></div>
+<h3>Light</h3><div class="three"><figure><a href="shots/a-light-quick.png"><img src="shots/a-light-quick.png" alt="A, quick open, light"></a><figcaption>A</figcaption></figure><figure><a href="shots/b-light-quick.png"><img src="shots/b-light-quick.png" alt="B, quick open, light"></a><figcaption>B</figcaption></figure><figure><a href="shots/c-light-quick.png"><img src="shots/c-light-quick.png" alt="C, quick open, light"></a><figcaption>C</figcaption></figure></div>
+
+<h2>C with nothing open</h2>
+<div class="two"><figure><a href="shots/c-dark-home.png"><img src="shots/c-dark-home.png" alt="C, home, dark"></a><figcaption>Dark</figcaption></figure><figure><a href="shots/c-light-home.png"><img src="shots/c-light-home.png" alt="C, home, light"></a><figcaption>Light</figcaption></figure></div>
+
+<h2>Still to come</h2>
+<ul class="t3">
+<li>Going to a line in Godot needs the editor link (<code>editor_link.rs</code> is a stub): Open in Godot opens the editor and says which line.</li>
+<li>A file list kept warm with a watcher, so the tree refreshes as Journeyman's changes land (today it is listed when the view opens, about 0.4 s on yard-day).</li>
+<li>Search options (regex, whole word, case) and results streamed as they come; today one batch, capped at 2,000 lines.</li>
+<li>History from git for files changed outside a recorded change; today the last change comes from the change records.</li>
+<li>The <code>syntax-*</code> colours become DESIGN.md tokens once the proposal is accepted.</li>
+</ul>
+</main></body></html>

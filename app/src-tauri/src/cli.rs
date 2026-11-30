@@ -34,10 +34,11 @@ pub async fn run_json(repo: &Path, args: &[&str]) -> Result<Value, AppError> {
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .kill_on_drop(true);
+    let typed = command_line(args);
     let output = tokio::time::timeout(TIMEOUT, command.output())
         .await
-        .map_err(|_| AppError::Cli(format!("`joinery {}` took too long.", args.join(" "))))?
-        .map_err(|e| AppError::Cli(format!("Couldn't run uv: {e}")))?;
+        .map_err(|_| AppError::failed(format!("`joinery {}` took too long.", subcommand(args)), &typed, None, ""))?
+        .map_err(|e| AppError::failed("Couldn't run Joinery's command line (uv).", &typed, None, &e.to_string()))?;
     let stdout = String::from_utf8_lossy(&output.stdout);
     let parsed = last_json_object(&stdout);
     if let Some(Value::String(error)) = parsed.as_ref().and_then(|v| v.get("error")) {
@@ -45,18 +46,31 @@ pub async fn run_json(repo: &Path, args: &[&str]) -> Result<Value, AppError> {
     }
     match parsed {
         Some(value) if output.status.success() => Ok(value),
-        _ => {
-            let stderr = String::from_utf8_lossy(&output.stderr);
-            let tail: Vec<&str> = stderr.lines().rev().take(12).collect();
-            let tail: Vec<&str> = tail.into_iter().rev().collect();
-            Err(AppError::Cli(format!(
-                "`joinery {}` failed ({}).\n{}",
-                args.join(" "),
-                output.status,
-                tail.join("\n")
-            )))
-        }
+        _ => Err(failure(args, output.status.code(), &String::from_utf8_lossy(&output.stderr))),
     }
+}
+
+/// `joinery <args>` as typed, for the Details sheet.
+pub fn command_line(args: &[&str]) -> String {
+    std::iter::once("joinery")
+        .chain(args.iter().copied())
+        .map(|a| if a.is_empty() || a.contains(char::is_whitespace) { format!("'{a}'") } else { a.to_owned() })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+fn subcommand<'a>(args: &[&'a str]) -> &'a str {
+    args.iter().copied().find(|a| !a.starts_with('-')).unwrap_or("")
+}
+
+/// A failed `joinery <args>`: one short line, with the command, exit code and
+/// whole stderr kept for the UI's Details sheet (never the usage text in the line).
+pub fn failure(args: &[&str], code: Option<i32>, stderr: &str) -> AppError {
+    let message = match code {
+        Some(code) => format!("`joinery {}` failed (exit code {code}).", subcommand(args)),
+        None => format!("`joinery {}` was stopped.", subcommand(args)),
+    };
+    AppError::failed(message, command_line(args), code, stderr)
 }
 
 /// The last line of `text` that is a JSON object (tools may print before it).
@@ -77,5 +91,17 @@ mod tests {
         assert_eq!(last_json_object(text).unwrap()["transactions"], Value::Array(vec![]));
         assert!(last_json_object("no json here").is_none());
         assert!(last_json_object("[1, 2]").is_none());
+    }
+
+    #[test]
+    fn a_failure_is_one_short_line_with_the_rest_kept() {
+        let usage = "usage: joinery launch [-h] [--project PROJECT]\njoinery launch: error: unrecognized arguments: --editor\n";
+        let e = failure(&["launch", "--editor", "--project", "/games/yard day"], Some(2), usage);
+        assert_eq!(e.to_string(), "`joinery launch` failed (exit code 2).");
+        let AppError::Failed(f) = e else { panic!("not structured") };
+        assert_eq!(f.command, "joinery launch --editor --project '/games/yard day'");
+        assert_eq!(f.code, Some(2));
+        assert!(f.stderr.ends_with("unrecognized arguments: --editor"));
+        assert!(!f.message.contains("usage"));
     }
 }

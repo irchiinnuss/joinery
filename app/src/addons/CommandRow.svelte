@@ -1,7 +1,7 @@
 <script lang="ts">
   // `command-row`: one line of code-md on surface-sunk, with Copy. The user runs it in
   // their own terminal; nothing in the app approves anything.
-  import AddonIcon from "./AddonIcon.svelte";
+  import Icon from "../components/Icon.svelte";
   let { command }: { command: string } = $props();
   let copied = $state(false);
   async function copy() {
@@ -16,9 +16,9 @@
 </script>
 
 <div class="command-row">
-  <AddonIcon name="terminal" />
+  <Icon name="terminal" />
   <code>{command}</code>
-  <button class="btn sm" onclick={copy} aria-label="Copy command"><AddonIcon name={copied ? "check" : "copy"} cls="sm" />{copied ? "Copied" : "Copy"}</button>
+  <button class="btn sm" onclick={copy} aria-label="Copy command"><Icon name={copied ? "check" : "copy"} cls="sm" />{copied ? "Copied" : "Copy"}</button>
 </div>
 
 <style>

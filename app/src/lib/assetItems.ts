@@ -147,6 +147,60 @@ export function partsOf(asset: WorkspaceAsset): Part[] {
   return out;
 }
 
+const MATERIALS = ["tres", "material"];
+/** Godot scenes, scripts and shaders: shown as code. */
+const CODE = ["tscn", "gd", "gdshader", "shader", "cs"];
+
+export type StripRole = "model" | "texture" | "sound" | "material" | "code";
+
+export interface StripPart {
+  path: string;
+  role: StripRole;
+  label: string;
+}
+
+/** What a file shows as in the preview's strip, or null when nothing renders it here
+ *  (a .blend, .kra, .ptex, .scd: a source, opened in its own tool). */
+export function stripRole(path: string): StripRole | null {
+  const e = ext(path);
+  if (MODELS.includes(e)) return "model";
+  if (IMAGES.includes(e)) return "texture";
+  if (SOUNDS.includes(e)) return "sound";
+  if (MATERIALS.includes(e)) return "material";
+  if (CODE.includes(e)) return "code";
+  return null;
+}
+
+/** The parts the preview's strip shows: only files that render something there, in the
+ *  parts panel's order (model, sounds, materials, code, then textures). The recipe and
+ *  the sources stay out (the details card names them). */
+export function stripOf(asset: WorkspaceAsset): StripPart[] {
+  const own = stripRole(asset.path) ? [asset.path] : [];
+  const lead: StripPart[] = [];
+  const textures: StripPart[] = [];
+  for (const p of [...own, ...files(asset)]) {
+    const role = stripRole(p);
+    if (!role || lead.some((x) => x.path === p) || textures.some((x) => x.path === p)) continue;
+    const label = role === "model" ? "Model" : partName(asset.path, p);
+    (role === "texture" ? textures : lead).push({ path: p, role, label });
+  }
+  const order: StripRole[] = ["model", "sound", "material", "code"];
+  lead.sort((a, b) => order.indexOf(a.role) - order.indexOf(b.role));
+  return [...lead, ...textures];
+}
+
+/** The strip's first pick: the model when there is one, else the first part. */
+export const defaultPart = (strip: StripPart[]): StripPart | undefined => strip.find((p) => p.role === "model") ?? strip[0];
+
+/** The item's sources that don't preview here: the item's own file and its listed sources. */
+export function sourcesOf(asset: WorkspaceAsset): string[] {
+  const out: string[] = [];
+  for (const p of [asset.path, ...(asset.sources ?? []), ...files(asset)]) {
+    if (!stripRole(p) && !out.includes(p) && p !== asset.recipe) out.push(p);
+  }
+  return out;
+}
+
 function makeItem(asset: WorkspaceAsset, userTags: Record<string, string[]>): Item {
   const kind = kindOfAsset(asset);
   const parts = partsOf(asset);

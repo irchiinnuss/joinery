@@ -64,7 +64,7 @@
     try {
       await openProject(path);
     } catch (e) {
-      toast.error(String(e), { action: { label: "Retry", run: () => void open(path) } });
+      toast.failure("Couldn't open the project", e, { retry: () => void open(path) });
     } finally {
       opening = false;
     }

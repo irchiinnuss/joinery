@@ -1,10 +1,13 @@
 // The two side panes: the chats sidebar and the right pane (inspector or preview).
 //
 // Each pane is open or collapsed and has a width the user can drag. Both are kept
-// per window in localStorage. Narrow windows collapse the panes by themselves:
-// below NARROW_RIGHT the right pane, below NARROW_SIDE the sidebar too. Widening
-// restores them, unless the user toggled a pane meanwhile: a toggle is the user's
-// choice and stands at every width.
+// per window in localStorage. The sidebar never goes away: collapsed, it is a
+// RAIL-wide strip of icons (project, New chat, Add-ons, the chats, the footer), so
+// `side` means "full" and false means "rail". The right pane collapses to nothing.
+// Narrow windows collapse the panes by themselves: below NARROW_RIGHT the right
+// pane, below NARROW_SIDE the sidebar too (to the rail). Widening restores them,
+// unless the user toggled a pane meanwhile: a toggle is the user's choice and
+// stands at every width.
 //
 // The titlebar: on macOS the window draws its traffic lights over the app's top
 // row (tauri.conf.json titleBarStyle "Overlay"), so that row leaves an inset for
@@ -26,6 +29,8 @@ export const LIMITS: Record<Pane, { min: number; max: number }> = {
   side: { min: 200, max: 360 },
   right: { min: 320, max: 560 },
 };
+/** The collapsed sidebar: an icon rail this wide (DESIGN.md spacing.sidebar-rail). */
+export const RAIL = 52;
 /** Below these window widths a pane collapses by itself. */
 export const NARROW_RIGHT = 1100;
 export const NARROW_SIDE = 860;
@@ -105,6 +110,10 @@ export const panes = {
   get sideWidth(): number {
     return saved.sideW ?? defaultWidth("side", win.width);
   },
+  /** The sidebar's column: its width when full, the rail's when collapsed. */
+  get sideColumn(): number {
+    return this.side ? this.sideWidth : RAIL;
+  },
   get rightWidth(): number {
     return saved.rightW ?? defaultWidth("right", win.width);
   },
@@ -180,6 +189,10 @@ async function checkFullscreen() {
 // its content moves, with transform and opacity: it slides 12px in from its
 // window edge and fades (200ms ease-out), and leaves the same way, 20% quicker
 // (140ms ease-in-out). Nothing moves with reduced motion.
+//
+// The sidebar between full and rail: its column also changes in one step, while
+// the sidebar itself (absolutely placed in the column, over the centre while it
+// shrinks) eases its width and fades its labels (Sidebar.svelte's CSS).
 
 /** Svelte in:/out: transition for a pane slot. `edge` is the window edge it folds into. */
 export function paneSlide(_node: Element, { edge, out = false }: { edge: Pane; out?: boolean }) {

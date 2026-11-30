@@ -1,11 +1,14 @@
 // The Timeline: the chosen day's changes on the left, a calendar of the range and
 // its numbers on the right. yard-day's real history (timeline.json,
-// transactions.json, workspace.json), the range picker, opening a change in the
-// inspector, and the real reverted change (transactions-reverted.json).
-import { expect, test } from "./mock";
+// transactions.json, workspace.json), the range picker, opening a change in place
+// under its row (and in the inspector on purpose), and the real reverted change
+// (transactions-reverted.json).
+import { CIGARETTE_TX, expect, test } from "./mock";
 
 // The last day of the captured history, so Today and Yesterday hold its changes.
 const NOW = new Date("2026-11-29T20:00:00Z");
+/** "Throw a lit cigarette": accepted and revertible. */
+const THROW_TX = "bfd855c8252849949d21f3e5bf8bb084";
 
 test.describe("timeline", () => {
   test.beforeEach(async ({ page }) => {
@@ -102,27 +105,109 @@ test.describe("timeline", () => {
     await expect(panel.locator("button.day")).toHaveCount(30);
   });
 
-  test("clicking a change opens it in the inspector", async ({ app, page }) => {
-    await app.open({ view: "timeline" });
+  test("clicking a change opens it in place, one at a time, with the right pane closed", async ({ app, page }) => {
+    await app.open({
+      view: "timeline",
+      diffs: { files: { [THROW_TX]: { state: "accepted", pending: false, files: [{ path: "game/fire/fire_field.gd", change: "modified", kind: "text", added: 12, removed: 3 }, { path: "tests/test_cigarette_throw.gd", change: "created", kind: "text", added: 40, removed: 0 }] } } },
+    });
     const inspector = page.getByRole("complementary", { name: "Inspector" });
     await expect(inspector).toHaveCount(0);
-    const row = page.locator("main .tl-row", { hasText: "Throw a lit cigarette" });
+    const row = page.locator("main button.tl-row", { hasText: "Throw a lit cigarette" });
+    const other = page.locator("main button.tl-row", { hasText: "Generated yard ground collision" });
+    const detail = page.getByRole("region", { name: /^Throw a lit cigarette.*, details$/ });
+    await expect(row).toHaveAttribute("aria-expanded", "false");
+    await expect(row).toHaveAttribute("aria-controls", `tl-detail-${THROW_TX}`);
     await row.click();
+    await expect(row).toHaveAttribute("aria-expanded", "true");
+    await expect(detail).toBeVisible();
+    await expect(inspector).toHaveCount(0);
+    // The summary, compact Checks, the files with their counts, the tools as icons, the actions.
+    await expect(detail.locator(".sum")).toContainText("Throw a lit cigarette");
+    await expect(detail.locator("[data-checks]")).toBeVisible();
+    await expect(detail.locator(".file", { hasText: "fire_field.gd" })).toContainText("+12 −3");
+    await expect(detail.getByRole("region", { name: "Tools" }).locator(".tool-glyph")).toHaveCount(1);
+    await expect(detail.getByRole("button", { name: "Revert" })).toBeVisible();
+    // One open at a time: another row closes this one; clicking it again folds it.
+    await other.click();
+    await expect(other).toHaveAttribute("aria-expanded", "true");
+    await expect(row).toHaveAttribute("aria-expanded", "false");
+    await expect(page.locator('main button.tl-row[aria-expanded="true"]')).toHaveCount(1);
+    await other.click();
+    await expect(other).toHaveAttribute("aria-expanded", "false");
+    await expect(inspector).toHaveCount(0);
+    // A file opens the diff sheet, as from the inspector.
+    await row.click();
+    await detail.getByRole("button", { name: "Show changes to game/fire/fire_field.gd" }).click();
+    await expect(page.getByTestId("diff-view")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("diff-view")).toHaveCount(0);
+    await expect(row).toHaveAttribute("aria-expanded", "true");
+    // "Open in inspector" opens the full right pane on purpose; Hide change closes it.
+    await detail.getByRole("button", { name: "Open in inspector" }).click();
     await expect(inspector).toBeVisible();
     await expect(inspector.getByRole("heading", { level: 2 })).toContainText("Throw a lit cigarette");
-    await expect(row).toHaveAttribute("aria-pressed", "true");
-    // Another change follows; the same one again, or Hide change, closes the column.
-    await page.locator("main .tl-row", { hasText: "Generated yard ground collision" }).click();
-    await expect(inspector.getByRole("heading", { level: 2 })).toContainText("Generated yard ground collision");
-    await page.locator("main .tl-row", { hasText: "Generated yard ground collision" }).click();
-    await expect(inspector).toHaveCount(0);
-    await row.click();
     await page.getByRole("button", { name: "Hide change" }).click();
     await expect(inspector).toHaveCount(0);
     // A timeline entry with no change record isn't a button.
     await page.getByRole("button", { name: "Every day" }).click();
     await expect(page.locator("main .tl-row.entry").first()).toBeVisible();
     await expect(page.locator("main button.tl-row")).toHaveCount(26);
+  });
+
+  test("keys: Enter and Space toggle, Esc closes, j and k move the selection", async ({ app, page }) => {
+    await app.open({ view: "timeline" });
+    const rows = page.locator("main button.tl-row");
+    await rows.nth(1).focus();
+    await page.keyboard.press("Enter");
+    await expect(rows.nth(1)).toHaveAttribute("aria-expanded", "true");
+    await page.keyboard.press("Space");
+    await expect(rows.nth(1)).toHaveAttribute("aria-expanded", "false");
+    await page.keyboard.press("Space");
+    await expect(rows.nth(1)).toHaveAttribute("aria-expanded", "true");
+    // j moves to the next change and the open details follow; k goes back.
+    await page.keyboard.press("j");
+    await expect(rows.nth(2)).toBeFocused();
+    await expect(rows.nth(2)).toHaveAttribute("aria-expanded", "true");
+    await expect(rows.nth(1)).toHaveAttribute("aria-expanded", "false");
+    await page.keyboard.press("k");
+    await page.keyboard.press("k");
+    await expect(rows.nth(0)).toBeFocused();
+    await expect(rows.nth(0)).toHaveAttribute("aria-expanded", "true");
+    await page.keyboard.press("Escape");
+    await expect(rows.nth(0)).toHaveAttribute("aria-expanded", "false");
+    await expect(rows.nth(0)).toBeFocused();
+    await expect(page.locator('main button.tl-row[aria-expanded="true"]')).toHaveCount(0);
+    // With nothing open, j only moves the selection.
+    await page.keyboard.press("j");
+    await expect(rows.nth(1)).toBeFocused();
+    await expect(rows.nth(1)).toHaveClass(/\bsel\b/);
+    await expect(page.locator('main button.tl-row[aria-expanded="true"]')).toHaveCount(0);
+    await expect(page.getByRole("complementary", { name: "Inspector" })).toHaveCount(0);
+  });
+
+  test("Revert acts on the change from its row", async ({ app, page }) => {
+    await app.open({ view: "timeline" });
+    const row = page.locator("main button.tl-row", { hasText: "Throw a lit cigarette" });
+    await row.click();
+    const detail = page.getByRole("region", { name: /^Throw a lit cigarette.*, details$/ });
+    await detail.getByRole("button", { name: "Revert" }).click();
+    await expect.poll(async () => (await app.calls("revert_change")).map((c) => c.args.transactionId)).toEqual([THROW_TX]);
+    await expect(row).toHaveAttribute("data-state", "reverted");
+    await expect(row).toHaveAttribute("aria-expanded", "true");
+    await expect(detail.getByRole("button", { name: "Revert" })).toHaveCount(0);
+  });
+
+  test("a change just accepted in Review offers Undo on the Timeline", async ({ app, page }) => {
+    await app.open({ view: "review", pending: [CIGARETTE_TX] });
+    await page.keyboard.press("a");
+    await expect.poll(async () => (await app.calls("decide")).map((c) => [c.args.transactionId, c.args.accept])).toEqual([[CIGARETTE_TX, true]]);
+    await page.keyboard.press("5");
+    const row = page.locator(`main button.tl-row[data-card="${CIGARETTE_TX}"]`);
+    await row.click();
+    await expect(page.getByRole("complementary", { name: "Inspector" })).toHaveCount(0);
+    const detail = page.locator(`#tl-detail-${CIGARETTE_TX}`);
+    await detail.getByRole("button", { name: "Undo" }).click();
+    await expect.poll(async () => (await app.calls("revert_change")).map((c) => c.args.transactionId)).toEqual([CIGARETTE_TX]);
   });
 
   test("a reverted change looks distinct", async ({ app, page }) => {

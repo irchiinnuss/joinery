@@ -1,5 +1,7 @@
 // The diff view's commands (app/src-tauri/src/diff.rs) and the shapes they return.
-import { convertFileSrc, invoke } from "@tauri-apps/api/core";
+import { convertFileSrc } from "@tauri-apps/api/core";
+// A failed command rejects with a CommandError: a short line, its detail kept (lib/errors.ts).
+import { invoke } from "../lib/errors";
 
 export type DiffKind = "text" | "image" | "model" | "audio" | "binary";
 

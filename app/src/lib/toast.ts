@@ -5,6 +5,8 @@
 import { toast as sonner, type ExternalToast } from "svelte-sonner";
 import DiscardIcon from "../components/DiscardIcon.svelte";
 import { openExternal } from "./api";
+import { errorText, failureOf, oneLine, type Failure } from "./errors";
+import { showDetails } from "./details.svelte";
 
 /** How long a toast stays: the Undo window of an optimistic decision. */
 export const TOAST_MS = 4200;
@@ -13,9 +15,9 @@ export type ToastKind = "success" | "error" | "warning" | "info";
 /** The kinds, and the older tone names still accepted ("discarded" is a muted ×). */
 export type ToastTone = ToastKind | "ok" | "failed" | "discarded";
 
-/** The buttons a toast can carry: one per toast. */
+/** The buttons a toast can carry: one action per toast, plus Details on an error. */
 export interface ToastAction {
-  label: "Undo" | "Open" | "Retry" | "View change";
+  label: "Undo" | "Open" | "Retry" | "View change" | "Stop";
   run: () => void;
 }
 
@@ -26,6 +28,16 @@ export interface ToastOptions {
   action?: ToastAction;
   /** Stays until dismissed (a policy stop); it gets a close button. */
   sticky?: boolean;
+  /** An error toast: the error behind its short line. Its command, exit code and
+   *  stderr open from a "Details" button (DESIGN.md Error details); the toast itself
+   *  never shows them. */
+  error?: unknown;
+  /** The Details button's label and what its text is ("View log" / "Log" for a game). */
+  detailsLabel?: "Details" | "View log";
+  detailsKind?: string;
+  /** False when the view already shows the error's own words (a settings row): the
+   *  toast then keeps to its line, with no description. */
+  showReason?: boolean;
 }
 
 const KIND: Record<ToastTone, ToastKind> = {
@@ -38,17 +50,23 @@ const KIND: Record<ToastTone, ToastKind> = {
   discarded: "info",
 };
 
-function external(o: ToastOptions = {}, tone?: ToastTone): ExternalToast {
+function external(o: ToastOptions = {}, tone?: ToastTone, title = ""): ExternalToast {
   const run = o.action?.run;
+  const failure: Failure | null = o.error !== undefined ? failureOf(o.error) : null;
+  // A short error of its own words (no command behind it) reads as the description.
+  const reason = o.error !== undefined && !failure && o.showReason !== false ? oneLine(errorText(o.error)) : "";
   // Every field is set, so a toast that replaces another by id keeps nothing of it.
   const t: ExternalToast = {
-    duration: o.sticky ? Number.POSITIVE_INFINITY : TOAST_MS,
-    description: o.description,
+    duration: o.sticky ? Number.POSITIVE_INFINITY : failure ? Math.max(TOAST_MS, 8000) : TOAST_MS,
+    description: o.description ?? (reason && reason !== title ? reason : undefined),
     closeButton: !!o.sticky,
     important: !!o.sticky,
     action: o.action && run ? { label: o.action.label, onClick: () => run() } : undefined,
+    cancel: failure
+      ? { label: o.detailsLabel ?? "Details", onClick: () => showDetails(title, failure, o.detailsKind ?? (failure.command ? "stderr" : "Message")) }
+      : undefined,
     // The Undo button shows its Z keycap (Toasts.svelte).
-    class: o.action?.label === "Undo" ? "has-undo" : "",
+    class: [o.action?.label === "Undo" ? "has-undo" : "", failure ? "has-details" : ""].filter(Boolean).join(" "),
     icon: tone === "discarded" ? DiscardIcon : undefined,
   };
   if (o.id !== undefined) t.id = o.id;
@@ -56,13 +74,22 @@ function external(o: ToastOptions = {}, tone?: ToastTone): ExternalToast {
 }
 
 function show(text: string, tone: ToastTone, o?: ToastOptions): string | number {
-  return sonner[KIND[tone]](text, external(o, tone));
+  // An error toast is one short line: raw words (a usage dump, stderr) move to Details.
+  if (KIND[tone] === "error") {
+    const raw = failureOf(text);
+    if (raw) {
+      text = raw.message;
+      o = { ...o, error: o?.error ?? raw };
+    }
+  }
+  return sonner[KIND[tone]](text, external(o, tone, text));
 }
 
 /** Messages for a promise toast: loading first, then success or error. */
 export interface PromiseMessages<T> {
   loading: string;
   success: string | ((data: T) => string);
+  /** The error toast's short line (e.g. "Couldn't open Godot"); the error itself goes to Details. */
   error: string | ((e: unknown) => string);
   /** Offered on the error toast. */
   retry?: () => void;
@@ -79,7 +106,7 @@ async function promise<T>(p: Promise<T>, m: PromiseMessages<T>): Promise<T> {
     show(typeof m.success === "function" ? m.success(data) : m.success, "success", { id, action: m.action });
     return data;
   } catch (e) {
-    show(typeof m.error === "function" ? m.error(e) : m.error, "error", { id, action: m.retry ? { label: "Retry", run: m.retry } : undefined });
+    show(typeof m.error === "function" ? m.error(e) : m.error, "error", { id, action: m.retry ? { label: "Retry", run: m.retry } : undefined, error: e });
     throw e;
   }
 }
@@ -108,12 +135,20 @@ export function showUpdate(r: Record<string, unknown>) {
   });
 }
 
+/** An error toast: `title` is the short human line; `e` (with its command, exit code
+ *  and stderr) opens from Details. Retry when it makes sense. */
+function failure(title: string, e: unknown, o: Omit<ToastOptions, "error"> & { retry?: () => void } = {}) {
+  const { retry, ...rest } = o;
+  return show(oneLine(title), "error", { ...rest, action: rest.action ?? (retry ? { label: "Retry", run: retry } : undefined), error: e });
+}
+
 export const toast = Object.assign(base, {
   success: (text: string, o?: ToastOptions) => show(text, "success", o),
   error: (text: string, o?: ToastOptions) => show(text, "error", o),
   warning: (text: string, o?: ToastOptions) => show(text, "warning", o),
   info: (text: string, o?: ToastOptions) => show(text, "info", o),
   discarded: (text: string, o?: ToastOptions) => show(text, "discarded", o),
+  failure,
   promise,
   dismiss: (id?: string | number) => sonner.dismiss(id),
 });

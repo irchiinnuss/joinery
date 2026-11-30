@@ -206,7 +206,6 @@
 <div class="scroll">
   <div class="read settings">
     <div class="head">
-      <button class="btn sm" onclick={toggleSettings} title="Back (Esc)">Back</button>
       <h2>Settings</h2>
     </div>
 

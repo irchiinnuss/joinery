@@ -1,9 +1,12 @@
 //! "Open in Godot": the whole project in the Joinery Godot editor.
 //!
-//! Opening goes through `joinery launch --editor --project P`
-//! (joinery/distribution.py `launch`), the same path as the editor-first
-//! launch: it updates the project's addon and starts this install's editor
-//! binary on `--editor --path P`, detached, printing its pid.
+//! Opening goes through `joinery launch` (joinery/distribution.py `launch`),
+//! the same path as the editor-first launch: it updates the project's addon and
+//! starts this install's editor binary on `--editor --path P`, detached,
+//! printing its pid. The flag depends on the install the project is wired to
+//! (`caps`): 1.0 needs `launch --editor --project P` (plain `launch` opens the
+//! app there), while 0.8 has no `--editor` and opens the editor with plain
+//! `launch --project P`.
 //!
 //! An editor already open on the project is brought forward instead of a
 //! second one starting. It is found the way the Python side finds one
@@ -224,8 +227,10 @@ pub async fn open_project_in_godot(project: String) -> Result<OpenResult, AppErr
         return Ok(OpenResult { action: "focused", pid: Some(pid) });
     }
     let (repo, _) = repo_for(Some(&dir), None);
-    let p = dir.to_string_lossy().into_owned();
-    let out = run_json(&repo, &["launch", "--editor", "--project", &p]).await?;
+    let caps = crate::caps::for_repo(&repo).await;
+    let argv = caps.editor_launch_args(&dir.to_string_lossy());
+    let args: Vec<&str> = argv.iter().map(String::as_str).collect();
+    let out = run_json(&repo, &args).await?;
     let pid = out.get("pid").and_then(serde_json::Value::as_u64).and_then(|p| u32::try_from(p).ok());
     if let Some(pid) = pid {
         write_pid(&dir, pid);

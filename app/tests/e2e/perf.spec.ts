@@ -139,4 +139,58 @@ test.describe("perf", () => {
     expect(p95).toBeLessThan(50);
     report("assets-dom-cards", await page.locator(".acard").count(), "count");
   });
+
+  // The Files view: a 50,000-file tree and a 20,000-line script, both drawn only where
+  // you look (src/files/FileTree.svelte, CodeView.svelte).
+  test("a big tree and a 20,000-line file open and scroll without long stalls", async ({ app, page }) => {
+    await app.open({ view: "files", bigTree: 50_000, bigFile: 20_000 });
+    const tree = page.getByTestId("file-tree");
+    await expect(tree.getByRole("treeitem").first()).toBeVisible();
+    await page.evaluate(() => ((window as unknown as { __long: number[] }).__long.length = 0));
+    const opened = await latency(page, "Meta+p", ".cmdk-scrim");
+    report("files-quick-open", opened);
+    expect(opened).toBeLessThan(100);
+    await page.getByRole("dialog", { name: "Quick open" }).getByLabel("File name").fill("big.gd");
+    await page.keyboard.press("Enter");
+    const code = page.getByTestId("code-view");
+    await expect(code).toContainText("func step_0");
+    report("files-dom-lines", await code.locator("[data-line]").count(), "count");
+    expect(await code.locator("[data-line]").count()).toBeLessThan(150);
+    const frames = await code.evaluate(async (el) => {
+      const times: number[] = [];
+      let last = performance.now();
+      for (let i = 0; i < 120; i++) {
+        el.scrollTop += 1200;
+        await new Promise((r) => requestAnimationFrame(r));
+        const now = performance.now();
+        times.push(now - last);
+        last = now;
+      }
+      return times;
+    });
+    const p95 = frames.slice().sort((a, b) => a - b)[Math.floor(frames.length * 0.95)];
+    report("files-code-scroll-frame-p95", p95);
+    expect(p95).toBeLessThan(50);
+    // Every folder of the big tree open: still only the rows in sight.
+    await page.getByRole("dialog", { name: "Quick open" }).waitFor({ state: "detached" });
+    const treeFrames = await tree.evaluate(async (el) => {
+      const times: number[] = [];
+      let last = performance.now();
+      for (let i = 0; i < 60; i++) {
+        el.scrollTop += 600;
+        await new Promise((r) => requestAnimationFrame(r));
+        const now = performance.now();
+        times.push(now - last);
+        last = now;
+      }
+      return times;
+    });
+    const treeP95 = treeFrames.slice().sort((a, b) => a - b)[Math.floor(treeFrames.length * 0.95)];
+    report("files-tree-scroll-frame-p95", treeP95);
+    expect(treeP95).toBeLessThan(50);
+    expect(await tree.getByRole("treeitem").count()).toBeLessThan(80);
+    const stalls = await long(page);
+    report("files-long-task-max", Math.max(0, ...stalls));
+    expect(Math.max(0, ...stalls)).toBeLessThan(150);
+  });
 });

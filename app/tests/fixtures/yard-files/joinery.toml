@@ -1,0 +1,18 @@
+[tools]
+enabled = ["audacity", "blender", "godot", "krita", "material-maker", "supercollider", "surge-xt"]
+
+[game]
+blueprint = "first-person-3d"
+blueprint_version = 1
+features = ["accessibility", "controller", "online-play", "save-load", "steam"]
+feature_versions = { accessibility = 1, controller = 1, online-play = 1, save-load = 1, steam = 1 }
+
+[game.steam]
+app_id = 0
+connect = "steam"
+
+[agents]
+fix_errors = "auto"
+todo_go = "never"
+light_model = "haiku"
+auto_accept = true

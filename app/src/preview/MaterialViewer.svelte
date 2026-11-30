@@ -26,10 +26,12 @@
   let host: HTMLDivElement | undefined = $state();
 
   onMount(() => {
+    // Gone before the sphere was made (another file picked): make nothing.
+    let dead = false;
     let stop = () => {};
     void (async () => {
       const THREE = await import("three");
-      if (!host) return;
+      if (dead || !host) return;
       const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
       renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
       renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -55,6 +57,13 @@
           mat.needsUpdate = true;
         }
       }
+      if (dead) {
+        mat.map?.dispose();
+        mat.dispose();
+        renderer.dispose();
+        renderer.domElement.remove();
+        return;
+      }
       const sphere = new THREE.Mesh(new THREE.SphereGeometry(1, 64, 32), mat);
       scene.add(sphere);
       const size = () => {
@@ -73,11 +82,18 @@
       host.dataset.loaded = "true";
       stop = () => {
         cancelAnimationFrame(frame);
+        sphere.geometry.dispose();
+        mat.map?.dispose();
+        mat.dispose();
         renderer.dispose();
+        renderer.forceContextLoss();
         renderer.domElement.remove();
       };
     })();
-    return () => stop();
+    return () => {
+      dead = true;
+      stop();
+    };
   });
 </script>
 

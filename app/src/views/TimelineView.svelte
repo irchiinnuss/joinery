@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import Icon from "../components/Icon.svelte";
   import TimelineList from "./timeline/TimelineList.svelte";
   import TimelineBreakdown from "./timeline/TimelineBreakdown.svelte";
@@ -37,6 +37,8 @@
   });
   onMount(() => {
     if (!data.assets && !app.assetsLoading) void loadAssets();
+    // The right pane stays closed here until the user opens a change in it.
+    timelineLayout.inspect = false;
   });
 
   const all = $derived(buildChanges(data.timeline, data.txs, app.asks));
@@ -53,19 +55,78 @@
   const listed = $derived(day ? ranged.filter((c) => dayStart(c.time) === day) : ranged);
   const dayTotals = $derived(totals(listed));
   const groups = $derived(groupByPeriod(listed, now));
-  const selectedId = $derived(timelineLayout.inspect && app.focus === "change" ? app.selected : "");
+  /** The change opened in place under its row (one at a time), and the row the keys are on. */
+  let opened = $state("");
+  let cursor = $state("");
+  const selectedId = $derived(timelineLayout.inspect && app.focus === "change" ? app.selected : cursor);
   const loading = $derived(!data.timeline && !app.txLoaded);
   const rangeWords = $derived(range === "all" ? "all time" : `last ${RANGE_LABEL[range]}`);
+  let listEl: HTMLDivElement | undefined = $state();
 
+  /** A click, Enter or Space opens the row in place, or folds it again. The right pane stays as it is. */
   function open(c: TlChange) {
     if (!c.txId) return;
-    if (selectedId === c.txId) {
-      timelineLayout.inspect = false;
-      return;
-    }
+    cursor = c.txId;
+    opened = opened === c.txId ? "" : c.txId;
+  }
+  /** "Open in inspector": the full right pane, on purpose. */
+  function inspect(c: TlChange) {
+    if (!c.txId) return;
     select(c.txId);
     timelineLayout.inspect = true;
   }
+
+  const rowEl = (id: string) => listEl?.querySelector<HTMLButtonElement>(`button.tl-row[data-card="${CSS.escape(id)}"]`) ?? null;
+  /** Move the selection to the next (1) or previous (-1) change; an open row's details follow it. */
+  function step(dir: 1 | -1, from: string) {
+    const ids = [...(listEl?.querySelectorAll<HTMLElement>("button.tl-row[data-card]") ?? [])].map((el) => el.dataset.card!);
+    if (!ids.length) return;
+    const i = ids.indexOf(from);
+    const to = ids[i < 0 ? 0 : Math.max(0, Math.min(ids.length - 1, i + dir))];
+    moveTo(to);
+  }
+  function moveTo(id: string) {
+    cursor = id;
+    seenSel = id;
+    if (opened) opened = id;
+    select(id, false);
+    const el = rowEl(id);
+    el?.focus({ preventScroll: true });
+    el?.scrollIntoView({ block: "nearest" });
+  }
+  function onListKey(e: KeyboardEvent) {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    const t = e.target as HTMLElement;
+    if (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable) return;
+    const onRow = t.matches("button.tl-row");
+    let dir: 1 | -1 | 0 = 0;
+    if (e.key === "j" || (onRow && e.key === "ArrowDown")) dir = 1;
+    else if (e.key === "k" || (onRow && e.key === "ArrowUp")) dir = -1;
+    if (dir) {
+      e.preventDefault();
+      e.stopPropagation();
+      step(dir, (onRow && t.dataset.card) || cursor || opened);
+    } else if (e.key === "Escape" && opened) {
+      e.preventDefault();
+      e.stopPropagation();
+      const id = opened;
+      opened = "";
+      rowEl(id)?.focus();
+    }
+  }
+  // j/k pressed outside the list (App.svelte's keys) select a change: the Timeline follows.
+  let seenSel = untrack(() => app.selected);
+  $effect(() => {
+    const id = app.selected;
+    if (id === seenSel) return;
+    seenSel = id;
+    untrack(() => {
+      if (timelineLayout.inspect || !listed.some((c) => c.txId === id)) return;
+      cursor = id;
+      if (opened) opened = id;
+      rowEl(id)?.focus({ preventScroll: true });
+    });
+  });
   const filesUnit = (n: number) => plural(n, "file");
   const changesUnit = (n: number) => plural(n, "change");
   const assetsUnit = (n: number) => plural(n, "asset");
@@ -96,7 +157,8 @@
     <div class="empty"><Icon name="clock" /><h4>Nothing accepted yet</h4><p>Accepted changes appear here, each one a point you can go back to</p></div>
   {:else}
     <div class="split">
-      <div class="scroll list-col" role="region" aria-label="Changes"><div class="pad">
+      <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+      <div class="scroll list-col" role="region" aria-label="Changes" bind:this={listEl} onkeydown={onListKey}><div class="pad">
         <div class="day-head">
           <h3>{day ? dayTitle(day) : `Every day, ${rangeWords}`}</h3>
           {#if day}
@@ -105,7 +167,7 @@
             <button class="btn sm ghost" onclick={() => (pickedDay = -1)}>Every day</button>
           {/if}
         </div>
-        {#if listed.length}<TimelineList {groups} {now} selected={selectedId} onopen={open} />{:else}<p class="none">Nothing decided on this day</p>{/if}
+        {#if listed.length}<TimelineList {groups} {now} selected={selectedId} {opened} onopen={open} oninspect={inspect} />{:else}<p class="none">Nothing decided on this day</p>{/if}
         {#if data.timeline?.more}<p class="t3 more">Older entries are on the project's timeline</p>{/if}
       </div></div>
       <aside class="scroll tl-panel" aria-label="Timeline details">

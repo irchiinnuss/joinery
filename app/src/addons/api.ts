@@ -1,7 +1,9 @@
 // The Add-ons hub's Tauri commands (src-tauri/src/addons.rs). Change actions are
 // called only from the user's clicks in the hub; nothing here is reachable by
 // Journeyman, and the webview never builds a command line.
-import { convertFileSrc, invoke } from "@tauri-apps/api/core";
+import { convertFileSrc } from "@tauri-apps/api/core";
+// A failed command rejects with a CommandError: a short line, its detail kept (lib/errors.ts).
+import { invoke } from "../lib/errors";
 import { open } from "@tauri-apps/plugin-dialog";
 import type { AddonInfo, AddonRow, ConfigField, ImportReport, LibraryItem, LibraryPage } from "./types";
 

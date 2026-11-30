@@ -1,0 +1,462 @@
+//! The Files view: the project's file list, full-text search over it, and
+//! reveal / open-with-the-system for one file. Read-only: nothing here writes to
+//! the project; changes go through Journeyman and review.
+//!
+//! The list is what git sees (`git ls-files --cached --others --exclude-standard`,
+//! so .gitignore applies), with a walk of the folder as the fallback outside git.
+//! `.godot/` and `.joinery/` are left out unless `show` names them.
+//!
+//! Search is ripgrep-style: every listed text file (no NUL in its first 8 KB, valid
+//! UTF-8, under 2 MB) is read once, lowered once (ASCII), and scanned for the words
+//! with a substring search; the files are split over the machine's cores and the
+//! result is one batch in path order, capped at MAX_MATCHES lines.
+
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::time::Instant;
+
+use serde::Serialize;
+
+use crate::commands::resolve_project;
+use crate::error::AppError;
+
+/// Folders the view hides by default (each has its own toggle).
+pub const HIDDEN: [&str; 2] = [".godot", ".joinery"];
+/// A search stops after this many matching lines.
+pub const MAX_MATCHES: usize = 2000;
+/// Files larger than this aren't searched (generated data, not sources).
+const MAX_SEARCH_BYTES: u64 = 2_000_000;
+/// A matching line is cut to this many characters.
+const MAX_LINE_CHARS: usize = 400;
+
+#[derive(Debug, Serialize, Clone, PartialEq)]
+pub struct FileRow {
+    pub path: String,
+    pub size: u64,
+}
+
+/// The hidden folder a path is in, if any.
+fn hidden_root(rel: &str) -> Option<&'static str> {
+    HIDDEN.iter().copied().find(|h| rel == *h || rel.starts_with(&format!("{h}/")))
+}
+
+fn git_listing(dir: &Path) -> Option<Vec<String>> {
+    let out = Command::new("git")
+        .arg("-C")
+        .arg(dir)
+        .args(["ls-files", "-z", "--cached", "--others", "--exclude-standard"])
+        .output()
+        .ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    Some(String::from_utf8_lossy(&out.stdout).split('\0').filter(|p| !p.is_empty()).map(str::to_owned).collect())
+}
+
+/// Every file under `root` (relative to `dir`), skipping `.git`.
+fn walk(dir: &Path, root: &Path, out: &mut Vec<String>) {
+    let Ok(entries) = std::fs::read_dir(root) else { return };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.file_name().is_some_and(|n| n == ".git") {
+            continue;
+        }
+        let Ok(kind) = entry.file_type() else { continue };
+        if kind.is_dir() {
+            walk(dir, &path, out);
+        } else if kind.is_file() {
+            if let Ok(rel) = path.strip_prefix(dir) {
+                out.push(rel.to_string_lossy().replace('\\', "/"));
+            }
+        }
+    }
+}
+
+/// The project's files: git's list (or a walk), without the hidden folders except
+/// those in `show`, which are walked in full (they are ignored by git).
+pub fn listing(dir: &Path, show: &[String]) -> Vec<FileRow> {
+    let mut paths = git_listing(dir).unwrap_or_else(|| {
+        let mut all = Vec::new();
+        walk(dir, dir, &mut all);
+        all
+    });
+    paths.retain(|p| hidden_root(p).is_none());
+    for h in HIDDEN {
+        if show.iter().any(|s| s.trim_start_matches('.') == h.trim_start_matches('.')) {
+            walk(dir, &dir.join(h), &mut paths);
+        }
+    }
+    paths.sort();
+    paths.dedup();
+    paths
+        .into_iter()
+        .filter_map(|path| {
+            let meta = std::fs::metadata(dir.join(&path)).ok()?;
+            meta.is_file().then_some(FileRow { size: meta.len(), path })
+        })
+        .collect()
+}
+
+/// The project's files, sorted, with their sizes. `show` names hidden folders to
+/// include (".godot", ".joinery").
+#[tauri::command]
+pub async fn files_list(project: String, show: Vec<String>) -> Result<Vec<FileRow>, AppError> {
+    let dir = resolve_project(&project)?;
+    Ok(tokio::task::spawn_blocking(move || listing(&dir, &show)).await.unwrap_or_default())
+}
+
+#[derive(Debug, Serialize, Clone, PartialEq)]
+pub struct Match {
+    pub path: String,
+    /// 1-based.
+    pub line: usize,
+    /// Byte column of the first hit in `text`, 0-based.
+    pub col: usize,
+    pub text: String,
+}
+
+#[derive(Debug, Serialize, Default)]
+pub struct SearchResult {
+    pub matches: Vec<Match>,
+    pub files_searched: usize,
+    /// Files with at least one match.
+    pub files_matched: usize,
+    /// Stopped at MAX_MATCHES.
+    pub truncated: bool,
+    pub elapsed_ms: u64,
+}
+
+fn wanted(path: &str, exts: &[String]) -> bool {
+    if exts.is_empty() {
+        return true;
+    }
+    let ext = Path::new(path).extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+    exts.iter().any(|e| e.trim_start_matches('.').eq_ignore_ascii_case(&ext))
+}
+
+/// The matching lines of one file's text, at most `cap` of them.
+fn scan(path: &str, text: &str, needle: &str, cap: usize) -> Vec<Match> {
+    let lower = text.to_ascii_lowercase();
+    let mut out = Vec::new();
+    let mut line = 1;
+    let mut counted = 0; // bytes of `text` whose newlines are in `line`
+    let mut next_line_start = 0;
+    for (pos, _) in lower.match_indices(needle) {
+        if pos < next_line_start {
+            continue; // another hit on a line already listed
+        }
+        line += text.as_bytes()[counted..pos].iter().filter(|b| **b == b'\n').count();
+        counted = pos;
+        let start = text[..pos].rfind('\n').map_or(0, |i| i + 1);
+        let end = text[pos..].find('\n').map_or(text.len(), |i| pos + i);
+        next_line_start = end + 1;
+        let body = text[start..end].trim_end_matches('\r');
+        out.push(Match { path: path.to_owned(), line, col: pos - start, text: body.chars().take(MAX_LINE_CHARS).collect() });
+        if out.len() >= cap {
+            break;
+        }
+    }
+    out
+}
+
+/// One file's matches, or None when it isn't searchable text.
+fn search_file(dir: &Path, row: &FileRow, needle: &str) -> Option<Vec<Match>> {
+    if row.size > MAX_SEARCH_BYTES {
+        return None;
+    }
+    let bytes = std::fs::read(dir.join(&row.path)).ok()?;
+    // Binary files (a NUL in the first 8 KB) are skipped, as ripgrep does.
+    if bytes[..bytes.len().min(8192)].contains(&0) {
+        return None;
+    }
+    let text = std::str::from_utf8(&bytes).ok()?;
+    Some(scan(&row.path, text, needle, MAX_MATCHES))
+}
+
+pub fn search(dir: &Path, query: &str, exts: &[String]) -> SearchResult {
+    let started = Instant::now();
+    let needle = query.to_ascii_lowercase();
+    if needle.trim().is_empty() {
+        return SearchResult::default();
+    }
+    let rows: Vec<FileRow> = listing(dir, &[]).into_iter().filter(|r| wanted(&r.path, exts)).collect();
+    let threads = std::thread::available_parallelism().map_or(4, |n| n.get()).clamp(1, 16);
+    let chunk = rows.len().div_ceil(threads).max(1);
+    // Each worker takes a contiguous run of the sorted list, so joining them in
+    // order keeps the result in path order.
+    let parts: Vec<(usize, Vec<Match>)> = std::thread::scope(|s| {
+        let handles: Vec<_> = rows
+            .chunks(chunk)
+            .map(|part| {
+                let needle = needle.as_str();
+                s.spawn(move || {
+                    let mut searched = 0;
+                    let mut found = Vec::new();
+                    for row in part {
+                        if let Some(hits) = search_file(dir, row, needle) {
+                            searched += 1;
+                            found.extend(hits);
+                            if found.len() >= MAX_MATCHES {
+                                break;
+                            }
+                        }
+                    }
+                    (searched, found)
+                })
+            })
+            .collect();
+        handles.into_iter().map(|h| h.join().unwrap_or_default()).collect()
+    });
+    let mut result = SearchResult::default();
+    for (searched, found) in parts {
+        result.files_searched += searched;
+        result.matches.extend(found);
+    }
+    if result.matches.len() > MAX_MATCHES {
+        result.matches.truncate(MAX_MATCHES);
+        result.truncated = true;
+    } else if result.matches.len() == MAX_MATCHES {
+        result.truncated = true;
+    }
+    result.files_matched = {
+        let mut n = 0;
+        let mut last: Option<&str> = None;
+        for m in &result.matches {
+            if last != Some(m.path.as_str()) {
+                n += 1;
+                last = Some(m.path.as_str());
+            }
+        }
+        n
+    };
+    result.elapsed_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
+    result
+}
+
+/// Lines containing `query` (ASCII case-insensitive) in the project's text files with
+/// one of `exts` (all when empty), in path order, capped at MAX_MATCHES.
+#[tauri::command]
+pub async fn files_search(project: String, query: String, exts: Vec<String>) -> Result<SearchResult, AppError> {
+    let dir = resolve_project(&project)?;
+    Ok(tokio::task::spawn_blocking(move || search(&dir, &query, &exts)).await.unwrap_or_default())
+}
+
+/// A project file by its project path (`res://` allowed), never outside the project.
+pub fn inside(dir: &Path, path: &str) -> Result<PathBuf, AppError> {
+    let rel = path.trim_start_matches("res://");
+    if rel.is_empty() || Path::new(rel).is_absolute() {
+        return Err(AppError::Project(format!("{rel} isn't in the project.")));
+    }
+    let full = dir.join(rel).canonicalize().map_err(|_| AppError::Project(format!("{rel} isn't in the project.")))?;
+    let root = dir.canonicalize().map_err(|e| AppError::Project(e.to_string()))?;
+    if !full.starts_with(&root) {
+        return Err(AppError::Project(format!("{rel} isn't in the project.")));
+    }
+    Ok(full)
+}
+
+fn spawn(cmd: &mut Command) -> Result<(), AppError> {
+    cmd.spawn().map(|_| ()).map_err(|e| AppError::Project(e.to_string()))
+}
+
+/// The command that shows `full` selected in the file manager.
+fn reveal_command(full: &Path) -> Command {
+    if cfg!(target_os = "macos") {
+        let mut c = Command::new("/usr/bin/open");
+        c.arg("-R").arg(full);
+        c
+    } else if cfg!(target_os = "windows") {
+        let mut c = Command::new("explorer");
+        c.arg(format!("/select,{}", full.display()));
+        c
+    } else {
+        let mut c = Command::new("xdg-open");
+        c.arg(full.parent().unwrap_or(full));
+        c
+    }
+}
+
+/// The command that opens `full` in the system's default app for it.
+fn open_command(full: &Path) -> Command {
+    if cfg!(target_os = "macos") {
+        let mut c = Command::new("/usr/bin/open");
+        c.arg(full);
+        c
+    } else if cfg!(target_os = "windows") {
+        let mut c = Command::new("cmd");
+        c.args(["/C", "start", ""]).arg(full);
+        c
+    } else {
+        let mut c = Command::new("xdg-open");
+        c.arg(full);
+        c
+    }
+}
+
+/// Show the file selected in Finder (Explorer, the file manager). Inside the project only.
+#[tauri::command]
+pub fn files_reveal(project: String, path: String) -> Result<(), AppError> {
+    let dir = resolve_project(&project)?;
+    spawn(&mut reveal_command(&inside(&dir, &path)?))
+}
+
+/// Open the file with the system's default app for it (the user's own editor).
+/// Inside the project only.
+#[tauri::command]
+pub fn files_open_external(project: String, path: String) -> Result<(), AppError> {
+    let dir = resolve_project(&project)?;
+    spawn(&mut open_command(&inside(&dir, &path)?))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn write(dir: &Path, rel: &str, body: &[u8]) {
+        let p = dir.join(rel);
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        std::fs::write(p, body).unwrap();
+    }
+
+    /// A small project in git, with an ignored folder and the two hidden ones.
+    fn project() -> tempfile::TempDir {
+        let d = tempfile::tempdir().unwrap();
+        let dir = d.path();
+        write(dir, "project.godot", b"config/name=\"T\"\n");
+        write(dir, ".gitignore", b".godot/\nout/\n.joinery/*\n!.joinery/game-manifest.json\n");
+        write(dir, "game/player.gd", b"extends Node\nvar Speed := 2\nfunc run():\n\tspeed = speed * 2 # SPEED\n");
+        write(dir, "game/level.tscn", b"[gd_scene format=3]\n[node name=\"Level\" type=\"Node3D\"]\n");
+        write(dir, "art/tex.png", b"\x89PNG\r\n\x1a\n\0\0\0speed");
+        write(dir, "out/build.gd", b"var speed := 1\n");
+        write(dir, ".godot/uid_cache.bin", b"speed");
+        write(dir, ".joinery/game-manifest.json", b"{\"speed\": 1}\n");
+        write(dir, ".joinery/cache/x.json", b"{}\n");
+        let git = |args: &[&str]| assert!(Command::new("git").arg("-C").arg(dir).args(args).output().unwrap().status.success());
+        git(&["init", "-q"]);
+        git(&["add", "-A"]);
+        d
+    }
+
+    fn paths(rows: &[FileRow]) -> Vec<&str> {
+        rows.iter().map(|r| r.path.as_str()).collect()
+    }
+
+    #[test]
+    fn lists_what_git_sees_without_the_hidden_folders() {
+        let d = project();
+        let rows = listing(d.path(), &[]);
+        assert_eq!(paths(&rows), [".gitignore", "art/tex.png", "game/level.tscn", "game/player.gd", "project.godot"]);
+        assert_eq!(rows[3].size, 67);
+    }
+
+    #[test]
+    fn shows_each_hidden_folder_on_its_own_toggle() {
+        let d = project();
+        let joinery = listing(d.path(), &[".joinery".into()]);
+        assert!(paths(&joinery).contains(&".joinery/cache/x.json"));
+        assert!(paths(&joinery).contains(&".joinery/game-manifest.json"));
+        assert!(!paths(&joinery).iter().any(|p| p.starts_with(".godot/")));
+        let godot = listing(d.path(), &[".godot".into()]);
+        assert!(paths(&godot).contains(&".godot/uid_cache.bin"));
+        assert!(!paths(&godot).iter().any(|p| p.starts_with(".joinery/")));
+        assert!(!paths(&godot).contains(&"out/build.gd"), "ignored files stay out");
+    }
+
+    #[test]
+    fn walks_the_folder_outside_git() {
+        let d = tempfile::tempdir().unwrap();
+        write(d.path(), "a.gd", b"x");
+        write(d.path(), ".godot/c.bin", b"x");
+        write(d.path(), ".git/HEAD", b"x");
+        assert_eq!(paths(&listing(d.path(), &[])), ["a.gd"]);
+    }
+
+    #[test]
+    fn hidden_root_matches_only_the_two_folders() {
+        assert_eq!(hidden_root(".godot/uid_cache.bin"), Some(".godot"));
+        assert_eq!(hidden_root(".joinery"), Some(".joinery"));
+        assert_eq!(hidden_root(".gitignore"), None);
+        assert_eq!(hidden_root("game/.godot_like.gd"), None);
+    }
+
+    #[test]
+    fn search_is_case_insensitive_one_row_per_line_and_skips_binary_and_ignored() {
+        let d = project();
+        let r = search(d.path(), "speed", &[]);
+        let got: Vec<_> = r.matches.iter().map(|m| (m.path.as_str(), m.line, m.col)).collect();
+        assert_eq!(got, [("game/player.gd", 2, 4), ("game/player.gd", 4, 1)]);
+        assert_eq!(r.matches[1].text, "\tspeed = speed * 2 # SPEED");
+        assert_eq!((r.files_matched, r.truncated), (1, false));
+        assert!(r.files_searched >= 3, "text files are searched: {}", r.files_searched);
+    }
+
+    #[test]
+    fn search_filters_by_extension() {
+        let d = project();
+        assert_eq!(search(d.path(), "level", &["tscn".into()]).matches.len(), 1);
+        assert!(search(d.path(), "speed", &[".tscn".into()]).matches.is_empty());
+        assert!(search(d.path(), "   ", &[]).matches.is_empty());
+    }
+
+    #[test]
+    fn search_stops_at_the_cap() {
+        let d = tempfile::tempdir().unwrap();
+        let body = "hit\n".repeat(MAX_MATCHES + 10);
+        write(d.path(), "a.gd", body.as_bytes());
+        write(d.path(), "b.gd", body.as_bytes());
+        let r = search(d.path(), "HIT", &[]);
+        assert_eq!(r.matches.len(), MAX_MATCHES);
+        assert!(r.truncated);
+        assert_eq!(r.matches[0].path, "a.gd");
+    }
+
+    #[test]
+    fn scan_counts_lines_across_hits() {
+        let hits = scan("x", "a\nfoo foo\nb\r\nc foo\n", "foo", 10);
+        assert_eq!(hits.iter().map(|m| (m.line, m.col)).collect::<Vec<_>>(), [(2, 0), (4, 2)]);
+        assert_eq!(hits[1].text, "c foo");
+    }
+
+    #[test]
+    fn paths_stay_inside_the_project() {
+        let d = project();
+        assert!(inside(d.path(), "res://game/player.gd").is_ok());
+        assert!(inside(d.path(), "game/../project.godot").is_ok());
+        assert!(inside(d.path(), "../etc/passwd").is_err());
+        assert!(inside(d.path(), "/etc/passwd").is_err());
+        assert!(inside(d.path(), "").is_err());
+    }
+
+    /// Timing on a real project, read-only: `JOINERY_FILES_BENCH=<project> cargo test
+    /// --release files::tests::bench -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn bench_on_a_real_project() {
+        let Ok(dir) = std::env::var("JOINERY_FILES_BENCH") else { return };
+        let dir = Path::new(&dir);
+        let t = Instant::now();
+        let rows = listing(dir, &[]);
+        let listed = t.elapsed();
+        for q in ["func _ready", "flammable", "res://art/", "zzzz-not-there"] {
+            let r = search(dir, q, &[]);
+            println!("{q:>16}: {} lines in {} of {} files, {} ms{}", r.matches.len(), r.files_matched, r.files_searched, r.elapsed_ms, if r.truncated { " (capped)" } else { "" });
+        }
+        println!("listing: {} files in {} ms", rows.len(), listed.as_millis());
+    }
+
+    #[test]
+    fn reveal_and_open_use_the_system_commands() {
+        let p = Path::new("/p/game/a.gd");
+        let reveal = reveal_command(p);
+        let open = open_command(p);
+        if cfg!(target_os = "macos") {
+            assert_eq!(reveal.get_program(), "/usr/bin/open");
+            assert_eq!(reveal.get_args().collect::<Vec<_>>(), ["-R", "/p/game/a.gd"]);
+            assert_eq!(open.get_args().collect::<Vec<_>>(), ["/p/game/a.gd"]);
+        } else if cfg!(target_os = "linux") {
+            assert_eq!(reveal.get_program(), "xdg-open");
+            assert_eq!(reveal.get_args().collect::<Vec<_>>(), ["/p/game"]);
+            assert_eq!(open.get_args().collect::<Vec<_>>(), ["/p/game/a.gd"]);
+        }
+    }
+}

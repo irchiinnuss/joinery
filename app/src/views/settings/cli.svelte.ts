@@ -51,7 +51,7 @@ export class CliSetting<T extends object = Record<string, unknown>> {
     } catch (e) {
       this.value = old;
       this.error = failure(e, this.label, "change");
-      toast.error("Couldn't save the setting", { id, action: { label: "Retry", run: () => void this.write(project, key, value, next) } });
+      toast.failure("Couldn't save the setting", e, { id, showReason: false, retry: () => void this.write(project, key, value, next) });
       return false;
     } finally {
       this.busy = false;
