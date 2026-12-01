@@ -1,4 +1,5 @@
 <script lang="ts">
+  import FormCheck from "./FormCheck.svelte";
   // Settings › Notifications (lib/notify.ts keeps the two settings).
   import { notifyPrefs, setNotifyPref, type NotifyPref } from "../lib/notify";
 
@@ -12,11 +13,11 @@
 <div class="card">
     <label class="card-row">
       <div class="l"><b>Desktop notifications</b><span>While Joinery is in the background</span></div>
-      <input type="checkbox" role="switch" checked={prefs.desktop_notifications} onchange={(e) => set("desktop_notifications", e.currentTarget.checked)} />
+      <FormCheck kind="switch" checked={prefs.desktop_notifications} onchange={(on) => set("desktop_notifications", on)} />
     </label>
     <label class="card-row" class:off={!prefs.desktop_notifications}>
       <div class="l"><b>Only when you're needed</b><span>A change to review, Go, or a question</span></div>
-      <input type="checkbox" role="switch" checked={prefs.desktop_notifications_input_only} disabled={!prefs.desktop_notifications} onchange={(e) => set("desktop_notifications_input_only", e.currentTarget.checked)} />
+      <FormCheck kind="switch" checked={prefs.desktop_notifications_input_only} disabled={!prefs.desktop_notifications} why="Turn on desktop notifications first" onchange={(on) => set("desktop_notifications_input_only", on)} />
     </label>
 </div>
 
@@ -28,5 +29,4 @@
   .l { flex: 1; min-width: 0; }
   .l b { display: block; font-weight: 500; }
   .l span { color: var(--text-3); font-size: 12px; }
-  input { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; flex: none; }
 </style>

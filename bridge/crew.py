@@ -65,17 +65,19 @@ NO_FREE_TURN = (
     "Every agent this project allows at once is working. The message waits for one "
     "to finish."
 )
-#: How many of a batch pass's tasks (sounds, checks, fixes) work at once when the
-#: project sets no limit of its own: the pace those passes have always had. It
-#: paces a pass's own queue only; chats and the lead's tasks are never held by it.
-BATCH_AT_ONCE = 2
+#: What ``batch_room`` answers when the project sets no limit: every task a batch
+#: pass (sounds, checks, fixes) has queued may start. Tool workers pace the heavy
+#: work themselves (the worker pool and each image's own turns).
+ALL_AT_ONCE = 1_000_000
 
 
 def batch_room(limit: int, working: int) -> int:
     """How many more of a batch pass's tasks may start now, with ``working`` tasks
-    at work: the chat's own request keeps its turn under a set limit."""
-    at_once = BATCH_AT_ONCE if limit <= NO_LIMIT else max(1, limit - 1)
-    return at_once - working
+    at work. No limit unless the project sets one; under a set limit the chat's
+    own request keeps its turn."""
+    if limit <= NO_LIMIT:
+        return ALL_AT_ONCE
+    return max(1, limit - 1) - working
 
 
 class TaskBridge(Protocol):

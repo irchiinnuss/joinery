@@ -1,4 +1,5 @@
 <script lang="ts">
+  import FormCheck from "../components/FormCheck.svelte";
   import { onMount } from "svelte";
   import type { Material, Mesh, MeshStandardMaterial, Object3D } from "three";
   import Icon from "../components/Icon.svelte";
@@ -229,7 +230,7 @@
     </div>
   {/if}
   <div class="tools">
-    <label class="toggle"><input type="checkbox" bind:checked={wire} aria-label="Wireframe" />Wireframe</label>
+    <label class="toggle"><FormCheck bind:checked={wire} aria-label="Wireframe" />Wireframe</label>
     <button class="btn sm" onclick={() => reset()}>Reset view</button>
   </div>
   {#if stats}<p class="stats">{stats}</p>{/if}

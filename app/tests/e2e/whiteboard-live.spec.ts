@@ -116,7 +116,7 @@ test.describe("whiteboard, real chats", () => {
     await expect(subs).toContainText("Helpers");
     await expect(subs.locator('[data-work="h/hands/sub1"]')).toHaveAttribute("data-state", "done");
     // A call shown by its steps becomes a picture when its tool sends one.
-    await expect(tile(page, "h/hands/call-9").locator("img")).toHaveAttribute("src", FRAME("blender-yard-worker-2"));
+    await expect(tile(page, "h/hands/call-9").locator("img:not(.tool-glyph)")).toHaveAttribute("src", FRAME("blender-yard-worker-2"));
     await tile(page, "h/hands/turn-1").getByRole("button", { name: "Focus Give the yardie proper hands" }).click();
     const focus = page.locator('main [data-focus="h/hands/turn-1"]');
     const plan = focus.getByRole("group", { name: "Plan" });
@@ -195,7 +195,7 @@ test.describe("whiteboard shots", () => {
     await page.screenshot({ path: out("4-done-code-tile-focused") });
     await page.keyboard.press("Escape");
     await app.emit("live://work", helpers(T0));
-    await expect(tile(page, "h/hands/call-9").locator("img")).toHaveJSProperty("complete", true);
+    await expect(tile(page, "h/hands/call-9").locator("img:not(.tool-glyph)")).toHaveJSProperty("complete", true);
     await page.locator('[data-pane-toggle="right"]').click();
     await page.waitForTimeout(400);
     await tile(page, "h/hands/turn-1").getByRole("button", { name: /^Focus / }).click();

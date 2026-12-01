@@ -14,8 +14,6 @@
 .settings .err { color: var(--bad-text); font-size: 12px; white-space: pre-wrap; }
 .settings .ctl { display: flex; align-items: center; gap: 8px; flex: none; }
 .settings select.input { height: 28px; padding: 0 8px; width: auto; min-width: 160px; }
-.settings input[type="checkbox"][role="switch"] { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; flex: none; cursor: pointer; }
-.settings input[type="checkbox"][role="switch"]:disabled { cursor: default; opacity: .55; }
 .settings .skel { display: inline-block; width: 72px; height: 12px; border-radius: var(--r-xs); background: var(--bg-active); animation: skel-pulse 1.2s var(--ease-io) infinite alternate; }
 @keyframes skel-pulse { from { opacity: .5; } to { opacity: 1; } }
 .settings .confirm { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 16px; border-top: 1px solid var(--line); background: var(--bg-sunk); font-size: 13px; }

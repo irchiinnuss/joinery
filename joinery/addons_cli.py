@@ -64,8 +64,9 @@ def _describe(info: dict[str, Any]) -> list[str]:
             f"  Cost: {cost['model']}"
             + (f" ({cost['note']})" if cost.get("note") else ""),
             (
-                "  Each generating call stops until you run: joinery approve "
-                f"generation {info['mcp_server'] or info['id']}/<tool> --by <name>"
+                f"  Installing lets Journeyman use {info['name']} to generate in "
+                "this project without asking each time, while it stays turned "
+                "on. Turn it off or remove it to stop that."
             ),
         ]
     if info["kind"] == "library":

@@ -132,7 +132,7 @@ test.describe("assets as items", () => {
     await app.open({ view: "assets", previewFiles: true, answers: { model_thumb: "/cache/thumbs/texture.png" } });
     const cube = card(page, "art/props/cube.glb");
     await expect(cube.locator('[data-thumb="done"] img.in')).toBeVisible();
-    expect(await cube.locator("img").getAttribute("src")).toContain("texture.png");
+    expect(await cube.locator("img:not(.tool-glyph)").getAttribute("src")).toContain("texture.png");
     expect(await app.calls("save_model_thumb")).toHaveLength(0);
   });
 });

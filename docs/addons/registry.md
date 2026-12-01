@@ -82,7 +82,10 @@ By a maintainer:
 
 - [ ] **Kind is honest.** Nothing in the code calls a generative model unless
       `kind` is `generative`. Every generating MCP tool is listed in
-      `generative.tools`.
+      `generative.tools`. This matters more than it used to: a user's install
+      lets Journeyman call exactly those tools and hosts in that project
+      without asking each time (ADR 0097), so the list must be complete and
+      nothing else may be reachable.
 - [ ] **Hosts are complete.** Every host the code contacts is declared. Check
       the source for URLs, and run it once in the sandbox with network logging.
 - [ ] **Writes are narrow.** Writes go only to the declared globs, never

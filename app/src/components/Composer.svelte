@@ -16,6 +16,8 @@
   import AtPicker from "../context/AtPicker.svelte";
   import { chipFromRef, fileChip, type Chip } from "../context/chips";
   import { addChip, assets, chips, ctx, removeChip, selectedChange } from "../context/state.svelte";
+  import SlashMenu from "./SlashMenu.svelte";
+  import { loadProjectCommands, parseSlash, slashQuery, startSlash, type SlashCommand } from "../lib/slash.svelte";
 
   /** The rich composer (option C): context chips, a tool picker and a model picker.
    *  The agent itself is changed from the project menu, the palette or Settings. */
@@ -58,10 +60,49 @@
   async function submit(e?: Event) {
     e?.preventDefault();
     const text = app.draft;
-    if (!text.trim() || app.busy) return;
+    if (!text.trim()) return;
+    // A command runs as Joinery runs it (lib/slash.svelte.ts); any other "/word" is text.
+    const named = parseSlash(text);
+    if (named) return void runSlash(named.command, named.words);
+    if (app.busy) return;
     app.draft = "";
     grow();
     await send(text);
+  }
+
+  // ---------- slash commands ----------
+  /** The "/query" typed at the start of the message (null: the menu is closed). */
+  let slash = $state<string | null>(null);
+  let slashMenu: SlashMenu | undefined = $state();
+  onMount(startSlash);
+  function slashScan() {
+    if (!box) return;
+    const q = slashQuery(app.draft, box.selectionStart);
+    if (q !== null && slash === null) loadProjectCommands();
+    slash = q;
+  }
+  function caretToEnd() {
+    requestAnimationFrame(() => { box?.focus(); const n = box?.value.length ?? 0; box?.setSelectionRange(n, n); grow(); });
+  }
+  function runSlash(c: SlashCommand, words: string) {
+    if (c.needsWords && !words) {
+      app.draft = c.name + " ";
+      slash = null;
+      toast.info(`Add ${c.hint ?? "what to do"} after ${c.name}`);
+      return caretToEnd();
+    }
+    app.draft = "";
+    slash = null;
+    grow();
+    if (c.run(words) === "model") openModels();
+  }
+  function pickSlash(c: SlashCommand, how: "run" | "complete") {
+    if (how === "complete" || c.needsWords) {
+      app.draft = c.name + " ";
+      slash = null;
+      return caretToEnd();
+    }
+    runSlash(c, "");
   }
   /** "Browse files…" in the picker: project files only, named relative to it as the agent sees them. */
   async function browseFiles() {
@@ -150,6 +191,7 @@
 <!-- svelte-ignore a11y_no_static_element_interactions (a drop target; everything that can be dropped also has "Add to chat") -->
 <div class="composer-wrap" class:dropping ondragover={(e) => { if (droppable(e)) { e.preventDefault(); dropping = true; } }} ondragleave={(e) => { if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node)) dropping = false; }} {ondrop}>
   <form class="composer" onsubmit={submit}>
+    {#if slash !== null}<SlashMenu bind:this={slashMenu} query={slash} onpick={pickSlash} onclose={() => (slash = null)} />{/if}
     {#if ctx.picker}<AtPicker bind:this={picker} onpick={pickAt} onbrowse={() => { ctx.picker = false; void browseFiles(); }} />{/if}
     <div class="ctx-row" role="list" aria-label="Chat context">
       {#if selChip}<ContextChip chip={selChip} index={-1} onremove={() => (app.contextChange = false)} />{/if}
@@ -165,10 +207,12 @@
       rows="1"
       {placeholder}
       aria-label="Message"
-      oninput={() => { grow(); atScan(); }}
-      onclick={atScan}
+      aria-controls={slash !== null ? "slash-menu" : undefined}
+      oninput={() => { grow(); atScan(); slashScan(); }}
+      onclick={() => { atScan(); slashScan(); }}
+      onblur={() => (slash = null)}
       {onpaste}
-      onkeydown={(e) => { if (ctx.picker && picker?.key(e)) return; if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void submit(); } }}
+      onkeydown={(e) => { if (slash !== null && slashMenu?.key(e)) return; if (ctx.picker && picker?.key(e)) return; if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); void submit(); } }}
     ></textarea>
     <div class="cbar">
       <div class="anchor">

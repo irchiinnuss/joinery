@@ -532,6 +532,65 @@ pub fn todo_message(todo_id: &str, go: bool, mode: Option<String>, model: Option
     Ok(UiMessage::Raw(serde_json::json!({"kind": "todo_go", "todo_id": todo_id, "selection": prompt.selection})))
 }
 
+/// A slash command the chat host runs itself, as the addon's sidebar sent it
+/// (godot_addon/joinery/chat_bridge.gd): `/playtest [focus]`, `/design`,
+/// `/sound-pass [focus]`, `/remember <text>`, `/idle [now|clear]`, and
+/// `/variants [N] <request>` (a prompt line of kind `variants_start`). The webview
+/// names the command; the line is built here, never taken from it.
+pub fn host_command_message(command: &str, words: &str, mode: Option<String>, model: Option<String>) -> Result<UiMessage, AppError> {
+    let words = words.trim();
+    if words.len() > 4000 {
+        return Err(AppError::Host("That is too long for a command.".into()));
+    }
+    let need = |what: &str| -> Result<(), AppError> {
+        if words.is_empty() {
+            Err(AppError::Host(format!("Add {what} after the command.")))
+        } else {
+            Ok(())
+        }
+    };
+    Ok(UiMessage::Raw(match command {
+        "playtest" => serde_json::json!({"kind": "playtest_start", "focus": words}),
+        "design" => serde_json::json!({"kind": "design_start", "deep": true}),
+        "sound-pass" => serde_json::json!({"kind": "sound_pass_start", "focus": words, "scene": ""}),
+        "remember" => {
+            need("the rule to remember")?;
+            serde_json::json!({"kind": "remember", "text": words})
+        }
+        "idle" => {
+            let action = words.to_lowercase();
+            if !["", "now", "clear"].contains(&action.as_str()) {
+                return Err(AppError::Host("Use /idle, /idle now or /idle clear.".into()));
+            }
+            serde_json::json!({"kind": "idle", "action": action})
+        }
+        "variants" => {
+            need("the request to try a few ways")?;
+            let prompt = prompt_message(format!("/variants {words}"), None, mode, model, vec![]);
+            let mut line = serde_json::to_value(prompt).map_err(|e| AppError::Host(e.to_string()))?;
+            line["kind"] = Value::String("variants_start".into());
+            line
+        }
+        _ => return Err(AppError::Host(format!("/{command} isn't a command Joinery knows."))),
+    }))
+}
+
+#[tauri::command]
+pub async fn host_command(
+    state: State<'_, AppState>,
+    command: String,
+    words: Option<String>,
+    mode: Option<String>,
+    model: Option<String>,
+) -> Result<(), AppError> {
+    let message = host_command_message(&command, words.as_deref().unwrap_or_default(), mode, model)?;
+    let host = state.host.lock().await;
+    let host = host
+        .as_ref()
+        .ok_or_else(|| AppError::Host("Connect to the chat host first.".into()))?;
+    host.send(&message)
+}
+
 #[tauri::command]
 pub async fn todo_decide(
     state: State<'_, AppState>,
@@ -649,6 +708,20 @@ mod tests {
         assert_eq!(stop["kind"], "cancel");
         assert!(stop.get("task_id").is_none());
         assert_eq!(serde_json::to_value(cancel_message(Some(""))).unwrap()["kind"], "cancel");
+        let raw = |c: &str, w: &str| {
+            let UiMessage::Raw(v) = host_command_message(c, w, None, None).unwrap() else { panic!("raw") };
+            v
+        };
+        assert_eq!(raw("playtest", " the jump "), serde_json::json!({"kind": "playtest_start", "focus": "the jump"}));
+        assert_eq!(raw("design", ""), serde_json::json!({"kind": "design_start", "deep": true}));
+        assert_eq!(raw("idle", "NOW"), serde_json::json!({"kind": "idle", "action": "now"}));
+        assert_eq!(raw("remember", "metres"), serde_json::json!({"kind": "remember", "text": "metres"}));
+        let v = raw("variants", "3 a red door");
+        assert_eq!(v["kind"], "variants_start");
+        assert_eq!(v["text"], "/variants 3 a red door");
+        assert!(host_command_message("remember", " ", None, None).is_err());
+        assert!(host_command_message("idle", "sometimes", None, None).is_err());
+        assert!(host_command_message("rm", "", None, None).is_err());
     }
 
     #[test]
@@ -717,7 +790,19 @@ mod tests {
         assert_eq!(info["size"], 5);
         assert_eq!(info["lock"]["tool"], "krita");
         assert_eq!(info["lock"]["recipe"], "recipes/r.toml");
+        assert_eq!(info["lock"]["generative"], false);
         assert!(asset_info(p.clone(), "art/none.png".into()).unwrap()["lock"].is_null());
+        // A generative add-on's output keeps its label (ADR 0097).
+        std::fs::write(dir.path().join("art/g.glb"), b"glTF").unwrap();
+        std::fs::write(
+            dir.path().join("joinery.lock"),
+            "version = 1\n\n[[asset]]\npath = \"art/g.glb\"\nsha256 = \"x\"\norigin = \"custom-tool\"\ntool = \"example.generative-3d\"\naddon = \"example.generative-3d\"\ngenerative = true\n",
+        )
+        .unwrap();
+        let made = asset_info(p.clone(), "art/g.glb".into()).unwrap();
+        assert_eq!(made["lock"]["origin"], "custom-tool");
+        assert_eq!(made["lock"]["addon"], "example.generative-3d");
+        assert_eq!(made["lock"]["generative"], true);
         assert_eq!(read_text(p.clone(), "art/a.png".into()).unwrap(), "12345");
         assert!(read_text(p.clone(), "../../etc/hosts".into()).is_err());
         assert!(read_text(p, "/etc/hosts".into()).is_err());
@@ -864,7 +949,10 @@ pub fn asset_info(project: String, path: String) -> Result<Value, AppError> {
                 let t = a.as_table()?;
                 (t.get("path")?.as_str()? == path).then(|| {
                     let s = |k: &str| t.get(k).and_then(|v| v.as_str()).unwrap_or_default().to_owned();
-                    serde_json::json!({"origin": s("origin"), "tool": s("tool"), "recipe": s("recipe"), "sha256": s("sha256")})
+                    // An add-on's output names the add-on, and a generative one says so,
+                    // so the preview keeps its "Generative" label (ADR 0097).
+                    let generative = t.get("generative").and_then(toml::Value::as_bool).unwrap_or(false);
+                    serde_json::json!({"origin": s("origin"), "tool": s("tool"), "recipe": s("recipe"), "sha256": s("sha256"), "addon": s("addon"), "generative": generative})
                 })
             })
         });

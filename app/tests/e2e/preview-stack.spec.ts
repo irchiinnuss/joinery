@@ -179,4 +179,15 @@ test.describe("picking another asset swaps the preview", () => {
     await expect(p.locator(".kv")).toContainText("recipes/beep.toml");
     await expect(p.locator(".kv")).not.toContainText("cube");
   });
+
+  test("an asset a generative add-on made keeps its Generative label and names the add-on", async ({ app, page }) => {
+    const lock = { origin: "custom-tool", tool: "example.generative-3d", recipe: "", sha256: "x", addon: "example.generative-3d", generative: true };
+    await gator(app, page, { answers: { asset_info: { exists: true, size: 1528, modified: 1795900000, lock } } });
+    await card(page, GATOR).click();
+    const p = pane(page);
+    await p.locator(".card-head").click();
+    await expect(p.locator(".kv")).toContainText("Origincustom-tool");
+    await expect(p.locator(".kv .generative-label")).toHaveText("Generative");
+    await expect(p.locator(".kv")).toContainText("Add-onexample.generative-3d");
+  });
 });

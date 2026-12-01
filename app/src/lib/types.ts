@@ -133,7 +133,8 @@ export interface AssetInfo {
   exists: boolean;
   size: number;
   modified: number;
-  lock: { origin: string; tool: string; recipe: string; sha256: string } | null;
+  /** `addon` and `generative` are set for an add-on's output (ADR 0097). */
+  lock: { origin: string; tool: string; recipe: string; sha256: string; addon?: string; generative?: boolean } | null;
 }
 
 export interface WorkspaceTool {

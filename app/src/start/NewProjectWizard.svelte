@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import Icon from "../components/Icon.svelte";
+  import FormCheck from "../components/FormCheck.svelte";
   import ToolGlyph from "../components/ToolGlyph.svelte";
   import { createPlainProject, fileUrl, openExternal, pickDirectory, pickPaths } from "../lib/api";
   import { CREATE_ROWS, HISTORY, STEP_TITLES, createWizard } from "../lib/wizard-state.svelte";
@@ -263,7 +264,7 @@
           <fieldset class="radios">
             <legend>Renderer</legend>
             {#each [["forward_plus", "Forward+", "Best for desktop"], ["mobile", "Mobile", "Phones and tablets"], ["gl_compatibility", "Compatibility", "Older or web hardware"]] as [value, label, note] (value)}
-              <label class="radio"><input type="radio" name="renderer" {value} bind:group={w.renderer} />{label}<span class="t3"> – {note}</span></label>
+              <label class="radio"><FormCheck kind="radio" name="renderer" {value} checked={w.renderer === value} onchange={(on) => { if (on) w.renderer = value as typeof w.renderer; }} />{label}<span class="t3"> – {note}</span></label>
             {/each}
           </fieldset>
         {/if}
@@ -273,7 +274,7 @@
           {#each feats as f (f.id)}
             <div class="feat" title={[f.summary, addsLine(f)].filter(Boolean).join("\n")}>
               <label class="switch">
-                <input type="checkbox" role="switch" checked={w.featuresOn.has(f.id)} disabled={f.available === false} onchange={(e) => wiz.toggle(f.id, (e.currentTarget as HTMLInputElement).checked)} />
+                <FormCheck kind="switch" checked={w.featuresOn.has(f.id)} disabled={f.available === false} why={f.reason ?? ""} onchange={(on) => wiz.toggle(f.id, on)} />
                 <span>{f.name}</span>
               </label>
               <span class="cap">{f.available === false ? f.reason : addsLine(f)}</span>
@@ -314,8 +315,8 @@
               {#each groupedTools as [label, list] (label)}
                 <div class="tgroup"><h4>{label}</h4>
                   {#each list as t (t.id)}
-                    <label class="tool" title={t.required ? "Every project uses Godot." : ""}>
-                      <input type="checkbox" checked={w.chosenTools.has(t.id) || !!t.required} disabled={!!t.required || t.available === false} onchange={(e) => toggleTool(t, (e.currentTarget as HTMLInputElement).checked)} />
+                    <label class="tool" title={t.required ? "Always on: Godot is the engine every project runs on." : ""}>
+                      <FormCheck checked={w.chosenTools.has(t.id) || !!t.required} disabled={!!t.required || t.available === false} why={t.required ? "Always on: Godot is the engine every project runs on." : (t.status_reason ?? "Not available on this computer")} onchange={(on) => toggleTool(t, on)} />
                       <ToolGlyph tool={t.id} />
                       <span class="tn">{t.name}</span>
                       <span class="blurb t3">{t.blurb ?? ""}</span>

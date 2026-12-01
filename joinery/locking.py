@@ -213,8 +213,18 @@ def write_lock(
     return problems
 
 
-def record_custom_outputs(project: Path, tool_id: str, paths: list[str]) -> None:
-    """Label outputs of an explicitly selected custom tool; never tool-created."""
+def record_custom_outputs(
+    project: Path,
+    tool_id: str,
+    paths: list[str],
+    *,
+    addon: str = "",
+    generative: bool = False,
+) -> None:
+    """Label outputs of an explicitly selected custom tool; never tool-created.
+
+    An add-on's outputs (ADR 0097) also name the add-on and, for a generative
+    one, say so: the asset keeps its "Generative" label for good."""
     lock = project / LOCK_NAME
     data: dict[str, Any] = (
         tomllib.loads(lock.read_text()) if lock.is_file() else {"version": 1}
@@ -229,6 +239,10 @@ def record_custom_outputs(project: Path, tool_id: str, paths: list[str]) -> None
                 "origin": "custom-tool",
                 "tool": tool_id,
             }
+            if addon:
+                entries[relative]["addon"] = addon
+            if generative:
+                entries[relative]["generative"] = True
         else:
             entries.pop(relative, None)
     lines = ["version = 1"]

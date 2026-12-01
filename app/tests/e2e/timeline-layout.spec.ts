@@ -49,7 +49,7 @@ test.describe("timeline", () => {
     await expect(list.locator(".day-head h3")).toHaveText("Every day, all time");
     await expect(rows).toHaveCount(56);
     await expect(list.locator(".tl-group-head")).toHaveText(["Today27", "Yesterday21", "This week8"]);
-    await expect(page.locator("main .tl-tools .sub")).toHaveText("56 changes · all time");
+    await expect(page.locator("main .tl-tools .tl-count")).toHaveText("56 changes · all time");
     await expect(list.getByText("Older entries are on the project's timeline")).toBeVisible();
     // Choosing a day again shows it alone.
     await page.getByRole("gridcell", { name: "Thursday 26 November: 7 changes" }).click();
@@ -88,19 +88,19 @@ test.describe("timeline", () => {
     const head = page.locator("main .tl-tools");
     const panel = page.getByRole("complementary", { name: "Timeline details" });
     const total = (k: string) => panel.locator(`[data-total="${k}"] dd`);
-    await expect(head.locator(".sub")).toHaveText("57 changes · all time");
+    await expect(head.locator(".tl-count")).toHaveText("57 changes · all time");
     await expect(total("reverted")).toHaveText("1");
     await expect(panel.getByRole("gridcell", { name: "Wednesday 18 November: 1 change" })).toBeVisible();
     await head.getByRole("radio", { name: "7 days" }).click();
     await expect(head.getByRole("radio", { name: "7 days" })).toHaveAttribute("aria-checked", "true");
-    await expect(head.locator(".sub")).toHaveText("55 changes · last 7 days");
+    await expect(head.locator(".tl-count")).toHaveText("55 changes · last 7 days");
     await expect(total("accepted")).toHaveText("42");
     await expect(total("reverted")).toHaveText("0");
     await expect(total("files")).toHaveText("695");
     await expect(panel.locator("button.day")).toHaveCount(7);
     await expect(panel.getByRole("gridcell", { name: /18 November/ })).toHaveCount(0);
     await head.getByRole("radio", { name: "30 days" }).click();
-    await expect(head.locator(".sub")).toHaveText("57 changes · last 30 days");
+    await expect(head.locator(".tl-count")).toHaveText("57 changes · last 30 days");
     await expect(total("files")).toHaveText("767");
     await expect(panel.locator("button.day")).toHaveCount(30);
   });

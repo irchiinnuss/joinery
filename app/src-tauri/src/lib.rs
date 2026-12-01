@@ -129,6 +129,7 @@ pub fn run() {
             commands::send_message,
             commands::cancel_turn,
             commands::todo_decide,
+            commands::host_command,
             // Settings → Agent: chats at once, and a custom endpoint.
             agent_config::parallel_read,
             agent_config::parallel_write,

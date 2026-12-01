@@ -1,0 +1,65 @@
+{
+  "audacity": {
+    "file": "audacity.svg",
+    "image": "joinery-audacity-worker",
+    "path": "/usr/share/icons/hicolor/scalable/apps/audacity.svg",
+    "sha256": "fcca854f544a9758166d0311d1d4e97775b7aa4ace6825641cc5d8b6a56b3d6e",
+    "source_sha256": "11bbf18109ab988ca750d97cdb48ad1684271b73595f2adb648a46ef684ae3ae"
+  },
+  "blender": {
+    "file": "blender.svg",
+    "image": "joinery-blender-worker",
+    "path": "/opt/blender/blender.svg",
+    "sha256": "3b0344c1bb0c12a1010697563ea3ba9ecf1fa2f737eec4750bb68ef540dc0d27",
+    "source_sha256": "fd18ae29afd0743a6eee912fdfab71476f6da0f6699a16c1ecd7db7ea8a5de59"
+  },
+  "gimp": {
+    "file": "gimp.svg",
+    "image": "joinery-creative-worker",
+    "path": "/usr/share/icons/hicolor/scalable/apps/gimp.svg",
+    "sha256": "b2e0e86dd80e2d22cf207b12e924b5b5459b1b968d65811c082e6d8c97d3d750",
+    "source_sha256": "6fa2298657471a86fa907006c952be9ac8c1f216422166928fbde7f71b748bb6"
+  },
+  "godot": {
+    "file": "godot.png",
+    "image": "joinery-godot-worker",
+    "path": "/usr/local/bin/godot",
+    "sha256": "20004b473a86da12a61e67413ded53d227f03071e96cebd9b7cef1fd3c4e63fe",
+    "source_sha256": "3fcb80f4fe794e3859360eb641d8c41d8ffe2c2e54ba1981e55a76851d5ed1f4"
+  },
+  "inkscape": {
+    "file": "inkscape.svg",
+    "image": "joinery-creative-worker",
+    "path": "/usr/share/icons/hicolor/scalable/apps/org.inkscape.Inkscape.svg",
+    "sha256": "0374f7488661be6dd4569f618040ad9aa34d0796b791b78c469f09566266bc62",
+    "source_sha256": "7e0676d855fd9ca03268a434368ee25809f22e692754ad4077deb9b19f2070d6"
+  },
+  "krita": {
+    "file": "krita.svg",
+    "image": "joinery-creative-worker",
+    "path": "/usr/share/icons/hicolor/scalable/apps/krita.svgz",
+    "sha256": "f33f53df8e7a3accd376830ad0dfe3a82f3842cd25e0deea9a449d2755f3f1ed",
+    "source_sha256": "2aa7e4a604b50a68f707289735bd4215c63c5f60d979a04492b92b8ba3e76347"
+  },
+  "material-maker": {
+    "file": "material-maker.png",
+    "image": "joinery-creative-worker",
+    "path": "/opt/material-maker/doc/_static/icon.png",
+    "sha256": "d5e9fe9de6c3cab0a05602b2c721e694d7d9e0b0154e3c147bc18a59cd73ef3c",
+    "source_sha256": "7d8b8a6899b38466ee7759ca962effd38fac8090745a44c897f29642bda67861"
+  },
+  "supercollider": {
+    "file": "supercollider.png",
+    "image": "joinery-creative-worker",
+    "path": "/usr/share/icons/hicolor/48x48/apps/supercollider.png",
+    "sha256": "2fd382aba209a01b5c93c1861cc947662a9bc4d5083bfa569e71757f73262859",
+    "source_sha256": "05f9f6e817c71c3979012ec6eb6662a3865e52fc2460b4f830946ced4815812b"
+  },
+  "surge-xt": {
+    "file": "surge-xt.svg",
+    "image": "joinery-creative-worker",
+    "path": "/usr/share/icons/scalable/apps/surge-xt.svg",
+    "sha256": "307ca83f9f97ec8beac4795498344f05bb73174d24d559aac1ff2fa6b98a9e75",
+    "source_sha256": "0193bfeb28923ea0e6fd9eb9f85b81158ef0e972aed2e0d462f84fd73ec002f8"
+  }
+}

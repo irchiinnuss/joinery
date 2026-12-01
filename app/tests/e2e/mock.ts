@@ -204,6 +204,9 @@ function backend(data: {
       if (cmd === "settings_read") {
         if (args.key === "remote_requests") return { requests: [], pairing: "waiting" };
         if (args.key === "update") return { ...(fixtures.update_status as object), cached: false };
+        // The project's own slash commands (`joinery command list|render`): none unless given.
+        if (args.key === "commands") return { commands: [], problems: [] };
+        if (args.key === "command_render") return { name: (args.value as { name: string }).name, request: `Run ${(args.value as { name: string }).name} with ${((args.value as { params: string[] }).params ?? []).join(", ")}` };
         if (args.key in fixtures) return fixtures[String(args.key)];
         throw `Unmocked settings row: ${args.key}`;
       }
@@ -591,6 +594,7 @@ function backend(data: {
       // window.__parallel: chats at once (0, the default, is no limit);
       // window.__endpoint: `joinery endpoint show`.
       case "todo_decide":
+      case "host_command":
         return null;
       case "parallel_read":
         return { parallel: (w as unknown as { __parallel?: number }).__parallel ?? 0, default: 0 };

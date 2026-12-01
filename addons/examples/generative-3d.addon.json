@@ -9,7 +9,7 @@
   "licence": "Apache-2.0",
   "kind": "generative",
   "summary": "EXAMPLE ONLY. Text and image to 3D through a made-up paid cloud service. Generative.",
-  "description": "Documentation example of a generative add-on, for a service that does not exist. Installing it makes the service available to this project; it never makes it a first choice. Every call to one of its generating tools stops and waits for your own approval of that call in your terminal, and everything it makes is recorded as made with your custom tool, never as tool-created. Package name and hash are placeholders.",
+  "description": "Documentation example of a generative add-on, for a service that does not exist. Installing it lets Journeyman use the service to generate in this project without asking each time, while it stays installed and turned on; turning it off or removing it ends that at once. Everything it makes is recorded as made with your custom tool, never as tool-created. Package name and hash are placeholders.",
   "icon": "icon.svg",
   "permissions": {
     "network": { "hosts": ["api.example-3d.invalid"] },

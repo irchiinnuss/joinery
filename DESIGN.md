@@ -196,6 +196,7 @@ spacing:
   row: 32px
   header: 44px
   tabbar: 40px
+  titlebar-mac: 52px
   sidebar: 224px
   sidebar-rail: 52px
   sidebar-rail-item: 36px
@@ -290,15 +291,6 @@ components:
     backgroundColor: "{colors.surface-sidebar}"
     textColor: "{colors.status-pending-text}"
     typography: "{typography.caption}"
-  view-header:
-    backgroundColor: "{colors.surface}"
-    textColor: "{colors.on-surface}"
-    typography: "{typography.title-sm}"
-    height: "{spacing.header}"
-  view-header-subtitle:
-    backgroundColor: "{colors.surface}"
-    textColor: "{colors.on-surface-muted}"
-    typography: "{typography.label-md}"
   pending-chip:
     backgroundColor: "{colors.status-pending-soft}"
     textColor: "{colors.status-pending-text}"
@@ -531,6 +523,16 @@ components:
   icon-button-hover:
     backgroundColor: "{colors.surface-hover}"
     textColor: "{colors.on-surface}"
+  form-check:
+    backgroundColor: "{colors.surface-raised}"
+    textColor: "{colors.on-surface-muted}"
+    rounded: "{rounded.xs}"
+    size: 16px
+  form-check-on:
+    backgroundColor: "{colors.primary}"
+    textColor: "{colors.on-primary}"
+    rounded: "{rounded.xs}"
+    size: 16px
   kbd:
     backgroundColor: "{colors.surface-sunk}"
     textColor: "{colors.on-surface-muted}"
@@ -927,10 +929,12 @@ components:
     textColor: "{colors.on-surface-variant}"
     rounded: "{rounded.md}"
     width: 200px
-  whiteboard-empty-icon:
-    backgroundColor: "{colors.surface-sunk}"
+  whiteboard-toolbar:
+    backgroundColor: "{colors.surface-raised}"
     textColor: "{colors.on-surface-muted}"
-    size: 16px
+    typography: "{typography.caption}"
+    rounded: "{rounded.md}"
+    height: "{spacing.control-sm}"
   whiteboard-zoom:
     backgroundColor: "{colors.surface-raised}"
     textColor: "{colors.on-surface-variant}"
@@ -1160,15 +1164,6 @@ components:
     backgroundColor: "{colors.surface-sidebar-dark}"
     textColor: "{colors.status-pending-text-dark}"
     typography: "{typography.caption}"
-  view-header-dark:
-    backgroundColor: "{colors.surface-dark}"
-    textColor: "{colors.on-surface-dark}"
-    typography: "{typography.title-sm}"
-    height: "{spacing.header}"
-  view-header-subtitle-dark:
-    backgroundColor: "{colors.surface-dark}"
-    textColor: "{colors.on-surface-muted-dark}"
-    typography: "{typography.label-md}"
   pending-chip-dark:
     backgroundColor: "{colors.status-pending-soft-dark}"
     textColor: "{colors.status-pending-text-dark}"
@@ -1401,6 +1396,16 @@ components:
   icon-button-hover-dark:
     backgroundColor: "{colors.surface-hover-dark}"
     textColor: "{colors.on-surface-dark}"
+  form-check-dark:
+    backgroundColor: "{colors.surface-raised-dark}"
+    textColor: "{colors.on-surface-muted-dark}"
+    rounded: "{rounded.xs}"
+    size: 16px
+  form-check-on-dark:
+    backgroundColor: "{colors.primary-dark}"
+    textColor: "{colors.on-primary-dark}"
+    rounded: "{rounded.xs}"
+    size: 16px
   kbd-dark:
     backgroundColor: "{colors.surface-sunk-dark}"
     textColor: "{colors.on-surface-muted-dark}"
@@ -1775,10 +1780,12 @@ components:
     textColor: "{colors.on-surface-variant-dark}"
     rounded: "{rounded.md}"
     width: 200px
-  whiteboard-empty-icon-dark:
-    backgroundColor: "{colors.surface-sunk-dark}"
+  whiteboard-toolbar-dark:
+    backgroundColor: "{colors.surface-raised-dark}"
     textColor: "{colors.on-surface-muted-dark}"
-    size: 16px
+    typography: "{typography.caption}"
+    rounded: "{rounded.md}"
+    height: "{spacing.control-sm}"
   whiteboard-zoom-dark:
     backgroundColor: "{colors.surface-raised-dark}"
     textColor: "{colors.on-surface-variant-dark}"
@@ -2073,7 +2080,7 @@ One family, **Inter**, with `cv11`, `ss01` and `ss03` on: single-storey a, open 
 - **Titles:**
   - `title-lg` (20/500) for a view's one big statement, e.g. "4 waiting for you".
   - `title-md` (15/500) for inspector and empty-state titles.
-  - `title-sm` (14/500) for the view header.
+  - `title-sm` (14/500) for section and panel titles (views have no title bar).
   - `title-xs` (14/500) for change-card titles.
 - **Body:** `body-lg` (14/400, 1.55) for messages and the composer. `body-md` (13/400) is the UI base. `body-sm` (12/400) is for previews and meta.
 - **Labels:** `label-lg` and `label-md` (13/500) for chat-row titles, buttons, tabs and menu items. `label-sm` (12/500) for small buttons and chips. `caption` (12/500) for section labels, counts and badges. `kbd` (11/500) for keycaps.
@@ -2086,10 +2093,10 @@ One scale: 11, 12, 13, 14, 15 and 20px, nothing in between (no 10.5, 11.5, 12.5 
 The window is three columns: **sidebar (chats) · centre (tab bar + view) · right column (inspector, an asset preview, or the docked app pane in the Godot view)**.
 
 - **Sidebar:** `spacing.sidebar` 224px (248px above 1440px). It holds only the workspace switcher, a New chat button, an Add-ons row (`sidebar-addons-row`) directly under New chat, and the chat list. Each chat row shows its provider icon, title, status and last line. The meta line is the time and the turns ("5d ago · 3 turns"); the agent's name is in the tooltip, since the icon already says it.
-- **Centre:** a 40px top tab bar (`spacing.tabbar`: Chat · Review · Assets · Files · Timeline · Whiteboard, reached with ⌘1–⌘8 in the order shown and ⌘9 for the last, with Search at the right, its tooltip naming ⌘K). Below it is a 44px view header (`spacing.header`): the view's title in `title-sm`, a count in `body-sm` `on-surface-muted`, and the view's own action at the right (Assets: Refresh). Assets, Files, Timeline, Add-ons and the Whiteboard all have it; then the view. Messages and the composer sit in a centred 720px reading column (`spacing.reading`).
+- **Centre:** a 40px top tab bar (52px on macOS, `spacing.titlebar-mac`, where the row is the window's title bar; `spacing.tabbar`: Chat · Review · Assets · Files · Timeline · Whiteboard, reached with ⌘1–⌘8 in the order shown and ⌘9 for the last, with Search at the right, its tooltip naming ⌘K). Below it the view starts at once: no view has a title bar. The top tab bar and the sidebar already name the view, so a title row only repeats them; each view keeps its title as a heading for screen readers only. Anything that worked in a title row lives in the view's own toolbar row instead (Assets: Refresh beside the filter chips; Timeline: the range and Refresh; Add-ons: search and the counts beside the filters; Team: the teammate count in the sync row; Files: nothing, the tabs and the file's toolbar carry it). Counts sit in filter chips or as `on-surface-muted` text in that row, never as a title. Messages and the composer sit in a centred 720px reading column (`spacing.reading`).
 - **Sidebar rail:** collapsed, the sidebar never disappears: it becomes a `sidebar-rail`, `spacing.sidebar-rail` 52px, holding the same items as icons only. ⌘B and the panel-left toggle switch between full and rail; there is no hidden state. Every icon, full or rail, sits on one column 26px from the window's left edge, so the switch only narrows the sidebar. The choice is remembered per window. On macOS the traffic lights overhang the rail's empty 40px top row into the tab bar, which keeps the rest of their 78px clear before its sidebar toggle.
 - **Files view:** the centre splits in three: a 264px `files-explorer` (the tree, or search in files) on `surface-sidebar`, the editor (36px `files-tab` row, a 36px breadcrumb bar, the code, a 28px `files-status-bar`), and a 232px `files-outline-panel` (hidden with its toggle). The right column stays closed unless an asset is previewed. Below 1100px the outline folds and the explorer narrows to 220px, so the code keeps its room; the status bar's last change gives way (ellipsis) before the line, language and Read-only do.
-- **Whiteboard view:** the 44px header over a free canvas that fills the centre; the right column stays closed. Focusing a tile opens its 400px focus panel inside the centre, at the canvas's right edge. The header shrinks before it spills: below 560px the counts give way, then the controls wrap to a second row.
+- **Whiteboard view:** the canvas fills the whole centre, edge to edge below the top tab bar, with tiles or without; the right column stays closed. Its controls (the counts, the tool chips, Show and Group by) are one 24px row in the floating `whiteboard-toolbar` at the canvas's top left, like the zoom bar at its bottom left; a fitted board starts below it. Focusing a tile opens its 400px focus panel inside the centre, at the canvas's right edge. The toolbar shrinks before it spills: below 640px the counts give way, then the controls wrap.
 - **Inspector:** `spacing.inspector` 360px (392px above 1440px) by default. The right pane is resizable from its inner edge between 320px and the smaller of 720px and half the window.
 - **Resizing the side panes:** a 6px edge with a col-resize cursor and a hairline on hover and while dragging; double-click resets to the default; ←/→ on the focused edge move 16px (it is a `separator` with its width as the value). The chats sidebar is 200–420px; dragging it below 120px folds it to the 52px rail, and dragging the rail out past 120px opens it again. The centre column never gets narrower than 480px: when the window shrinks, the right pane gives way first (down to 320px), then the sidebar (down to 200px). Widths are remembered per window; a narrower window never overwrites them.
 - **Spacing:** a 4px base with steps 4, 8, 12, 16, 24 and 32 (`spacing.1`–`spacing.8`). Control heights are 24 (`control-sm`), 28 (`control-md`) and 32 (`control-lg`). List and menu rows are 32px (`row`). Group related items with spacing first and borders second.
@@ -2157,7 +2164,7 @@ Joinery talks like a calm collaborator who knows the tools, never like a system 
   - The two decisions are **Accept** and **Discard**, never "Approve", "Reject" or "Apply".
   - Undoing an accepted change later is **Revert**. Undoing a decision you just made is **Undo**, offered only while it hasn't reached the project yet; after that it is Revert.
   - The agent is **Journeyman**. The tools keep their real names.
-  - An add-on is **installed**, **turned on/off** and **removed**. A generative add-on's call is **allowed from your terminal**, never "approved" in the app: the app shows the command and the user runs it.
+  - An add-on is **installed**, **turned on/off** and **removed**. Installing a generative add-on is the user's approval for that project: the review says "Installing lets Journeyman use <name> to generate in this project without asking each time", and turning it off or removing it ends that. The app never shows an "approve" action for a generative call.
 - **Status words:** Waiting for you · Being made · Accepted · Discarded · Failed.
 - **Name the real thing.** "Beehive model, bee buzz and remade claw hammer", not "3 assets updated". Use file names and tool names where they help.
 - **No jargon.** No "MCP", "provenance gate", "lockfile", "op log" or "recipe" in primary UI. Those words can appear in Details, with a plain explanation beside them.
@@ -2166,7 +2173,7 @@ Joinery talks like a calm collaborator who knows the tools, never like a system 
 - **Greetings** are one short line, no exclamation beyond "Hello!" and no name of the user: "Good evening", "Back to Yard Day?". A light question is fine ("Back to Yard Day?", "Working late?"); never one that needs an answer, and never "Welcome back, creator!".
 - **Ideas** start with a verb and name the real thing: "Add a pickup sound to the push mower", not "Sound improvements". A retry says what it retries: "Try again: …".
 - **Punctuation:** no full stop on labels, buttons, empty-state lines or single-line hints ("No chats yet", "Nothing to note", "Pick a change to see it here", "Ask Journeyman for the next thing"). Use full stops only in text of two or more sentences. Group labels take no ellipsis ("Go to", not "Go to …"). Default names are sentence case too ("New game", not "New Game Project"). Use the ellipsis character (…) only for commands that open a dialog: "Open folder…".
-- **Files are read-only.** Say so once, quietly ("Read-only" in the status bar); the way to change a file is "Ask Journeyman", never "Edit".
+- **Code and text files are editable; a save is the user's own change.** ⌘S saves the edit through the change system: a change titled "You edited <path>", accepted at once because the user made it, on the Timeline and revertible like any other. Files Joinery or Godot write themselves (`.godot/`, `.joinery/`, `joinery.lock`, `.import`, `.uid`) and binary files stay read-only, and say so once, quietly ("Read-only" in the status bar, the reason in its tooltip). Agents never take this path: they change files as reviewed changes.
 - **Keys:** every shortcut uses ⌘ (Ctrl on Linux and Windows), with ⇧ or ⌥ as needed. There are no bare-letter or bare-digit shortcuts. Esc closes, Enter sends and the arrows move through lists; those are not shortcuts of their own.
   - The defaults: ⌘N new chat, ⌘↩ Accept, ⌘⌫ Discard, ⌘Z Undo (outside a text field, where they stay the field's own), ⌘1–⌘8 the tabs in their shown order, ⌘9 the last tab.
   - Shortcuts show only in tooltips ("New chat (⌘N)", after the hover delay), the menus and the menu bar, the ⌘K palette's right column, the ⌘/ sheet and Settings › Keyboard shortcuts. Never as a keycap on a button, row or header.
@@ -2182,14 +2189,14 @@ Each component exists in a light form and a `-dark` form with the same shape tok
   - The row is a grid: provider icon (`provider-icon`, 14px mask in `on-surface-variant`), then the title in `label-lg`, then the unread badge (`unread-badge`) or status at the right.
   - The second line is the last message in `body-sm`, `on-surface-muted`.
   - Hover uses `surface-sidebar-hover` and the current chat uses `surface-selected`.
-- **Top tab bar (`tab-bar`, `tab`):** 40px on `surface-sidebar`. Tabs are 28px high with 10px padding in `label-md`. The current tab is `surface-selected` + `on-surface`. Review shows its pending count in `tab-count` (`status-pending-text`). The tabs are Chat · Review · Assets · Files · Timeline · Whiteboard (Team joins once the project has a remote); ⌘1–⌘8 follow the order shown and ⌘9 opens the last.
+- **Top tab bar (`tab-bar`, `tab`):** 40px on `surface-sidebar` (on macOS the row is the window's title bar: `spacing.titlebar-mac` 52px over its hairline, the traffic lights centred in it 20px from the left, the sidebar toggle and ‹ › right after them on the same centre line, and every control in the row 32px with 18px icons in `on-surface-variant`, like the system's own apps; full screen keeps the row). Tabs are 28px high (32px on macOS) with 10px padding in `label-md`. The current tab is `surface-selected` + `on-surface`. Review shows its pending count in `tab-count` (`status-pending-text`). The tabs are Chat · Review · Assets · Files · Timeline · Whiteboard (Team joins once the project has a remote); ⌘1–⌘8 follow the order shown and ⌘9 opens the last.
 - **Sidebar rail (`sidebar-rail`, `sidebar-rail-item`):**
   - From the top: the project mark (the dovetail mark, which opens the project switcher menu), New chat (+), Add-ons (puzzle), then one item per chat showing its provider icon (`provider-icon`), and at the foot the agent's status dot, the theme toggle and the settings cog, stacked.
   - Items are 36px squares (`spacing.sidebar-rail-item`, `rounded.md`) on the 26px icon column; hover is `sidebar-rail-item-hover`, the open chat `sidebar-rail-item-active` (the same sliding highlight as the full list).
   - A chat that finished while you were elsewhere carries a 7px `sidebar-rail-unread-dot` at its icon's top right, ringed in the sidebar colour; a chat or Add-ons with something waiting for you carries the same dot in `status-pending`.
   - Every item names itself: a tooltip and an accessible name. A chat's tooltip is its title, then "agent · time · turns"; its name adds "finished while you were in another chat" or "N waiting for you" when they apply.
   - Clicking a chat opens it and the rail stays a rail; only ⌘B or the toggle expands it.
-- **View header (`view-header`):** 44px, title in `title-sm`, subtitle in `on-surface-muted`. The pending chip (`pending-chip`) jumps to Review.
+- **No view header:** views have no title bar (it was 44px, title and subtitle). The view's title is a screen-reader heading; the pending chip (`pending-chip`) lives in the top bar and jumps to Review.
 - **Message (`message`), document style:**
   - No bubbles. Each turn opens with the user's request as a quoted block (`turn-ask`, `title-md`, a 2px `line-strong` rule on the left) under a "You asked · time" label (`turn-ask-label`).
   - Journeyman's work follows as the turn body in `body-lg`.
@@ -2238,14 +2245,15 @@ Each component exists in a light form and a `-dark` form with the same shape tok
   - The `preview-stage` fills the whole column on `viewport`. Close (`icon-button` on `preview-stage-hud`) floats top left, "Open in <App>" (`button-primary`, split with a `menu` when the file opens in more than one tool) floats top right.
   - A `preview-card` (`rounded.lg`, `line-strong` border, `shadow-lg`) sits 10px from the bottom: its header row shows the kind and file name and folds the card; open, it holds the joinery.lock details and the changes that touched the file (`preview-history-row`).
   - Models orbit in a neutral studio with wireframe; images zoom with an RGBA/R/G/B/A channel switch; sounds show a waveform with Play, never autoplay; materials light a sphere next to their maps; scenes and scripts are coloured read-only `preview-code`. HUD controls use `preview-stage-hud` and sit below the floating Open button.
-- **Add-ons hub (`addon-row`, `generative-label`, `addon-sends`, `addon-permission-row`, `command-row`, `import-thumb`), layout B:**
+- **Add-ons hub (`addon-row`, `generative-label`, `addon-sends`, `addon-permission-row`, `import-thumb`), layout B:**
   - Opened from the sidebar's Add-ons row (`sidebar-addons-row`, 32px, 16px puzzle-piece icon, under New chat; `sidebar-addons-row-active` while the hub is open). The row shows a count in `status-pending-text` only while an installed add-on needs the user: an update to review, or one not set up on this computer.
-  - The centre shows a view header ("Add-ons", "N installed · N available", a search field with `/`) above filter chips (All · Installed · Libraries · Tools · Generative, each with a count) and a `line`-bordered list of `addon-row`s: a 32px glyph, the name in `label-lg`, one line of detail (`addon-row-detail`), then the kind `tag` (or `generative-label`) and an On/Off status dot. A generative row's detail line says what it sends, to whom and its cost. The selected row is `addon-row-selected`. Below the list: "Community add-ons aren't vetted by Joinery. Only you install, turn on or remove them."
+  - The centre has no title bar: its toolbar row holds a search field with `/`, the filter chips (All · Installed · Libraries · Tools · Generative, each with a count) and "N installed · N available" in `on-surface-muted`; under it a `line`-bordered list of `addon-row`s: a 32px glyph, the name in `label-lg`, one line of detail (`addon-row-detail`), then the kind `tag` (or `generative-label`) and an On/Off status dot. A generative row's detail line says what it sends, to whom and its cost. The selected row is `addon-row-selected`. Below the list: "Community add-ons aren't vetted by Joinery. Only you install, turn on or remove them."
   - The right column is the inspector pattern for the selected add-on: kicker (kind · installed or not), `title-md` name, labels (kind or `generative-label`, licence `tag` in `code-md`), tabs Overview · Permissions · Settings with the sliding indicator, and the action pinned in `inspector-footer`: Install in <project> (`button-large` primary), or Browse library / Turn off / Remove for an installed one, with "Not vetted by Joinery · sha256 …" under it.
-  - Permissions tab: for a generative add-on, an `addon-sends` box first (Sends · To · Cost, `status-pending` 1px border), then the `addon-permission-row` list: runs a generative model (pending icon), hosts it contacts (mono), whether Journeyman can call it and which tools stop each time, files it writes (mono globs), keys it needs ("kept privately on this computer, never in the project"). Last, a `command-row` with one line of `code-md` and Copy: `joinery approve generation <server>/<tool> --by <name>`, introduced by "To allow one call, run this in your own terminal:". There is no button that approves.
+  - Permissions tab: for a generative add-on, an `addon-sends` box first (Sends · To · Cost, `status-pending` 1px border), then the `addon-permission-row` list: runs a generative model (pending icon), hosts it contacts (mono), whether Journeyman can call it and which tools generate while it's on, files it writes (mono globs), keys it needs ("kept privately on this computer, never in the project"). No terminal command and no button that approves: the install is the approval.
+  - Install review for a generative add-on: first one line in `body-md` at weight 500, "Installing lets Journeyman use <name> to generate in this project without asking each time. Turn it off or remove it to stop that.", then the `addon-sends` box (Sends · To · Cost), the `addon-permission-row` list, and one Install (`button-large` primary) with Cancel in `inspector-footer`.
   - Settings tab: one field per manifest setting. Secrets are password fields that never show a saved value ("Saved" + Replace).
   - Library import: the centre becomes the library's search (header with back to Add-ons, search field, filter chips) over a 3-column grid of `import-thumb`s (real preview, name, licence `tag`, a checkbox when chosen, selected = `primary` border and 1px ring). The right column becomes the import summary: chosen items with licence, Into (mono folder), Recorded as "Your import", Credit (the line that goes to CREDITS.md for CC-BY items), Source (the item's page), and "Journeyman can use imported files, but can't search or download from this library." Footer: Import N (`button-large` primary) and Clear.
-  - The `generative-label` is a 20px pill with a 1px `status-pending` border, `status-pending-text` words and a 12px half-filled circle icon, reading "Generative". It appears only in the Add-ons hub, never filled, never animated, never the region's primary action.
+  - The `generative-label` is a 20px pill with a 1px `status-pending` border, `status-pending-text` words and a 12px half-filled circle icon, reading "Generative". It appears in the Add-ons hub and beside the Origin of an asset a generative add-on made (the preview's details, from `generative = true` in joinery.lock), never filled, never animated, never the region's primary action.
 - **Composer (`composer`):**
   - `surface-raised`, `rounded.2xl`, `line-strong` border, `shadow-md`. On focus the border tints toward `primary` and gains a 3px `primary-soft` ring.
   - The top row holds the chat's context. The selected change rides along as a `context-chip-selection` (target icon) until removed. "Selected change" brings it back.
@@ -2279,7 +2287,7 @@ Each component exists in a light form and a `-dark` form with the same shape tok
   - Expanded, it shows ops as 30px rows: green check, op in `code-md`, duration in `caption`, each with a `line` top border.
   - Consecutive blocks stack with 8px gaps inside the message indent.
 - **Timeline (`timeline-*`):** how the project changed over time.
-  - **Layout:** a 44px `timeline-header` (title, "N changes · all time", the range `seg`, Hide change, Refresh), then two columns: the chosen day's list on the left (up to 920px, centred) and a 372px `timeline-details-panel` on `surface-sidebar` at the right, with a `line` rule on its left. Below 760px of view width the panel moves above the list.
+  - **Layout:** the Timeline's toolbar row ("N changes · all time" in `on-surface-muted`, the range `seg`, Hide change, Refresh; no title), then two columns: the chosen day's list on the left (up to 920px, centred) and a 372px `timeline-details-panel` on `surface-sidebar` at the right, with a `line` rule on its left. Below 760px of view width the panel moves above the list.
   - **Data, all real:** every decided change from the change history (accepted, discarded and reverted) and every timeline entry with no change record (`joinery timeline list`), newest first. A timeline entry a change made or reverted folds into that change. Tools come from the change record, or from its files' extensions when it names none; areas are the top-level folders (`game/`, `art/`, `audio/`…) of the files it lists; "Assets made" counts joinery.lock items whose files an accepted change created, per owning tool.
   - **The list:** it opens on the latest day with changes. A `timeline-day-title` ("Saturday 28 November"), a muted line of that day's numbers (changes · accepted · discarded · reverted · files changed) and an "Every day" button, then the day's changes. "Every day" lists the whole range, grouped Today · Yesterday · This week · Earlier; each `timeline-group-header` (28px, `label-sm`, `line` rule below) shows its count in `timeline-group-count`, and empty groups are left out.
   - **Rows (`timeline-row`, 32px, `rounded.sm`):** the status icon, the title in `label-lg`, tags (not played, a teammate's name), up to four 16px tool glyphs (the app's own icon when installed), the file count and the date (the time for today) in `timeline-row-meta`. Hover is `timeline-row-hover`; the change open in the inspector is `timeline-row-selected`.
@@ -2288,26 +2296,26 @@ Each component exists in a light form and a `-dark` form with the same shape tok
   - **The calendar (panel, top):** the months it spans in `label-lg`, then a Monday-first grid of 44px `timeline-calendar-day` cells, one per day of the range, with the date top left and the number of decided changes bottom right. More changes, more ink: four steps of `on-surface` mixed at 6/11/17/24% over the panel, never a hue. A `timeline-calendar-discarded` dot marks a day with discarded changes and a dashed ring one with a revert. The chosen day is `timeline-calendar-day-selected` with a 1px `primary` ring; choosing it again shows every day.
   - **Range:** a `seg` of 7 days · 30 days · All (whole days, today included); it sets the calendar, the list and the numbers.
   - **Numbers (panel, under the calendar):** Accepted, Discarded, Reverted, Files changed (by accepted changes) and Assets made, each a `timeline-stat` over a `timeline-stat-label`. Then By tool (accepted changes per tool, real glyphs), By area (files per top-level folder) and Assets made (per tool): each row a name, a 4px `timeline-share-bar` scaled to the largest row, the count and its share. Under them, one muted line counts the project's assets by joinery.lock origin.
-- **Files view (`files-*`):** the project's files, read-only, as the fourth tab (⌘4; the Timeline is ⌘5). Changes go through Journeyman and review; nothing here edits a file.
+- **Files view (`files-*`):** the project's files as the fourth tab (⌘4; the Timeline is ⌘5), with a light code editor: undo and redo, find (⌘F) and replace (⌥⌘F) in a bar over the code, go to line (⌃G), Enter keeps the line's indent (one more after a block opener), Tab indents with the file's own tabs or spaces. A save asks first when a change waiting for you changes the same file (open its changes, or save anyway) and when the file changed on disk since it was opened (keep mine, or use the disk version). After a save Godot checks a script, shader or scene in the offline worker; its problems show on their lines and as a count in the status bar, and never block the save.
   - **Explorer (`files-explorer`, 264px, left):** a two-icon `seg` (Files · Search in files), the panel's name, and an eye `icon-button` whose menu has one checkbox each for `.godot/` and `.joinery/` (both hidden by default; the rest of the list is what git sees, so .gitignore applies). Under it, kind chips (`files-kind-chip`: All · Code · Art · Audio · Recipes; the current one brass, like a selection chip). Choosing a kind opens the folders it leaves; All puts the folders back as they were.
   - **Tree (`files-tree`):** 28px `files-tree-row`s: chevron, 14px icon by kind, name; folders show their file count on hover; the open file is `files-tree-row-active`. A file in a change waiting for you carries a 6px `files-pending-dot`. Only the rows in sight are drawn (50,000 files scroll at frame rate). Arrow keys move, Enter opens, Left and Right fold.
-  - **Tabs (`files-tab`, 36px):** one per open file on `surface-sidebar`, the current one `files-tab-active` on `surface` so it joins the code; × shows on hover and on the current tab, a middle click closes. A tab of a file in a waiting change carries the dot. Minimap and Outline toggles sit at the row's right as `icon-button`s.
-  - **Breadcrumb bar (36px):** project › folders › file › the symbol in view (its `files-symbol-kind` letter and name in `code-md`); a folder opens quick open on it, the symbol opens the file's symbols. At the right, **Ask Journeyman** (`button-small`; "Ask about lines 12–18" while lines are picked) adds the file or the lines to the composer as a `context-chip` and opens the chat; nothing is sent. Then Open in Godot (at the line; until the editor link can move Godot to a line, it opens the editor and says which line), Open in external editor (the system's app for the file), Copy path (`res://…`) and Reveal in Finder, as `icon-button`s.
+  - **Tabs (`files-tab`, 36px):** one per open file on `surface-sidebar`, the current one `files-tab-active` on `surface` so it joins the code; × shows on hover and on the current tab, a middle click closes. A tab of a file in a waiting change carries the dot. A tab with unsaved edits shows an 8px `on-surface-variant` dot where its × sits (the × on hover); closing it asks Save, Don't save or Cancel.
+  - **Breadcrumb bar (40px):** project › folders › file › the symbol in view (its `files-symbol-kind` letter and name in `code-md`); a folder opens quick open on it, the symbol opens the file's symbols. At the right, the file's toolbar: every control 28px, groups 4px apart inside and split by a 16px `line-strong` hairline with 8px either side. Save (only with unsaved edits) and **Add to chat** ("Add lines 12–18 to chat" while lines are picked; just its icon when the editor column is under 780px) | Open in Godot, Open in external editor | Copy path (`res://…`), Reveal in Finder | Minimap, Outline (pressed: `surface-selected`). Each names itself in a tooltip.
   - **Code (`files-code`, `code-md`, 20px lines):** a sticky `files-code-gutter`, colours from `files-syntax-*` for GDScript, scenes and resources, shaders, TOML, JSON and Markdown (comments in `on-surface-muted`, never italic); only the lines in sight are drawn and coloured (20,000 lines scroll at frame rate). `res://` strings (preload, ext_resource, load) are underlined links that open their file. A line number picks the line, shift-click extends, a text selection picks its lines: `files-code-picked`. Go to line flashes `status-pending-soft` for 1.2s. An optional 72px minimap draws each line as a hairline bar with the view's window over it.
-  - **Status bar (`files-status-bar`, 28px):** `files-meta` at the left: the `files-pending-badge` ("Changed in a change waiting for you", which opens that file's diff in the diff sheet) when a waiting change changes the file, then "Changed 18 hours ago in" the last accepted change that touched it (a link to its card in the chat) "from" its chat (a link to the chat), or "Not changed through Joinery yet". At the right: Ln (a button: go to line, ⌃G) · language · Read-only.
+  - **Status bar (`files-status-bar`, 28px):** `files-meta` at the left: the `files-pending-badge` ("Changed in a change waiting for you", which opens that file's diff in the diff sheet) when a waiting change changes the file, then "Changed 18 hours ago in" the last accepted change that touched it (a link to its card in the chat) "from" its chat (a link to the chat), or "Not changed through Joinery yet". At the right: Godot's problem count when it found any (a button to the first) · Ln (a button: go to line, ⌃G) · the file's indentation (Tabs, Spaces: 4) · language · Read-only or Not saved.
   - **Outline (`files-outline-panel`, 232px, right):** a filter field when there are more than eight symbols, then the symbols in file order: classes, signals, constants, variables and functions for .gd; nodes for .tscn; uniforms and functions for shaders. Each row is a `files-symbol-kind` letter, the name in `code-md` and its type or arguments muted; the symbol in view is selected; a click goes to its line.
   - **Search in files (⇧⌘F):** replaces the tree in the explorer: a field (the selected words fill it), kind chips, "N lines in N files" (capped at 2,000 lines, said so), then results grouped by file, each hit a 24px `files-search-hit` with its line number and the words in a `files-search-mark`; a hit opens its file at the line. The search runs in the app over every text file git sees, on all cores.
   - **Quick open (⌘P):** the `palette` with files by name (recent first when empty), ":" goes to a line, "@" to a symbol. A file in a change waiting for you shows its `files-pending-dot`.
   - **Assets** (images, models, sounds, materials, .blend and .kra sources) open in the asset preview in the right column, as from Assets.
-- **Signature, the scribe line:** the change you are deciding carries a 2px brass rule down its left edge, like a marking-gauge line on wood: the selected change card, the Godot pane's accept bar and the selected Review row. It appears nowhere else, and only one item has it at a time. The workspace tile in the sidebar is the dovetail mark, not a letter in a filled square.
+- **Signature, the scribe line:** the change you are deciding carries a 2px brass rule down its left edge, like a marking-gauge line on wood: the selected change card, the Godot pane's accept bar, the selected Review row and a focused Whiteboard tile whose change is waiting for you. Focus alone is not a decision: a focused tile that is still being made, or already decided, carries a neutral 1px `on-surface-muted` ring and no brass. It is a straight bar inside the item, held clear of its rounded corners (inset top and bottom by the item's radius, its own end rounded), never a border that bends round the corner. It appears nowhere else, and only one item has it at a time. The workspace tile in the sidebar is the dovetail mark, not a letter in a filled square.
 - **Whiteboard (`whiteboard-*`):** watch, live, what every agent is making.
   - **What it is:** a read-only wall of everything being made right now, across every chat, agent and tool worker: Blender modelling, Krita painting, Material Maker graphs, SuperCollider and Surge XT sound, code being written. It never drives a tool; the header's counts say so in their tooltip. It is the sixth tab (⌘6), after Timeline.
   - **Data:** one `live://work` stream that the app multiplexes across hosts and chats (`app/src-tauri/src/live.rs`, docs-rs/whiteboard.md): start, step, frame, diff, wave, done, decided, failed. Frames arrive downscaled to 512 px, at most 2 a second per tile and 12 in all, the newest winning; tiles out of sight (and a hidden window) get none. A piece of work keeps up to 48 frames for its replay, for the session only (ADR 0096; durable frames are ADR 0099, proposed). ⌘K "Whiteboard: demo feed" plays yard-day's real saved frames through the same stream; it is never on by default.
-  - **Empty:** the dotted canvas with the 16px `whiteboard-empty-icon` (no box, as every empty state), "Nothing being made right now", one line in `on-surface-muted`, and one action: "Ask Journeyman for the next thing". When a filter hides everything, a floating note says "Nothing matches the filter" with "Show everything".
-  - **Header:** title, "N being made · N waiting for you", then 24px tool filter chips (the app's own icons; a hidden tool's chip fades with a dashed border, and shown chips stay plain, since brass is for what is yours to decide), a Show `seg` (All · Live · Waiting) and a Group by `seg` (Chat · Tool).
+  - **Empty:** the same full-bleed dotted canvas, and centred on it, quietly: one line, "Nothing being made right now" in `body-md` `on-surface-variant`, and one action, "Ask Journeyman for the next thing". No icon, no panel, no second paragraph. When a filter hides everything, a floating note says "Nothing matches the filter" with "Show everything".
+  - **Toolbar (`whiteboard-toolbar`):** no title; "N being made · N waiting for you", then 24px tool filter chips (the app's own icons; a hidden tool's chip fades with a dashed border, and shown chips stay plain, since brass is for what is yours to decide), a Show `seg` (All · Live · Waiting) and a Group by `seg` (Chat · Tool).
   - **Tile (`whiteboard-tile`):** `rounded.xl`, `line-strong` border, `shadow-sm` (`shadow-md` on hover). On top the live view in `whiteboard-frame`, the neutral viewport grey, so the art is judged as in the app pane: the tool's newest frame crossfades over the last one in 200ms; code is the file being written in `whiteboard-code` with added lines on a 7% `status-accepted` wash and a caret; sound is the waveform drawn as it renders, with a playhead. No tag sits on the frame: the status circle is the tile's one live mark. Under it: the tool glyph, the file name in `label-md` and the status circle; the step in `whiteboard-tile-step`; a 3px progress bar (indeterminate when the tool can't say); the chat's agent mark, chat title and elapsed time in `whiteboard-tile-meta`.
   - **Lifecycle:** a tile rises 4px into place over 200ms (ease-out) when work starts and pulses once on every new frame while live (a 2px `status-making` inner ring fading over 200ms). When it settles into review it rings once in brass (a 3px `accent` ring at 50% fading over 200ms). With Reduce motion, none of it. When the change lands it settles: the step becomes "Done · waiting for you" in `whiteboard-tile-waiting` and Accept, Discard and Show changes (the diff sheet) appear, all `button-small` and none primary: among many tiles the one primary is the focus panel's Accept. Accept and Discard are the store's decisions, the same as Review, with their Undo toast. Accepted and discarded tiles dim their frame to 60%.
-  - **Focus (`whiteboard-focus-panel`):** clicking a tile focuses it with the brass scribe line on its left edge. The panel shows the bigger live view, the replay scrubber, the step, progress, "Agent · chat title" with the elapsed time, Accept (primary), Discard and Show changes when waiting, Go to chat, and the step log in `whiteboard-step-log` (time since start · step, the current one on `surface-hover`). Esc closes it, and so does a filter that hides its tile. The status circle in its header is the live mark; no Live tag repeats it on the frame. A resize keeps the focused tile centred. While a tile is focused the zoom bar and minimap fold away so they never sit on the tiles around it (⌘+, ⌘− and ⌘0 still work).
+  - **Focus (`whiteboard-focus-panel`):** clicking a tile focuses it with a neutral ring (1px `on-surface-muted` outside its border, with `shadow-md`); the brass scribe line on its left edge replaces the ring only while the tile's change is waiting for you (see Signature). The panel shows the bigger live view, the replay scrubber, the step, progress, "Agent · chat title" with the elapsed time, Accept (primary), Discard and Show changes when waiting, Go to chat, and the step log in `whiteboard-step-log` (time since start · step, the current one on `surface-hover`). Esc closes it, and so does a filter that hides its tile. The status circle in its header is the live mark; no Live tag repeats it on the frame. A resize keeps the focused tile centred. While a tile is focused the zoom bar and minimap fold away so they never sit on the tiles around it (⌘+, ⌘− and ⌘0 still work).
   - **Replay:** "How it was made" from the kept frames: play (two frames a second, ADR 0096's pace; hidden with Reduce motion, which shows the last frame), a range scrubber with a tick per frame, the time of the frame in `whiteboard-replay-time`, and Live (or Last, once done) to return. The scrubber's end is the same as Last: moving it there leaves the replay. Its hit area is 24px tall. While replaying, a "Replay · frame N of M" tag sits on the frame.
   - **Canvas:** a free board on `whiteboard-canvas` (`surface-sunk` with a 20px dot grid in `line-strong` that pans and scales with it). Each chat (or tool) is a `whiteboard-section`: a translucent `surface` panel, `rounded.xl`, a 44px header with the agent mark (or tool glyph), the chat title and a count, and its tiles in up to three 248px columns. Sections flow left to right and wrap at 1440px; tiles keep their place as they settle (ordered by when work started). Drag the background or scroll to pan; a trackpad pinch or ⌘/Ctrl + scroll zooms around the pointer (25–200%); ⌘+ and ⌘− zoom; ⌘0 fits everything. It opens fitted, never below 72% so text stays readable, and keeps fitting as work arrives until you move it. Moves the app makes (fit, zoom keys, focus) ease over 200ms (`motion.duration-slow`, ease-in-out); the hand's own moves, and keyboard focus, follow at once. Fitting keeps clear of the zoom bar and minimap. Panning stops with about one tile still in view, and a move that leaves only a gap between sections in view eases the nearest tile back in. Tabbing onto a tile that is off the canvas pans to it; the canvas itself never scrolls. − and + are disabled at 25% and 200%. Leaving the Whiteboard and coming back keeps the view as the user left it. A `whiteboard-zoom` group sits bottom left (−, the zoom, +, Fit); a `whiteboard-minimap` bottom right draws the sections, a block per tile (`on-surface-muted` live, waiting outlined by a 1px `status-pending` ring and never filled, `status-accepted` accepted) the focused tile outlined in `accent`, and the viewport as a 1.5px `on-surface-variant` frame; click, drag or the arrow keys move there. The focus panel slides in from the right (24px, 200ms, ease-out) and the focused tile glides to the middle of what is left.
 - **Status dot (`status-dot-*`):** 7px circles for connection and agent state (pending, making, accepted, discarded, failed). Status labels use `status-label-*`.
@@ -2339,12 +2347,18 @@ Each component exists in a light form and a `-dark` form with the same shape tok
   - The game runs as the app's own process with the project's Godot, never muted or in the background mode Joinery's tools use: it is the user's play.
 - **Older Joinery notice:** when the project's Joinery predates a feature (Add-ons need 1.0), the view shows one calm notice in `on-surface-variant` on `surface-raised` ("This project uses Joinery 0.8.4 (at ~/joinery). Add-ons need Joinery 1.0.") with one action, "Use Joinery 1.0 for this project". It asks first in a `.dialog` that says it repoints the agent hooks of all four agents, with Cancel focused. Nothing repoints silently.
 - **Toast (`toast`):** 38px, `rounded.md`, in the lower right, 16px from the window's edges. While the right pane shows a decision footer (Accept and Discard in the inspector), the stack rises to sit 8px above it, easing over `motion.duration-slow`, so a toast never covers a decision. A decision's toast has an Undo button; like every button it carries no keycap, and its tooltip names the key from the keymap ("Undo (⌘Z)"). It leaves after about 4s, when the decision is sent.
-- **Keyboard shortcuts (Settings):** one `card` listing every command by group (General, Window, Chat, Review, Changes, Files, Whiteboard, Projects, Run), with a search field and Reset all at its top.
+- **Form controls (`form-check`, `form-check-on`):** checkboxes, radios and switches are the app's own, never the system's: a 16px box (the switch 28×16) in a 24px hit area. Off is `surface-raised` with a 1.5px `on-surface-muted` border at 60% (`on-surface-variant` on hover); on is the ink fill (`primary`, `primary-hover` on hover) with a 12px `on-primary` check that draws itself in over `motion.duration-medium`. A radio is a circle whose 6px dot grows in; a switch's 10px knob slides over. `rounded.xs` for the box, focus is the 2px brass ring 2px out, disabled is 45% and says why in its tooltip. The native input stays underneath, so labels, Space and screen readers work as always. Never brass as a fill: on is ink.
+- **Settings (`settings-nav`):** a full view (⌘, or the cog; Esc, ⌘[ or × top right closes it; no Back button, no title bar). Two columns:
+  - **Category list (left, `surface-side`, 184–232px, `outline` hairline on its right):** a 28px Search field at the top, then the categories as 32px rows (16px Lucide icon in `on-surface-muted`, `body-md` 500 label, `rounded.md`), in three groups split by a hairline: Agent (bot) · Appearance (palette) · Notifications (bell) · Keyboard shortcuts (keyboard) | Project (folder-cog) · Team (users) · Add-ons (puzzle) · Remote (smartphone) | Updates (download) · Advanced (sliders). The chosen one sits on `surface-active`. Categories with nothing in them are left out (Project, Team, Add-ons and Remote need a project). ↑/↓, Home and End move through the list. The last category picked is remembered on this computer.
+  - **Category (right, scrolls, at most 720px wide):** its title in `title-md` with a `tag` where it applies ("Local only" for what stays on this computer, "This project" for what is written to the project), then its rows in `card`s with hairlines between rows. A row is a title (500) and one line of description on the left, the control on the right (switch, segmented, select, input, button), one control height per row (24/28). Sub-headings in `label-md` `on-surface-muted` split a category into groups (Project: Changes · How agents work · History and the look).
+  - **Search:** filters every category at once while typing: the matching rows stay (a category's own name matches all of it), the list shows each category's count and dims the ones with none, and "No setting matches “…”" when nothing does. Enter, or picking a category, clears the search and lands on the first match in that category, brought into view and marked with a short `accent-soft` fade. Esc in the field clears it.
+  - **Where each setting lives:** Agent: the agents (Use, Connect, Disconnect), Change sign-in…, Model and Reply mode (Local only). Appearance: theme, accent, text size, reduce motion. Notifications. Keyboard shortcuts. Project: Accept changes automatically (and Hold reviewer warnings), Wait for Go, Reviewer agent and its model, Complex models in Blender, Fix console errors, Playtester, Check the design, Project apps (/setup), Timeline, Keep versions, History, Art direction. Team: Share with a team, or once shared the remote, A branch for each new chat and Lock models and paintings. Add-ons: how many are installed and Open Add-ons. Remote: pairing, devices, activity. Updates: the version and Check for updates, Include pre-releases. Advanced: the Joinery copy in use, chat display (reply times, review details, voice input), Checks and tools, Troubleshooting, Agent output.
+- **Keyboard shortcuts (Settings › Keyboard shortcuts):** one `card` listing every command by group (General, Window, Chat, Review, Changes, Files, Whiteboard, Projects, Run), with a search field and Reset all at its top.
   - Each row is the command and its keys as keycaps. Clicking the keys records new ones ("Press keys…"); Esc stops.
   - A combo another command has opens a confirm row under it: "⌘N is already New chat — swap?" with Cancel and Swap (primary).
   - A reserved combo (⌘Q, ⌘H, ⌘M, ⌘W, ⌘, and the like) or a key without ⌘ is refused with one line under the row, in `status-failed-text`.
   - A changed row has a Reset link. Fixed rows (⌘, ⌘W, Esc, Enter, the arrows) show their keys with no button.
-- **Agent (Settings):** one `card-row` per agent the project offers: its 22px glyph, its name and one status line. The agent in use says "Connected", "Starting…" or "Used for this project, not connected yet" beside Connect or Disconnect; the others say "Ready to use" beside Use. Every button there is a plain `button-small`: nothing in the card is primary. A last row, "Change sign-in…", goes back to the connect screen.
+- **Agent (Settings › Agent):** one `card-row` per agent the project offers: its 22px glyph, its name and one status line. The agent in use says "Connected", "Starting…" or "Used for this project, not connected yet" beside Connect or Disconnect; the others say "Ready to use" beside Use. Every button there is a plain `button-small`: nothing in the card is primary. A last row, "Change sign-in…", goes back to the connect screen.
 - **Accent (Settings → Appearance):** 24px swatches for Brass (the default), Ink, Blue and Green. They retint focus, selection and links only; brass stays the chrome's one accent.
 - **Project menu:** every item's mark (the project's letter, a tool glyph, an icon) sits in one 20px box, so every label starts at the same edge.
 - **Tags, wells, progress:**
@@ -2362,6 +2376,8 @@ Each component exists in a light form and a `-dark` form with the same shape tok
 
 ## Do's and Don'ts
 
+- Do keep one control height per row: buttons, icon buttons, segmented controls, chips, selects and inputs side by side share one height (24, 28 or 32) and one centre line. A segmented control's hairline is drawn inside it, so its segments are as tall as the chip or button beside it (`seg` 28px, `seg.sm` 24px; `icon-button` 28px, `.sm` 24px).
+
 - Do keep colour for meaning: status, tools and the user's game. The chrome stays grey, with brass only on what is yours to decide.
 - Do use `primary` for at most one action per region. That's Accept in the inspector footer, Send in the composer.
 - Do show the actual thing: real thumbnails, file names, tool names and op lists, not generic icons.
@@ -2377,7 +2393,7 @@ Each component exists in a light form and a `-dark` form with the same shape tok
 - Don't fill a missing picture with a generic icon or a tool logo in a big box. Show a picture only when one exists.
 - Don't show keycaps on buttons, rows or headers, and don't bind a bare letter or digit. Every shortcut has ⌘ (Ctrl), and shows in tooltips, menus, the palette and the ⌘/ sheet.
 - Don't use Title Case, "transaction", "Reject" or "Approve" anywhere in the UI.
-- Don't put generative-AI affordances in the UI. Joinery makes assets by operating real tools. The one exception is the Add-ons hub, which labels generative add-ons so the user can decide about them (`generative-label`, `addon-sends`). Nowhere else (composer, change cards, asset workspace, chat) offers, suggests or promotes generation, and no button approves a generative call: the hub shows the terminal command (`command-row`).
+- Don't put generative-AI affordances in the UI. Joinery makes assets by operating real tools. The one exception is the Add-ons hub, which labels generative add-ons so the user can decide about them (`generative-label`, `addon-sends`). Nowhere else (composer, change cards, asset workspace, chat) offers, suggests or promotes generation; an asset a generative add-on made only carries the `generative-label` beside its Origin. No button approves a generative call: installing the add-on, after its review, is the approval.
 - Don't animate with bounce or overshoot in everyday UI, and don't exceed 200ms for UI transitions (600ms progress easing excepted).
 - Don't show stderr, a traceback or usage text in a toast or as a red block in a view. One short line; the command, exit code and output go behind Details.
 - Don't let text drop below 4.5:1 or interactive boundaries below 3:1 in either theme.

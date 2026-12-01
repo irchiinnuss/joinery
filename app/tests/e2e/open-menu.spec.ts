@@ -39,9 +39,9 @@ test("a tool glyph shows the app icon when there is one", async ({ app, page }) 
   expect(calls.some((c) => c.args.tool === "blender")).toBe(true);
 });
 
-test("a tool glyph keeps its letter when the app has no icon", async ({ app, page }) => {
+test("a tool glyph shows the bundled icon, not a letter, when the app isn't installed", async ({ app, page }) => {
   await app.open({ previewFiles: true, previewPath: "art/props/cube.glb" });
   const main = page.locator(".openbtn .main");
-  await expect(main.locator("span.tool-glyph")).toHaveText("B");
-  await expect(main.locator("img")).toHaveCount(0);
+  await expect(main.locator("img.tool-glyph")).toHaveAttribute("data-icon", "bundled");
+  await expect(main.locator("span.tool-glyph")).toHaveCount(0);
 });

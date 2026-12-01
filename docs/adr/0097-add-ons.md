@@ -2,6 +2,9 @@
 
 Status: proposed (2026-11-30). The user made the three open decisions
 (§ Decisions made by the user); the rest still needs review.
+Amended 2026-12-01 by the user's decision: installing a generative add-on is
+the user's approval for that project (§2, decision 10). Per-call approval
+(ADR 0095) now covers only generation that is not part of an active add-on.
 
 ## Context
 
@@ -39,34 +42,54 @@ A community add-on system must fit Rule Zero, not reopen it:
 |---|---|---|---|
 | `tool` | A local program run as a command | The standing custom-tool exception | `custom-tool` |
 | `mcp` | A non-generative MCP server | The standing custom-tool exception | `custom-tool` |
-| `generative` | Anything that runs a generative model | Installed = available; **each generating call stops for ADR 0095's per-target approval** | `custom-tool` |
+| `generative` | Anything that runs a generative model | **The user's install is their approval for this project**: its declared tools and hosts pass while it is active; off, removed or edited, they stop for ADR 0095's per-target approval | `custom-tool` |
 | `library` | A FOSS asset library | The user's own import (`human-import`); agents can't reach it | `human-import` |
 
 Nothing an add-on makes is ever `tool-created`. The schema refuses it, and
 `problems()` in `joinery/addons.py` refuses any manifest that tries.
 
-### 2. Where an installed generative add-on falls: per-call approval
+### 2. Where an installed generative add-on falls: the install is the approval
 
-Installing a generative add-on is the user saying "this project may use this
-service". It is not the user approving any particular generation:
+Decided by the user on 2026-12-01: "if someone installed it then this is
+automatically enabled". Installing a generative add-on is the user saying
+"Journeyman may use this service to generate in this project". It is a
+standing, per-project, per-add-on permission:
 
 - The add-on's MCP server joins the project's allowed servers, exactly like a
-  custom tool, so its non-generating tools (list jobs, check credits) work.
-- Every tool the manifest lists in `generative.tools` **stops the turn on
-  every call**, with target `<server>/<tool>`. The user releases it only with
-  `joinery approve generation <server>/<tool> --by <name>` in their own
-  terminal. The approval lasts 24 hours and covers that tool only. As today, a
-  server-level approval (`<server>`) covers that server's tools.
-- Any host the add-on declares stops an agent's direct shell or fetch call
-  with that host as the target, like a denylisted service.
+  custom tool.
+- Every tool the manifest lists in `generative.tools`, on that add-on's own
+  server, **passes without a stop** while the add-on is *active*: installed,
+  turned on, and its stored manifest's SHA-256 matching the hash recorded at
+  install (`addons.allowed_generative_tools`).
+- An agent's direct shell or fetch call to **exactly** a host the active
+  add-on declares passes too (`addons.allowed_generative_hosts`,
+  `hook.without_addon_hosts`, `hook.addon_allows_url`). Only that exact host is
+  taken out of the command: a subdomain, a longer name, any other generative
+  host or package, and any asset site in the same command are still judged and
+  still stop. An asset site is never released, whatever a manifest says.
+- **Turning it off, removing it, or any change to its manifest ends the
+  permission at once.** Its declared tools stop again on every call (also when
+  its server is no longer enabled, so the stop names the target rather than
+  reading as a configuration gap), and its declared hosts stop with the host
+  as the target. Those stops take ADR 0095's per-target approval like any other.
 - A generative MCP add-on must list its generating tools. A manifest that
-  hides generation under `kind: tool`, or lists none, is refused.
+  hides generation under `kind: tool`, or lists none, is refused. The
+  permission covers exactly what was declared and reviewed.
+- Outputs stay `origin: custom-tool`, never `tool-created`, with the add-on's
+  id as `tool` and `addon`, and `generative = true` in `joinery.lock`, so the
+  asset keeps its "Generative" label after the add-on is gone.
 
-This keeps CLAUDE.md's wording intact: the agent never takes the step alone,
-the approval comes from the user's terminal, and it releases only the target
-it names. The other option was a standing exception: once installed, generate
-freely. It was rejected because it turns "last resort" into "first choice once
-installed".
+Everything else in Rule Zero is unchanged. Agents never install, enable,
+configure or remove an add-on (the user-only refusals and the record guard,
+§6). Generation that is not part of an active add-on still stops the turn and
+takes `joinery approve generation <target> --by <name>` from the user's own
+terminal (ADR 0095). Asset sites stay stopped with no approval.
+
+The option first chosen (2026-11-30) was per-call approval: every generating
+call stopped until the user approved it in their terminal. The user replaced
+it: installing an add-on is already a deliberate, reviewed act by the user
+alone, and a stop on every call after it added friction without adding a
+decision.
 
 ### 3. Library add-ons: the user's own import
 
@@ -96,7 +119,7 @@ Permissions every manifest declares, all shown before install:
 | `network.hosts` | Exact hosts it contacts (no wildcards, no IPs) | The hook's per-project stops (generative and library hosts); the registry review for tools |
 | `mcp` | Registers an MCP server agents can call | Allowlist: only active add-ons' servers, and only when the reviewed manifest is intact |
 | `writes` | Project-relative globs it may write; never `.joinery/` or `.git/` | The schema today; the transaction's write check later |
-| `generative` | Runs a generative model; must equal `kind == generative` | Schema plus the hook's per-call stop |
+| `generative` | Runs a generative model; must equal `kind == generative` | Schema; the hook allows its declared tools and hosts only while the add-on is active |
 | `imports_assets` | Brings outside files into the project | Schema; only libraries |
 
 - **Pinning.** An add-on's code is a pinned package (`entry.package`: registry,
@@ -107,7 +130,8 @@ Permissions every manifest declares, all shown before install:
   add-on is active only while both agree. A manifest edited after install
   grants nothing, and it can't remove a stop. The stops a manifest adds
   (generative tools and hosts, library hosts) are read even from an edited or
-  disabled manifest, so a broken install never lifts one.
+  disabled manifest, so a broken install never lifts one. Only an active
+  add-on's install counts as the user's approval of its generation.
 - **Per machine.** `.joinery/` is local. A teammate who pulls a project
   sees the add-on "installed by Ada, not set up on this computer" and must
   review and install it themselves. A `git pull` never enables a generative
@@ -121,7 +145,8 @@ Permissions every manifest declares, all shown before install:
 
 1. **Discover.** The hub lists the signed registry index (and local manifest
    files). Generative add-ons carry the "Generative" label, with what they
-   send where and their cost, on the card and the detail page.
+   send where and their cost, on the card and the detail page. Assets a
+   generative add-on made carry the same label in their preview details.
 2. **Review permissions.** The detail page shows every permission, the
    licence, the author, the pinned version and hash, and what the outputs are
    recorded as.
@@ -129,7 +154,10 @@ Permissions every manifest declares, all shown before install:
    runs `joinery addons install <file> --project P --by <name> --yes --json`),
    or the same command in their terminal, where it asks them to type the id.
    It refuses under any agent (`running_agent`). The shared hook also refuses
-   the command in every agent's shell (`policy.user_only_violation`).
+   the command in every agent's shell (`policy.user_only_violation`). For a
+   generative add-on the review states, before the one Install button:
+   "Installing lets Journeyman use <name> to generate in this project without
+   asking each time", what it sends where, and its cost.
 4. **Configure.** `joinery addons configure <id>` reads one JSON object on
    stdin, never argv. Secrets go to the **OS keychain**
    (`joinery/secret_store.py`):
@@ -155,8 +183,8 @@ Permissions every manifest declares, all shown before install:
    variables (`entry_env`).
 5. **Use.** Agents may see and say that an add-on is installed
    (`joinery addons list|info` stay open to them), and may call a tool or MCP
-   add-on. They never install, enable or suggest one. A generative call stops
-   every time until the user approves it.
+   add-on. They never install, enable or suggest one. An active generative
+   add-on's declared tools and hosts work without a stop (§2).
 6. **Update.** A new version is a new manifest hash, so it goes through review
    and install again. Permissions that grew are highlighted. Nothing updates
    by itself.
@@ -176,16 +204,24 @@ None is agent-specific.
   check for any enabled server, so a generative MCP registered as a plain
   custom tool never stopped. The generative check now runs on every enabled
   server: preferred, custom or add-on. Any tool an installed generative add-on
-  declares on that server stops, even with the add-on disabled.
-- `addon_host_violation` adds per-project stops: generative add-on hosts (with
-  a target) and library add-on hosts (no target). It is checked after the
-  global denylist and only ever adds stops.
+  declares on that server stops unless that add-on is active (§2), so a custom
+  MCP can't use a disabled, edited or pulled-but-not-installed add-on's tools.
+- **The user's install releases its own generation (2026-12-01).**
+  `mcp_violation` lets an active generative add-on's declared tools through;
+  `rule_zero` takes an active add-on's exact declared hosts out of a shell
+  command (`without_addon_hosts`) and passes a fetch to exactly one
+  (`addon_allows_url`), then judges the rest as before. The gateway records an
+  active add-on's outputs under its id (`addon_for_server`).
+- `addon_host_violation` adds per-project stops: hosts of generative add-ons
+  that are not active (with a target) and library add-on hosts (no target). It
+  is checked after the global denylist and only ever adds stops.
 - `policy.user_only_violation` refuses
   `joinery addons install|remove|enable|disable|configure` in any agent's
   shell. `list` and `info` pass.
 - `generative_approval.approve` accepts an installed generative add-on's
-  `<server>/<tool>` and declared hosts as targets. It still accepts nothing
-  else new, and still refuses under an agent.
+  `<server>/<tool>` and declared hosts as targets (needed only while the add-on
+  is off or changed). It still accepts nothing else new, and still refuses
+  under an agent.
 - **No agent writes the record** (`joinery/addon_guard.py`, called from
   `hook.addon_record_violation` for every agent and role). The hook refuses
   (DENY):
@@ -201,8 +237,8 @@ None is agent-specific.
 - **`policy/denylist.toml` gains 20 FOSS asset libraries** under `assets`
   (§8). That only tightens: an agent's shell or fetch call to one stops with
   no target and no approval.
-- **Unchanged:** every generative host and package, every existing stop and
-  deny, the 24-hour expiry.
+- **Unchanged:** every generative host and package outside an active add-on,
+  every existing stop and deny, the 24-hour expiry.
 
 ### 8. FOSS asset libraries on the global asset-site list
 
@@ -223,7 +259,9 @@ any agent. The manifest check allows these hosts only for `kind: library`.
 ### 7. Provenance
 
 - Tool, MCP and generative outputs go through `locking.record_custom_outputs`
-  with `tool = <add-on id>` (`origin: custom-tool`).
+  with `tool = <add-on id>` and `addon = <add-on id>` (`origin: custom-tool`);
+  a generative add-on's also get `generative = true`. The lock check accepts an
+  installed add-on's id as a custom tool.
 - Library imports become `HumanImport` entries with `source`, `addon`,
   `licence` and `attribution`. The fields are optional, so older locks still
   load.
@@ -246,21 +284,24 @@ any agent. The manifest check allows these hosts only for `kind: library`.
    app's wording. Proposal: `design/proposals/addons-hub-b.DESIGN.md`, which
    amends Do's and Don'ts for the hub only and adds the hub's components (lint
    0 errors, 0 warnings; diff in `addons-hub-b.diff.json`). Only the user
-   accepts it. In the hub, a generative add-on shows the exact terminal
-   command to run. There is no approve button.
+   accepts it. In the hub there is no approve button. (Until 2026-12-01 a
+   generative add-on showed the terminal command for one call; the install is
+   now the approval, so the sheet shows no command. The amendment to the
+   proposal is `design/proposals/addons-install-approves.DESIGN.md`.)
 6. There was no keychain code. Now there is (`secret_store.py`), with the old
    private file as the fallback.
 
 ## Decisions made by the user (2026-11-30)
 
 1. Generative add-ons use **per-call approval** (§2), and the custom-MCP gap
-   is closed in the shared core.
+   is closed in the shared core. *Superseded on 2026-12-01 by decision 10.*
 2. Library add-ons: **the app downloads on the user's click**. Records are
    `human-import` with source, add-on, licence and attribution. Library hosts
    join the project's asset-site stop.
 3. The hub **shows generative add-ons, clearly labelled** with what each sends
-   where and its cost. The DESIGN.md amendment is a proposal file. The
-   one-call action shows the terminal command and has no approve button.
+   where and its cost. The DESIGN.md amendment is a proposal file. There is
+   no approve button. (The one-call terminal command was removed from the
+   sheet by decision 10.)
 4. Hub layout: **version B** (list in the centre, add-on details in the right
    column) from `design/addons/index.html`.
 5. **A hook guard on the add-on record**: no agent writes `[addons]` in
@@ -279,6 +320,21 @@ any agent. The manifest check allows these hosts only for `kind: library`.
 9. **Secrets move to the OS keychain** (macOS Keychain, Linux Secret Service),
    with migration from the 0600 files and the file as the fallback (§5,
    Configure).
+
+## Decision made by the user (2026-12-01)
+
+10. **Installing a generative add-on is the approval for that project** ("if
+    someone installed it then this is automatically enabled"). While it stays
+    installed, turned on and its reviewed manifest intact, its declared tools
+    and hosts are allowed for agents in that project, with no per-call stop and
+    no terminal approval. Turning it off, removing it or a manifest change
+    revokes it at once. Agents still never install, enable, configure or
+    remove one; generation outside an active add-on still stops and takes ADR
+    0095's per-target approval; asset sites stay stopped with no approval;
+    outputs stay `custom-tool` with the add-on id. The hub's review says
+    "Installing lets Journeyman use <name> to generate in this project without
+    asking each time", with what it sends where and its cost, above one
+    Install button, and shows no terminal command.
 
 ## Still open
 
@@ -299,8 +355,12 @@ any agent. The manifest check allows these hosts only for `kind: library`.
   checks declared hosts against the code. The denylist check refuses a
   non-generative manifest naming a known generative host or package. The
   sandbox (`--network none`) is the backstop for rebuilds.
-- **Approval fatigue.** Per-call stops make generation slow on purpose. A
-  server-level approval for a day is the existing middle ground.
+- **A standing permission.** Since 2026-12-01 an active generative add-on
+  generates without asking each time, so an agent may reach for it where a
+  tool would do. Rule Zero's wording (a last resort, never a first choice)
+  still binds agents, the review says plainly what installing allows, the
+  label stays on everything it made, and turning it off ends the permission
+  at once.
 - **Licence errors in libraries.** Joinery records what the library says. The
   user is shown the licence and stays responsible for it.
 
@@ -309,8 +369,10 @@ any agent. The manifest check allows these hosts only for `kind: library`.
 - The community can package integrations without new exceptions to Rule Zero.
   Each kind lands on a rule that already exists.
 - The gate gets stricter in four places (the custom-MCP gap, library hosts
-  per project, 20 libraries globally, the record guard) and looser in exactly
-  one: an active add-on's MCP server is allowed after the user installs it.
+  per project, 20 libraries globally, the record guard) and looser in two,
+  both only after the user's own install and only while the add-on is active:
+  an active add-on's MCP server is allowed, and (2026-12-01) an active
+  generative add-on's declared tools and exact hosts pass without a stop.
 - New: `joinery/addons.py`, `joinery/addons_cli.py` (`joinery addons`),
   `joinery/addon_guard.py`, `joinery/secret_store.py`,
   `addons/schema/addon.schema.json`, `docs/addons/`,

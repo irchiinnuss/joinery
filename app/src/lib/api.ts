@@ -100,6 +100,9 @@ export interface PromptSelection {
  *  Godot addon's target chips send (src/context/chips.ts toTarget; docs-rs/chat-context.md). */
 export const sendMessage = (text: string, chatId?: string, selection?: PromptSelection, targets: Record<string, string>[] = [], beside?: { task: boolean; reference: string }) =>
   invoke<void>("send_message", { text, chatId: chatId ?? null, mode: selection?.mode ?? null, model: selection?.model ?? null, targets, ...(beside ? { task: beside.task, reference: beside.reference } : {}) });
+/** A slash command the chat host runs itself ("playtest", "variants"…; commands.rs `host_command`). */
+export const hostCommand = (command: string, words: string, selection?: PromptSelection) =>
+  invoke<void>("host_command", { command, words, mode: selection?.mode ?? null, model: selection?.model ?? null });
 /** Stop a turn: a chat task's (`taskId`, beside the main turn), else the main turn. */
 export const cancelTurn = (taskId?: string) => invoke<void>("cancel_turn", taskId ? { taskId } : {});
 /** Go or Cancel on a to-do waiting for Go. */

@@ -209,6 +209,24 @@ class Models(_Msg):
     models: list[ModelChoice]
 
 
+class SlashCommand(_Msg):
+    """One of the agent's own slash commands or skills ("review", "pdf")."""
+
+    name: str
+    description: str = ""
+    #: What its argument is, when it takes one ("<file>").
+    hint: str = ""
+
+
+class AgentCommands(_Msg):
+    """The slash commands and skills the agent itself offers, as it reports them
+    (Claude Code's init event, an ACP agent's available commands). The app lists
+    them in its slash menu and sends a chosen one as text the agent understands."""
+
+    kind: Literal["agent_commands"] = "agent_commands"
+    commands: list[SlashCommand]
+
+
 class Usage(_Msg):
     """Token use as the provider reports it; 0 means not reported.
 
@@ -251,6 +269,7 @@ AgentEvent = (
     | EditorAction
     | Execution
     | Models
+    | AgentCommands
     | Usage
     | Done
 )

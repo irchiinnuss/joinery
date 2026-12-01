@@ -1,4 +1,5 @@
 <script lang="ts">
+  import FormCheck from "../components/FormCheck.svelte";
   import { importCheck, pickPaths } from "../lib/api";
   import type { ImportCheck } from "../lib/setup-types";
 
@@ -28,7 +29,7 @@
       <button class="btn" onclick={browse}>Browse</button>
     </div>
     {#if check}<p class="status" class:ok={check.ok}>{check.message}</p>{/if}
-    <label class="check"><input type="checkbox" bind:checked={editNow} />Open after import</label>
+    <label class="check"><FormCheck bind:checked={editNow} />Open after import</label>
     <div class="foot">
       <button class="btn ghost" onclick={oncancel}>Cancel</button>
       <button class="btn primary" disabled={!check?.ok} onclick={() => check && onimport(check.folder, editNow)}>Import</button>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import FormCheck from "../../components/FormCheck.svelte";
   // Remote: follow and direct Journeyman from a phone (remote_setting.gd, remote_devices.gd).
   import { onDestroy, onMount } from "svelte";
   import { openExternal, settingsRead, settingsWrite } from "../../lib/api";
@@ -243,7 +244,7 @@
         <span>Follow and direct Journeyman from your phone</span>
       </div>
       {#if s || readError}
-        <input type="checkbox" role="switch" aria-label="Remote" checked={on} disabled={!!readError || status.busy} onchange={(e) => void toggle(e.currentTarget.checked)} />
+        <FormCheck kind="switch" aria-label="Remote" checked={on} disabled={!!readError || status.busy} why={readError ? "Remote settings couldn't be read" : ""} onchange={(on) => void toggle(on)} />
       {:else}<span class="skel" aria-label="Checking"></span>{/if}
     </div>
     {#if readError || status.error}
@@ -273,11 +274,11 @@
       {#if on}
         <div class="srow sub">
           <div class="l"><b>When Joinery is closed</b><span>Your phone can still open your projects</span></div>
-          <input type="checkbox" role="switch" aria-label="When Joinery is closed" checked={!!s.helper} disabled={status.busy} onchange={(e) => void sub("remote_helper", e.currentTarget.checked, "helper")} />
+          <FormCheck kind="switch" aria-label="When Joinery is closed" checked={!!s.helper} disabled={status.busy} onchange={(on) => void sub("remote_helper", on, "helper")} />
         </div>
         <div class="srow sub">
           <div class="l"><b>Keep this Mac awake</b><span>While it's plugged in and Remote is on</span></div>
-          <input type="checkbox" role="switch" aria-label="Keep this Mac awake" checked={!!s.keep_awake} disabled={status.busy} onchange={(e) => void sub("remote_keep_awake", e.currentTarget.checked, "keep_awake")} />
+          <FormCheck kind="switch" aria-label="Keep this Mac awake" checked={!!s.keep_awake} disabled={status.busy} onchange={(on) => void sub("remote_keep_awake", on, "keep_awake")} />
         </div>
       {/if}
 

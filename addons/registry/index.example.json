@@ -30,7 +30,7 @@
         {
           "version": "0.1.0",
           "manifest": "addons/example.generative-3d/0.1.0/addon.json",
-          "manifest_sha256": "06a69669cba52d7c6b38fa95caf1bc7d49c44ec77f39efdd8630316e1a6523d8",
+          "manifest_sha256": "94861c4d1cc360970d7cc2647006af5b15d37035daa776c4874bc1235e613dd1",
           "reviewed_by": ["maintainer-a", "maintainer-b"],
           "added": "2026-11-30"
         }

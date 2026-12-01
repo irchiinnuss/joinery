@@ -13,12 +13,14 @@ from typing import Any
 from bridge import trail
 from bridge.models import ModelChoice, route
 from bridge.protocol import (
+    AgentCommands,
     AgentEvent,
     Done,
     Execution,
     MessageDelta,
     Models,
     Prompt,
+    SlashCommand,
     ToolActivity,
     Trail,
     Usage,
@@ -90,6 +92,32 @@ def acp_trail(calls: trail.Calls, update: dict[str, Any]) -> Trail:
     if kind == "fetch" and args:
         return calls.start(identifier, "web_fetch", args)
     return calls.start_line(identifier, title or "Working")
+
+
+def acp_commands(update: dict[str, Any]) -> AgentCommands | None:
+    """An ``available_commands_update``'s commands (name, description, input hint),
+    or None for any other session update."""
+    if update.get("sessionUpdate") != "available_commands_update":
+        return None
+    found: dict[str, SlashCommand] = {}
+    items = update.get("availableCommands")
+    for item in items if isinstance(items, list) else []:
+        if not isinstance(item, dict):
+            continue
+        name = str(item.get("name") or "").strip().lstrip("/")
+        if not name or len(name) > 64:
+            continue
+        given = item.get("input")
+        hint = given.get("hint") if isinstance(given, dict) else ""
+        found.setdefault(
+            name,
+            SlashCommand(
+                name=name,
+                description=str(item.get("description") or "")[:200],
+                hint=str(hint or "")[:80],
+            ),
+        )
+    return AgentCommands(commands=list(found.values()))
 
 
 class ACPUsage:
@@ -648,6 +676,8 @@ class ACPSession:
                 if update.get("sessionUpdate") == "config_option_update":
                     self.load_config(update.get("configOptions", []))
                     yield Models(models=self.model_choices)
+                if (offered := acp_commands(update)) is not None:
+                    yield offered
                 kind = update.get("sessionUpdate")
                 if kind == "agent_thought_chunk":
                     thinking.append(str(update.get("content", {}).get("text", "")))

@@ -11,6 +11,7 @@ Joinery = Godot 4.7 + thin patch series + Joinery addon. The Journeyman sidebar 
 - Code (GDScript, C#, shaders, tool scripts) is written normally.
 - Every asset needs a `joinery.lock` entry: `origin: tool-created` + replayable recipe (native source file + op log), or `origin: human-import` (only when the user explicitly imports it).
 - User-added custom tools are a standing exception, per project: the user may add any program or MCP, and its assets get `origin: custom-tool`. Never add or suggest a generative tool yourself except through the approval above, and never relabel its output as `tool-created`.
+- A generative add-on the user installed in a project (Add-ons hub, ADR 0097) is approved for that project while it stays installed, turned on and its reviewed manifest unchanged: its declared tools and hosts need no per-call approval, and its outputs are recorded `origin: custom-tool` with the add-on id. Agents never install, enable, configure or remove one. Turning it off, removing it or a manifest change ends the approval; everything outside an active add-on still stops for the per-target approval above.
 - If a request can't be done well with the tools, say so and offer options — including, when nothing else can do it, asking for the approval above. Never ship a bad result silently.
 
 ## Product principles

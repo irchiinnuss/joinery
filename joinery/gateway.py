@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING, Any, cast
 from mcp.types import CallToolResult, TextContent
 
 from joinery import (
+    addons,
     asset_progress,
     auto_accept,
     check_mirror,
@@ -1007,13 +1008,27 @@ class ProjectGateway:
         *,
         view: bool = False,
     ) -> CallToolResult:
-        custom = next(
+        custom_tool = next(
             (
                 item
                 for item in load_project_tools(self.project / "joinery.toml").custom
                 if item.server == server
             ),
             None,
+        )
+        # The user's custom tool, or an active add-on's server: either way its
+        # outputs are origin: custom-tool, recorded under its own id (ADR 0097).
+        addon = (
+            None
+            if custom_tool is not None
+            else addons.addon_for_server(self.project, server)
+        )
+        custom = (
+            custom_tool.id
+            if custom_tool is not None
+            else addon.id
+            if addon is not None
+            else None
         )
         if needs_filling(server, arguments):
             arguments = await self._filled(server, tool, arguments)
@@ -1254,7 +1269,13 @@ class ProjectGateway:
             changed = [
                 name for name in outputs if before_custom.get(name) != after.get(name)
             ]
-            record_custom_outputs(root, custom.id, changed)
+            record_custom_outputs(
+                root,
+                custom,
+                changed,
+                addon=addon.id if addon is not None else "",
+                generative=addon is not None and addon.kind == "generative",
+            )
         if server == "godot" and tool == "run_project" and not result.is_error:
             deadline = asyncio.get_running_loop().time() + 20
             while asyncio.get_running_loop().time() < deadline:

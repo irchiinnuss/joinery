@@ -42,9 +42,15 @@ uv run joinery addons info path/to/addon.json --project path/to/game
   `custom-tool`.
 - **`generative`**: anything that runs a generative model, local or remote.
   It needs the `generative` block. An MCP entry must list each generating tool
-  in `generative.tools`. Each call to one of them stops until the user runs
-  `joinery approve generation <server>/<tool> --by <name>` in their own
-  terminal (ADR 0095). Its outputs are `custom-tool`.
+  in `generative.tools`. The user's install is their approval for that
+  project (ADR 0097): while the add-on stays installed, turned on and its
+  reviewed manifest intact, Journeyman may call those tools, and reach exactly
+  the hosts in `permissions.network.hosts`, without a stop. Turning it off,
+  removing it or editing the manifest ends that at once; its tools and hosts
+  then stop again, and only the user's own
+  `joinery approve generation <server>/<tool> --by <name>` releases one call
+  (ADR 0095). Its outputs are `custom-tool`, with the add-on id and
+  `generative = true` in `joinery.lock`.
 - **`library`**: a FOSS asset library. It must use a `library` entry with no
   MCP and `imports_assets: true`, and its outputs are `origin: human-import`.
   Only the user imports from it, in the Add-ons hub. Its hosts become asset
@@ -132,7 +138,9 @@ Everything in `joinery addons info` (`addons.summary`):
 - author, homepage and licence;
 - hosts contacted, files written, the MCP server name;
 - for generative add-ons: what it sends, to whom, the cost model, and the tools
-  that will stop for approval;
+  that generate. The hub's review says "Installing lets Journeyman use <name>
+  to generate in this project without asking each time" above its one Install
+  button: installing is the approval;
 - for libraries: the item licences and whether credit is needed;
 - what the outputs are recorded as, and the manifest hash.
 

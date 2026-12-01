@@ -611,11 +611,11 @@ def test_parallel_limit_reads_joinery_toml(tmp_path: Path) -> None:
     assert parallel_limit(tmp_path) == NO_LIMIT
 
 
-def test_batch_passes_keep_their_pace() -> None:
-    from bridge.crew import BATCH_AT_ONCE, batch_room
+def test_batch_passes_have_no_limit_unless_one_is_set() -> None:
+    from bridge.crew import ALL_AT_ONCE, batch_room
 
-    assert batch_room(NO_LIMIT, 0) == BATCH_AT_ONCE
-    assert batch_room(NO_LIMIT, BATCH_AT_ONCE) == 0
+    assert batch_room(NO_LIMIT, 0) == ALL_AT_ONCE
+    assert batch_room(NO_LIMIT, 50) == ALL_AT_ONCE
     # A set limit keeps the chat's own turn; parallel = 1 still lets one run.
     assert batch_room(4, 1) == 2
     assert batch_room(1, 0) == 1

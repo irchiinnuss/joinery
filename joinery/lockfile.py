@@ -95,6 +95,11 @@ class CustomOutput(_Entry):
     origin: Literal["custom-tool"]
     tool: str
     recipe: str | None = None
+    #: Set when an add-on made it (ADR 0097): the add-on's id (also ``tool``),
+    #: and whether it runs a generative model, so the asset keeps its
+    #: "Generative" label even after the add-on is removed. Empty for others.
+    addon: str = ""
+    generative: bool = False
 
 
 class KitAsset(_Entry):
@@ -265,10 +270,16 @@ def _extension_errors(project: Path, extension: Extension) -> list[str]:
 
 
 def _custom_ids(project: Path) -> set[str]:
+    """The project's custom tools, and the add-ons recorded in it (ADR 0097):
+    both make ``custom-tool`` outputs under their own id."""
     config = project / "joinery.toml"
-    return (
-        {c.id for c in load_project_tools(config).custom} if config.is_file() else set()
-    )
+    if not config.is_file():
+        return set()
+    from joinery import addons
+
+    return {c.id for c in load_project_tools(config).custom} | {
+        row.id for row in addons.installed(project)
+    }
 
 
 def _parse(text: str) -> tuple[list[Entry], list[Extension]]:

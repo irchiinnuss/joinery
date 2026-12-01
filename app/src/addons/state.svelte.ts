@@ -115,8 +115,6 @@ export function detailLine(e: AddonEntry): string {
 
 export const shortSha = (sha: string) => (sha && sha.length > 12 ? `${sha.slice(0, 4)}…${sha.slice(-4)}` : sha);
 export const licenceShort = (licence: string) => licence.replace(/-\d+(\.\d+)*$/, "");
-/** The command the user runs in their own terminal to allow one generating call (ADR 0095). */
-export const approveCommand = (server: string, tool: string) => `joinery approve generation ${server}/${tool} --by <name>`;
 
 function remember(key: string, value: string) {
   try {

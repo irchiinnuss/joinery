@@ -1,4 +1,5 @@
 <script lang="ts">
+  import FormCheck from "../../components/FormCheck.svelte";
   // Settings › Project: timeline, kept versions, history size and the look's approval.
   // Sharing is Settings › Team (TeamSection.svelte).
   import { onMount } from "svelte";
@@ -139,13 +140,12 @@
         {#if timeline.error}<span class="err">{timeline.error}</span>{:else if tlReason}<span>{tlReason}</span>{:else}<span>Each accepted change becomes an entry</span>{/if}
       </div>
       {#if timeline.value}
-        <input
-          type="checkbox"
-          role="switch"
+        <FormCheck
+          kind="switch"
           aria-label="Timeline"
           checked={tlReady && timeline.value.auto_commit}
           disabled={!tlReady || timeline.busy}
-          onchange={(e) => void timeline.write(project, "timeline_auto_commit", e.currentTarget.checked, { auto_commit: e.currentTarget.checked })}
+          onchange={(on) => void timeline.write(project, "timeline_auto_commit", on, { auto_commit: on })}
         />
       {:else if !timeline.error}<span class="skel" aria-label="Checking"></span>{/if}
     </div>

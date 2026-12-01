@@ -80,8 +80,25 @@ async function copy(page: Page) {
   });
 }
 
+/** Checkboxes, radios and switches that aren't the app's own (components/FormCheck.svelte):
+ *  a native control shows the system's blue box instead of DESIGN.md's ink one. */
+async function nativeControls(page: Page) {
+  return page.evaluate(() =>
+    [...document.querySelectorAll<HTMLInputElement>('input[type="checkbox"], input[type="radio"]')]
+      .filter((e) => {
+        const r = e.getBoundingClientRect();
+        return r.width > 0 && r.height > 0 && !e.classList.contains("jc-input");
+      })
+      .map((e) => `${e.type} ${e.getAttribute("aria-label") ?? e.closest("label")?.textContent?.trim().slice(0, 40) ?? ""}`),
+  );
+}
+
 for (const s of SCREENS) {
   test.describe(`one system: ${s.id}`, () => {
+    test("no native checkbox or radio", async ({ app, page }) => {
+      await s.open(app, page, "dark");
+      expect(await nativeControls(page)).toEqual([]);
+    });
     test("type scale", async ({ app, page }) => {
       const k = known("type scale", s.id);
       test.fail(!!k, k);
@@ -116,6 +133,37 @@ for (const s of SCREENS) {
 }
 
 test.describe("one system across screens", () => {
+  test("every settings page uses the app's own checkboxes and switches", async ({ app, page }) => {
+    const found: Record<string, string[]> = {};
+    await app.open({});
+    await page.keyboard.press("ControlOrMeta+,");
+    const cats = page.locator("[data-cat-tab]");
+    for (let i = 0; i < (await cats.count()); i++) {
+      await cats.nth(i).click();
+      found[(await cats.nth(i).textContent())?.trim() ?? String(i)] = await nativeControls(page);
+    }
+    expect(Object.entries(found).filter(([, v]) => v.length)).toEqual([]);
+  });
+
+  test("the new-project wizard's renderer, features and apps use the app's own controls", async ({ app, page }) => {
+    const found: Record<string, string[]> = {};
+    await app.open({ project: null, storage: { "joinery.agent": "claude" } });
+    await page.getByRole("button", { name: "New project" }).click();
+    const dialog = page.getByRole("dialog", { name: "New project" });
+    await dialog.getByRole("button", { name: "Advanced" }).click();
+    found["wizard: basics"] = await nativeControls(page);
+    await dialog.getByRole("button", { name: "Next" }).click();
+    await dialog.getByRole("button", { name: "Change the apps" }).click();
+    await expect(dialog.locator(".tool").first()).toBeVisible();
+    found["wizard: apps"] = await nativeControls(page);
+    // Godot is always on and says why.
+    const godot = dialog.locator(".tool", { hasText: "Godot" }).locator(".jc");
+    await expect(godot).toHaveAttribute("title", /engine/);
+    await expect(godot.locator("input")).toBeDisabled();
+    await expect(godot.locator("input")).toBeChecked();
+    expect(Object.entries(found).filter(([, v]) => v.length)).toEqual([]);
+  });
+
   test("filter chips are one height on every screen", async ({ app, page }) => {
     const heights: Record<string, number[]> = {};
     for (const id of ["assets", "addons", "files", "whiteboard"]) {

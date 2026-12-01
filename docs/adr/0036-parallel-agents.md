@@ -123,8 +123,8 @@ Joinery doesn't add one.
   once*, off by default, then *Chats at once*). Only then does `Crew.capacity` run out and
   the host answer `chat_wait` with `full: true`, queueing the message as in decision 10.
   `1` still turns tasks off.
-- Batch passes that queue their own tasks (sounds, checks, match fixes) keep their pace
-  without a limit (`BATCH_AT_ONCE`, 2 at a time, `bridge/crew.py` `batch_room`); under a set
-  limit they use it, the lead's turn kept, as before.
+- Batch passes that queue their own tasks (sounds, checks, match fixes) have no limit
+  either (`bridge/crew.py` `batch_room`): every queued task may start. Under a set limit
+  they use it, the lead's turn kept, as before.
 - Tool workers are not limited by this: the Docker worker pool and the per-image turns of
   Blender, Krita and Material Maker (decision 7) are unchanged.

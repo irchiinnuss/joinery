@@ -1,6 +1,7 @@
 # 0095: Generation only by the user's per-target approval
 
-Status: accepted
+Status: accepted. Amended 2026-12-01 (see Amendment): per-target approval
+covers generation that is not part of an active generative add-on.
 
 ## Context
 
@@ -43,3 +44,20 @@ someone else's assets.
   turn into a standing permission.
 - CLAUDE.md and the agent instructions describe the new wording; the release
   notes call out the change.
+
+## Amendment (2026-12-01): scoped to generation outside an active add-on
+
+The user decided that installing a generative add-on is their approval for that
+project (ADR 0097, §2 and decision 10). While the add-on stays installed,
+turned on and its reviewed manifest intact, the tools it declares on its own
+server and the exact hosts it declares are not stopped, and need no
+`joinery approve generation`.
+
+Everything else in this decision stands. Every other generative package, host,
+service or tool still stops the turn, and only the user's
+`joinery approve generation <target> --by <name>` in their own terminal
+releases that one target, for a day. That includes an add-on's own tools and
+hosts once it is turned off, removed or its manifest changed. Agents never
+approve and never install, enable or configure an add-on. Asset sites stay
+stopped with no approval. Outputs stay `origin: custom-tool`, never
+`tool-created`.

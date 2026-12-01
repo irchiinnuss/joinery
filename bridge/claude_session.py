@@ -16,11 +16,13 @@ from bridge import trail
 from bridge.connect_errors import ConnectError, reason_of, tail
 from bridge.models import ModelChoice
 from bridge.protocol import (
+    AgentCommands,
     AgentEvent,
     Done,
     Message,
     MessageDelta,
     Prompt,
+    SlashCommand,
     ToolActivity,
     Usage,
 )
@@ -202,6 +204,31 @@ def user_input(prompt: Prompt, known: str = "") -> bytes:
 def _count(source: dict[str, Any], key: str) -> int:
     value = source.get(key)
     return value if isinstance(value, int) and value > 0 else 0
+
+
+#: Claude Code's commands about the session itself. Joinery runs the session (its
+#: compaction, cost and memory), so these stay out of the app's slash menu.
+SESSION_COMMANDS = frozenset(
+    {"clear", "compact", "context", "cost", "init", "todos", "heapdump", "exit"}
+)
+
+
+def claude_commands(event: dict[str, Any]) -> AgentCommands | None:
+    """The custom commands and skills Claude Code's init event names, or None for
+    any other event. Names only: Claude Code reports no descriptions here."""
+    if event.get("type") != "system" or event.get("subtype") != "init":
+        return None
+    names: dict[str, str] = {}
+    for key, description in (("slash_commands", "Command"), ("skills", "Skill")):
+        items = event.get(key)
+        for item in items if isinstance(items, list) else []:
+            raw = item.get("name") if isinstance(item, dict) else item
+            name = str(raw or "").strip().lstrip("/")
+            if name and name not in SESSION_COMMANDS and len(name) <= 64:
+                names.setdefault(name, description)
+    return AgentCommands(
+        commands=[SlashCommand(name=n, description=d) for n, d in names.items()]
+    )
 
 
 class ClaudeUsage:
@@ -437,6 +464,8 @@ class ClaudeSession:
         #: The project's custom model endpoint this session runs on (None = the
         #: user's own Claude Code sign-in).
         self.endpoint: SessionEndpoint | None = None
+        #: The commands and skills last reported to the app (sent again only on a change).
+        self.commands: AgentCommands | None = None
 
     async def connect(self, project: Path, profile_id: str = "") -> None:
         if profile_id:
@@ -642,6 +671,10 @@ class ClaudeSession:
                     self.started = True
                 if isinstance(event, dict) and (usage := self.usage.read(event)):
                     yield usage
+                offered = claude_commands(event) if isinstance(event, dict) else None
+                if offered is not None and offered != self.commands:
+                    self.commands = offered
+                    yield offered
                 kind = event.get("type")
                 # A helper's (subagent's) own messages: its calls are lines under its
                 # call; its words are its own, never the reply's.

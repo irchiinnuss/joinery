@@ -8,6 +8,7 @@
   import AudioViewer from "./AudioViewer.svelte";
   import TextViewer from "./TextViewer.svelte";
   import MaterialViewer from "./MaterialViewer.svelte";
+  import GenerativeLabel from "../addons/GenerativeLabel.svelte";
   import { KIND_LABEL, bytes, kindOf } from "./kinds";
   import { assetInfo, assetParts, fileUrl, readText } from "../lib/api";
   import { ago, splitPath, txStatus } from "../lib/format";
@@ -217,7 +218,8 @@
     <dt>Kind</dt><dd>{KIND_LABEL[kind]}{asset?.kind && asset.kind !== kind ? ` · ${asset.kind}` : ""}</dd>
     {#if info?.exists}<dt>Size</dt><dd>{bytes(info.size)}</dd><dt>Changed</dt><dd>{ago(info.modified)}</dd>{/if}
     {#if owner}<dt>Owning tool</dt><dd><ToolGlyph tool={owner} named /></dd>{/if}
-    <dt>Origin</dt><dd>{info?.lock?.origin || asset?.origin || "Not in joinery.lock"}</dd>
+    <dt>Origin</dt><dd>{info?.lock?.origin || asset?.origin || "Not in joinery.lock"}{#if info?.lock?.generative} <GenerativeLabel />{/if}</dd>
+    {#if info?.lock?.addon}<dt>Add-on</dt><dd class="mono">{info.lock.addon}</dd>{/if}
     {#if recipe}<dt>Recipe</dt><dd><button class="link mono" title="Show the tool steps" onclick={() => pushPreview(recipe)}>{recipe}</button></dd>{/if}
     {#if asset?.integrity}<dt>Integrity</dt><dd>{asset.integrity}</dd>{/if}
     {#each sources as s (s)}
@@ -310,6 +312,8 @@
   .card { position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 5; max-height: 55%; display: flex; flex-direction: column; background: var(--bg-raised); border: 1px solid var(--line-strong); border-radius: var(--r-md); box-shadow: var(--shadow-lg); overflow: hidden; }
   .card-head { display: flex; align-items: center; gap: 8px; height: var(--row); padding: 0 12px; text-align: left; flex: none; transition: background var(--t-fast); }
   .card-head:hover { background: var(--bg-hover); }
+  /* On the hover tint the muted grey falls just under AA (4.45:1): step it up, as rows do. */
+  .card-head:hover .kicker, .card-head:hover .dir { color: var(--text-2); }
   .card-head .kicker { color: var(--text-3); font-size: 12px; white-space: nowrap; }
   .card-head .nm { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .card-head .dir { flex: 1; min-width: 0; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

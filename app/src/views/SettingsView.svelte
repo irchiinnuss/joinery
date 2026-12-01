@@ -1,4 +1,5 @@
 <script lang="ts">
+  import FormCheck from "../components/FormCheck.svelte";
   // Settings: categories on the left (with a search across all of them), the
   // chosen category's rows on the right (design/proposals/settings-nav.DESIGN.md).
   // No Save button: each row applies as it changes and goes back if that fails.
@@ -489,7 +490,7 @@
         </div>
         <div class="srow">
           <div class="l"><b>Reduce motion</b><span>Turns animations off</span></div>
-          <input type="checkbox" role="switch" aria-label="Reduce motion" checked={prefs.reduceMotion} onchange={(e) => local("reduceMotion", e.currentTarget.checked)} />
+          <FormCheck kind="switch" aria-label="Reduce motion" checked={prefs.reduceMotion} onchange={(on) => local("reduceMotion", on)} />
         </div>
           </div>
           {#if localError}<p class="err" role="alert">{localError}</p>{/if}
@@ -516,15 +517,15 @@
             {#if autoAccept.value && autoAccept.error}<span class="err">{autoAccept.error}</span>{:else}<span>Changes that pass every check are kept without asking. Undo stays one click.</span>{/if}
           </div>
           {#if autoAccept.value}
-            <input type="checkbox" role="switch" aria-label="Accept changes automatically" checked={autoAccept.value.enabled} disabled={autoAccept.busy}
-              onchange={(e) => void autoAccept.write(project, "auto_accept", e.currentTarget.checked, { enabled: e.currentTarget.checked })} />
+            <FormCheck kind="switch" aria-label="Accept changes automatically" checked={autoAccept.value.enabled} disabled={autoAccept.busy}
+              onchange={(on) => void autoAccept.write(project, "auto_accept", on, { enabled: on })} />
           {:else}{@render skel(autoAccept)}{/if}
         </div>
         {#if autoAccept.value?.enabled}
           <div class="srow sub" title="On: a change the reviewer warns about waits for you Off: only its blocking findings hold a change; warnings and notes are shown with it.">
             <div class="l"><b>Hold reviewer warnings</b><span>On: a change the reviewer warns about waits for you</span></div>
-            <input type="checkbox" role="switch" aria-label="Hold reviewer warnings" checked={autoAccept.value.hold_on === "warn"} disabled={autoAccept.busy}
-              onchange={(e) => void autoAccept.write(project, "auto_accept_hold_warnings", e.currentTarget.checked, { hold_on: e.currentTarget.checked ? "warn" : "block" })} />
+            <FormCheck kind="switch" aria-label="Hold reviewer warnings" checked={autoAccept.value.hold_on === "warn"} disabled={autoAccept.busy}
+              onchange={(on) => void autoAccept.write(project, "auto_accept_hold_warnings", on, { hold_on: on ? "warn" : "block" })} />
           </div>
         {/if}
         <div class="srow">
@@ -545,8 +546,8 @@
               {#if reviewer.value && reviewer.error}<span class="err">{reviewer.error}</span>{:else}<span>Another agent reads each change before you see it</span>{/if}
             </div>
             {#if reviewer.value}
-              <input type="checkbox" role="switch" aria-label="Reviewer agent" checked={reviewer.value.enabled} disabled={reviewer.busy}
-                onchange={(e) => void reviewer.write(project, "reviewer", e.currentTarget.checked, { enabled: e.currentTarget.checked })} />
+              <FormCheck kind="switch" aria-label="Reviewer agent" checked={reviewer.value.enabled} disabled={reviewer.busy}
+                onchange={(on) => void reviewer.write(project, "reviewer", on, { enabled: on })} />
             {:else}{@render skel(reviewer)}{/if}
           </div>
           {#if reviewer.value?.enabled}
@@ -565,8 +566,8 @@
               {#if complex.value && complex.error}<span class="err">{complex.error}</span>{:else}<span>Off lets agents use Godot placeholder shapes for quick prototyping</span>{/if}
             </div>
             {#if complex.value}
-              <input type="checkbox" role="switch" aria-label="Complex models in Blender" checked={complex.value.complex_models === "blender"} disabled={complex.busy}
-                onchange={(e) => void complex.write(project, "complex_models", e.currentTarget.checked, { complex_models: e.currentTarget.checked ? "blender" : "placeholders" })} />
+              <FormCheck kind="switch" aria-label="Complex models in Blender" checked={complex.value.complex_models === "blender"} disabled={complex.busy}
+                onchange={(on) => void complex.write(project, "complex_models", on, { complex_models: on ? "blender" : "placeholders" })} />
             {:else}{@render skel(complex)}{/if}
           </div>
           <div class="srow">
@@ -577,8 +578,8 @@
               {:else}<span>Each fix is still a change you review. Off: Joinery asks first.</span>{/if}
             </div>
             {#if fixErrors.value}
-              <input type="checkbox" role="switch" aria-label="Fix console errors automatically" checked={fixErrors.value.fix_errors === "auto"} disabled={fixErrors.busy || fixErrors.value.fix_errors === "off"}
-                onchange={(e) => void fixErrors.write(project, "fix_errors", e.currentTarget.checked, { fix_errors: e.currentTarget.checked ? "auto" : "ask" })} />
+              <FormCheck kind="switch" aria-label="Fix console errors automatically" checked={fixErrors.value.fix_errors === "auto"} disabled={fixErrors.busy || fixErrors.value.fix_errors === "off"} why={fixErrors.value.fix_errors === "off" ? "Console error fixes are off for this project" : ""}
+                onchange={(on) => void fixErrors.write(project, "fix_errors", on, { fix_errors: on ? "auto" : "ask" })} />
             {:else}{@render skel(fixErrors)}{/if}
           </div>
           <div class="srow">
@@ -587,8 +588,8 @@
               {#if playtester.value && playtester.error}<span class="err">{playtester.error}</span>{:else}<span>A bot plays the game only when you ask (/playtest). Off hides it.</span>{/if}
             </div>
             {#if playtester.value}
-              <input type="checkbox" role="switch" aria-label="Playtester" checked={playtester.value.playtester} disabled={playtester.busy}
-                onchange={(e) => void playtester.write(project, "playtester", e.currentTarget.checked, { playtester: e.currentTarget.checked })} />
+              <FormCheck kind="switch" aria-label="Playtester" checked={playtester.value.playtester} disabled={playtester.busy}
+                onchange={(on) => void playtester.write(project, "playtester", on, { playtester: on })} />
             {:else}{@render skel(playtester)}{/if}
           </div>
           <div class="srow" title="Joinery checks the game against its brief after this many accepted changes, and shows the design card when it finds something. /design checks at any time.">
@@ -657,8 +658,8 @@
         <div class="srow">
           <div class="l"><b>Include pre-releases</b><span>Offer alpha, beta and release candidates</span></div>
           {#if update.value}
-            <input type="checkbox" role="switch" aria-label="Include pre-releases" checked={!!update.value.prereleases} disabled={update.busy}
-              onchange={(e) => void update.write(project, "update_prereleases", e.currentTarget.checked, { prereleases: e.currentTarget.checked })} />
+            <FormCheck kind="switch" aria-label="Include pre-releases" checked={!!update.value.prereleases} disabled={update.busy}
+              onchange={(on) => void update.write(project, "update_prereleases", on, { prereleases: on })} />
           {:else}{@render skel(update)}{/if}
         </div>
           </div>
@@ -675,11 +676,11 @@
           <div class="card">
           <div class="srow">
             <div class="l"><b>Show reply times</b><span>How long each reply took</span></div>
-            <input type="checkbox" role="switch" aria-label="Show reply times" checked={prefs.showTimings} onchange={(e) => local("showTimings", e.currentTarget.checked)} />
+            <FormCheck kind="switch" aria-label="Show reply times" checked={prefs.showTimings} onchange={(on) => local("showTimings", on)} />
           </div>
           <div class="srow">
             <div class="l"><b>Open review details</b><span>Show a change's checks open</span></div>
-            <input type="checkbox" role="switch" aria-label="Open review details" checked={prefs.detailsOpen} onchange={(e) => local("detailsOpen", e.currentTarget.checked)} />
+            <FormCheck kind="switch" aria-label="Open review details" checked={prefs.detailsOpen} onchange={(on) => local("detailsOpen", on)} />
           </div>
           <VoiceSetting />
           </div>

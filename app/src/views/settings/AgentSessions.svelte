@@ -1,4 +1,5 @@
 <script lang="ts">
+  import FormCheck from "../../components/FormCheck.svelte";
   import { endpointDetect, endpointModels, endpointRead, endpointTest, endpointWrite, parallelRead, parallelWrite, type Detected, type EndpointState } from "../../lib/api";
   import { PRESETS, endpointLabel, fit, httpWarning, kindFor, loadEndpoint, presetById, type Kind } from "../../lib/endpoints.svelte";
   import { errorText, oneLine } from "../../lib/errors";
@@ -214,7 +215,7 @@
     </div>
     <div class="ctl">
       <span class="t3 lim-state">{parallel === null ? "…" : limited ? `${parallel} at once` : "No limit"}</span>
-      <input type="checkbox" role="switch" aria-label="Limit chats at once" checked={limited} disabled={parallel === null} onchange={(e) => void setParallel(e.currentTarget.checked ? lastLimit : 0)} />
+      <FormCheck kind="switch" aria-label="Limit chats at once" checked={limited} disabled={parallel === null} why="Checking how many chats run at once…" onchange={(on) => void setParallel(on ? lastLimit : 0)} />
     </div>
   </div>
   {#if limited}
@@ -290,7 +291,7 @@
         <input class="input mono" type="password" placeholder={current?.has_key && !dropKey ? "Saved in the keychain" : preset.local ? "None (local)" : "None"} bind:value={key} autocomplete="off" />
       </label>
       {#if current?.has_key && !key}
-        <label class="check"><input type="checkbox" bind:checked={dropKey} /> Remove the saved key</label>
+        <label class="check"><FormCheck bind:checked={dropKey} /> Remove the saved key</label>
       {/if}
       {#if saved && !saved.keychain && key}<p class="warn">No keychain on this computer: the key can't be saved.</p>{/if}
       {#if tested}<p class="tested" class:bad={!tested.ok} role="status">{tested.text}</p>{/if}

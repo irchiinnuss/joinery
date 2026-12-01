@@ -1,6 +1,7 @@
 <script lang="ts">
   // `generative-label`: a 20px outlined pill, status-pending border and words, a
-  // half-filled circle. Only in the Add-ons hub; never filled, never animated.
+  // half-filled circle. In the Add-ons hub, and on the origin of an asset a
+  // generative add-on made (preview details); never filled, never animated.
   import Icon from "../components/Icon.svelte";
 </script>
 

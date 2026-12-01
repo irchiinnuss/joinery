@@ -53,5 +53,5 @@ test("twelve live tiles at 12 frames a second: no long tasks, steady frames", as
   expect(p95).toBeLessThan(34);
   expect(fps).toBeGreaterThan(45);
   // Every tile took its frames.
-  await expect(page.locator('main [data-work="p/0"] img')).toHaveAttribute("src", /\.png$/);
+  await expect(page.locator('main [data-work="p/0"] img:not(.tool-glyph)')).toHaveAttribute("src", /\.png$/);
 });

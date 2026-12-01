@@ -39,6 +39,10 @@ pub enum Read {
     UpdateStatus,
     /// Ask GitHub now ("Check for updates").
     Update,
+    /// The project's own slash commands (`.joinery/commands/*.toml`, ADR 0077).
+    Commands,
+    /// The request a project command makes with these `name=value` words.
+    CommandRender { name: String, params: Vec<String> },
 }
 
 /// The remote's unpair-after choices: (unused days, days after pairing).
@@ -134,6 +138,17 @@ fn check_remote(text: &str) -> Result<String, AppError> {
     Ok(text.to_owned())
 }
 
+/// One `name=value` for a project command: a known-shaped name, a value without
+/// control characters, never an option.
+fn command_param(text: &str) -> Result<String, AppError> {
+    let (name, value) = text.split_once('=').ok_or_else(|| bad("Give each value as name=value."))?;
+    id(name, "parameter")?;
+    if value.len() > 500 || value.chars().any(char::is_control) {
+        return Err(bad("That value is too long or has a line break in it."));
+    }
+    Ok(format!("{name}={value}"))
+}
+
 fn strings(parts: &[&str]) -> Vec<String> {
     parts.iter().map(|s| (*s).to_owned()).collect()
 }
@@ -160,6 +175,16 @@ impl Read {
             }
             Read::UpdateStatus => strings(&["update", "--check", "--json"]),
             Read::Update => strings(&["update", "--check", "--force", "--json"]),
+            Read::Commands => strings(&["command", "list", "--project", p, "--json"]),
+            Read::CommandRender { name, params } => {
+                let name = id(name, "command")?;
+                let mut argv = strings(&["command", "render", &name, "--project", p, "--json"]);
+                for param in params.iter().take(32) {
+                    argv.push("--param".into());
+                    argv.push(command_param(param)?);
+                }
+                argv
+            }
         })
     }
 }
@@ -381,6 +406,20 @@ mod tests {
         let bad: Read = parse("remote_requests", Some(json!("--all"))).unwrap();
         assert!(bad.argv(P).is_err());
         assert!(parse::<Read>("rm_rf", None).is_err());
+    }
+
+    #[test]
+    fn project_commands_list_and_render() {
+        assert_eq!(r("commands"), ["command", "list", "--project", P, "--json"]);
+        let render = |v: Value| parse::<Read>("command_render", Some(v)).unwrap().argv(P);
+        assert_eq!(
+            render(json!({"name": "new-enemy", "params": ["name=Bat", "speed=2.5"]})).unwrap(),
+            ["command", "render", "new-enemy", "--project", P, "--json", "--param", "name=Bat", "--param", "speed=2.5"]
+        );
+        assert!(render(json!({"name": "--all", "params": []})).is_err());
+        assert!(render(json!({"name": "a", "params": ["--x=1"]})).is_err());
+        assert!(render(json!({"name": "a", "params": ["novalue"]})).is_err());
+        assert!(render(json!({"name": "a", "params": ["k=line\nbreak"]})).is_err());
     }
 
     #[test]

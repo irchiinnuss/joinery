@@ -146,7 +146,7 @@
           "type": "array",
           "uniqueItems": true,
           "items": { "type": "string", "pattern": "^[A-Za-z0-9_-]+$" },
-          "description": "The MCP tools that generate. Each call to one stops for the user's approval (ADR 0095)."
+          "description": "The MCP tools that generate. The user's install covers exactly these, for that project, while the add-on is turned on and its manifest unchanged (ADR 0097); otherwise each call stops for the user's approval (ADR 0095)."
         }
       }
     },

@@ -221,7 +221,7 @@ test.describe("add-ons hub", () => {
     await expect(menu.locator(".menu-item .label")).toHaveText(["Details", "Install…", "Open homepage"]);
   });
 
-  test("a generative add-on shows what it sends, its permissions and the terminal command; no approve button", async ({ app, page }) => {
+  test("a generative add-on shows what it sends, its permissions and that installing is the approval; no approve button or command", async ({ app, page }) => {
     await openHub(app, page);
     await row(page, "Example 3D generator").click();
     const p = pane(page);
@@ -242,21 +242,19 @@ test.describe("add-ons hub", () => {
     await expect(sends).toContainText("CostPaid credits per generation, on your own account with the service.");
     const rows = p.locator(".addon-permission-row");
     await expect(rows.nth(0)).toContainText("Runs a generative model");
-    await expect(rows.nth(0)).toContainText("Every generating call stops until you allow it from your terminal. Made files are labelled as made with your custom tool.");
+    await expect(rows.nth(0)).toContainText("Once you install it, Journeyman can use it to generate here without asking each time, until you turn it off or remove it. Made files are labelled Generative and as made with your custom tool.");
     await expect(rows.nth(1)).toContainText("Contacts 1 host");
     await expect(rows.nth(1).locator(".mono")).toHaveText("api.example-3d.invalid");
     await expect(rows.nth(2)).toContainText("Journeyman can call it");
-    await expect(rows.nth(2)).toContainText("As example-3d: text_to_3d, image_to_3d and retexture stop each time");
+    await expect(rows.nth(2)).toContainText("As example-3d: text_to_3d, image_to_3d and retexture generate while it's on");
     await expect(rows.nth(3)).toContainText("Writes files");
     await expect(rows.nth(3).locator(".mono")).toHaveText("art/generated/example-3d/**");
     await expect(rows.nth(4)).toContainText("Needs an API key");
     await expect(rows.nth(4)).toContainText("Kept privately on this computer, never in the project");
-    await expect(p.locator(".intro")).toHaveText("To allow one call, run this in your own terminal:");
-    await expect(p.locator(".command-row code")).toHaveText([
-      "joinery approve generation example-3d/text_to_3d --by <name>",
-      "joinery approve generation example-3d/image_to_3d --by <name>",
-      "joinery approve generation example-3d/retexture --by <name>",
-    ]);
+    // No terminal approval any more: installing is the approval (ADR 0097).
+    await expect(p.locator(".command-row")).toHaveCount(0);
+    await expect(p).not.toContainText("joinery approve generation");
+    await expect(p).not.toContainText("To allow one call");
     // There is no Approve or Allow button anywhere in the app.
     await expect(page.getByRole("button", { name: /\b(approve|allow)/i })).toHaveCount(0);
     await expect(page.locator("button", { hasText: /\b(approve|allow)/i })).toHaveCount(0);
@@ -272,7 +270,13 @@ test.describe("add-ons hub", () => {
     const p = pane(page);
     await p.getByRole("button", { name: /^Install in / }).click();
     await expect(p.locator(".step-title")).toHaveText(/^Review before installing in /);
+    // Before the one Install button: what installing allows, what it sends where, and its cost.
+    await expect(p.locator(".consent")).toHaveText("Installing lets Journeyman use Example 3D generator to generate in this project without asking each time. Turn it off or remove it to stop that.");
     await expect(p.locator(".addon-sends")).toBeVisible();
+    await expect(p.locator(".addon-sends")).toContainText("ToExample 3D Inc. (a made-up commercial service).");
+    await expect(p.locator(".addon-sends")).toContainText("CostPaid credits per generation");
+    await expect(p).not.toContainText("joinery approve generation");
+    await expect(p.getByRole("button", { name: "Install", exact: true })).toHaveCount(1);
     await expect(p.locator(".addon-permission-row").first()).toContainText("Runs a generative model");
     expect(await app.calls("addons_install")).toEqual([]);
     // Cancel goes back without installing.

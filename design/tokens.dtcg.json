@@ -980,6 +980,12 @@
         "unit": "px"
       }
     },
+    "titlebar-mac": {
+      "$value": {
+        "value": 52,
+        "unit": "px"
+      }
+    },
     "sidebar": {
       "$value": {
         "value": 224,

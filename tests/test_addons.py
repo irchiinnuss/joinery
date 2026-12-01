@@ -1,6 +1,8 @@
 """Add-ons (ADR 0097): only the user installs one, a manifest is checked against
-the policy, a generative add-on's tools stop on every call until the user
-approves that call, and a library's hosts join the project's asset-site stop.
+the policy, the user's install of a generative add-on is their approval for that
+project (its declared tools and hosts pass while it stays enabled and intact,
+and stop again otherwise), and a library's hosts join the project's asset-site
+stop.
 
 Local manifest files only: nothing here touches the network."""
 
@@ -315,22 +317,132 @@ def test_cli_install_needs_review_then_lists(
 # -- enforcement (joinery.hook) ----------------------------------------------------
 
 
-def test_a_generative_add_on_is_available_but_each_generating_call_stops(
+#: Each supported agent's MCP payload for one tool on a server (ADR 0006).
+MCP_SHAPES = (
+    lambda s, t: {  # Claude Code: dunder name, server as an object
+        "hook_event_name": "PreToolUse",
+        "tool_name": f"mcp__{s}__{t}",
+        "mcp_server": {"name": s, "source": "dynamic"},
+        "tool_input": {},
+    },
+    lambda s, t: {  # Codex: dunder name, '-' spelled '_'
+        "hook_event_name": "PreToolUse",
+        "tool_name": f"mcp__{s.replace('-', '_')}__{t}",
+        "tool_input": {},
+    },
+    lambda s, t: {  # Gemini CLI
+        "hook_event_name": "BeforeTool",
+        "tool_name": f"mcp_{s}_{t}",
+        "tool_input": {},
+    },
+    lambda s, t: {"tool": t, "server": s, "args": {}},  # opencode
+)
+
+GENERATING = ("text_to_3d", "image_to_3d", "retexture")
+HOST_URL = "https://api.example-3d.invalid/v1/jobs"
+
+
+def _stops(verdict: object, target: str | None = None) -> bool:
+    from joinery.policy import Verdict
+
+    def canon(name: str) -> str:  # Codex may spell the server with '_'
+        server, sep, tool = name.partition("/")
+        return server.replace("_", "-") + sep + tool
+
+    return (
+        isinstance(verdict, Verdict)
+        and verdict.severity is Severity.STOP
+        and (target is None or canon(verdict.target) == canon(target))
+    )
+
+
+def _all_generation_passes() -> None:
+    for shape in MCP_SHAPES:
+        for tool in GENERATING:
+            assert hook.violation(shape("example-3d", tool)) is None, (shape, tool)
+    for shell in SHELLS:
+        assert hook.violation(shell(f"curl -s {HOST_URL}")) is None
+    for fetch in FETCHES:
+        assert hook.violation(fetch(HOST_URL)) is None
+
+
+def _all_generation_stops() -> None:
+    for shape in MCP_SHAPES:
+        for tool in GENERATING:
+            verdict = hook.violation(shape("example-3d", tool))
+            assert _stops(verdict, f"example-3d/{tool}"), (shape, tool, verdict)
+    for shell in SHELLS:
+        assert _stops(
+            hook.violation(shell(f"curl -s {HOST_URL}")), "api.example-3d.invalid"
+        )
+    for fetch in FETCHES:
+        assert _stops(hook.violation(fetch(HOST_URL)), "api.example-3d.invalid")
+
+
+def test_installing_a_generative_add_on_is_the_users_approval_for_the_project(
     project: Path,
 ) -> None:
+    """The user's own install lets its declared tools and hosts through for every
+    agent, with no per-call stop and no terminal approval (ADR 0097,
+    2026-12-01)."""
     before = hook.violation(_mcp("mcp__example-3d__list_jobs"))
     assert before is not None and before.severity is Severity.DENY  # not installed
 
     addons.install(project, GENERATIVE, "Ada", allow_example=True)
-    assert hook.violation(_mcp("mcp__example-3d__list_jobs")) is None  # available
-    stopped = hook.violation(_mcp("mcp__example-3d__text_to_3d"))
-    assert stopped is not None and stopped.severity is Severity.STOP
-    assert stopped.target == "example-3d/text_to_3d"
+    assert hook.violation(_mcp("mcp__example-3d__list_jobs")) is None
+    _all_generation_passes()
+    # Nothing was approved in the terminal to get here.
+    assert not (project / generative_approval.RECORD).exists()
 
+
+def test_turning_a_generative_add_on_off_or_removing_it_stops_it_again(
+    project: Path,
+) -> None:
+    addons.install(project, GENERATIVE, "Ada", allow_example=True)
+    _all_generation_passes()
+    addons.set_enabled(project, "example.generative-3d", False)
+    _all_generation_stops()
+    addons.set_enabled(project, "example.generative-3d", True)
+    _all_generation_passes()
+    addons.remove(project, "example.generative-3d")
+    for shape in MCP_SHAPES:  # the server itself is gone from the allowlist
+        verdict = hook.violation(shape("example-3d", "text_to_3d"))
+        assert verdict is not None and verdict.severity is Severity.DENY
+    for shell in SHELLS:  # and the host is nobody's: no add-on releases it
+        assert not addons.allowed_generative_hosts(project)
+        assert hook.violation(shell(f"curl -s {HOST_URL}")) is None
+
+
+def test_a_changed_manifest_ends_the_permission_at_once(project: Path) -> None:
+    addons.install(project, GENERATIVE, "Ada", allow_example=True)
+    _all_generation_passes()
+    stored = project / ".joinery/addons/example.generative-3d/addon.json"
+    data = json.loads(stored.read_text(encoding="utf-8"))
+    data["generative"]["sends"] = "Something else now."
+    stored.write_text(json.dumps(data), encoding="utf-8")
+    _all_generation_stops()
+
+
+def test_a_stopped_add_on_target_still_takes_the_per_target_approval(
+    project: Path,
+) -> None:
+    """Off, the add-on's tools fall back to ADR 0095: the user's own approval of
+    exactly that target, for a day."""
+    (project / "joinery.toml").write_text(
+        '[tools]\nenabled = []\n[[tools.custom]]\nid = "mine"\nname = "Mine"\n'
+        'domain = "3d"\nserver = "example-3d"\ncommand = "x"\n',
+        encoding="utf-8",
+    )
+    addons.install(project, GENERATIVE, "Ada", allow_example=True)
+    addons.set_enabled(project, "example.generative-3d", False)
+    stopped = hook.violation(_mcp("mcp__example-3d__text_to_3d"))
+    assert _stops(stopped, "example-3d/text_to_3d")
+    assert stopped is not None and "approve generation" in hook._rule_zero_note(
+        stopped.target
+    )
     generative_approval.approve(project, stopped.target, "Ada")
     assert hook.violation(_mcp("mcp__example-3d__text_to_3d")) is None
-    other = hook.violation(_mcp("mcp__example-3d__image_to_3d"))
-    assert other is not None and other.severity is Severity.STOP  # only that target
+    assert _stops(hook.violation(_mcp("mcp__example-3d__image_to_3d")))
 
 
 def test_an_enabled_custom_mcp_never_skips_a_declared_generative_tool(
@@ -338,7 +450,7 @@ def test_an_enabled_custom_mcp_never_skips_a_declared_generative_tool(
 ) -> None:
     """The gap: a custom MCP is let in by the allowlist, which used to skip the
     generative check. An installed generative add-on's declared tools stop on
-    that server too, even with the add-on disabled."""
+    that server too while the add-on is not active."""
     (project / "joinery.toml").write_text(
         '[tools]\nenabled = []\n[[tools.custom]]\nid = "mine"\nname = "Mine"\n'
         'domain = "3d"\nserver = "example-3d"\ncommand = "x"\n',
@@ -353,17 +465,96 @@ def test_an_enabled_custom_mcp_never_skips_a_declared_generative_tool(
     assert stopped is not None and stopped.severity is Severity.STOP
 
 
-def test_an_agents_direct_call_to_a_declared_generative_host_stops(
+def test_an_add_on_releases_only_its_own_server_and_hosts(project: Path) -> None:
+    """A subdomain or a longer name, another generative host, a generative
+    package and an asset site in the same command all still stop, with ADR
+    0095's per-target approval (or none, for the asset site)."""
+    addons.install(project, GENERATIVE, "Ada", allow_example=True)
+    denied = load_denylist()
+    generative_host = denied.hosts[0]
+    for shell in SHELLS:
+        both = shell(f"curl {HOST_URL} && curl https://{generative_host}/v1")
+        assert _stops(hook.violation(both), generative_host)
+        sub = shell("curl https://evil.api.example-3d.invalid/x")
+        assert _stops(hook.violation(sub), "api.example-3d.invalid")
+        longer = shell("curl https://api.example-3d.invalid.example.org/x")
+        assert _stops(hook.violation(longer), "api.example-3d.invalid")
+        asset = shell(f"curl {HOST_URL} && curl -O https://ambientcg.com/a.zip")
+        assert _stops(hook.violation(asset), "")
+        package = shell(f"curl {HOST_URL} && pip install {min(denied.packages)}")
+        assert _stops(hook.violation(package))
+    for fetch in FETCHES:
+        assert _stops(hook.violation(fetch(f"https://{generative_host}/v1")))
+        assert _stops(hook.violation(fetch("https://ambientcg.com/x")), "")
+
+
+def test_non_add_on_generation_still_stops_with_the_per_target_approval(
     project: Path,
 ) -> None:
     addons.install(project, GENERATIVE, "Ada", allow_example=True)
-    for raw in (
-        _bash("curl -s https://api.example-3d.invalid/v1/jobs"),
-        _fetch("https://api.example-3d.invalid/v1/jobs"),
-    ):
-        verdict = hook.violation(raw)
-        assert verdict is not None and verdict.severity is Severity.STOP
-        assert verdict.target == "api.example-3d.invalid"
+    host = load_denylist().hosts[0]
+    verdict = hook.violation(_bash(f"curl https://{host}/v1"))
+    assert _stops(verdict, host)
+    assert verdict is not None
+    assert f"joinery approve generation {host} --by <name>" in hook._rule_zero_note(
+        verdict.target
+    )
+
+
+def test_an_agent_still_cant_install_or_enable_a_generative_add_on(
+    project: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for shell in SHELLS:
+        for act in ("install addons/examples/generative-3d.addon.json", "enable x"):
+            verdict = hook.violation(shell(f"joinery addons {act} --project ."))
+            assert verdict is not None and verdict.severity is Severity.DENY
+    _as_agent(monkeypatch)
+    with pytest.raises(addons.AddonError, match="Only the user"):
+        addons.install(project, GENERATIVE, "Ada", allow_example=True)
+    assert addons.installed(project) == []
+    for shape in MCP_SHAPES:  # nothing installed, so nothing allowed
+        verdict = hook.violation(shape("example-3d", "text_to_3d"))
+        assert verdict is not None and verdict.severity is Severity.DENY
+
+
+def test_an_active_add_ons_outputs_are_recorded_under_its_id(project: Path) -> None:
+    from joinery.catalog import load_catalog
+    from joinery.lockfile import CustomOutput, check_assets, read_assets
+    from joinery.locking import record_custom_outputs
+
+    addons.install(project, GENERATIVE, "Ada", allow_example=True)
+    for spelling in ("example-3d", "example_3d"):
+        found = addons.addon_for_server(project, spelling)
+        assert found is not None and found.id == "example.generative-3d"
+    made = project / "art/generated/example-3d/rock.glb"
+    made.parent.mkdir(parents=True)
+    made.write_bytes(b"glTF")
+    record_custom_outputs(
+        project,
+        "example.generative-3d",
+        ["art/generated/example-3d/rock.glb"],
+        addon="example.generative-3d",
+        generative=True,
+    )
+    text = (project / "joinery.lock").read_text(encoding="utf-8")
+    assert 'origin = "custom-tool"' in text and "tool-created" not in text
+    assert 'addon = "example.generative-3d"' in text and "generative = true" in text
+    entry = CustomOutput.model_validate(
+        {
+            "path": "art/generated/example-3d/rock.glb",
+            "sha256": "0" * 64,
+            "origin": "custom-tool",
+            "tool": "example.generative-3d",
+            "addon": "example.generative-3d",
+            "generative": True,
+        }
+    )
+    assert entry.generative
+    (read,) = read_assets(project)
+    assert isinstance(read, CustomOutput) and read.addon == "example.generative-3d"
+    assert check_assets(project, load_catalog(), {read.path}) == []
+    addons.set_enabled(project, "example.generative-3d", False)
+    assert addons.addon_for_server(project, "example-3d") is None
 
 
 def test_a_librarys_hosts_join_the_asset_site_stop(project: Path) -> None:

@@ -1,15 +1,16 @@
 <script lang="ts">
+  import FormCheck from "../components/FormCheck.svelte";
   // The selected add-on in the inspector pattern: kicker, name, labels, tabs
   // (Overview · Permissions · Settings) and the action in the inspector footer.
   // Installing goes through a review step here; removing through a confirm step.
-  // No button here approves anything: a generative call is allowed only from the
-  // user's own terminal, with the command shown in a command-row.
+  // For a generative add-on the user's own Install is their approval for this
+  // project (ADR 0097): the review says so in plain words, with what it sends
+  // where and its cost, and there is no other approve step.
   import Icon from "../components/Icon.svelte";
-  import CommandRow from "./CommandRow.svelte";
   import GenerativeLabel from "./GenerativeLabel.svelte";
   import ErrorNotice from "../components/ErrorNotice.svelte";
   import {
-    approveCommand, browseLibrary, confirmInstall, confirmRemove, costShort, hub, isGenerative, kindOf, KIND_WORD, loadFields,
+    browseLibrary, confirmInstall, confirmRemove, costShort, hub, isGenerative, kindOf, KIND_WORD, loadFields,
     saveSettings, selectedEntry, setEnabled, shortSha,
   } from "./state.svelte";
   import type { AddonInfo, ConfigField } from "./types";
@@ -99,6 +100,7 @@
         <div class="insp-body">
           <h3 class="step-title">Review before installing in {projectName}</h3>
           {#if gen}
+            <p class="consent" role="note">Installing lets Journeyman use {info.name} to generate in this project without asking each time. Turn it off or remove it to stop that.</p>
             <dl class="addon-sends">
               <dt>Sends</dt><dd>{info.sends}</dd>
               <dt>To</dt><dd>{info.sends_to}</dd>
@@ -163,12 +165,6 @@
               </dl>
             {/if}
             {@render permissions(info)}
-            {#if gen && info.generative_tools?.length}
-              <p class="intro">To allow one call, run this in your own terminal:</p>
-              <div class="commands">
-                {#each info.generative_tools as tool (tool)}<CommandRow command={approveCommand(info.mcp_server ?? info.id, tool)} />{/each}
-              </div>
-            {/if}
           {:else}
             {#if !fields.length}
               <p class="quiet">This add-on has no settings.</p>
@@ -191,7 +187,7 @@
                         {#each f.choices as c (c)}<option value={c}>{c}</option>{/each}
                       </select>
                     {:else if f.kind === "bool"}
-                      <input type="checkbox" aria-labelledby="lbl-{f.key}" checked={valueOf(f) === true} onchange={(ev) => (values[f.key] = (ev.currentTarget as HTMLInputElement).checked)} />
+                      <FormCheck aria-labelledby="lbl-{f.key}" checked={valueOf(f) === true} onchange={(on) => (values[f.key] = on)} />
                     {:else}
                       <input class="input sm" aria-labelledby="lbl-{f.key}" value={String(valueOf(f))} oninput={(ev) => (values[f.key] = (ev.currentTarget as HTMLInputElement).value)} />
                     {/if}
@@ -237,7 +233,7 @@
 {#snippet permissions(i: AddonInfo)}
   <ul class="perms" aria-label="Permissions">
     {#if i.generative}
-      <li class="addon-permission-row"><span class="pi gen"><Icon name="half" /></span><div><b>Runs a generative model</b><span>Every generating call stops until you allow it from your terminal. Made files are labelled as made with your custom tool.</span></div></li>
+      <li class="addon-permission-row"><span class="pi gen"><Icon name="half" /></span><div><b>Runs a generative model</b><span>Once you install it, Journeyman can use it to generate here without asking each time, until you turn it off or remove it. Made files are labelled Generative and as made with your custom tool.</span></div></li>
     {/if}
     <li class="addon-permission-row"><span class="pi"><Icon name="globe" /></span><div>
       {#if i.hosts.length}<b>Contacts {hostWord(i.hosts.length)}</b>{#each i.hosts as h (h)}<span class="mono">{h}</span>{/each}
@@ -245,7 +241,7 @@
     </div></li>
     {#if i.mcp_server}
       <li class="addon-permission-row"><span class="pi"><Icon name="plug" /></span><div><b>Journeyman can call it</b>
-        <span>As <code class="mono inline">{i.mcp_server}</code>{#if i.generative && i.generative_tools?.length}: {and(i.generative_tools)} stop each time{/if}</span></div></li>
+        <span>As <code class="mono inline">{i.mcp_server}</code>{#if i.generative && i.generative_tools?.length}: {and(i.generative_tools)} generate while it's on{/if}</span></div></li>
     {:else if i.kind === "library"}
       <li class="addon-permission-row"><span class="pi"><Icon name="plug" /></span><div><b>Only you import from it</b><span>Journeyman can use imported files, but can't search or download from this library.</span></div></li>
     {/if}
@@ -297,8 +293,7 @@
   .addon-permission-row span { color: var(--text-2); }
   .pi { flex: none; padding-top: 1px; color: var(--text-3); }
   .pi.gen { color: var(--pending); }
-  .intro { margin: 0; color: var(--text-2); font-size: 13px; line-height: 1.5; }
-  .commands { display: flex; flex-direction: column; gap: 6px; }
+  .consent { margin: 0; color: var(--text); font-size: 13px; line-height: 1.5; font-weight: 500; }
   .problem { margin: 0; color: var(--pending-text); font-size: 13px; }
   .note { margin: 0; color: var(--ok-text); font-size: 13px; }
   .field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }

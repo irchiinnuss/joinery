@@ -210,7 +210,9 @@ test.describe("team tab", () => {
     const perChat = page.getByRole("switch", { name: "A branch for each new chat" });
     await expect(perChat).not.toBeChecked();
     await expect(page.getByRole("combobox", { name: "Lock models and paintings" })).toHaveValue("ask");
-    await perChat.check();
+    // The switch shows what the team settings say once the run is read back (the mock's stay off).
+    await perChat.click();
+    await expect.poll(async () => (await app.calls("team_run")).length).toBeGreaterThan(0);
     expect((await app.calls("team_run")).at(-1)!.args).toEqual({ project: PROJECT, action: { kind: "branch_per_chat", value: true } });
   });
 

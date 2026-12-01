@@ -6,10 +6,12 @@ Four kinds, each fitting an existing rule rather than making a new one:
 
 * ``tool`` / ``mcp`` — the standing custom-tool exception: the user's own
   program or MCP, outputs recorded ``origin: custom-tool``.
-* ``generative`` — available once installed, never a first choice: every tool
-  it declares as generating stops for the user's own
-  ``joinery approve generation <server>/<tool>`` (ADR 0095), and any declared
-  host stops an agent's direct call the same way.
+* ``generative`` — the user's install is their approval for this project: while
+  it stays installed, enabled and its reviewed manifest intact, the tools it
+  declares as generating and the hosts it declares pass without a per-call
+  stop. Disabled, removed or edited, they stop again (and only the user's own
+  ``joinery approve generation <target>``, ADR 0095, releases one call).
+  Outputs are ``origin: custom-tool`` with the add-on id, never tool-created.
 * ``library`` — the user's own import from the Add-ons hub
   (``origin: human-import``); agents never reach it, and its hosts join the
   project's asset-site stop.
@@ -195,7 +197,7 @@ def problems(data: object) -> list[str]:
         if data["entry"]["type"] == "mcp" and not declared:
             found.append(
                 "generative/tools: a generative MCP add-on must name the tools "
-                "that generate, so each call can stop for the user's approval"
+                "that generate, so the user's install covers exactly those"
             )
     if any(_SECRET_LIKE.search(s) for s in _strings(data)):
         found.append("the manifest contains something that looks like a credential")
@@ -365,7 +367,8 @@ def generative_tools(project: Path, server: str) -> tuple[str, ...]:
 
     Read from every *installed* generative add-on, enabled or not and intact or
     not: declaring a tool generative only ever adds a stop, so a disabled or
-    edited add-on can't make its server's tools look harmless.
+    edited add-on can't make its server's tools look harmless. The hook lifts
+    the stop only for :func:`allowed_generative_tools`.
     """
     names: list[str] = []
     for row in installed(project):
@@ -377,9 +380,61 @@ def generative_tools(project: Path, server: str) -> tuple[str, ...]:
     return tuple(dict.fromkeys(names))
 
 
+def allowed_generative_tools(project: Path, server: str) -> tuple[str, ...]:
+    """Tools an *active* generative add-on declares on ``server``: the user's
+    install is their approval for this project (ADR 0097, 2026-12-01), so these
+    calls pass without a per-call stop.
+
+    Only an enabled add-on whose reviewed manifest is intact counts. Turning it
+    off, removing it, or any change to its manifest ends the permission at once,
+    and :func:`generative_tools` stops the same tools again.
+    """
+    names: list[str] = []
+    for manifest in active(project):
+        if manifest.kind != "generative":
+            continue
+        if manifest.server.replace("-", "_") == server.replace("-", "_"):
+            names += manifest.generative_tools
+    return tuple(dict.fromkeys(names))
+
+
+def allowed_generative_hosts(project: Path) -> tuple[str, ...]:
+    """Hosts *active* generative add-ons declare: an agent's direct call to
+    exactly one of them passes, for the same reason and on the same terms as
+    :func:`allowed_generative_tools`. Never an asset site: the manifest check
+    refuses one outside a library add-on."""
+    hosts: list[str] = []
+    for manifest in active(project):
+        if manifest.kind == "generative":
+            hosts += manifest.hosts
+    # Belt and braces: an asset site (global or a library add-on's) is never
+    # released, whatever a manifest says.
+    assets = (*load_denylist().assets, *library_hosts(project))
+    return tuple(
+        dict.fromkeys(
+            h.lower()
+            for h in hosts
+            if not any(h.lower() == a or h.lower().endswith("." + a) for a in assets)
+        )
+    )
+
+
+def addon_for_server(project: Path, server: str) -> Manifest | None:
+    """The active add-on that runs ``server``, if any: its outputs are recorded
+    ``origin: custom-tool`` under its id (and ``generative = true`` for a
+    generative one), never tool-created."""
+    for manifest in active(project):
+        if manifest.server and manifest.server.replace("-", "_") == server.replace(
+            "-", "_"
+        ):
+            return manifest
+    return None
+
+
 def generative_hosts(project: Path) -> tuple[str, ...]:
     """Hosts installed generative add-ons declare: a direct agent call to one
-    stops with that host as the target, like a denylisted service."""
+    stops with that host as the target, like a denylisted service, unless the
+    add-on is active (:func:`allowed_generative_hosts`)."""
     return _hosts(project, "generative")
 
 
@@ -443,7 +498,9 @@ def install(
     """Record the user's install of a local manifest and keep the reviewed copy.
 
     The caller has shown :func:`summary` and the user accepted it. Installing
-    enables the add-on; a generative add-on's tools still stop on every call.
+    enables the add-on; for a generative add-on that is the user's approval for
+    this project, so its declared tools and hosts pass while it stays enabled
+    and intact (ADR 0097).
     """
     manifest = load_manifest(manifest_path)
     _as_user("install", manifest.id)

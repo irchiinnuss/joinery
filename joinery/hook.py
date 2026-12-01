@@ -14,7 +14,10 @@ call. A refusal lands one of two ways (see `joinery.policy.Severity`):
   quietly try another route. The same payload also denies the call, so if
   `continue` is ignored the call is still refused; it cannot fail open. The
   stop names the target, and the user's own approval of exactly that target
-  (joinery.generative_approval) releases it — nothing else ever does.
+  (joinery.generative_approval) releases it. The one standing exception is a
+  generative add-on the user installed in this project (joinery.addons, ADR
+  0097): its declared tools and hosts are not stopped while it stays enabled
+  and its reviewed manifest intact. Nothing an agent does ever releases one.
 * **deny** — not available here (a server the project did not enable, a narrow
   escape-hatch tool). Exit 2 refuses that one call and the turn carries on.
 * **redirect** — refused exactly like a deny, but only to point the agent at a
@@ -29,6 +32,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import re
 import subprocess
 import sys
 from collections.abc import Mapping
@@ -227,18 +231,37 @@ def mcp_violation(
             return Verdict(
                 Severity.STOP, f"{server} is a generative asset service", server
             )
+        # A generating tool of an add-on that is installed but off (or edited
+        # since install) is a Rule Zero stop, not a configuration gap: the
+        # user's install no longer covers it.
+        if tool in addons.generative_tools(project_dir, server):
+            return Verdict(
+                Severity.STOP,
+                f"{tool} on {server} runs a generative model, and the add-on that "
+                "declares it is not turned on here (Rule Zero)",
+                f"{server}/{tool}",
+            )
         return Verdict(
             Severity.DENY, f"MCP server {server!r} is not enabled for this project"
         )
-    # Being enabled never skips the generative check: a tool an installed
-    # generative add-on declares stops on every call, whichever server list let
-    # the server in (preferred, custom or add-on), until the user approves it.
-    if tool in generative_tools(catalog, server) or tool in addons.generative_tools(
-        project_dir, server
-    ):
+    # Being enabled never skips the generative check, whichever server list let
+    # the server in (preferred, custom or add-on). The one standing permission is
+    # the user's own install of a generative add-on (ADR 0097): the tools it
+    # declares pass while it is enabled and its reviewed manifest intact. Off,
+    # removed or edited, they stop again, like any other generative tool.
+    if tool in generative_tools(catalog, server):
         return Verdict(
             Severity.STOP,
             f"{tool} on {server} runs a generative model (Rule Zero)",
+            f"{server}/{tool}",
+        )
+    if tool in addons.generative_tools(
+        project_dir, server
+    ) and tool not in addons.allowed_generative_tools(project_dir, server):
+        return Verdict(
+            Severity.STOP,
+            f"{tool} on {server} runs a generative model, and the add-on that "
+            "declares it is not installed and turned on here (Rule Zero)",
             f"{server}/{tool}",
         )
     if tool in blocked_tools(catalog, server):
@@ -254,13 +277,43 @@ def mcp_violation(
     return None
 
 
+def _addon_host_pattern(host: str) -> re.Pattern[str]:
+    """Exactly ``host`` as a whole host name in a command: not a subdomain of it
+    (``x.host``) and not a longer name it starts (``host.example``)."""
+    return re.compile(rf"(?<![\w.-]){re.escape(host)}(?![\w-]|\.[\w-])")
+
+
+def without_addon_hosts(command: str, project: Path) -> str:
+    """``command`` with every exact mention of an active generative add-on's
+    declared host taken out, so the user's install lets those calls through
+    (ADR 0097) while any other host, package or asset site in the same command
+    is still judged on its own. Unchanged when no active add-on declares one."""
+    hosts = addons.allowed_generative_hosts(project)
+    if not hosts:
+        return command
+    lowered = command.lower()
+    for host in hosts:
+        lowered = _addon_host_pattern(host).sub("addon-host", lowered)
+    return lowered
+
+
+def addon_allows_url(url: str, project: Path) -> bool:
+    """The URL's host is exactly a host an active generative add-on declares."""
+    from urllib.parse import urlparse
+
+    host = (urlparse(url).hostname or "").lower()
+    return bool(host) and host in addons.allowed_generative_hosts(project)
+
+
 def addon_host_violation(event: Event) -> Verdict | None:
     """Per-project stops the installed add-ons add (ADR 0097); never a release.
 
     A host an installed generative add-on declares stops an agent's direct call
-    like a denylisted service, with the host as the target the user may approve.
-    A host an installed library add-on declares is an asset site for this
-    project: the user imports from it in the Add-ons hub, an agent never fetches.
+    like a denylisted service, with the host as the target, unless that add-on
+    is active (the caller has already taken its hosts out: see
+    :func:`without_addon_hosts`). A host an installed library add-on declares is
+    an asset site for this project: the user imports from it in the Add-ons hub,
+    an agent never fetches.
     """
     if event.kind not in {"bash", "fetch"}:
         return None
@@ -282,7 +335,8 @@ def addon_host_violation(event: Event) -> Verdict | None:
         if hit(host_name):
             return Verdict(
                 Severity.STOP,
-                f"{host_name} is a generative service an add-on declares",
+                f"{host_name} is a generative service an add-on declares, and "
+                "that add-on is not installed and turned on here",
                 host_name,
             )
     for host_name in addons.library_hosts(project):
@@ -302,12 +356,17 @@ def rule_zero(event: Event) -> Verdict | None:
             event.server, event.tool, event.project_dir, event.arguments
         )
     if event.kind == "bash":
+        # An active generative add-on's own hosts are the user's approval for
+        # this project; everything else in the command is judged as before.
+        judged = without_addon_hosts(event.command, event.project_dir)
         return (
-            command_violation(event.command, load_denylist())
-            or addon_host_violation(event)
+            command_violation(judged, load_denylist())
+            or addon_host_violation(replace(event, command=judged))
             or user_only_violation(event.command)
         )
     if event.kind == "fetch":
+        if addon_allows_url(event.url, event.project_dir):
+            return None
         return url_violation(event.url, load_denylist()) or addon_host_violation(event)
     return None
 
@@ -504,17 +563,7 @@ def _judged(raw: dict[str, Any]) -> Verdict | None:
         if not allowed:
             # Still check Rule Zero first: a forbidden asset service stops the
             # entire user turn, even when attempted by an inspection specialist.
-            verdict = (
-                mcp_violation(
-                    event.server, event.tool, event.project_dir, event.arguments
-                )
-                if event.kind == "mcp"
-                else command_violation(event.command, load_denylist())
-                if event.kind == "bash"
-                else url_violation(event.url, load_denylist())
-                if event.kind == "fetch"
-                else None
-            )
+            verdict = rule_zero(event)
             if verdict and verdict.severity == Severity.STOP:
                 return verdict
             return Verdict(
@@ -527,7 +576,9 @@ def _judged(raw: dict[str, Any]) -> Verdict | None:
 def violation(raw: dict[str, Any]) -> Verdict | None:
     """The call's verdict: a refusal, unless the user's own approval of a
     generative stop's exact target releases it (joinery.generative_approval).
-    Nothing else — no agent's word, no argument's cleverness — ever does."""
+    Nothing else — no agent's word, no argument's cleverness — ever does. (A
+    generative add-on the user installed is never stopped in the first place:
+    see :func:`mcp_violation` and :func:`without_addon_hosts`.)"""
     verdict = _judged(raw)
     if verdict is not None and verdict.severity is Severity.STOP:
         project = normalise_event(raw).project_dir

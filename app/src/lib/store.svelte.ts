@@ -614,6 +614,17 @@ function waitForRunning(timeoutMs = 180_000): Promise<void> {
   });
 }
 
+/** Start the chat host when it isn't running and wait until it connects (a slash
+ *  command the host runs itself, lib/slash.svelte.ts). */
+export async function ensureHost() {
+  if (!app.project) throw new Error("Open a project first.");
+  if (!isAlive()) {
+    app.status = { state: "starting", detail: "Connecting…" };
+    await api.startChat(app.project.path, app.agent);
+  }
+  await waitForRunning();
+}
+
 /** Chat context (src/context/state.svelte.ts): the chips' lines in the text, the prompt's
  *  structured targets, and clearing the draft once sent. */
 export const requestHooks = {

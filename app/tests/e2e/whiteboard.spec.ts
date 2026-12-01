@@ -42,7 +42,7 @@ test.describe("whiteboard", () => {
     await openBoard(app, page);
     const worker = tile(page, "h/chat/worker");
     await expect(worker).toBeVisible();
-    await expect(worker.locator("img")).toHaveAttribute("src", FRAME("blender-yard-worker-2"));
+    await expect(worker.locator("img:not(.tool-glyph)")).toHaveAttribute("src", FRAME("blender-yard-worker-2"));
     await expect(worker).toContainText("yard_worker.glb");
     await expect(worker).toContainText("Dome the tips so they read as skin");
     await expect(worker.getByRole("img", { name: "Being made" })).toBeVisible();
@@ -53,7 +53,7 @@ test.describe("whiteboard", () => {
 
     // A new frame: the newest wins.
     await app.emit("live://work", [{ kind: "frame", work: "h/chat/worker", image: FRAME("blender-yard-worker-3"), step: "Fingers stay joined to the palm", at: T0 }]);
-    await expect(worker.locator("img")).toHaveAttribute("src", FRAME("blender-yard-worker-3"));
+    await expect(worker.locator("img:not(.tool-glyph)")).toHaveAttribute("src", FRAME("blender-yard-worker-3"));
     await expect(worker).toContainText("Fingers stay joined to the palm");
     // More lines stream into the code tile.
     await app.emit("live://work", [{ kind: "diff", work: "h/chat/meter", lines: ["var _watched: Array[Node] = []"], at: T0 }]);
@@ -280,7 +280,7 @@ test.describe("whiteboard", () => {
     await page.keyboard.press("Enter");
     const main = page.locator("main");
     await expect(main.getByRole("button", { name: "Whiteboard", exact: true })).toHaveAttribute("aria-current", "page");
-    await expect(main.locator('[data-work="worker"] img')).toHaveAttribute("src", /blender-yard-worker-\d\.png/);
+    await expect(main.locator('[data-work="worker"] img:not(.tool-glyph)')).toHaveAttribute("src", /blender-yard-worker-\d\.png/);
     await expect(main.locator("[data-work]")).toHaveCount(10);
     // Once on, the command leaves the palette.
     await page.keyboard.press("ControlOrMeta+k");
@@ -292,8 +292,8 @@ test.describe("whiteboard", () => {
 for (const theme of ["dark", "light"] as const) {
   test(`whiteboard looks right, ${theme}`, async ({ app, page }) => {
     await openBoard(app, page, { theme });
-    await expect(tile(page, "h/hedge/pool").locator("img")).toHaveJSProperty("complete", true);
-    await expect(tile(page, "h/chat/worker").locator("img")).toHaveJSProperty("complete", true);
+    await expect(tile(page, "h/hedge/pool").locator("img:not(.tool-glyph)")).toHaveJSProperty("complete", true);
+    await expect(tile(page, "h/chat/worker").locator("img:not(.tool-glyph)")).toHaveJSProperty("complete", true);
     await page.waitForTimeout(300);
     await expect(page.locator("main")).toHaveScreenshot(`whiteboard-${theme}.png`);
     await tile(page, "h/hedge/pool").getByRole("button", { name: /^Focus pool_shell/ }).click();

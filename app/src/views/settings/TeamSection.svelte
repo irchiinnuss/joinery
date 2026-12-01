@@ -1,4 +1,5 @@
 <script lang="ts">
+  import FormCheck from "../../components/FormCheck.svelte";
   // Settings › Team: sharing the project through a git remote, and once shared the
   // Team tab's own settings ([team] in joinery.toml) and "Share with a team…".
   import { onMount } from "svelte";
@@ -50,7 +51,7 @@
           <b>A branch for each new chat</b>
           <span>Off: accepted changes land on the branch you're on. A chat can still choose "Work on a branch"</span>
         </div>
-        <input type="checkbox" role="switch" aria-label="A branch for each new chat" checked={teamTab.data.settings.branch_per_chat} disabled={!!teamTab.running} onchange={(e) => void runTeam({ kind: "branch_per_chat", value: e.currentTarget.checked })} />
+        <FormCheck kind="switch" aria-label="A branch for each new chat" checked={teamTab.data.settings.branch_per_chat} disabled={!!teamTab.running} onchange={(on) => void runTeam({ kind: "branch_per_chat", value: on })} />
       </div>
       <div class="srow">
         <div class="l">
