@@ -1,7 +1,7 @@
 // A small Chrome DevTools Protocol client (node only, no package): launch headless Chrome,
 // emulate a phone, evaluate in the page, tap, type, take screenshots.
 import { spawn } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -26,7 +26,9 @@ export const DEVICES = {
 export class Browser {
   constructor(chrome) {
     this.chrome = chrome;
-    this.port = 9300 + Math.floor(Math.random() * 600);
+    // Chrome picks a free port and writes it in the profile: two suites at once never
+    // share a browser (a port picked here could be one another Chrome holds).
+    this.port = 0;
     this.profile = mkdtempSync(join(tmpdir(), "joinery-ui-chrome-"));
     this.next = 0;
     this.waiting = new Map();
@@ -46,6 +48,8 @@ export class Browser {
     let url = "";
     for (let i = 0; i < 300 && !url; i += 1) {
       try {
+        if (!this.port) this.port = Number(readFileSync(join(this.profile, "DevToolsActivePort"), "utf8").split("\n")[0]) || 0;
+        if (!this.port) throw new Error("no port yet");
         const list = await (await fetch(`http://127.0.0.1:${this.port}/json/list`)).json();
         url = (list.find((entry) => entry.type === "page") || {}).webSocketDebuggerUrl || "";
       } catch (error) { /* not up yet */ }
