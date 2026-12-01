@@ -490,7 +490,7 @@ pub fn apply_edits(text: &str, edits: &[NodeEdit]) -> Result<String, AppError> {
 /// goes through the change system like a Files save (`joinery edit save`), so it is on
 /// the Timeline and can be reverted. `base`: the file's hash when the scene was read.
 #[tauri::command]
-pub async fn scene_save(project: String, path: String, base: String, edits: Vec<NodeEdit>) -> Result<Value, AppError> {
+pub async fn scene_save(project: String, path: String, base: String, edits: Vec<NodeEdit>, summary: Option<String>) -> Result<Value, AppError> {
     let dir = resolve_project(&project)?;
     let (rel, full) = scene_tscn::project_file(&dir, &path)?;
     let text = std::fs::read_to_string(&full).map_err(|e| AppError::Project(format!("{rel}: {e}")))?;
@@ -502,7 +502,14 @@ pub async fn scene_save(project: String, path: String, base: String, edits: Vec<
     if next == text {
         return Ok(json!({ "unchanged": true, "sha256": now }));
     }
-    crate::files::files_save(project, rel, next, now).await
+    let summary = summary.map(|s| format!("You {} in {rel}", lower_first(s.trim()))).unwrap_or_default();
+    crate::files::save_as_user(project, rel, next, now, summary).await
+}
+
+/// "Moved Grill" → "moved Grill", for "You moved Grill in …".
+pub fn lower_first(text: &str) -> String {
+    let mut chars = text.chars();
+    chars.next().map(|c| c.to_lowercase().chain(chars).collect()).unwrap_or_default()
 }
 
 /// A small picture of a scene for the picker, drawn once and kept until the file changes.
@@ -747,6 +754,13 @@ mod tests {
         for kind in ["ui", "2d", "script", "", "anything"] {
             assert!(open_request("res://x.tscn", "main", false, framing(kind)).get("frame").is_none(), "{kind}");
         }
+    }
+
+    #[test]
+    fn the_timeline_words_follow_the_toast() {
+        assert_eq!(lower_first("Moved Grill along X"), "moved Grill along X");
+        assert_eq!(lower_first("Undid: moved grill"), "undid: moved grill");
+        assert_eq!(lower_first(""), "");
     }
 
     #[test]

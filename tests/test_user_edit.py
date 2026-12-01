@@ -222,3 +222,36 @@ def test_create_keeps_the_same_refusals(game: Path) -> None:
     out = user_edit.save(game, "docs/notes/new.cfg", b"x", create=True)
     assert "docs/notes/new.cfg" in out["changes"]
     assert (game / "docs" / "notes" / "new.cfg").read_bytes() == b"x"
+
+
+def test_a_summary_names_the_change_on_the_timeline(
+    game: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The scene view saves a move by hand with its own words for it."""
+    scene = '[gd_scene format=3]\n\n[node name="Yard" type="Node3D"]\n'
+    (game / "game" / "yard.tscn").write_text(scene)
+    moved = scene + "transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 0, 0)\n"
+    code, out = run(
+        game,
+        monkeypatch,
+        capsys,
+        "save",
+        "--path",
+        "game/yard.tscn",
+        "--expect",
+        user_edit.sha256_bytes(scene.encode()),
+        "--summary",
+        "You moved Yard\nalong X in game/yard.tscn",
+        stdin=moved.encode(),
+    )
+    assert code == 0, out
+    assert out["summary"] == "You moved Yard along X in game/yard.tscn"
+    [tx] = list_transactions(game)
+    assert tx.summary == out["summary"] and tx.state == "accepted"
+    FileTransaction.load(game, tx.id).revert()
+    assert (game / "game" / "yard.tscn").read_text() == scene
+    # Long words are cut to one Timeline line.
+    long = user_edit.save(
+        game, "game/yard.tscn", moved.encode(), summary="You moved " + "x" * 400
+    )
+    assert len(str(long["summary"])) == 160 and str(long["summary"]).endswith("…")

@@ -2,6 +2,7 @@
 
     joinery edit save --project P --path F [--expect SHA256]   # new text on stdin
     joinery edit save --project P --path F --create            # a file that isn't there yet
+    joinery edit save --project P --path F --summary S         # the Timeline's words for it
     joinery edit check --project P --path F                    # Godot's check of it
 
 The desktop app's Files view lets the user edit code and other text files by hand.
@@ -101,6 +102,7 @@ def save(
     *,
     by_agent: str = "",
     create: bool = False,
+    summary: str = "",
 ) -> dict[str, Any]:
     """Save the user's new text of ``path`` as an accepted change.
 
@@ -108,6 +110,8 @@ def save(
     for review that touch the same file. Raises :class:`EditError` when it is refused.
     With ``create`` a file that isn't there yet is made (an empty ``expect`` then
     means "still not there": one that appeared meanwhile is a conflict).
+    ``summary`` is what the Timeline calls the change ("You moved Grill along X in
+    game/yard.tscn", from the scene view); one line, at most 160 characters.
     """
     if by_agent:
         raise EditError(AGENT_REFUSAL)
@@ -128,7 +132,7 @@ def save(
         return {"unchanged": True, "sha256": sha256_bytes(current), "pending": pending}
     tx = FileTransaction(project)
     tx.note_tool("code")
-    tx.begin(f"You edited {path}")
+    tx.begin(_summary(summary) or f"You edited {path}")
     try:
         staged = tx.stage / path
         staged.parent.mkdir(parents=True, exist_ok=True)
@@ -148,6 +152,12 @@ def save(
         "changes": [c["path"] for c in changes],
         "pending": pending,
     }
+
+
+def _summary(text: str) -> str:
+    """One line of the caller's words for the change, cut to 160 characters."""
+    line = " ".join(text.split())
+    return line if len(line) <= 160 else line[:159].rstrip() + "…"
 
 
 def check(project: Path, path: str) -> dict[str, Any]:
@@ -203,6 +213,9 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
         action="store_true",
         help="save: make the file when it isn't there yet",
     )
+    parser.add_argument(
+        "--summary", default="", help="save: what the Timeline calls the change"
+    )
 
 
 def main(args: argparse.Namespace) -> int:
@@ -221,6 +234,7 @@ def main(args: argparse.Namespace) -> int:
             args.expect,
             by_agent=running_agent(),
             create=args.create,
+            summary=args.summary,
         )
     except EditError as error:
         print(json.dumps({"error": str(error), "conflict": error.conflict}))

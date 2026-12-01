@@ -535,7 +535,7 @@ async function save(node: string, props: Record<string, string | null>, label: s
   if (!project || !info) return false;
   scene.saving = true;
   try {
-    const saved = await api.sceneSave(project, info.path, info.sha256, [{ node, props }]);
+    const saved = await api.sceneSave(project, info.path, info.sha256, [{ node, props }], label);
     if (saved.conflict) {
       toast.error(`${sceneName(info.path)} changed on disk. It was read again; nothing of yours was written.`);
       await load(true);
@@ -567,7 +567,7 @@ export async function undoEdit() {
   const edit = scene.undo.at(-1);
   if (!edit || !canUndo()) return;
   await restore(edit.node, edit.before.transform);
-  if (await save(edit.node, edit.before.props, `Undid: ${edit.label.toLowerCase()}`)) {
+  if (await save(edit.node, edit.before.props, `Put ${nodeName(edit.node)} back`)) {
     scene.undo = scene.undo.slice(0, -1);
     scene.redo = [...scene.redo, edit];
   } else await restore(edit.node, edit.after.transform);

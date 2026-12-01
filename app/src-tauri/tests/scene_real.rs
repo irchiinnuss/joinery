@@ -353,3 +353,37 @@ fn a_scene_is_drawn_picked_moved_and_saved_by_a_hidden_godot() {
     assert_eq!(ask("saved", json!({"op": "ping"})).unwrap().0["mode"], "saved");
     assert_eq!(scene_view::stop_all(), 1);
 }
+
+/// A move by hand goes through `joinery edit save`: an accepted change of the user's own,
+/// on the Timeline in the scene view's words, that reverts to the file to the byte. Needs
+/// the Python side: runs when JOINERY_REPO names a Joinery checkout, skipped otherwise.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_move_by_hand_is_saved_as_the_users_own_change() {
+    if std::env::var_os("JOINERY_REPO").is_none() {
+        eprintln!("skipped: set JOINERY_REPO to a Joinery checkout to save through its CLI");
+        return;
+    }
+    let dir = tempfile::tempdir().unwrap();
+    let project = tiny_project(dir.path());
+    std::fs::write(project.join("joinery.lock"), "{}\n").unwrap();
+    let p = project.to_string_lossy().into_owned();
+    let base = joinery_app_lib::files::sha256_hex(YARD.as_bytes());
+    let moved = "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.5, 0, 1)".to_owned();
+    let edits = vec![NodeEdit { node: "Rooms/Prop".into(), props: [("transform".to_owned(), Some(moved.clone()))].into() }];
+    let saved = scene_view::scene_save(p.clone(), "yard.tscn".into(), base.clone(), edits.clone(), Some("Moved Prop along X".into())).await.expect("saved");
+    assert_eq!(saved["summary"], "You moved Prop along X in yard.tscn", "{saved}");
+    assert_eq!(saved["state"], "accepted");
+    let text = std::fs::read_to_string(project.join("yard.tscn")).unwrap();
+    assert_eq!(text, apply_edits(YARD, &edits).unwrap());
+    // Saved against the file as it was read: a second save on the old hash is a conflict, and writes nothing.
+    let again = scene_view::scene_save(p.clone(), "yard.tscn".into(), base, edits, None).await.unwrap();
+    assert_eq!(again["conflict"], true);
+    assert_eq!(std::fs::read_to_string(project.join("yard.tscn")).unwrap(), text);
+    // On the Timeline, and the Timeline's revert puts the file back to the byte.
+    let id = saved["transaction_id"].as_str().unwrap().to_owned();
+    let list = joinery_app_lib::commands::list_transactions(p.clone()).await.unwrap();
+    let entry = list["transactions"].as_array().unwrap().iter().find(|t| t["id"] == id.as_str()).cloned().expect("on the Timeline");
+    assert_eq!((entry["state"].as_str(), entry["summary"].as_str()), (Some("accepted"), Some("You moved Prop along X in yard.tscn")));
+    joinery_app_lib::commands::revert_change(p, id).await.expect("reverted");
+    assert_eq!(std::fs::read_to_string(project.join("yard.tscn")).unwrap(), YARD);
+}

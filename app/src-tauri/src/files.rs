@@ -381,6 +381,12 @@ pub fn files_read(project: String, path: String) -> Result<FileText, AppError> {
 /// with the file's hash on disk now.
 #[tauri::command]
 pub async fn files_save(project: String, path: String, text: String, base: String) -> Result<serde_json::Value, AppError> {
+    save_as_user(project, path, text, base, String::new()).await
+}
+
+/// The user's own save of a text file (`joinery edit save`); `summary`, when given, is what
+/// the Timeline calls it (the scene view's "You moved Grill along X in …").
+pub async fn save_as_user(project: String, path: String, text: String, base: String, summary: String) -> Result<serde_json::Value, AppError> {
     let dir = resolve_project(&project)?;
     let rel = path.trim_start_matches("res://").to_owned();
     let full = inside(&dir, &rel)?;
@@ -394,7 +400,11 @@ pub async fn files_save(project: String, path: String, text: String, base: Strin
     }
     let (repo, _) = crate::tools::repo_for(Some(&dir), None);
     let p = dir.to_string_lossy().into_owned();
-    match crate::cli::run_json_stdin(&repo, &["edit", "save", "--project", &p, "--path", &rel, "--expect", &now], Some(&text)).await {
+    let mut args = vec!["edit", "save", "--project", &p, "--path", &rel, "--expect", &now];
+    if !summary.is_empty() {
+        args.extend(["--summary", summary.as_str()]);
+    }
+    match crate::cli::run_json_stdin(&repo, &args, Some(&text)).await {
         Err(AppError::Cli(message)) if message.contains("changed on disk") => {
             let now = std::fs::read(&full).map(|b| sha256_hex(&b)).unwrap_or_default();
             Ok(serde_json::json!({ "conflict": true, "sha256": now }))

@@ -301,7 +301,8 @@ test.describe("picking and moving by hand", () => {
     await expect.poll(async () => (await page.getByTestId("scene-selection").boundingBox())!.x).toBeGreaterThan(before.x + 20);
     // One save, of that node's transform only, in Godot's own text, against the file as read.
     const [save] = await saves(app);
-    expect(save).toMatchObject({ project: PROJECT, path: HOME });
+    // The Timeline's words for it are the toast's.
+    expect(save).toMatchObject({ project: PROJECT, path: HOME, summary: "Moved Grill along X" });
     expect(String(save.base)).toMatch(/^[0-9a-f]{64}$/);
     expect(save.edits).toEqual([{ node: GRILL, props: { transform: expect.stringMatching(/^Transform3D\(.*, -10\.6\)$/) } }]);
     // The Timeline is read again, so the change shows there.
@@ -323,13 +324,14 @@ test.describe("picking and moving by hand", () => {
     const moved = await numbers(page);
     await stage(page).focus();
     await page.keyboard.press("ControlOrMeta+z");
-    await expect(toastOf(page, /Undid: moved grill along x/)).toBeVisible();
+    await expect(toastOf(page, /Put Grill back\. Saved as your change/)).toBeVisible();
     expect(await numbers(page)).toEqual([-7.4, 0.2, -10.6]);
     await expect.poll(async () => (await saves(app)).length).toBe(2);
     const all = await saves(app);
     // The second save is the file's first text again; each is against the hash the last one left.
     expect((all[1].edits as { props: { transform: string } }[])[0].props.transform).toMatch(/-7\.4, 0\.2, -10\.6\)$/);
     expect(all[1].base).not.toBe(all[0].base);
+    expect(all[1].summary).toBe("Put Grill back");
     // Review's own ⌘Z (undo a decision) was not what ran.
     expect(await app.calls("decide")).toHaveLength(0);
     await expect(page.getByTestId("scene-redo")).toBeEnabled();

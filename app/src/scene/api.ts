@@ -106,7 +106,8 @@ export interface Saved {
   transaction_id?: string;
   summary?: string;
 }
-export const sceneSave = (project: string, path: string, base: string, edits: NodeEdit[]) => invoke<Saved>("scene_save", { project, path, base, edits });
+/** `summary`: what the toast says ("Moved Grill along X"); the Timeline says "You moved Grill along X in <scene>". */
+export const sceneSave = (project: string, path: string, base: string, edits: NodeEdit[], summary = "") => invoke<Saved>("scene_save", { project, path, base, edits, summary: summary || null });
 export const scenePopOut = (project: string, chat: string, scene: string) => invoke<string>("scene_pop_out", { project, chat, scene });
 
 const thumbs = new Map<string, Promise<string | null>>();
