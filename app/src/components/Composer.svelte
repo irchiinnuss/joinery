@@ -25,6 +25,21 @@
   let box: HTMLTextAreaElement | undefined = $state();
   let menu = $state<"" | "tools" | "model">("");
 
+  /** Typing anywhere in the chat lands in the message box: no click needed first.
+   *  Focus moves on keydown, so the key's own character (or the paste) goes into the box. */
+  function typeAhead(e: KeyboardEvent) {
+    if (!box || e.defaultPrevented || e.isComposing || app.view !== "chat" || document.activeElement === box) return;
+    const paste = (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "v";
+    if (!paste && (e.metaKey || e.ctrlKey || e.altKey || e.key.length !== 1)) return;
+    const t = e.target as HTMLElement | null;
+    if (t?.closest?.("input, textarea, select, [contenteditable], .cm-editor")) return;
+    // Space presses the focused control; it types only when nothing pressable has focus.
+    if (e.key === " " && t?.closest?.("button, a, summary, [role='button'], [role='tab'], [role='option'], [tabindex]")) return;
+    if (app.paletteOpen || app.menuOpen || document.querySelector("[role='dialog'], [aria-modal='true'], [role='menu']")) return;
+    box.focus();
+    box.setSelectionRange(box.value.length, box.value.length);
+  }
+
   const selectedTx = $derived(app.focus === "change" ? txById(app.selected) : undefined);
   const shownTools = $derived(app.toolChoice.length ? app.toolChoice : app.tools);
   const shownAgent = $derived(app.agentName || agentName(app.agent));
@@ -186,7 +201,7 @@
   }
 </script>
 
-<svelte:window onmousedown={(e) => { if (menu && !(e.target as HTMLElement).closest(".pop, .picker")) menu = ""; if (ctx.picker && !(e.target as HTMLElement).closest(".at, .composer")) ctx.picker = false; }} onkeydown={(e) => { if (e.key === "Escape" && menu) menu = ""; }} />
+<svelte:window onmousedown={(e) => { if (menu && !(e.target as HTMLElement).closest(".pop, .picker")) menu = ""; if (ctx.picker && !(e.target as HTMLElement).closest(".at, .composer")) ctx.picker = false; }} onkeydown={(e) => { if (e.key === "Escape" && menu) menu = ""; typeAhead(e); }} />
 
 <!-- svelte-ignore a11y_no_static_element_interactions (a drop target; everything that can be dropped also has "Add to chat") -->
 <div class="composer-wrap" class:dropping ondragover={(e) => { if (droppable(e)) { e.preventDefault(); dropping = true; } }} ondragleave={(e) => { if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node)) dropping = false; }} {ondrop}>
