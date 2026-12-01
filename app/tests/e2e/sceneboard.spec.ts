@@ -71,6 +71,15 @@ for (const theme of ["dark", "light"] as const) {
     await page.waitForTimeout(300);
     await page.screenshot({ path: `${OUT}/ui-${theme}.png` });
   });
+  test(`2d, picked ${theme}`, async ({ app, page }) => {
+    await app.open({ theme, chat: SMALL_CHAT });
+    await open(page, "pond.tscn");
+    await settled(page);
+    await page.getByTestId("scene-nodes").getByRole("treeitem", { name: /Lily/ }).click();
+    await expect(page.getByTestId("scene-gizmo")).toBeVisible();
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: `${OUT}/2d-picked-${theme}.png` });
+  });
   test(`built by script ${theme}`, async ({ app, page }) => {
     await app.open({ theme, chat: SMALL_CHAT });
     await open(page, "generated_yard.tscn");
