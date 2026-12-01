@@ -101,7 +101,7 @@
     </div>
     {#if !scene.popped}<button class="icon-btn" aria-label="Open another scene" title={tip("Open a scene", "scene-open")} onclick={openPicker}><Icon name="plus" /></button>{/if}
     <span class="sp" data-tauri-drag-region={scene.popped || undefined}></span>
-    {#if kind}<span class="tag kind" data-testid="scene-kind"><Icon name={kind[0]} cls="sm" />{kind[1]}{#if info?.kind !== "script" && dim !== kind[1]} · {dim}{/if}</span>{/if}
+    {#if kind}<span class="tag kind" data-testid="scene-kind"><Icon name={kind[0]} cls="sm" />{kind[1]}{info?.kind !== "script" && dim !== kind[1] ? ` · ${dim}` : ""}</span>{/if}
     <span class="sep" aria-hidden="true"></span>
     <button class="icon-btn" aria-label="Undo your last move" title="Undo your last move (⌘Z)" disabled={!canUndo()} onclick={() => void undoEdit()} data-testid="scene-undo"><Icon name="undo" /></button>
     <button class="icon-btn" aria-label="Redo" title="Redo (⇧⌘Z)" disabled={!canRedo()} onclick={() => void redoEdit()} data-testid="scene-redo"><Icon name="redo" /></button>

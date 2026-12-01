@@ -78,9 +78,10 @@
   /* Seven tabs and more: narrower, Play keeps its icon and the tabs pack closer. */
   @container (max-width: 800px) {
     .segnav :global(.play-main .word) { display: none; }
-    .segnav > button[aria-current] { padding-inline: 7px; }
+    .segnav > button[aria-current] { padding-inline: 5px; }
   }
-  @container (max-width: 700px) { .segnav > button[aria-current] { padding-inline: 5px; } }
+  /* Narrowest (820px window, sidebar open): the chat's Scenes button still fits beside Play. */
+  @container (max-width: 700px) { .segnav > button[aria-current] { padding-inline: 3px; } }
   /* Icon buttons in the row: square, the row's control size (28px; 32px with 18px icons
      on macOS, beside the traffic lights, in text-2 like the system's own). */
   .segnav .pt { width: var(--titlebar-btn); padding: 0; justify-content: center; color: var(--text-3); flex: none; }
