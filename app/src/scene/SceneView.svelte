@@ -45,10 +45,13 @@
   const label = (n: SceneNode) => (n.path === "." ? n.name : n.name);
   const chipFor = () => (scene.picked ? nodeChip(path, scene.picked, pickedNode?.name ?? scene.picked) : fileChip(path));
 
-  /** The numbers the picked node's line shows: they follow the tool in hand. */
+  /** The numbers the picked node's line shows: they follow the tool in hand. A 2D node has
+   *  X and Y, in the canvas's units, and one angle. */
   const FIELD = { move: ["position", "Position", "m"], turn: ["rotation", "Turned", "°"], size: ["scale", "Size", "×"] } as const;
-  const field = $derived(FIELD[scene.tool]);
-  const values = $derived(scene.placed?.dim === "3d" ? (scene.placed[field[0]] ?? []) : []);
+  const flat = $derived(scene.placed?.dim === "2d");
+  const field = $derived(flat && scene.tool === "move" ? (["position", "Position", "px"] as const) : FIELD[scene.tool]);
+  const values = $derived(scene.placed?.dim === "3d" || flat ? (scene.placed?.[field[0]] ?? []) : []);
+  const axes = $derived(values.length === 1 ? ["°"] : ["X", "Y", "Z"].slice(0, values.length));
   const shown = (v: number) => String(Math.round(v * 1000) / 1000);
   function typed(i: number, e: Event) {
     const input = e.currentTarget as HTMLInputElement;
@@ -150,8 +153,8 @@
         {/if}
         {#if scene.opened && scene.opened.kind !== "ui"}
           <div class="hud tr" role="toolbar" aria-label="View and handles">
-            {#if scene.opened.kind === "3d"}
-              <button class="sq" aria-label="Move" aria-pressed={scene.tool === "move"} title="Move: drag a handle (hold ⌘ to snap to 0.25 m)" onclick={() => { scene.tool = "move"; }} data-testid="scene-tool-move"><Icon name="move" cls="sm" /></button>
+            {#if scene.opened.kind === "3d" || scene.opened.kind === "2d"}
+              <button class="sq" aria-label="Move" aria-pressed={scene.tool === "move"} title="Move: drag a handle (hold ⌘ to snap to {scene.opened.kind === '2d' ? '8 px' : '0.25 m'})" onclick={() => { scene.tool = "move"; }} data-testid="scene-tool-move"><Icon name="move" cls="sm" /></button>
               <button class="sq" aria-label="Turn" aria-pressed={scene.tool === "turn"} title="Turn: drag a ring around the node (hold ⌘ to snap to 15°)" onclick={() => { scene.tool = "turn"; }} data-testid="scene-tool-turn"><Icon name="rotate" cls="sm" /></button>
               <button class="sq" aria-label="Size" aria-pressed={scene.tool === "size"} title="Size: drag a handle, or the middle for every axis (hold ⌘ to snap to 0.1)" onclick={() => { scene.tool = "size"; }} data-testid="scene-tool-size"><Icon name="scale" cls="sm" /></button>
               <span class="vr" aria-hidden="true"></span>
@@ -181,11 +184,12 @@
       <Icon name={icon(pickedNode)} cls="sm" /><b>{pickedNode.name}</b>
       <span class="t3">{pickedNode.scene ? "Placed scene" : pickedNode.model ? "Model" : pickedNode.type}</span>
       {#if pickedNode.scene || pickedNode.model}<span class="mono t2 file" title={pickedNode.scene || pickedNode.model}>{pickedNode.scene || pickedNode.model}</span>{/if}
-      {#if values.length === 3}
+      {#if values.length}
         <span class="vr" aria-hidden="true"></span>
         <span class="t3" id="scene-field">{field[1]}</span>
-        {#each ["X", "Y", "Z"] as axis, i (axis)}
-          <label class="num-field {axis.toLowerCase()}" title={locked}><span aria-hidden="true">{axis}</span><input class="num" inputmode="decimal" aria-label="{field[1]} {axis}" value={shown(values[i])} disabled={!!locked || scene.saving} onchange={(e) => typed(i, e)} onkeydown={(e) => { if (e.key === "Enter") (e.currentTarget as HTMLInputElement).blur(); }} data-testid="scene-num-{axis.toLowerCase()}" /></label>
+        {#each axes as axis, i (axis)}
+          {@const id = axis === "°" ? "r" : axis.toLowerCase()}
+          <label class="num-field {id}" title={locked}><span aria-hidden="true">{axis === "°" ? "∠" : axis}</span><input class="num" inputmode="decimal" aria-label={axis === "°" ? field[1] : `${field[1]} ${axis}`} value={shown(values[i])} disabled={!!locked || scene.saving} onchange={(e) => typed(i, e)} onkeydown={(e) => { if (e.key === "Enter") (e.currentTarget as HTMLInputElement).blur(); }} data-testid="scene-num-{id}" /></label>
         {/each}
         <span class="t3">{field[2]}</span>
       {/if}
@@ -254,7 +258,7 @@
   .t2 { color: var(--text-2); } .t3 { color: var(--text-3); }
   .num-field { display: inline-flex; align-items: center; height: 24px; border-radius: var(--r-sm); outline: 1px solid var(--line-strong); outline-offset: -1px; background: var(--bg-raised); overflow: hidden; flex: none; }
   .num-field span { width: 20px; text-align: center; font-size: 11px; font-weight: 500; color: var(--text-2); box-shadow: inset 2px 0 0 var(--axis); align-self: stretch; display: grid; place-items: center; }
-  .num-field.x { --axis: var(--scene-axis-x); } .num-field.y { --axis: var(--scene-axis-y); } .num-field.z { --axis: var(--scene-axis-z); }
+  .num-field.x { --axis: var(--scene-axis-x); } .num-field.y { --axis: var(--scene-axis-y); } .num-field.z, .num-field.r { --axis: var(--scene-axis-z); }
   .num-field input { width: 58px; height: 24px; padding: 0 6px 0 0; border: 0; background: none; color: var(--text); font: inherit; font-size: 12px; outline: none; }
   .num-field:focus-within { outline: 2px solid var(--brass); }
   .num-field input:disabled { color: var(--text-3); }

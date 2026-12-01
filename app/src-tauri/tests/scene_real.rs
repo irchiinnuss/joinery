@@ -335,6 +335,20 @@ fn a_scene_is_drawn_picked_moved_and_saved_by_a_hidden_godot() {
     // Its place is Godot's own text for the file.
     let (place, _) = ask("saved", json!({"op": "get", "node": "Lily"})).unwrap();
     assert_eq!((place["dim"].as_str(), place["props"]["position"].as_str()), (Some("2d"), Some("Vector2(250, 120)")));
+    // Its handles: an X and a Y arm from where it is.
+    let pond_gizmo = &flat_head["gizmo"];
+    assert_eq!((pond_gizmo["visible"].as_bool(), pond_gizmo["tips"].as_array().map(Vec::len)), (Some(true), Some(2)), "{flat_head}");
+    // Moved 10 px along X snapped to 8, turned 0.5 rad snapped to 15°, then twice the size.
+    let (slid, _) = ask("saved", json!({"op": "drag", "node": "Lily", "start": place["transform"], "kind": "move", "axis": 0, "amount": 10.0, "snap": 8})).unwrap();
+    assert_eq!(slid["props"]["position"], "Vector2(258, 120)", "{slid}");
+    let (spun, _) = ask("saved", json!({"op": "drag", "node": "Lily", "start": slid["transform"], "kind": "turn", "axis": 2, "amount": 0.5, "snap": 15})).unwrap();
+    assert!(near(floats(&spun["rotation"])[0], 30.0), "{spun}");
+    let (grown, _) = ask("saved", json!({"op": "drag", "node": "Lily", "start": spun["transform"], "kind": "size", "axis": 3, "amount": 2.0})).unwrap();
+    assert_eq!(grown["props"]["scale"], "Vector2(2, 2)", "{grown}");
+    assert_eq!(grown["props"]["position"], "Vector2(258, 120)");
+    // Back to where it began, from its six numbers (an undo).
+    let (back_2d, _) = ask("saved", json!({"op": "set", "node": "Lily", "transform": place["transform"]})).unwrap();
+    assert_eq!((back_2d["props"]["scale"].clone(), back_2d["props"]["rotation"].clone(), back_2d["props"]["position"].clone()), (Value::Null, Value::Null, json!("Vector2(250, 120)")));
 
     // With scripts running the prop's own script hides its body; as saved it never ran.
     let (ran, _) = ask("run", json!({"op": "open", "scene": "res://prop.tscn", "slot": "main"})).expect("the scripts-running renderer opens the scene");

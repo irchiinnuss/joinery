@@ -271,7 +271,7 @@ export function lockReason(): string {
   if (scene.mode === "run") return "Switch to As saved to move things: with scripts running, the game moves them too.";
   if (waiting()) return "Decide the change waiting on this scene first.";
   if (scene.placed && !scene.placed.owned) return "This is inside a placed scene. Open that scene to change it.";
-  if (scene.placed && scene.placed.dim !== "3d") return "Only 3D nodes can be moved by hand here.";
+  if (scene.placed && scene.placed.dim !== "3d" && scene.placed.dim !== "2d") return "Only 2D and 3D nodes can be moved by hand here; a UI's layout is changed in Godot.";
   return "";
 }
 
@@ -458,10 +458,12 @@ export function beginDrag(): boolean {
   scene.dragging = true;
   return true;
 }
-/** A handle moved: `amount` in metres (move), radians (turn) or as a factor (size). */
+/** How far a held ⌘ snaps: a quarter metre (8 pixels in 2D), 15°, or a tenth of the size. */
+export const snapStep = (tool: Tool, dim = scene.placed?.dim) => (tool === "move" ? (dim === "2d" ? 8 : 0.25) : tool === "turn" ? 15 : 0.1);
+/** A handle moved: `amount` in metres or 2D units (move), radians (turn) or as a factor (size). */
 export function dragTo(axis: number, amount: number, snap: boolean) {
   if (!dragStart) return;
-  const snapBy = scene.tool === "move" ? 0.25 : scene.tool === "turn" ? 15 : 0.1;
+  const snapBy = snapStep(scene.tool, dragStart.dim);
   dragNext = { op: "drag", node: dragStart.node, start: dragStart.transform, kind: scene.tool, axis, space: scene.space, amount, snap: snap ? snapBy : 0 };
   void pump();
 }

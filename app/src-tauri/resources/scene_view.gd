@@ -435,6 +435,8 @@ func _frame(slot: Slot, request: Dictionary) -> void:
 		head["select"] = _screen_rect(slot, picked, size)
 		if slot.kind == "3d" and picked is Node3D:
 			head["gizmo"] = _gizmo(slot, picked as Node3D, str(request.get("space", "world")))
+		elif slot.kind == "2d" and picked is Node2D:
+			head["gizmo"] = _gizmo_2d(slot, picked as Node2D, str(request.get("space", "world")))
 	_reply(head, payload)
 
 
@@ -549,6 +551,20 @@ func _gizmo(slot: Slot, node: Node3D, space: String) -> Dictionary:
 	return {"visible": true, "origin": [at.x, at.y], "tips": tips, "facing": facing, "length": length}
 
 
+## A 2D node's handles: two arms, X and Y, a fixed 64 pixels long on screen. `facing` -1
+## says a turn on screen is the node's own (the canvas's y runs down, like the screen's).
+func _gizmo_2d(slot: Slot, node: Node2D, space: String) -> Dictionary:
+	var canvas := slot.viewport.canvas_transform
+	var at := canvas * node.global_position
+	var basis := node.global_transform.orthonormalized() if space == "local" else Transform2D.IDENTITY
+	var zoom := canvas.get_scale().x
+	var tips: Array = []
+	for axis: Vector2 in [basis.x, basis.y]:
+		var tip := at + axis.normalized() * 64.0
+		tips.append([tip.x, tip.y])
+	return {"visible": true, "origin": [at.x, at.y], "tips": tips, "facing": [-1, -1], "length": 64.0 / zoom}
+
+
 # --- picking: every drawn node in a flat colour of its own --------------------------------------
 
 func _pick(slot: Slot, request: Dictionary) -> void:
@@ -660,6 +676,18 @@ func _floats(transform: Transform3D) -> Array:
 	return [b.x.x, b.y.x, b.z.x, b.x.y, b.y.y, b.z.y, b.x.z, b.y.z, b.z.z, o.x, o.y, o.z]
 
 
+## A Transform2D as six numbers: the x axis, the y axis, the origin.
+func _floats_2d(transform: Transform2D) -> Array:
+	return [transform.x.x, transform.x.y, transform.y.x, transform.y.y, transform.origin.x, transform.origin.y]
+
+
+func _transform_2d(values: Array) -> Transform2D:
+	var v: Array[float] = []
+	for value: Variant in values:
+		v.append(float(value))
+	return Transform2D(Vector2(v[0], v[1]), Vector2(v[2], v[3]), Vector2(v[4], v[5]))
+
+
 func _transform(values: Array) -> Transform3D:
 	var v: Array[float] = []
 	for value: Variant in values:
@@ -686,7 +714,8 @@ func _describe(slot: Slot, node: Node) -> Dictionary:
 	elif node is Node2D:
 		var flat := node as Node2D
 		out.merge({
-			"dim": "2d", "position": [flat.position.x, flat.position.y], "rotation": [flat.rotation_degrees], "scale": [flat.scale.x, flat.scale.y],
+			"dim": "2d", "transform": _floats_2d(flat.transform),
+			"position": [flat.position.x, flat.position.y], "rotation": [flat.rotation_degrees], "scale": [flat.scale.x, flat.scale.y],
 			"props": {
 				"position": null if flat.position.is_zero_approx() else var_to_str(flat.position),
 				"rotation": null if is_zero_approx(flat.rotation) else var_to_str(flat.rotation),
@@ -716,8 +745,14 @@ func _place(slot: Slot, request: Dictionary) -> void:
 			spatial.position = Vector3(float(p[0]), float(p[1]), float(p[2]))
 			spatial.rotation_degrees = Vector3(float(r[0]), float(r[1]), float(r[2]))
 			spatial.scale = scale
+	elif node is Node2D and request.has("transform"):
+		(node as Node2D).transform = _transform_2d(request["transform"])
 	elif node is Node2D:
 		var flat := node as Node2D
+		var s2: Array = request.get("scale", [flat.scale.x, flat.scale.y])
+		if is_zero_approx(float(s2[0])) or is_zero_approx(float(s2[1])):
+			_reply({"ok": false, "error": "A size of zero can't be undone by hand."})
+			return
 		var p: Array = request.get("position", [flat.position.x, flat.position.y])
 		var r: Array = request.get("rotation", [flat.rotation_degrees])
 		var s: Array = request.get("scale", [flat.scale.x, flat.scale.y])
@@ -730,6 +765,9 @@ func _place(slot: Slot, request: Dictionary) -> void:
 ## A handle being dragged: the node's place is its place when the drag began (`start`),
 ## moved along, turned about or sized along one axis by `amount`.
 func _drag(slot: Slot, request: Dictionary) -> void:
+	if _node(slot, request) is Node2D:
+		_drag_2d(slot, request)
+		return
 	var node := _node(slot, request) as Node3D
 	if node == null:
 		_reply({"ok": false, "error": "no such node"})
@@ -766,4 +804,40 @@ func _drag(slot: Slot, request: Dictionary) -> void:
 			if axis == 3 or axis == index:
 				basis[index] = basis[index] * amount
 		node.transform = Transform3D(basis, start.origin)
+	_reply(_describe(slot, node))
+
+
+## The same for a 2D node: moved along X or Y (axis 0, 1; world or its own), turned in the
+## plane (any axis; `amount` in radians, clockwise on screen), sized along its own X, Y or
+## both (axis 3). Units are the canvas's (pixels), snaps likewise.
+func _drag_2d(slot: Slot, request: Dictionary) -> void:
+	var node := _node(slot, request) as Node2D
+	var start := _transform_2d(request.get("start", _floats_2d(node.transform)))
+	var parent := node.get_parent() as CanvasItem
+	var above := parent.get_global_transform() if parent != null else Transform2D.IDENTITY
+	var world := above * start
+	var axis := int(request.get("axis", 0))
+	var local := str(request.get("space", "world")) == "local"
+	var amount := float(request.get("amount", 0.0))
+	var snap := float(request.get("snap", 0.0))
+	var kind := str(request.get("kind", "move"))
+	if kind == "move":
+		if snap > 0.0:
+			amount = snappedf(amount, snap)
+		var frame := world.orthonormalized() if local else Transform2D.IDENTITY
+		var along: Vector2 = frame.x if axis == 0 else frame.y
+		world.origin += along.normalized() * amount
+		node.transform = above.affine_inverse() * world
+	elif kind == "turn":
+		if snap > 0.0:
+			amount = snappedf(amount, deg_to_rad(snap))
+		node.transform = start
+		node.rotation = start.get_rotation() + amount
+	else:
+		if snap > 0.0:
+			amount = snappedf(amount, snap)
+		amount = maxf(amount, 0.01)
+		var scale := start.get_scale()
+		node.transform = start
+		node.scale = Vector2(scale.x * (amount if axis != 1 else 1.0), scale.y * (amount if axis != 0 else 1.0))
 	_reply(_describe(slot, node))

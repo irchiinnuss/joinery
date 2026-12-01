@@ -185,6 +185,7 @@ function backend(data: {
     { path: "game/hangout/garden_chair.tscn", kind: "object", dim: "3d", nodes: 5, used_by: 2, main: false },
     { path: "game/critters/raccoon.tscn", kind: "object", dim: "3d", nodes: 3, used_by: 1, main: false },
     { path: "game/phone/phone_feed.tscn", kind: "ui", dim: "ui", nodes: 7, used_by: 1, main: false },
+    { path: "game/minigames/pond.tscn", kind: "2d", dim: "2d", nodes: 3, used_by: 0, main: false },
     { path: "core/main.tscn", kind: "script", dim: "ui", nodes: 3, used_by: 3, main: true },
     { path: "game/yardgen/generated_yard.tscn", kind: "script", dim: "3d", nodes: 1, used_by: 3, main: false },
   ];
@@ -205,6 +206,11 @@ function backend(data: {
     "game/phone/phone_feed.tscn": {
       kind: "ui", dim: "ui", root: "SubViewport", placed: 0, built_by: "",
       nodes: [sceneNode(".", "PhoneFeed", "SubViewport", { script: "game/phone/phone_feed.gd", dim: "" }), sceneNode("Screen", "Screen", "Control"), sceneNode("Screen/Background", "Background", "ColorRect"), sceneNode("Screen/TopBar", "TopBar", "Control"), sceneNode("Screen/TopBar/Title", "Title", "Label")],
+    },
+    // A 2D scene (app/src-tauri/tests/scene_real.rs draws it with a real Godot: tests/fixtures/scene/pond.jpg).
+    "game/minigames/pond.tscn": {
+      kind: "2d", dim: "2d", root: "Node2D", placed: 0, built_by: "",
+      nodes: [sceneNode(".", "Pond", "Node2D", { dim: "2d" }), sceneNode("Water", "Water", "Polygon2D", { dim: "2d" }), sceneNode("Lily", "Lily", "Polygon2D", { dim: "2d" })],
     },
     "game/yardgen/generated_yard.tscn": { kind: "script", dim: "3d", root: "Node3D", placed: 0, built_by: "game/yardgen/generated_yard.gd", nodes: [sceneNode(".", "Yard", "Node3D", { script: "game/yardgen/generated_yard.gd" })] },
     // tests/fixtures/files/level.tscn: one placed model, the fixture cube.
@@ -246,6 +252,126 @@ function backend(data: {
     const identity = transform.every((v, i) => Math.abs(v - [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0][i]) < 1e-6);
     const owned = !/\/(Model|Body)$/.test(node);
     return { ok: true, node, type: "Node3D", owned, dim: "3d", transform, position: [...at.position], rotation: [...at.rotation], scale: [...at.scale], props: { transform: identity ? null : `Transform3D(${transform.map(sceneNumber).join(", ")})` } };
+  };
+  // ---- the 2D stand-in: pond.tscn, a 400×240 pond and a 60×40 lily pad on it, drawn as the
+  // real render (tests/fixtures/scene/pond.jpg, where Godot fit the pond at 0.9 into 400×300) ----
+  const POND = "game/minigames/pond.tscn";
+  interface FlatPlace { position: number[]; rotation: number; scale: number[] }
+  const flatPlace = (node: string): FlatPlace => {
+    const st = sceneState() as SceneState & { flat?: Record<string, FlatPlace> };
+    st.flat ??= {};
+    return (st.flat[node] ??= { position: node === "Lily" ? [250, 120] : [0, 0], rotation: 0, scale: [1, 1] });
+  };
+  /** The canvas as the renderer aims it (scene_view.gd `_aim_2d`): the pond fit at 0.9, then zoom and pan. */
+  const pondView = (size: { w: number; h: number }, req: Record<string, unknown>) => {
+    const zoom = Math.min(size.w / 400, size.h / 240) * 0.9 * Number(req.zoom ?? 1);
+    const pan = (req.pan as number[] | undefined) ?? [0, 0];
+    const centre = [200 + Number(pan[0] ?? 0), 120 + Number(pan[1] ?? 0)];
+    const at = (u: number, v: number): [number, number] => [size.w / 2 + (u - centre[0]) * zoom, size.h / 2 + (v - centre[1]) * zoom];
+    const back = (x: number, y: number): [number, number] => [centre[0] + (x - size.w / 2) / zoom, centre[1] + (y - size.h / 2) / zoom];
+    return { zoom, at, back };
+  };
+  const flatRect = (node: string): number[] => {
+    if (node !== "Lily") return [0, 0, 400, 240];
+    const p = flatPlace(node);
+    const [hw, hh] = [30 * Math.abs(p.scale[0]), 20 * Math.abs(p.scale[1])];
+    return [p.position[0] - hw, p.position[1] - hh, hw * 2, hh * 2];
+  };
+  const flatDescribe = (node: string) => {
+    const p = flatPlace(node);
+    const r = (p.rotation * Math.PI) / 180;
+    const [c, s2] = [Math.cos(r), Math.sin(r)];
+    const n = (v: number) => sceneNumber(v);
+    return {
+      ok: true, node, type: node === "." ? "Node2D" : "Polygon2D", owned: true, dim: "2d",
+      transform: [c * p.scale[0], s2 * p.scale[0], -s2 * p.scale[1], c * p.scale[1], ...p.position],
+      position: [...p.position], rotation: [p.rotation], scale: [...p.scale],
+      props: {
+        position: p.position.every((v) => Math.abs(v) < 1e-9) ? null : `Vector2(${p.position.map(n).join(", ")})`,
+        rotation: Math.abs(r) < 1e-9 ? null : n(r),
+        scale: p.scale.every((v) => Math.abs(v - 1) < 1e-9) ? null : `Vector2(${p.scale.map(n).join(", ")})`,
+      },
+    };
+  };
+  const flatFrom = (t: number[]): FlatPlace => ({ position: [t[4], t[5]], rotation: Math.round(((Math.atan2(t[1], t[0]) * 180) / Math.PI) * 1000) / 1000, scale: [Math.hypot(t[0], t[1]), Math.hypot(t[2], t[3])] });
+  const pondFrame = async (req: Record<string, unknown>) => {
+    const size = { w: Number(req.w ?? 1280), h: Number(req.h ?? 800) };
+    const view = pondView(size, req);
+    const image = await createImageBitmap(await (await fetch("/tests/fixtures/scene/pond.jpg")).blob());
+    const canvas = new OffscreenCanvas(size.w, size.h);
+    const g = canvas.getContext("2d")!;
+    g.fillStyle = "#4d4d4d";
+    g.fillRect(0, 0, size.w, size.h);
+    // Picture pixel p is pond unit (p - 20) / 0.9 across, (p - 42) / 0.9 down.
+    const s = view.zoom / 0.9;
+    const [ox, oy] = view.at(-20 / 0.9, -42 / 0.9);
+    g.drawImage(image, ox, oy, 400 * s, 300 * s);
+    const lily = flatPlace("Lily");
+    if (lily.position[0] !== 250 || lily.position[1] !== 120 || lily.rotation || lily.scale.some((v) => v !== 1)) {
+      // The pad leaves its place in the render (water there) and is drawn where it is now.
+      const [wx, wy] = view.at(220, 100);
+      g.fillStyle = "#3373b3";
+      g.fillRect(wx - 1, wy - 1, 60 * view.zoom + 2, 40 * view.zoom + 2);
+      const [cx, cy] = view.at(lily.position[0], lily.position[1]);
+      g.save();
+      g.translate(cx, cy);
+      g.rotate((lily.rotation * Math.PI) / 180);
+      g.scale(lily.scale[0], lily.scale[1]);
+      g.drawImage(image, 20 + 0.9 * 220, 42 + 0.9 * 100, 54, 36, -30 * view.zoom, -20 * view.zoom, 60 * view.zoom, 40 * view.zoom);
+      g.restore();
+    }
+    const head: Record<string, unknown> = { ok: true, kind: "2d", ...size, units_per_px: 1 / view.zoom };
+    const node = String(req.select ?? "");
+    if (node && node !== ".") {
+      const r = flatRect(node);
+      const [x0, y0] = view.at(r[0], r[1]);
+      head.select = [x0, y0, r[2] * view.zoom, r[3] * view.zoom];
+      const p = flatPlace(node);
+      const o = view.at(p.position[0], p.position[1]);
+      const a = req.space === "local" ? (p.rotation * Math.PI) / 180 : 0;
+      head.gizmo = { visible: true, origin: o, tips: [[o[0] + 64 * Math.cos(a), o[1] + 64 * Math.sin(a)], [o[0] - 64 * Math.sin(a), o[1] + 64 * Math.cos(a)]], facing: [-1, -1], length: 64 / view.zoom };
+    }
+    const picture = new Uint8Array(await (await canvas.convertToBlob({ type: "image/jpeg", quality: 0.85 })).arrayBuffer());
+    const text = new TextEncoder().encode(JSON.stringify(head));
+    return [text.length & 255, (text.length >> 8) & 255, (text.length >> 16) & 255, (text.length >> 24) & 255, ...text, ...picture];
+  };
+  const pondCall = (req: Record<string, unknown>) => {
+    const node = String(req.node ?? "");
+    if (req.op === "pick") {
+      const view = pondView({ w: Number(req.w ?? 1280), h: Number(req.h ?? 800) }, req);
+      const [u, v] = view.back(Number(req.x), Number(req.y));
+      for (const candidate of ["Lily", "Water"]) {
+        const r = flatRect(candidate);
+        if (u >= r[0] && u <= r[0] + r[2] && v >= r[1] && v <= r[1] + r[3]) return { ok: true, node: candidate, inner: candidate };
+      }
+      return { ok: true, node: "", inner: "" };
+    }
+    if (req.op === "close") return { ok: true };
+    const p = flatPlace(node);
+    if (req.op === "drag") {
+      const start = flatFrom(req.start as number[]);
+      const snap = Number(req.snap ?? 0);
+      let amount = Number(req.amount ?? 0);
+      Object.assign(p, { position: [...start.position], rotation: start.rotation, scale: [...start.scale] });
+      if (req.kind === "move") {
+        if (snap) amount = Math.round(amount / snap) * snap;
+        p.position[Number(req.axis) === 1 ? 1 : 0] += amount;
+      } else if (req.kind === "turn") {
+        let deg = (amount * 180) / Math.PI;
+        if (snap) deg = Math.round(deg / snap) * snap;
+        p.rotation = Math.round((start.rotation + deg) * 1000) / 1000;
+      } else {
+        if (snap) amount = Math.round(amount / snap) * snap;
+        const axis = Number(req.axis);
+        p.scale = start.scale.map((v, i) => (axis === 3 || axis === i ? Math.round(v * Math.max(amount, 0.01) * 1000) / 1000 : v));
+      }
+    } else if (req.op === "set") {
+      if (req.transform) Object.assign(p, flatFrom(req.transform as number[]));
+      if (req.position && !req.transform) p.position = [...(req.position as number[])];
+      if (req.rotation && !req.transform) p.rotation = Number((req.rotation as number[])[0]);
+      if (req.scale && !req.transform) p.scale = [...(req.scale as number[])];
+    }
+    return flatDescribe(node);
   };
   const status = (s: unknown) => w.__emit("host://status", s);
   // Every answer is a fresh copy, as real IPC (JSON over the bridge) gives.
@@ -743,12 +869,14 @@ function backend(data: {
         const st = sceneState();
         st.open[String(args.slot ?? "main")] = { path: p, before: !!args.beforeOf };
         const ui = SCENE_INFOS[p]?.dim === "ui";
+        if (p === POND) return { ok: true, slot: args.slot ?? "main", kind: "2d", root: "Node2D", nodes: 3, visuals: 2, scripts_stripped: 0, ui_size: [1152, 648], cameras: [], added: {} };
         return { ok: true, slot: args.slot ?? "main", kind: ui ? "ui" : "3d", root: SCENE_INFOS[p]?.root ?? "Node3D", nodes: p.endsWith("home_yard.tscn") ? 527 : 8, visuals: 3, scripts_stripped: args.mode === "run" ? 0 : 1, ui_size: ui ? [540, 1080] : [1152, 648], cameras: [], added: {} };
       }
       case "scene_frame": {
         const req = args.request as Record<string, unknown>;
         const st = sceneState();
         const slot = st.open[String(req.slot ?? "main")] ?? { path: "", before: false };
+        if (slot.path === POND) return pondFrame(req);
         const ui = SCENE_INFOS[slot.path]?.dim === "ui";
         const name = ui ? "phone" : slot.path.endsWith("grill.tscn") ? "grill" : slot.before || !(opts.pending ?? []).length ? "hangout-before" : "hangout-after";
         const size = { w: ui ? 540 : Number(req.w ?? 1280), h: ui ? 1080 : Number(req.h ?? 800) };
@@ -779,6 +907,7 @@ function backend(data: {
       }
       case "scene_call": {
         const req = args.request as Record<string, unknown>;
+        if (sceneState().open[String(req.slot ?? "main")]?.path === POND) return pondCall(req);
         const node = String(req.node ?? "");
         if (req.op === "pick") {
           const size = { w: Number(req.w ?? 1280), h: Number(req.h ?? 800) };

@@ -65,7 +65,7 @@ test.describe("opening a scene", () => {
     await expect(page.locator("#sidebar").getByTestId("scenes-button")).toHaveCount(0);
     await page.getByRole("navigation", { name: "Views" }).getByRole("button", { name: "Scenes" }).click();
     const list = picker(page);
-    await expect(list.locator(".cmdk-group")).toHaveText([/Levels\s*3/, /Objects\s*3/, /UI\s*1/, /Built by script\s*2/]);
+    await expect(list.locator(".cmdk-group")).toHaveText([/Levels\s*3/, /Objects\s*3/, /UI\s*1/, /2D\s*1/, /Built by script\s*2/]);
     await expect(list.locator('[data-kind="level"]')).toHaveCount(3);
     await expect(list.locator('[data-kind="object"]').first()).toContainText(/placed 2×/);
     await expect(list.locator('[data-kind="script"]').first()).toContainText("main scene");
@@ -405,6 +405,52 @@ test.describe("picking and moving by hand", () => {
     await expect(toastOf(page, "home_yard.tscn changed on disk. It was read again; nothing of yours was written.")).toBeVisible();
     await expect.poll(async () => (await app.calls("scene_open")).length).toBeGreaterThan(opens);
     await expect(page.getByTestId("scene-undo")).toBeDisabled();
+  });
+
+  test("a 2D scene: picked by what covers the point, moved and turned in the plane, numbers in pixels and degrees", async ({ app, page }) => {
+    await app.open({ chat: SMALL_CHAT });
+    await openScene(page, "pond.tscn");
+    await drawn(page);
+    await expect(page.getByTestId("scene-kind")).toHaveText(/2D/);
+    // 2D is framed by the renderer, not as a level or an object.
+    expect((await app.calls("scene_open")).at(-1)?.args.frame).toBe("2d");
+    // The lily pad sits right of the middle of the pond: click it.
+    const box = (await stage(page).boundingBox())!;
+    const zoom = Math.min(box.width / 400, box.height / 240) * 0.9;
+    await page.mouse.click(box.x + box.width / 2 + 50 * zoom, box.y + box.height / 2);
+    await expect(line(page)).toContainText("Lily");
+    await expect(page.getByTestId("scene-handle-z")).toHaveCount(0);
+    expect(await Promise.all(["x", "y"].map(async (a) => Number(await page.getByTestId(`scene-num-${a}`).inputValue())))).toEqual([250, 120]);
+    await expect(line(page)).toContainText("px");
+    // Drag X 40 px on screen with ⌘ held: snapped to 8 px steps, saved as Godot's Vector2.
+    await dragHandle(page, "x", 40, 0, "Control");
+    await expect.poll(async () => (await saves(app)).length).toBe(1);
+    const x = Number(await page.getByTestId("scene-num-x").inputValue());
+    expect(x % 8).toBe(250 % 8);
+    expect(x).toBeGreaterThan(250);
+    const [save] = await saves(app);
+    expect(save.edits).toEqual([{ node: "Lily", props: { position: `Vector2(${x}, 120)`, rotation: null, scale: null } }]);
+    expect(save.summary).toBe("Moved Lily along X");
+    // Turn: one angle, in the plane.
+    await page.getByTestId("scene-tool-turn").click();
+    await expect(page.getByTestId("scene-num-r")).toHaveValue("0");
+    const ring = (await page.getByTestId("scene-handle-x").locator(".hit").boundingBox())!;
+    await page.mouse.move(ring.x + ring.width / 2, ring.y + ring.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(ring.x + ring.width / 2 - 20, ring.y + ring.height / 2 + 50, { steps: 4 });
+    await page.mouse.up();
+    await expect.poll(async () => (await saves(app)).length).toBe(2);
+    expect(Number(await page.getByTestId("scene-num-r").inputValue())).toBeGreaterThan(20);
+    expect((await saves(app))[1].summary).toBe("Turned Lily");
+    // A typed angle, then ⌘Z puts it back.
+    await page.getByTestId("scene-num-r").fill("90");
+    await page.getByTestId("scene-num-r").press("Enter");
+    await expect.poll(async () => (await saves(app)).length).toBe(3);
+    expect(((await saves(app))[2].edits as { props: Record<string, string> }[])[0].props.rotation).toBe("1.5708");
+    await stage(page).focus();
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect.poll(async () => (await saves(app)).length).toBe(4);
+    await expect(page.getByTestId("scene-num-r")).not.toHaveValue("90");
   });
 
   test("a node inside a placed scene opens that scene in a pill of its own, with the way back", async ({ app, page }) => {

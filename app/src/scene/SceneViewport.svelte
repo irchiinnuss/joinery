@@ -8,6 +8,7 @@
    *  right button) to pan, scroll to zoom, click to pick, and drag the picked node's
    *  handles to move, turn or size it. A change waiting on the scene shows its before
    *  in the corner and Accept / Discard in a bar over the scene. */
+  const AXIS = ["x", "y", "z"];
   let host: HTMLDivElement | undefined = $state();
   let box = $state({ w: 0, h: 0 });
   const flat = $derived(scene.opened?.kind === "ui");
@@ -22,7 +23,10 @@
   /** Picture pixels to viewport pixels. */
   const k = $derived(scene.head && shown.w ? shown.w / scene.head.w : 1);
   const rect = $derived(scene.head?.select?.length === 4 ? scene.head.select : null);
-  const gizmo = $derived(scene.head?.gizmo?.visible && !lockReason() && scene.placed?.dim === "3d" ? scene.head.gizmo : null);
+  const gizmo = $derived(scene.head?.gizmo?.visible && !lockReason() && (scene.placed?.dim === "3d" || scene.placed?.dim === "2d") ? scene.head.gizmo : null);
+  /** The handles' arms: X, Y, Z in 3D; X and Y in 2D, where a turn is in the plane. */
+  const arms = $derived(AXIS.slice(0, gizmo?.tips?.length ?? 3));
+  const flat2d = $derived(scene.opened?.kind === "2d");
   const tx = $derived(waiting());
 
   onMount(() => {
@@ -101,7 +105,6 @@
   }
 
   // ---------- the handles ----------
-  const AXIS = ["x", "y", "z"];
   let grab: { axis: number; x: number; y: number; origin: [number, number]; dir: [number, number]; px: number; length: number; facing: number; angle: number } | null = null;
   function grabHandle(e: PointerEvent, axis: number) {
     const g = gizmo;
@@ -110,11 +113,13 @@
     e.preventDefault();
     const r = host!.getBoundingClientRect();
     const o: [number, number] = [g.origin[0] * k + shown.x, g.origin[1] * k + shown.y];
-    const tip = axis < 3 ? g.tips[axis] : g.origin;
+    const tip = axis < g.tips.length ? g.tips[axis] : g.origin;
     const vx = tip[0] * k + shown.x - o[0];
     const vy = tip[1] * k + shown.y - o[1];
     const px = Math.hypot(vx, vy) || 1;
-    grab = { axis, x: e.clientX, y: e.clientY, origin: o, dir: [vx / px, vy / px], px, length: g.length ?? 1, facing: g.facing?.[axis] ?? 1, angle: Math.atan2(e.clientY - r.top - o[1], e.clientX - r.left - o[0]) };
+    // A 2D turn is in the plane, whichever arm it was taken by.
+    if (flat2d && scene.tool === "turn") axis = 3;
+    grab = { axis, x: e.clientX, y: e.clientY, origin: o, dir: [vx / px, vy / px], px, length: g.length ?? 1, facing: flat2d ? -1 : (g.facing?.[axis] ?? 1), angle: Math.atan2(e.clientY - r.top - o[1], e.clientX - r.left - o[0]) };
     (e.currentTarget as Element).setPointerCapture(e.pointerId);
     host?.focus({ preventScroll: true });
   }
@@ -184,10 +189,10 @@
     {/if}
     {#if gizmo}
       <svg class="gizmo" data-testid="scene-gizmo" data-tool={scene.tool} aria-hidden="false" role="group" aria-label="{TOOL_WORD[scene.tool]} handles">
-        {#each AXIS as name, i (name)}
+        {#each arms as name, i (name)}
           <line class="arm {name}" x1={px(gizmo.origin, 0)} y1={px(gizmo.origin, 1)} x2={px(gizmo.tips?.[i], 0)} y2={px(gizmo.tips?.[i], 1)} />
         {/each}
-        {#each AXIS as name, i (name)}
+        {#each arms as name, i (name)}
           <g class="handle {name}" role="slider" tabindex="-1" aria-label="{TOOL_WORD[scene.tool]} along {name.toUpperCase()}" aria-valuenow={scene.placed?.position?.[i] ?? 0} data-testid="scene-handle-{name}" onpointerdown={(e) => grabHandle(e, i)} onpointermove={dragHandle} onpointerup={dropHandle} onpointercancel={dropHandle}>
             <circle class="hit" cx={px(gizmo.tips?.[i], 0)} cy={px(gizmo.tips?.[i], 1)} r="12" />
             {#if scene.tool === "move"}
