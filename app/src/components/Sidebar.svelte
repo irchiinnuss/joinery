@@ -262,7 +262,10 @@
   .newchat:hover { background: var(--bg-hover); }
   .newchat:active { transform: scale(var(--press)); }
   .newchat :global(.ico) { color: var(--accent-text); }
-  .sec-lbl { flex: none; white-space: nowrap; display: flex; align-items: center; justify-content: space-between; padding: 8px 16px 4px; font-size: 12px; font-weight: 500; color: var(--text-3); }
+  .sec-lbl { position: relative; flex: none; white-space: nowrap; display: flex; align-items: center; justify-content: space-between; padding: 8px 16px 4px; font-size: 12px; font-weight: 500; color: var(--text-3); }
+  /* In the rail the "Chats" word is gone: a hairline keeps New chat and Add-ons apart from the chats. */
+  .sec-lbl::before { content: ""; position: absolute; left: 14px; right: 14px; top: 50%; height: 1px; background: var(--line); opacity: 0; transition: opacity var(--t-fast) var(--ease-io); pointer-events: none; }
+  .rail .sec-lbl::before { opacity: 1; }
   .threads { position: relative; padding: 0 8px 8px; display: flex; flex-direction: column; gap: 2px; overflow: hidden auto; min-height: 0; flex: 1 1 auto; }
   .rail .threads { scrollbar-width: none; }
   .thread { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; gap: 2px 8px; align-items: center; padding: 6px 8px 6px 12px; border-radius: var(--r-md); text-align: left; width: 100%; overflow: hidden; transition: background var(--t-fast), transform var(--t-fast); }

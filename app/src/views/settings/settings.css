@@ -5,7 +5,8 @@
 .settings .card { border: 1px solid var(--line); border-radius: var(--r-md); background: var(--bg-raised); }
 .settings .card-row, .settings .srow { display: flex; align-items: center; gap: 12px; padding: 8px 16px; min-height: 48px; border-top: 1px solid var(--line); }
 .settings .card > :first-child { border-top: 0; }
-.settings .srow.sub { padding-left: 32px; }
+/* A setting that depends on the one above it: same left edge, no rule between them, so the pair reads as one group. */
+.settings .srow.sub { border-top: 0; padding-top: 0; min-height: 40px; }
 .settings .srow.stack { flex-direction: column; align-items: stretch; gap: 8px; }
 .settings .l { flex: 1; min-width: 0; }
 .settings .l b { display: block; font-weight: 500; word-break: break-word; }

@@ -83,4 +83,18 @@ test.describe("macOS traffic lights", () => {
     await page.keyboard.press("ControlOrMeta+,");
     expect(await underLights(page)).toEqual([]);
   });
+  for (const size of ["small", "large"] as const) {
+    test(`${size} text: the title row keeps clear of the lights, sidebar open and as a rail`, async ({ app, page }) => {
+      await app.open({ chat: CIGARETTE_CHAT, storage: { "joinery.prefs": JSON.stringify({ textSize: size }) } });
+      await expect(page.locator("html")).toHaveAttribute("data-text-size", size);
+      expect(await underLights(page)).toEqual([]);
+      await page.keyboard.press("ControlOrMeta+b");
+      await expect(page.getByRole("complementary", { name: "Sidebar" })).toHaveClass(/\brail\b/);
+      expect(await underLights(page)).toEqual([]);
+      // The toggle sits right after the lights, level with them, at any text size.
+      const toggle = (await page.locator('[data-pane-toggle="side"]').first().boundingBox())!;
+      expect(toggle.x).toBeGreaterThanOrEqual(80);
+      expect(Math.abs(toggle.y + toggle.height / 2 - 26)).toBeLessThanOrEqual(1.5);
+    });
+  }
 });

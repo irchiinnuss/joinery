@@ -1,15 +1,20 @@
 <script lang="ts">
   import { appIconUrl } from "../lib/api";
-  import { agentName, toolInfo } from "../lib/format";
+  import JoineryMark from "./JoineryMark.svelte";
+  import { agentName, isJoineryTool, toolInfo, toolKey } from "../lib/format";
   import { app } from "../lib/store.svelte";
   import { bundledToolIcon } from "../lib/toolIcons";
   /** A tool's glyph on the glyph scale: sm 14 (no letters), md 16, lg 22, xl 28.
    *  The app's own icon from its local install when there is one; else the icon Joinery
-   *  bundles from the tool's own files (lib/toolIcons.ts); the letter badge otherwise. */
+   *  bundles from the tool's own files (lib/toolIcons.ts); the letter badge otherwise.
+   *  Joinery's own work (Journeyman, the registry, a blockout…) draws the Joinery mark. */
   let { tool, named = false, size = "md" }: { tool: string; named?: boolean; size?: "sm" | "md" | "lg" | "xl" } = $props();
   const info = $derived(toolInfo(tool));
-  /** Agents and Journeyman keep their marks; only apps have icons. */
-  const isApp = $derived(!!tool && tool !== "joinery" && tool !== "code" && agentName(tool) === tool);
+  const joinery = $derived(isJoineryTool(tool));
+  /** The mark's size on the glyph scale. */
+  const markPx = $derived({ sm: 14, md: 16, lg: 22, xl: 28 }[size]);
+  /** Agents keep their marks and Joinery has its own; only apps have icons. */
+  const isApp = $derived(!!tool && !joinery && tool !== "code" && agentName(tool) === tool);
   let icon = $state<string | null>(null);
   let failed = $state(false);
   let bundledFailed = $state(false);
@@ -17,7 +22,7 @@
   let looked = $state(false);
   $effect(() => {
     const project = app.project?.path ?? "";
-    const t = tool;
+    const t = toolKey(tool);
     icon = null;
     failed = false;
     bundledFailed = false;
@@ -28,7 +33,7 @@
     return () => { live = false; };
   });
   const local = $derived(icon && !failed ? icon : null);
-  const bundled = $derived(isApp && !bundledFailed ? bundledToolIcon(tool) : null);
+  const bundled = $derived(isApp && !bundledFailed ? bundledToolIcon(toolKey(tool)) : null);
   const shown = $derived(local ?? bundled);
   /** Which icon is drawn: the installed app's, or the bundled one (tests and tooltips). */
   const source = $derived(local ? "app" : "bundled");
@@ -39,8 +44,10 @@
 
 {#if named}
   <span class="tool-badge">
-    {#if shown}<img class="tool-glyph app-icon" src={shown} alt="" aria-hidden="true" data-icon={source} data-tool={tool} onerror={onError} />{:else}<span class="tool-glyph monogram {info.cls}" aria-hidden="true" title={badgeTitle}>{info.glyph}</span>{/if}{info.name}
+    {#if joinery}<span class="tool-glyph joinery-mark" data-icon="joinery" data-tool={tool}><JoineryMark size={16} /></span>{:else if shown}<img class="tool-glyph app-icon" src={shown} alt="" aria-hidden="true" data-icon={source} data-tool={tool} onerror={onError} />{:else}<span class="tool-glyph monogram {info.cls}" aria-hidden="true" title={badgeTitle}>{info.glyph}</span>{/if}{info.name}
   </span>
+{:else if joinery}
+  <span class="tool-glyph {size} joinery-mark" role="img" aria-label={info.name} title={info.name} data-icon="joinery" data-tool={tool}><JoineryMark size={markPx} /></span>
 {:else if shown}
   <!-- The installed app's icon is named like an image; the bundled one stands in for the
        letter badge, so it is named the same way: by its tooltip, not as an image. -->
@@ -52,6 +59,8 @@
 <style>
   /* An icon draws itself: no tool colour, plate or rounding behind it, in either theme. */
   .app-icon { object-fit: contain; background: none; border-radius: 0; box-shadow: none; }
+  /* Joinery's own mark: the text colour on no plate, as in the sidebar. */
+  .joinery-mark { background: none; border-radius: 0; color: var(--text); font-size: 0; }
   /* Inkscape's mark is near-black: in the dark theme a hairline of light keeps its
      outline readable on the dark ground (a halo on the shape, not a plate). */
   :global(:root[data-theme="dark"]) .app-icon[data-icon="bundled"][data-tool="inkscape"] { filter: drop-shadow(0 0 .6px rgba(255, 255, 255, .55)); }

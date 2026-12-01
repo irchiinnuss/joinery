@@ -74,7 +74,43 @@ const TOOLS: Record<string, ToolInfo> = {
   gimp: { name: "GIMP", glyph: "Gi", cls: "g-code" },
   inkscape: { name: "Inkscape", glyph: "In", cls: "g-code" },
   code: { name: "Code", glyph: "GD", cls: "g-code" },
-  joinery: { name: "Journeyman", glyph: "J", cls: "g-jm" },
+};
+
+/** Joinery's own work, by the id a change or a step records it under (the first-party
+ *  server's name without "joinery-", or the part of Joinery that made the change).
+ *  They all draw the Joinery mark; the name says which part it was. */
+const JOINERY_TOOLS: Record<string, string> = {
+  joinery: "Journeyman",
+  journeyman: "Journeyman",
+  registry: "Joinery registry",
+  verify: "Joinery checks",
+  reviews: "Joinery reviews",
+  gate: "Joinery gate",
+  claims: "Joinery claims",
+  authoring: "Joinery authoring",
+  blockout: "Joinery blockout",
+  paint: "Joinery paint",
+  sound: "Joinery sound",
+};
+
+/** A first-party server named after the app it drives. */
+const TOOL_ALIAS: Record<string, string> = { "blender-ops": "blender", materialmaker: "material-maker" };
+
+/** The id a tool is looked up by: without the "joinery-" of a first-party server,
+ *  and an app's server as the app itself. */
+export function toolKey(id: string): string {
+  const bare = id.startsWith("joinery-") ? id.slice("joinery-".length) : id;
+  return TOOL_ALIAS[bare] ?? bare;
+}
+
+/** Whether a tool id is Joinery's own work (it draws the Joinery mark, never a letter). */
+export function isJoineryTool(id: string): boolean {
+  return id.startsWith("joinery-") ? !(toolKey(id) in TOOLS) : id in JOINERY_TOOLS;
+}
+
+const joineryName = (id: string): string => {
+  const key = toolKey(id);
+  return JOINERY_TOOLS[key] ?? `Joinery ${key.replace(/[-_]/g, " ")}`;
 };
 
 /** The tool a work-trail line is about, from its words ("Working in Blender…",
@@ -111,8 +147,9 @@ const AGENT_GLYPHS: Record<string, ToolInfo> = {
 
 export function toolInfo(id: string): ToolInfo {
   if (AGENT_GLYPHS[id]) return AGENT_GLYPHS[id];
+  if (isJoineryTool(id)) return { name: joineryName(id), glyph: "J", cls: "g-jm" };
   return (
-    TOOLS[id] ?? {
+    TOOLS[toolKey(id)] ?? {
       name: id || "Unknown",
       glyph: (id || "?").slice(0, 2).toUpperCase(),
       cls: "g-code",

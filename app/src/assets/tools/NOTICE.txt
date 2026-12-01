@@ -1,13 +1,19 @@
 Tool icons
 
 Each icon identifies the tool it belongs to; the names and logos are the trademarks of
-their owners and are used only to refer to those tools. Every file here was copied out of
-the files the tool itself installs inside Joinery's local worker images (sandbox/*.Dockerfile)
-by scripts/extract-tool-icons.py, with no network access. The script strips editor metadata
-from SVGs and rounds path coordinates far below a pixel, and scales PNGs to 64 px; the
-artwork is otherwise unchanged. sources.json records the image, path and hashes of each.
-Licences are as stated by the copyright files inside the same images (quoted below); those
-licence texts ship in the tools' own packages.
+their owners and are used only to refer to those tools. scripts/extract-tool-icons.py
+bundles them, and the artwork is never changed: a PNG is the source file byte for byte,
+and an SVG is the source file without its editor leftovers only (XML comments, <metadata>,
+<sodipodi:namedview>, sodipodi:/inkscape: attributes; a viewBox is added when the root has
+only a width and height). The script renders each cleaned SVG beside its original and
+refuses to write one that draws differently.
+
+Seven icons are copied out of the files the tool itself installs inside Joinery's local
+worker images (sandbox/*.Dockerfile), with no network access; their licences are as stated
+by the copyright files inside the same images (quoted below), and those licence texts ship
+in the tools' own packages. Two (Godot, SuperCollider) are the official icons from the
+projects' own source repositories, at a pinned tag and SHA-256, because the images hold no
+good copy. sources.json records the image and path or the URL, and the hashes, of each.
 
 blender.svg
   Source:    joinery-blender-worker:/opt/blender/blender.svg (official Blender 5.2 Linux build)
@@ -42,10 +48,13 @@ audacity.svg
              Attribution: Audacity logo, Audacity Team.
 
 supercollider.png
-  Source:    joinery-creative-worker:/usr/share/icons/hicolor/48x48/apps/supercollider.png (package supercollider-common 1:3.13.0+repack-3;
-             SuperCollider installs no scalable icon, 48 px is its largest)
-  Copyright: James McCartney and the SuperCollider developers (/usr/share/doc/supercollider-common/copyright, "Files: *")
-  Licence:   GNU GPL v2 or later, per /usr/share/doc/supercollider-common/copyright for "Files: *"
+  Source:    https://raw.githubusercontent.com/supercollider/supercollider/Version-3.13.0/icons/sc_cube_128x128.png
+             (the SuperCollider repository, tag Version-3.13.0, the version in the worker image; 128 px.
+             The package in the image installs this cube at 48 px only.)
+  SHA-256:   6a8354fe5d9e3a13ee9435e2779cd63c9ffbfac09bbae5451344da3dd7941cd8
+  Copyright: James McCartney and the SuperCollider developers
+  Licence:   GNU GPL v3 (the repository's COPYING and README: "SuperCollider is free software
+             available under Version 3 the GNU General Public License")
 
 surge-xt.svg
   Source:    joinery-creative-worker:/usr/share/icons/scalable/apps/surge-xt.svg (package surge-xt 1.3.4, from the Surge Synth Team)
@@ -54,17 +63,18 @@ surge-xt.svg
 
 material-maker.png
   Source:    joinery-creative-worker:/opt/material-maker/doc/_static/icon.png (the app icon in the manual
-             that ships with the Material Maker release; scaled from 256 px to 64 px)
+             that ships with the Material Maker release, 256 px)
   Copyright: 2018-present Rodolphe Suescun and contributors (footer of /opt/material-maker/doc/index.html
              and the About dialog inside /opt/material-maker/material_maker.x86_64)
   Licence:   MIT (the licence text shown in the About dialog embedded in /opt/material-maker/material_maker.x86_64:
              "Copyright (c) 2018-present Rodolphe Suescun and contributors. Permission is hereby granted,
              free of charge, ..."). The image has no separate LICENSE file.
 
-godot.png
-  Source:    joinery-godot-worker:/usr/local/bin/godot (official Godot 4.7.2 binary): its app icon,
-             main/app_icon.png (128 px), is embedded as a PNG and carved out unchanged, then scaled to 64 px
-  Copyright: 2017, Andrea Calabró
-  Licence:   CC-BY-4.0, per the copyright information embedded in the same binary
-             (COPYRIGHT.txt, "Files: misc/logo/*, Comment: Godot Engine logo").
+godot.svg
+  Source:    https://raw.githubusercontent.com/godotengine/godot/4.6-stable/icon.svg
+             (the Godot repository, tag 4.6-stable: the engine's icon, the same artwork the
+             official binary embeds as a 128 px PNG)
+  SHA-256:   1443ae974842b81765d5b50e6a729ebbf41eba2e9e515ab0919f2ea5c8b8f475 (as downloaded; the bundled file adds only a viewBox)
+  Copyright: 2017 Andrea Calabró
+  Licence:   CC BY 4.0 International (LOGO_LICENSE.txt in the same repository).
              Attribution: Godot Engine logo by Andrea Calabró, CC BY 4.0.

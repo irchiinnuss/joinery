@@ -330,6 +330,12 @@ button { cursor: pointer; background: none; border: 0; padding: 0; }
 :root { --titlebar-h: 40px; --titlebar-rule: 0px; --titlebar-btn: 28px; --titlebar-icon: 16px; --titlebar-inset: 78px; }
 /* 52px above the top bar's hairline, so its centre is the lights' (26px). */
 :root[data-platform="mac"] { --titlebar-h: 52px; --titlebar-rule: 1px; --titlebar-btn: 32px; --titlebar-icon: 18px; --titlebar-inset: 82px; }
+/* Small and Large text zoom the page (--text-scale), but the traffic lights are the
+   system's and stay put: the title row's sizes are divided back so they still fit them. */
+:root[data-platform="mac"][data-text-size="small"], :root[data-platform="mac"][data-text-size="large"] {
+  --titlebar-h: calc(52px / var(--text-scale, 1)); --titlebar-btn: calc(32px / var(--text-scale, 1));
+  --titlebar-icon: calc(18px / var(--text-scale, 1)); --titlebar-inset: calc(82px / var(--text-scale, 1));
+}
 
 /* ---------- top tab bar (sidebar option C: chats only) ---------- */
 .segnav { display: flex; align-items: center; gap: 2px; height: calc(var(--titlebar-h) + var(--titlebar-rule)); padding: 0 16px; border-bottom: 1px solid var(--line); flex: none; background: var(--bg-side); }
