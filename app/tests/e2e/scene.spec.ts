@@ -178,6 +178,29 @@ test.describe("looking", () => {
     await expect(page.getByTestId("scene-nodes")).toHaveCount(0);
   });
 
+  test("the drawer's shortcut can be rebound in Settings, and the button's tooltip follows", async ({ app, page }) => {
+    await app.open({ chat: SMALL_CHAT });
+    await page.keyboard.press("ControlOrMeta+,");
+    await page.getByRole("tab", { name: "Keyboard shortcuts" }).click();
+    const keys = page.getByRole("region", { name: "Keyboard shortcuts" });
+    const combo = keys.getByRole("button", { name: "Shortcut for Show or hide the scene's nodes", exact: true });
+    await combo.click();
+    await expect(combo).toHaveText("Press keys…");
+    await page.keyboard.press("ControlOrMeta+Alt+j");
+    await expect(combo).toHaveText(/^(⌥⌘J|Ctrl\+Alt\+J)$/);
+    await page.keyboard.press("ControlOrMeta+,");
+    await openScene(page, "home_yard.tscn");
+    await drawn(page);
+    const toggle = page.getByTestId("scene-drawer-toggle");
+    await expect(toggle).toHaveAttribute("title", /\((⌥⌘J|Ctrl\+Alt\+J)\)$/);
+    // The old keys do nothing; the new ones fold it.
+    await page.keyboard.press("ControlOrMeta+Shift+l");
+    await page.waitForTimeout(100);
+    await expect(page.getByTestId("scene-nodes")).toBeVisible();
+    await page.keyboard.press("ControlOrMeta+Alt+j");
+    await expect(page.getByTestId("scene-nodes")).toHaveCount(0);
+  });
+
   test("dragging orbits, ⇧-drag pans, the wheel zooms: each asks Godot for the new view", async ({ app, page }) => {
     await app.open({ chat: SMALL_CHAT });
     await openScene(page, "home_yard.tscn");
