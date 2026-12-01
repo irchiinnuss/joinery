@@ -76,7 +76,7 @@
   const newChatEmpty = $derived(app.view === "chat" && !app.chatId && !app.preview && !txById(app.selected));
   // The Add-ons hub has no right pane: an add-on opens as a sheet over it (AddonSheet);
   // only a library's import summary takes the right column.
-  const noInspector = $derived((app.view === "timeline" && !timelineLayout.inspect) || app.view === "settings" || app.view === "whiteboard" || (app.view === "files" && !app.preview) || (app.view === "addons" && hub.mode !== "library") || newChatEmpty);
+  const noInspector = $derived((app.view === "timeline" && !timelineLayout.inspect) || app.view === "settings" || app.view === "whiteboard" || (app.view === "files" && !app.preview) || (app.view === "addons" && hub.mode !== "library") || (app.view === "team" && !shared()) || newChatEmpty);
   /** Whether the current view has a right pane at all (the preview, or the inspector). */
   const hasRight = $derived(!noInspector);
   // The top bar's right-pane toggle shows only where there is a right pane (or the view's own panel).

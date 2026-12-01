@@ -29,7 +29,7 @@ test.describe("the tab", () => {
   test("Files is ⌘4 between Assets and the Timeline (⌘5)", async ({ app, page }) => {
     await app.open();
     const nav = page.getByRole("navigation", { name: "Views" });
-    await expect(nav.locator("button[aria-current]")).toHaveText(["Chat", /Review/, "Assets", "Files", "Timeline", "Whiteboard"]);
+    await expect(nav.locator("button[aria-current]")).toHaveText(["Chat", /Review/, "Assets", "Files", "Timeline", "Whiteboard", "Team"]);
     await page.keyboard.press("ControlOrMeta+4");
     await expect(nav.getByRole("button", { name: "Files", exact: true })).toHaveAttribute("aria-current", "page");
     await expect(tree(page).getByRole("treeitem", { name: /^game/ })).toBeVisible();

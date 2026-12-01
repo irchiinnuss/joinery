@@ -95,11 +95,11 @@ test.describe("tab bar and palette", () => {
     await expect(page.locator(".segnav button", { hasText: "Files" })).toHaveAttribute("aria-current", "page");
     await page.keyboard.press("ControlOrMeta+3");
     await expect(page.locator(".segnav button", { hasText: "Assets" })).toHaveAttribute("aria-current", "page");
-    // ⌘6 is the Whiteboard; ⌘7 is no tab.
+    // ⌘6 is the Whiteboard; ⌘8 is no tab.
     await page.keyboard.press("ControlOrMeta+6");
     await expect(page.locator(".segnav button", { hasText: "Whiteboard" })).toHaveAttribute("aria-current", "page");
     await page.keyboard.press("ControlOrMeta+3");
-    await page.keyboard.press("ControlOrMeta+7");
+    await page.keyboard.press("ControlOrMeta+8");
     await expect(page.locator(".segnav button", { hasText: "Assets" })).toHaveAttribute("aria-current", "page");
     await page.keyboard.press("ControlOrMeta+2");
     await expect(page.locator(".segnav button", { hasText: "Review" })).toHaveAttribute("aria-current", "page");

@@ -7,7 +7,6 @@ import { untrack } from "svelte";
 import { listen } from "@tauri-apps/api/event";
 import { invoke } from "./errors";
 import { cancelTurn, decide as sendDecision, openInApp, settingsWrite } from "./api";
-import { addTab, removeTab } from "./tabs.svelte";
 import { UNDO_WINDOW, app, decide, go, openHooks, refreshTxs, send, toast, txById } from "./store.svelte";
 import type { GraphCommit } from "./teamGraph";
 
@@ -149,10 +148,6 @@ export async function loadTeam() {
 function setData(data: TeamActivity) {
   team.data = data;
   team.now = Date.now() / 1000;
-  if (data.state === "no-remote") {
-    removeTab("Team");
-    if (app.view === "team") go("chat");
-  } else addTab({ view: "team", label: "Team" });
 }
 
 const VERB: Record<string, string> = {
@@ -371,7 +366,7 @@ export async function openBoth(id: string, path: string | null = null) {
   }
 }
 
-/** Share: connect a remote (settings row `team_connect`), then the Team tab appears. */
+/** Share: connect a remote (settings row `team_connect`), then the Team tab has the team. */
 export async function connectRemote(remote: string): Promise<string> {
   const project = app.project?.path;
   if (!project) return "";
@@ -490,7 +485,6 @@ export function startTeam() {
         team.data = null;
         team.selected = { kind: "none" };
         team.resolving = "";
-        removeTab("Team");
         watch();
         if (project) void loadTeam();
       });

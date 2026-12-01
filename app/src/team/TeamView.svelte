@@ -98,6 +98,13 @@
     <h2 class="sr-only">Team</h2>
     {#if !d}
       <div class="pad"><div class="skel-list" role="status" aria-label="Loading the team…">{#each [0, 1, 2, 3] as i (i)}<span class="skel" style:height="36px"></span>{/each}</div></div>
+    {:else if d.state === "no-remote"}
+      <div class="unshared">
+        <TeamIcon name="share" size={20} />
+        <h3>This project isn't shared yet</h3>
+        <p>Share it first. Then teammates' branches, reviews and locks show here.</p>
+        <button class="btn primary" onclick={() => (team.shareOpen = true)}>Share with a team…</button>
+      </div>
     {:else}
       <div class="sync" role="group" aria-label="Sync">
         <div class="bmenu">
@@ -186,6 +193,9 @@
   .offline { display: flex; align-items: center; gap: 8px; padding: 6px 0 12px; margin-bottom: 8px; border-bottom: 1px solid var(--line); color: var(--text-2); font-size: 13px; }
   .offline .link { margin-left: auto; font-size: 12px; }
   .empty { color: var(--text-3); font-size: 13px; }
+  .unshared { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 24px; text-align: center; color: var(--text-2); }
+  .unshared h3 { font-size: 15px; font-weight: 600; color: var(--text); margin: 4px 0 0; }
+  .unshared p { font-size: 13px; max-width: 320px; margin: 0 0 8px; }
   .skel-list { display: flex; flex-direction: column; gap: 8px; }
   :global(.spin) { animation: spin 1s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }

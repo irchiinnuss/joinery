@@ -1,6 +1,6 @@
 <script lang="ts">
   // "Share with a team…" (project menu, Settings → Sharing): add a git remote. The
-  // Team tab appears once the project has one. Sign-in stays with git.
+  // Team tab offers this until the project has one. Sign-in stays with git.
   import Icon from "../components/Icon.svelte";
   import TeamIcon from "./TeamIcon.svelte";
   import { connectRemote, team } from "../lib/team.svelte";

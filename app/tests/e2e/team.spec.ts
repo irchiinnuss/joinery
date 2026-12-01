@@ -43,11 +43,16 @@ async function shoot(page: Page, name: string, theme: "dark" | "light", chosen =
 }
 
 test.describe("team tab", () => {
-  test("no Team tab before a remote; Share with a team… adds one, and the tab follows ⌘7 and the menu", async ({ app, page }) => {
+  test("before a remote the Team tab offers Share with a team…; after it shows the team, at ⌘7 and in the menu", async ({ app, page }) => {
     await openTeam(app, page, "none", { settings: { "write:team_connect": { connected: true, remote: "git@example.org:studio/yard-day.git", message: "Connected. Pull to bring in your teammates' work." } } });
-    await expect(page.getByRole("navigation", { name: "Views" }).getByRole("button", { name: "Timeline" })).toBeVisible();
-    await expect(tab(page)).toHaveCount(0);
-    // The project menu offers it.
+    // Always there, and it says what to do first; no right pane yet.
+    await tab(page).click();
+    await expect(page.getByRole("heading", { name: "This project isn't shared yet" })).toBeVisible();
+    await expect(pane(page)).toHaveCount(0);
+    await page.getByRole("main").getByRole("button", { name: "Share with a team…" }).click();
+    await expect(page.getByRole("dialog", { name: "Share with a team" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    // The project menu offers it too.
     await page.locator(".side").getByRole("button", { name: /Yard Day/ }).first().click();
     await page.getByRole("menuitem", { name: "Share with a team…" }).click();
     const dialog = page.getByRole("dialog", { name: "Share with a team" });

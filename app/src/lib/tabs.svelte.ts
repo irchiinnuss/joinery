@@ -1,7 +1,7 @@
 // The top row's view tabs, in the order shown (SegNav.svelte). ⌘1–⌘8 go to the
 // tab at that place and ⌘9 to the last one, as in a browser; the menu bar's View
 // items follow the same list (lib/keymap.svelte.ts sends it to menu.rs). A tab
-// added later (Team, once a remote exists) goes through `addTab`, and every
+// added later goes through `addTab`, and every
 // index, the menu and the ⌘/ sheet follow.
 import type { View } from "./store.svelte";
 
@@ -17,6 +17,8 @@ const BASE: Tab[] = [
   { view: "files", label: "Files" },
   { view: "timeline", label: "Timeline" },
   { view: "whiteboard", label: "Whiteboard" },
+  // Always shown: before the project has a remote it offers "Share with a team…".
+  { view: "team", label: "Team" },
 ];
 
 const extra = $state<{ list: Tab[] }>({ list: [] });
