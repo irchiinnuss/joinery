@@ -88,6 +88,20 @@ between the model, its export, its render and its textures.
 - A project list of one closed project and one open one landed on the picker; it now opens
   the open one.
 
+Found on a second walk through the shots, fixed:
+
+- With the details sheet at half, the model sat under it. The stage is now the room above
+  the sheet at peek and half (at full the sheet is read and the stage stays at half), so a
+  model can be turned beside its details. The fitted view also frames the model above the
+  floating Wireframe/Reset and animation plates instead of behind them; the floor still
+  runs on underneath. A picture fits the same room.
+- A closed project's row ended in a chevron and a More button, so its chevron sat a
+  button's width left of the open project's. A row with More now ends at More.
+- The empty chat's two-sentence line lost its full stop.
+
+The sync now has one test that walks both hand-overs through the server a phone talks to
+(`tests/test_remote_helper.py`): helper's host, then the app's, then the helper's again.
+
 ## Proposals for DESIGN.md (not applied)
 
 - A `details-sheet` component: three stops (peek, 55%, full less 64 px), 20 px top radius,
