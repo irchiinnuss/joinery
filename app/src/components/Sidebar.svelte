@@ -5,7 +5,6 @@
   import ProjectMenu from "./ProjectMenu.svelte";
   import JoineryMark from "./JoineryMark.svelte";
   import SidebarAddonsRow from "../addons/SidebarAddonsRow.svelte";
-  import SidebarScenesRow from "../scene/SidebarScenesRow.svelte";
   import { ago, agentName, plural } from "../lib/format";
   import { unread } from "../lib/notifier.svelte";
   import { app, newChat, openChat, openNewSession, pendingInChat, refreshChats, renameChat, anyWorking } from "../lib/store.svelte";
@@ -126,8 +125,6 @@
   </div>
   <button class="newchat" title={tip("New chat", "new-chat")} aria-label={rail ? "New chat" : undefined} onclick={newChat}><Icon name="plus" /><span class="lbl">New chat</span></button>
   <SidebarAddonsRow {rail} />
-  <!-- Scenes: the picker of every scene, opened beside the chat (src/scene). -->
-  <SidebarScenesRow {rail} />
 
   <div class="sec-lbl"><span class="lbl">Chats</span></div>
   <div class="threads" bind:this={threads}>
