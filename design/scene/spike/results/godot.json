@@ -1,0 +1,4820 @@
+{
+ "binary": "godot.macos.editor.arm64 (Joinery editor 4.7.2, found by the app's lookup)",
+ "front_before": "\"Brave Browser\" ASN:0x0-0x207c07a: (in front)",
+ "authored_ready_ms": 3118,
+ "authored_app_type": "UIElement",
+ "scenes": {
+  "res://core/main.tscn": {
+   "authored": {
+    "ok": true,
+    "kind": "ui",
+    "root": "Node",
+    "inherits": "",
+    "nodes": 3,
+    "visuals": 1,
+    "open_ms": 81.8,
+    "load_ms": 20.9,
+    "stripped": 2,
+    "added": {},
+    "drawn": 0.0,
+    "bounds": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "run": {
+    "ok": true,
+    "kind": "ui",
+    "root": "Node",
+    "inherits": "",
+    "nodes": 70,
+    "visuals": 36,
+    "open_ms": 170.5,
+    "load_ms": 15.8,
+    "stripped": 0,
+    "added": {},
+    "drawn": 0.9135,
+    "bounds": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "authored_vs_run": 1.0
+  },
+  "res://game/backyard_blockout.tscn": {
+   "authored": {
+    "ok": true,
+    "kind": "3d",
+    "root": "Node3D",
+    "inherits": "",
+    "nodes": 1607,
+    "visuals": 597,
+    "open_ms": 4118.0,
+    "load_ms": 3807.8,
+    "stripped": 118,
+    "added": {
+     "environment": false,
+     "light": false
+    },
+    "drawn": 0.9933,
+    "bounds": [
+     -288.0,
+     -1.5,
+     -290.0,
+     600.0,
+     12.8368949890137,
+     600.0
+    ]
+   },
+   "run": {
+    "ok": true,
+    "kind": "3d",
+    "root": "Node3D",
+    "inherits": "",
+    "nodes": 2284,
+    "visuals": 748,
+    "open_ms": 5408.3,
+    "load_ms": 2587.9,
+    "stripped": 0,
+    "added": {
+     "environment": false,
+     "light": false
+    },
+    "drawn": 0.9933,
+    "bounds": [
+     -288.0,
+     -7.05614471435547,
+     -290.0,
+     600.0,
+     18.3930397033691,
+     600.0
+    ]
+   },
+   "authored_vs_run": 0.2053
+  },
+  "res://game/critters/crow.tscn": {
+   "authored": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 7,
+    "visuals": 4,
+    "open_ms": 60.3,
+    "load_ms": 35.9,
+    "stripped": 1,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.0633,
+    "bounds": [
+     -0.180000007152557,
+     7.45058059692383e-09,
+     -0.318800985813141,
+     0.360000014305115,
+     0.503973841667175,
+     0.637601971626282
+    ]
+   },
+   "run": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 7,
+    "visuals": 4,
+    "open_ms": 89.9,
+    "load_ms": 45.9,
+    "stripped": 0,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.0633,
+    "bounds": [
+     -0.180000007152557,
+     7.45058059692383e-09,
+     -0.318800985813141,
+     0.360000014305115,
+     0.503973841667175,
+     0.637601971626282
+    ]
+   },
+   "authored_vs_run": 0.0003
+  },
+  "res://game/critters/pigeon.tscn": {
+   "authored": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 7,
+    "visuals": 1,
+    "open_ms": 22.3,
+    "load_ms": 3.9,
+    "stripped": 1,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.0685,
+    "bounds": [
+     -0.0566421560943127,
+     0.0,
+     -0.161386847496033,
+     0.113284312188625,
+     0.238344937562943,
+     0.322773694992065
+    ]
+   },
+   "run": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 9,
+    "visuals": 1,
+    "open_ms": 50.0,
+    "load_ms": 8.7,
+    "stripped": 0,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.08,
+    "bounds": [
+     -0.0566421560943127,
+     0.0,
+     -0.161386847496033,
+     0.113284312188625,
+     0.238344937562943,
+     0.322773694992065
+    ]
+   },
+   "authored_vs_run": 0.053
+  },
+  "res://game/critters/pigeon_dropping.tscn": {
+   "authored": {
+    "ok": true,
+    "kind": "3d",
+    "root": "Node3D",
+    "inherits": "",
+    "nodes": 3,
+    "visuals": 1,
+    "open_ms": 23.8,
+    "load_ms": 4.1,
+    "stripped": 1,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.0582,
+    "bounds": [
+     -0.0550951138138771,
+     0.0,
+     -0.0583138465881348,
+     0.110190227627754,
+     0.016804076731205,
+     0.11662769317627
+    ]
+   },
+   "run": {
+    "ok": true,
+    "kind": "3d",
+    "root": "Node3D",
+    "inherits": "",
+    "nodes": 3,
+    "visuals": 1,
+    "open_ms": 43.7,
+    "load_ms": 7.9,
+    "stripped": 0,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.0582,
+    "bounds": [
+     -0.0550951138138771,
+     0.0,
+     -0.0583138465881348,
+     0.110190227627754,
+     0.016804076731205,
+     0.11662769317627
+    ]
+   },
+   "authored_vs_run": 0.0
+  },
+  "res://game/critters/raccoon.tscn": {
+   "authored": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 4,
+    "visuals": 1,
+    "open_ms": 43.8,
+    "load_ms": 31.5,
+    "stripped": 1,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.0711,
+    "bounds": [
+     -0.195000007748604,
+     0.0,
+     -0.339618414640427,
+     0.390000015497208,
+     1.24381995201111,
+     0.679236888885498
+    ]
+   },
+   "run": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 4,
+    "visuals": 1,
+    "open_ms": 85.2,
+    "load_ms": 34.8,
+    "stripped": 0,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.0711,
+    "bounds": [
+     -0.195000007748604,
+     0.0395818613469601,
+     -0.339618414640427,
+     0.390000015497208,
+     1.24381995201111,
+     0.679236888885498
+    ]
+   },
+   "authored_vs_run": 0.0012
+  },
+  "res://game/critters/squirrel.tscn": {
+   "authored": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 8,
+    "visuals": 2,
+    "open_ms": 22.4,
+    "load_ms": 3.9,
+    "stripped": 1,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.0823,
+    "bounds": [
+     -0.265300005674362,
+     0.0,
+     -0.68407416343689,
+     0.530600011348724,
+     1.10150837898254,
+     1.36814832687378
+    ]
+   },
+   "run": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 17,
+    "visuals": 3,
+    "open_ms": 64.3,
+    "load_ms": 7.6,
+    "stripped": 0,
+    "added": {
+     "environment": true,
+     "light": false
+    },
+    "drawn": 0.0,
+    "bounds": [
+     -1.0,
+     0.0,
+     -1.0,
+     2.0,
+     2.0,
+     2.0
+    ]
+   },
+   "authored_vs_run": 0.0823
+  },
+  "res://game/garden_bed/garden_bed.tscn": {
+   "authored": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 57,
+    "visuals": 11,
+    "open_ms": 23.4,
+    "load_ms": 12.2,
+    "stripped": 1,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.0934,
+    "bounds": [
+     -1.5,
+     0.0,
+     -0.5,
+     3.0,
+     0.465000033378601,
+     1.0
+    ]
+   },
+   "run": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 58,
+    "visuals": 10,
+    "open_ms": 51.7,
+    "load_ms": 13.8,
+    "stripped": 0,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.0934,
+    "bounds": [
+     -1.5,
+     0.0,
+     -0.5,
+     3.0,
+     0.465000033378601,
+     1.0
+    ]
+   },
+   "authored_vs_run": 0.0832
+  },
+  "res://game/garden_bed/garden_bed_small.tscn": {
+   "authored": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 45,
+    "visuals": 9,
+    "open_ms": 23.7,
+    "load_ms": 10.5,
+    "stripped": 1,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.112,
+    "bounds": [
+     -1.00005006790161,
+     0.0,
+     -0.400000005960464,
+     2.00010013580322,
+     0.465000033378601,
+     0.800000011920929
+    ]
+   },
+   "run": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 46,
+    "visuals": 8,
+    "open_ms": 50.5,
+    "load_ms": 14.3,
+    "stripped": 0,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.112,
+    "bounds": [
+     -1.00005006790161,
+     0.0,
+     -0.400000005960464,
+     2.00010013580322,
+     0.465000033378601,
+     0.800000011920929
+    ]
+   },
+   "authored_vs_run": 0.1118
+  },
+  "res://game/grass/grass.tscn": {
+   "authored": {
+    "ok": true,
+    "kind": "3d",
+    "root": "Node3D",
+    "inherits": "",
+    "nodes": 27,
+    "visuals": 25,
+    "open_ms": 155.7,
+    "load_ms": 4.3,
+    "stripped": 0,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.0993,
+    "bounds": [
+     -0.370883494615555,
+     0.0,
+     -0.376939237117767,
+     24.7026081085205,
+     1.40089249610901,
+     14.7316837310791
+    ]
+   },
+   "run": {
+    "ok": true,
+    "kind": "3d",
+    "root": "Node3D",
+    "inherits": "",
+    "nodes": 27,
+    "visuals": 25,
+    "open_ms": 122.9,
+    "load_ms": 9.6,
+    "stripped": 0,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.0185,
+    "bounds": [
+     -0.313547074794769,
+     0.0,
+     -0.376763433218002,
+     24.6475486755371,
+     1.40089249610901,
+     14.778377532959
+    ]
+   },
+   "authored_vs_run": 0.0922
+  },
+  "res://game/grass/tall_grass.tscn": {
+   "authored": {
+    "ok": true,
+    "kind": "3d",
+    "root": "Node3D",
+    "inherits": "",
+    "nodes": 7,
+    "visuals": 4,
+    "open_ms": 22.8,
+    "load_ms": 4.3,
+    "stripped": 0,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.0887,
+    "bounds": [
+     -0.432269752025604,
+     0.0,
+     -0.434478849172592,
+     3.80903792381287,
+     1.14420163631439,
+     2.95151376724243
+    ]
+   },
+   "run": {
+    "ok": true,
+    "kind": "3d",
+    "root": "Node3D",
+    "inherits": "",
+    "nodes": 7,
+    "visuals": 4,
+    "open_ms": 44.3,
+    "load_ms": 9.6,
+    "stripped": 0,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.0954,
+    "bounds": [
+     -0.397664934396744,
+     0.0,
+     -0.337413489818573,
+     3.74064064025879,
+     1.14420163631439,
+     2.66936373710632
+    ]
+   },
+   "authored_vs_run": 0.0725
+  },
+  "res://game/hangout/beer_cooler.tscn": {
+   "authored": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 9,
+    "visuals": 5,
+    "open_ms": 41.6,
+    "load_ms": 30.2,
+    "stripped": 1,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.1909,
+    "bounds": [
+     -0.319999992847443,
+     0.0,
+     -0.263231962919235,
+     0.639999985694885,
+     0.753923058509827,
+     0.52646392583847
+    ]
+   },
+   "run": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 9,
+    "visuals": 5,
+    "open_ms": 72.8,
+    "load_ms": 32.0,
+    "stripped": 0,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.1909,
+    "bounds": [
+     -0.319999992847443,
+     0.0,
+     -0.263231962919235,
+     0.639999985694885,
+     0.753923058509827,
+     0.52646392583847
+    ]
+   },
+   "authored_vs_run": 0.1909
+  },
+  "res://game/hangout/buzz_overlay.tscn": {
+   "authored": {
+    "ok": true,
+    "kind": "ui",
+    "root": "CanvasLayer",
+    "inherits": "",
+    "nodes": 2,
+    "visuals": 0,
+    "open_ms": 26.4,
+    "load_ms": 15.4,
+    "stripped": 1,
+    "added": {},
+    "drawn": 0.0,
+    "bounds": [
+     -0.319999992847443,
+     0.0,
+     -0.263231962919235,
+     0.639999985694885,
+     0.753923058509827,
+     0.52646392583847
+    ]
+   },
+   "run": {
+    "ok": true,
+    "kind": "ui",
+    "root": "CanvasLayer",
+    "inherits": "",
+    "nodes": 2,
+    "visuals": 0,
+    "open_ms": 49.6,
+    "load_ms": 7.2,
+    "stripped": 0,
+    "added": {},
+    "drawn": 0.0,
+    "bounds": [
+     -0.319999992847443,
+     0.0,
+     -0.263231962919235,
+     0.639999985694885,
+     0.753923058509827,
+     0.52646392583847
+    ]
+   },
+   "authored_vs_run": 0.0
+  },
+  "res://game/hangout/garden_chair.tscn": {
+   "authored": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 6,
+    "visuals": 1,
+    "open_ms": 22.3,
+    "load_ms": 8.8,
+    "stripped": 1,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.1256,
+    "bounds": [
+     -0.3137446641922,
+     0.0,
+     -0.303470969200134,
+     0.627489328384399,
+     0.850959002971649,
+     0.606941938400269
+    ]
+   },
+   "run": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 6,
+    "visuals": 1,
+    "open_ms": 111.8,
+    "load_ms": 9.0,
+    "stripped": 0,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.1256,
+    "bounds": [
+     -0.3137446641922,
+     0.0,
+     -0.303470969200134,
+     0.627489328384399,
+     0.850959002971649,
+     0.606941938400269
+    ]
+   },
+   "authored_vs_run": 0.1256
+  },
+  "res://game/hangout/grill.tscn": {
+   "authored": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 8,
+    "visuals": 3,
+    "open_ms": 70.8,
+    "load_ms": 58.0,
+    "stripped": 1,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.0838,
+    "bounds": [
+     -0.497608453035355,
+     0.0,
+     -0.311500012874603,
+     0.995216906070709,
+     1.03584802150726,
+     0.623000025749207
+    ]
+   },
+   "run": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 8,
+    "visuals": 3,
+    "open_ms": 79.3,
+    "load_ms": 49.9,
+    "stripped": 0,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.0838,
+    "bounds": [
+     -0.497608453035355,
+     0.0,
+     -0.311500012874603,
+     0.995216906070709,
+     1.03584802150726,
+     0.623000025749207
+    ]
+   },
+   "authored_vs_run": 0.0785
+  },
+  "res://game/hangout/held_beer.tscn": {
+   "authored": {
+    "ok": true,
+    "kind": "3d",
+    "root": "Node3D",
+    "inherits": "",
+    "nodes": 6,
+    "visuals": 4,
+    "open_ms": 24.5,
+    "load_ms": 3.9,
+    "stripped": 0,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.1835,
+    "bounds": [
+     -0.0329999998211861,
+     0.0,
+     -0.0329999998211861,
+     0.0659999996423721,
+     0.12219999730587,
+     0.0659999996423721
+    ]
+   },
+   "run": {
+    "ok": true,
+    "kind": "3d",
+    "root": "Node3D",
+    "inherits": "",
+    "nodes": 6,
+    "visuals": 4,
+    "open_ms": 48.5,
+    "load_ms": 7.9,
+    "stripped": 0,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.1835,
+    "bounds": [
+     -0.0329999998211861,
+     0.0,
+     -0.0329999998211861,
+     0.0659999996423721,
+     0.12219999730587,
+     0.0659999996423721
+    ]
+   },
+   "authored_vs_run": 0.1835
+  },
+  "res://game/hangout/held_cigarette.tscn": {
+   "authored": {
+    "ok": true,
+    "kind": "3d",
+    "root": "Node3D",
+    "inherits": "",
+    "nodes": 7,
+    "visuals": 3,
+    "open_ms": 21.1,
+    "load_ms": 4.0,
+    "stripped": 0,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.0297,
+    "bounds": [
+     -0.00419999985024333,
+     0.0,
+     -0.0425000004470348,
+     0.00839999970048666,
+     0.00839999970048666,
+     0.0850000008940697
+    ]
+   },
+   "run": {
+    "ok": true,
+    "kind": "3d",
+    "root": "Node3D",
+    "inherits": "",
+    "nodes": 7,
+    "visuals": 3,
+    "open_ms": 64.4,
+    "load_ms": 8.9,
+    "stripped": 0,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.0297,
+    "bounds": [
+     -0.00419999985024333,
+     0.0,
+     -0.0425000004470348,
+     0.00839999970048666,
+     0.00839999970048666,
+     0.0850000008940697
+    ]
+   },
+   "authored_vs_run": 0.0297
+  },
+  "res://game/hangout/karaoke.tscn": {
+   "authored": {
+    "ok": true,
+    "kind": "3d",
+    "root": "Node3D",
+    "inherits": "",
+    "nodes": 16,
+    "visuals": 5,
+    "open_ms": 42.6,
+    "load_ms": 31.6,
+    "stripped": 3,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.0505,
+    "bounds": [
+     -0.202000007033348,
+     0.0,
+     -0.670000016689301,
+     0.922000050544739,
+     1.4468435049057,
+     0.855000019073486
+    ]
+   },
+   "run": {
+    "ok": true,
+    "kind": "3d",
+    "root": "Node3D",
+    "inherits": "",
+    "nodes": 26,
+    "visuals": 7,
+    "open_ms": 89.4,
+    "load_ms": 35.8,
+    "stripped": 0,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.0524,
+    "bounds": [
+     -0.202000007033348,
+     0.0,
+     -0.670000016689301,
+     0.922000050544739,
+     1.4468435049057,
+     0.855000019073486
+    ]
+   },
+   "authored_vs_run": 0.0495
+  },
+  "res://game/hangout/smokes.tscn": {
+   "authored": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 6,
+    "visuals": 3,
+    "open_ms": 21.6,
+    "load_ms": 6.3,
+    "stripped": 1,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.1338,
+    "bounds": [
+     -0.0533301383256912,
+     0.0,
+     -0.0466334968805313,
+     0.106660276651382,
+     0.022000003606081,
+     0.0932669937610626
+    ]
+   },
+   "run": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 6,
+    "visuals": 3,
+    "open_ms": 47.6,
+    "load_ms": 9.2,
+    "stripped": 0,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.1338,
+    "bounds": [
+     -0.0533301383256912,
+     0.0,
+     -0.0466334968805313,
+     0.106660276651382,
+     0.022000003606081,
+     0.0932669937610626
+    ]
+   },
+   "authored_vs_run": 0.1338
+  },
+  "res://game/hedge/hedge.tscn": {
+   "authored": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 32,
+    "visuals": 18,
+    "open_ms": 23.4,
+    "load_ms": 10.5,
+    "stripped": 0,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.1028,
+    "bounds": [
+     -1.02181756496429,
+     -0.116489619016647,
+     -5.09189081192017,
+     2.05699396133423,
+     2.13878726959229,
+     10.1963863372803
+    ]
+   },
+   "run": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 32,
+    "visuals": 18,
+    "open_ms": 57.6,
+    "load_ms": 17.6,
+    "stripped": 0,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.1028,
+    "bounds": [
+     -1.02181756496429,
+     -0.116489619016647,
+     -5.09189081192017,
+     2.05699396133423,
+     2.13878726959229,
+     10.1963863372803
+    ]
+   },
+   "authored_vs_run": 0.0148
+  },
+  "res://game/level.tscn": {
+   "authored": {
+    "ok": true,
+    "kind": "3d",
+    "root": "Node3D",
+    "inherits": "",
+    "nodes": 42,
+    "visuals": 22,
+    "open_ms": 66.0,
+    "load_ms": 29.9,
+    "stripped": 5,
+    "added": {
+     "environment": false,
+     "light": false
+    },
+    "drawn": 0.9964,
+    "bounds": [
+     -7.5,
+     -1.0,
+     -17.0,
+     15.0,
+     5.0,
+     25.5
+    ]
+   },
+   "run": {
+    "ok": true,
+    "kind": "3d",
+    "root": "Node3D",
+    "inherits": "",
+    "nodes": 216,
+    "visuals": 38,
+    "open_ms": 143.6,
+    "load_ms": 33.5,
+    "stripped": 0,
+    "added": {
+     "environment": false,
+     "light": false
+    },
+    "drawn": 0.9964,
+    "bounds": [
+     -7.5,
+     -1.0,
+     -17.0,
+     15.0,
+     5.0,
+     25.5
+    ]
+   },
+   "authored_vs_run": 0.1019
+  },
+  "res://game/lobby/home_yard.tscn": {
+   "authored": {
+    "ok": true,
+    "kind": "3d",
+    "root": "Node3D",
+    "inherits": "",
+    "nodes": 527,
+    "visuals": 203,
+    "open_ms": 703.7,
+    "load_ms": 571.2,
+    "stripped": 17,
+    "added": {
+     "environment": false,
+     "light": false
+    },
+    "drawn": 0.9933,
+    "bounds": [
+     -198.5,
+     -0.349999994039536,
+     -200.0,
+     400.0,
+     9.78083038330078,
+     400.0
+    ]
+   },
+   "run": {
+    "ok": true,
+    "kind": "3d",
+    "root": "Node3D",
+    "inherits": "",
+    "nodes": 2217,
+    "visuals": 1091,
+    "open_ms": 2447.0,
+    "load_ms": 476.6,
+    "stripped": 0,
+    "added": {
+     "environment": false,
+     "light": false
+    },
+    "drawn": 0.9933,
+    "bounds": [
+     -198.5,
+     -0.349999994039536,
+     -200.0,
+     400.0,
+     9.78083038330078,
+     400.0
+    ]
+   },
+   "authored_vs_run": 0.0024
+  },
+  "res://game/phone/phone_feed.tscn": {
+   "authored": {
+    "ok": true,
+    "kind": "ui",
+    "root": "SubViewport",
+    "inherits": "",
+    "nodes": 7,
+    "visuals": 5,
+    "open_ms": 62.7,
+    "load_ms": 46.5,
+    "stripped": 1,
+    "added": {},
+    "drawn": 0.0018,
+    "bounds": [
+     -198.5,
+     -0.349999994039536,
+     -200.0,
+     400.0,
+     9.78083038330078,
+     400.0
+    ]
+   },
+   "run": {
+    "ok": true,
+    "kind": "ui",
+    "root": "SubViewport",
+    "inherits": "",
+    "nodes": 77,
+    "visuals": 47,
+    "open_ms": 256.6,
+    "load_ms": 47.8,
+    "stripped": 0,
+    "added": {},
+    "drawn": 0.5739,
+    "bounds": [
+     -198.5,
+     -0.349999994039536,
+     -200.0,
+     400.0,
+     9.78083038330078,
+     400.0
+    ]
+   },
+   "authored_vs_run": 0.9981
+  },
+  "res://game/player/player.tscn": {
+   "authored": {
+    "ok": true,
+    "kind": "3d",
+    "root": "CharacterBody3D",
+    "inherits": "",
+    "nodes": 15,
+    "visuals": 3,
+    "open_ms": 423.5,
+    "load_ms": 410.0,
+    "stripped": 4,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.0693,
+    "bounds": [
+     -0.645567655563354,
+     0.0,
+     -0.230000004172325,
+     1.29113531112671,
+     1.78799998760223,
+     0.45043271780014
+    ]
+   },
+   "run": {
+    "ok": true,
+    "kind": "3d",
+    "root": "CharacterBody3D",
+    "inherits": "",
+    "nodes": 171,
+    "visuals": 15,
+    "open_ms": 121.4,
+    "load_ms": 12.4,
+    "stripped": 0,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.0024,
+    "bounds": [
+     -0.645567655563354,
+     -0.0571666695177555,
+     -0.230000004172325,
+     1.29113531112671,
+     1.78799998760223,
+     0.45043271780014
+    ]
+   },
+   "authored_vs_run": 0.0693
+  },
+  "res://game/pool/pool.tscn": {
+   "authored": {
+    "ok": true,
+    "kind": "3d",
+    "root": "Node3D",
+    "inherits": "",
+    "nodes": 19,
+    "visuals": 8,
+    "open_ms": 27.1,
+    "load_ms": 14.1,
+    "stripped": 3,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.1519,
+    "bounds": [
+     -3.29999995231628,
+     -1.5,
+     -1.79999995231628,
+     6.59999990463257,
+     1.5,
+     3.59999990463257
+    ]
+   },
+   "run": {
+    "ok": true,
+    "kind": "3d",
+    "root": "Node3D",
+    "inherits": "",
+    "nodes": 30,
+    "visuals": 11,
+    "open_ms": 81.9,
+    "load_ms": 22.8,
+    "stripped": 0,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.1519,
+    "bounds": [
+     -3.29999995231628,
+     -1.5,
+     -1.79999995231628,
+     6.59999990463257,
+     1.5,
+     3.59999990463257
+    ]
+   },
+   "authored_vs_run": 0.037
+  },
+  "res://game/props/clippings_pile.tscn": {
+   "authored": {
+    "ok": true,
+    "kind": "3d",
+    "root": "Node3D",
+    "inherits": "",
+    "nodes": 5,
+    "visuals": 1,
+    "open_ms": 26.1,
+    "load_ms": 7.5,
+    "stripped": 1,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.1054,
+    "bounds": [
+     -0.301165461540222,
+     0.0,
+     -0.281619429588318,
+     0.602330923080444,
+     0.149820551276207,
+     0.563238859176636
+    ]
+   },
+   "run": {
+    "ok": true,
+    "kind": "3d",
+    "root": "Node3D",
+    "inherits": "",
+    "nodes": 5,
+    "visuals": 1,
+    "open_ms": 78.1,
+    "load_ms": 12.7,
+    "stripped": 0,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.1054,
+    "bounds": [
+     -0.301165461540222,
+     0.0,
+     -0.281619429588318,
+     0.602330923080444,
+     0.149820551276207,
+     0.563238859176636
+    ]
+   },
+   "authored_vs_run": 0.1054
+  },
+  "res://game/props/door.tscn": {
+   "authored": {
+    "ok": true,
+    "kind": "3d",
+    "root": "AnimatableBody3D",
+    "inherits": "",
+    "nodes": 4,
+    "visuals": 2,
+    "open_ms": 23.9,
+    "load_ms": 4.8,
+    "stripped": 1,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.2205,
+    "bounds": [
+     -1.0,
+     -1.5,
+     -0.224999994039536,
+     2.0,
+     3.0,
+     0.449999988079071
+    ]
+   },
+   "run": {
+    "ok": true,
+    "kind": "3d",
+    "root": "AnimatableBody3D",
+    "inherits": "",
+    "nodes": 4,
+    "visuals": 2,
+    "open_ms": 60.5,
+    "load_ms": 9.7,
+    "stripped": 0,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.2205,
+    "bounds": [
+     -1.0,
+     -1.5,
+     -0.224999994039536,
+     2.0,
+     3.0,
+     0.449999988079071
+    ]
+   },
+   "authored_vs_run": 0.1371
+  },
+  "res://game/props/fence_section.tscn": {
+   "authored": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 5,
+    "visuals": 1,
+    "open_ms": 67.4,
+    "load_ms": 54.3,
+    "stripped": 0,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.1815,
+    "bounds": [
+     -0.600000023841858,
+     0.0,
+     -0.0274999998509884,
+     1.20000004768372,
+     1.79999995231628,
+     0.0549999997019768
+    ]
+   },
+   "run": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 5,
+    "visuals": 1,
+    "open_ms": 104.5,
+    "load_ms": 68.1,
+    "stripped": 0,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.1815,
+    "bounds": [
+     -0.600000023841858,
+     0.0,
+     -0.0274999998509884,
+     1.20000004768372,
+     1.79999995231628,
+     0.0549999997019768
+    ]
+   },
+   "authored_vs_run": 0.0791
+  },
+  "res://game/props/garden_tap.tscn": {
+   "authored": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 10,
+    "visuals": 4,
+    "open_ms": 24.1,
+    "load_ms": 7.6,
+    "stripped": 3,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.0068,
+    "bounds": [
+     -0.0612499974668026,
+     -0.550000011920929,
+     -0.65625,
+     0.486250013113022,
+     0.650000035762787,
+     0.711250007152557
+    ]
+   },
+   "run": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 14,
+    "visuals": 6,
+    "open_ms": 52.0,
+    "load_ms": 13.9,
+    "stripped": 0,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.0014,
+    "bounds": [
+     -0.0612499974668026,
+     -7.75614500045776,
+     -0.65625,
+     1.03059303760529,
+     7.85614490509033,
+     1.02441394329071
+    ]
+   },
+   "authored_vs_run": 0.0082
+  },
+  "res://game/props/green_waste_bin.tscn": {
+   "authored": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 5,
+    "visuals": 2,
+    "open_ms": 76.7,
+    "load_ms": 65.4,
+    "stripped": 1,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.212,
+    "bounds": [
+     -0.318857908248901,
+     0.0,
+     -0.402499973773956,
+     0.637715816497803,
+     0.972000002861023,
+     0.804999947547913
+    ]
+   },
+   "run": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 5,
+    "visuals": 2,
+    "open_ms": 119.5,
+    "load_ms": 86.0,
+    "stripped": 0,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.212,
+    "bounds": [
+     -0.318857908248901,
+     0.0,
+     -0.402499973773956,
+     0.637715816497803,
+     0.972000002861023,
+     0.804999947547913
+    ]
+   },
+   "authored_vs_run": 0.2113
+  },
+  "res://game/props/house_back_wall.tscn": {
+   "authored": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 11,
+    "visuals": 7,
+    "open_ms": 70.7,
+    "load_ms": 59.5,
+    "stripped": 0,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.1274,
+    "bounds": [
+     -12.3000001907349,
+     0.0,
+     -2.97687721252441,
+     24.6000003814697,
+     6.46964073181152,
+     3.5118772983551
+    ]
+   },
+   "run": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 11,
+    "visuals": 7,
+    "open_ms": 100.1,
+    "load_ms": 63.7,
+    "stripped": 0,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.1274,
+    "bounds": [
+     -12.3000001907349,
+     0.0,
+     -2.97687721252441,
+     24.6000003814697,
+     6.46964073181152,
+     3.5118772983551
+    ]
+   },
+   "authored_vs_run": 0.0049
+  },
+  "res://game/props/switch.tscn": {
+   "authored": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 5,
+    "visuals": 2,
+    "open_ms": 22.5,
+    "load_ms": 4.9,
+    "stripped": 1,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.1074,
+    "bounds": [
+     -0.224999994039536,
+     0.0,
+     -0.224999994039536,
+     0.449999988079071,
+     1.47500002384186,
+     0.449999988079071
+    ]
+   },
+   "run": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 6,
+    "visuals": 2,
+    "open_ms": 65.7,
+    "load_ms": 12.2,
+    "stripped": 0,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.1135,
+    "bounds": [
+     -0.224999994039536,
+     0.0,
+     -0.224999994039536,
+     0.449999988079071,
+     1.47500002384186,
+     0.449999988079071
+    ]
+   },
+   "authored_vs_run": 0.113
+  },
+  "res://game/props/wall_socket.tscn": {
+   "authored": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 4,
+    "visuals": 1,
+    "open_ms": 40.1,
+    "load_ms": 6.5,
+    "stripped": 1,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.1753,
+    "bounds": [
+     -0.0450000017881393,
+     0.0,
+     -0.0373354442417622,
+     0.0900000035762787,
+     0.188278943300247,
+     0.0746708884835243
+    ]
+   },
+   "run": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 7,
+    "visuals": 2,
+    "open_ms": 51.8,
+    "load_ms": 9.8,
+    "stripped": 0,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.1753,
+    "bounds": [
+     -0.0450000017881393,
+     0.0,
+     -0.0373354442417622,
+     0.0900000035762787,
+     0.188278943300247,
+     0.0746708884835243
+    ]
+   },
+   "authored_vs_run": 0.1753
+  },
+  "res://game/repair/fence_panel.tscn": {
+   "authored": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 6,
+    "visuals": 2,
+    "open_ms": 73.2,
+    "load_ms": 59.7,
+    "stripped": 2,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.1826,
+    "bounds": [
+     -0.600000023841858,
+     -0.00341813731938601,
+     -0.0274999998509884,
+     1.20000004768372,
+     1.8117241859436,
+     0.0770000070333481
+    ]
+   },
+   "run": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 19,
+    "visuals": 4,
+    "open_ms": 125.0,
+    "load_ms": 74.1,
+    "stripped": 0,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.1363,
+    "bounds": [
+     -0.600000023841858,
+     0.0,
+     -0.0274999998509884,
+     1.20000004768372,
+     1.80964255332947,
+     0.0782499983906746
+    ]
+   },
+   "authored_vs_run": 0.1829
+  },
+  "res://game/repair/garden_bench.tscn": {
+   "authored": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 7,
+    "visuals": 2,
+    "open_ms": 67.8,
+    "load_ms": 55.4,
+    "stripped": 2,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.1258,
+    "bounds": [
+     -0.760059833526611,
+     0.0,
+     -0.239999979734421,
+     1.51005983352661,
+     0.860000014305115,
+     0.479999959468842
+    ]
+   },
+   "run": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 20,
+    "visuals": 4,
+    "open_ms": 97.4,
+    "load_ms": 53.4,
+    "stripped": 0,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.1047,
+    "bounds": [
+     -0.75,
+     0.0,
+     -0.263249963521957,
+     1.51168930530548,
+     0.860000014305115,
+     0.503250002861023
+    ]
+   },
+   "authored_vs_run": 0.1382
+  },
+  "res://game/repair/garden_gate.tscn": {
+   "authored": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 7,
+    "visuals": 2,
+    "open_ms": 59.8,
+    "load_ms": 49.2,
+    "stripped": 2,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.1491,
+    "bounds": [
+     -0.686788320541382,
+     0.0,
+     -0.118695132434368,
+     1.37357664108276,
+     1.66700005531311,
+     0.237390264868736
+    ]
+   },
+   "run": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 20,
+    "visuals": 4,
+    "open_ms": 180.3,
+    "load_ms": 58.2,
+    "stripped": 0,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.1453,
+    "bounds": [
+     -0.382211744785309,
+     0.0399999618530273,
+     -0.0546313971281052,
+     1.06900000572205,
+     1.47016072273254,
+     0.0870000049471855
+    ]
+   },
+   "authored_vs_run": 0.1846
+  },
+  "res://game/repair/plank_pile.tscn": {
+   "authored": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 2,
+    "visuals": 0,
+    "open_ms": 22.8,
+    "load_ms": 4.4,
+    "stripped": 1,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.0,
+    "bounds": [
+     -1.0,
+     0.0,
+     -1.0,
+     2.0,
+     2.0,
+     2.0
+    ]
+   },
+   "run": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 76,
+    "visuals": 14,
+    "open_ms": 284.5,
+    "load_ms": 8.0,
+    "stripped": 0,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.0683,
+    "bounds": [
+     -1.20000004768372,
+     0.0,
+     -0.333999991416931,
+     2.40000009536743,
+     0.126000002026558,
+     0.667999982833862
+    ]
+   },
+   "authored_vs_run": 0.0683
+  },
+  "res://game/repair/sawhorse.tscn": {
+   "authored": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 3,
+    "visuals": 0,
+    "open_ms": 22.1,
+    "load_ms": 4.6,
+    "stripped": 1,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.0,
+    "bounds": [
+     -1.0,
+     0.0,
+     -1.0,
+     2.0,
+     2.0,
+     2.0
+    ]
+   },
+   "run": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 6,
+    "visuals": 1,
+    "open_ms": 57.5,
+    "load_ms": 8.2,
+    "stripped": 0,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.0948,
+    "bounds": [
+     -0.462200790643692,
+     0.0,
+     -0.220015317201614,
+     0.924401581287384,
+     0.6363565325737,
+     0.440030634403229
+    ]
+   },
+   "authored_vs_run": 0.0948
+  },
+  "res://game/tools/algaecide_bottle.tscn": {
+   "authored": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 4,
+    "visuals": 1,
+    "open_ms": 20.5,
+    "load_ms": 6.1,
+    "stripped": 1,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.1263,
+    "bounds": [
+     -0.0450000017881393,
+     0.0,
+     -0.0599999986588955,
+     0.0900000035762787,
+     0.300000011920929,
+     0.158484771847725
+    ]
+   },
+   "run": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 6,
+    "visuals": 2,
+    "open_ms": 63.6,
+    "load_ms": 12.8,
+    "stripped": 0,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.1263,
+    "bounds": [
+     -0.0450000017881393,
+     0.0,
+     -0.0599999986588955,
+     0.0900000035762787,
+     0.300000011920929,
+     0.158484771847725
+    ]
+   },
+   "authored_vs_run": 0.1263
+  },
+  "res://game/tools/chlorine_tub.tscn": {
+   "authored": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 4,
+    "visuals": 1,
+    "open_ms": 21.8,
+    "load_ms": 6.5,
+    "stripped": 1,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.183,
+    "bounds": [
+     -0.0989999994635582,
+     0.0,
+     -0.0989999994635582,
+     0.197999998927116,
+     0.300000011920929,
+     0.197999998927116
+    ]
+   },
+   "run": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 6,
+    "visuals": 2,
+    "open_ms": 58.4,
+    "load_ms": 10.0,
+    "stripped": 0,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.1829,
+    "bounds": [
+     -0.0989999994635582,
+     0.0,
+     -0.0989999994635582,
+     0.197999998927116,
+     0.300000011920929,
+     0.197999998927116
+    ]
+   },
+   "authored_vs_run": 0.183
+  },
+  "res://game/tools/flame_weeder.tscn": {
+   "authored": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 12,
+    "visuals": 3,
+    "open_ms": 39.0,
+    "load_ms": 13.8,
+    "stripped": 1,
+    "added": {
+     "environment": true,
+     "light": false
+    },
+    "drawn": 0.0313,
+    "bounds": [
+     -0.0445000007748604,
+     0.0,
+     -0.563999950885773,
+     0.0890000015497208,
+     0.28600001335144,
+     1.12800002098083
+    ]
+   },
+   "run": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 14,
+    "visuals": 3,
+    "open_ms": 65.7,
+    "load_ms": 20.1,
+    "stripped": 0,
+    "added": {
+     "environment": true,
+     "light": false
+    },
+    "drawn": 0.0312,
+    "bounds": [
+     -0.0445000007748604,
+     0.0,
+     -0.563999950885773,
+     0.0890000015497208,
+     0.28600001335144,
+     1.12800002098083
+    ]
+   },
+   "authored_vs_run": 0.0263
+  },
+  "res://game/tools/flower_tray.tscn": {
+   "authored": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 4,
+    "visuals": 1,
+    "open_ms": 23.0,
+    "load_ms": 6.8,
+    "stripped": 1,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.1673,
+    "bounds": [
+     -0.200000002980232,
+     0.0,
+     -0.150000005960464,
+     0.400000005960464,
+     0.0599999986588955,
+     0.300000011920929
+    ]
+   },
+   "run": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 4,
+    "visuals": 1,
+    "open_ms": 47.1,
+    "load_ms": 13.1,
+    "stripped": 0,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.1673,
+    "bounds": [
+     -0.200000002980232,
+     0.0,
+     -0.150000005960464,
+     0.400000005960464,
+     0.0599999986588955,
+     0.300000011920929
+    ]
+   },
+   "authored_vs_run": 0.1673
+  },
+  "res://game/tools/fun_rifle.tscn": {
+   "authored": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 20,
+    "visuals": 3,
+    "open_ms": 32.1,
+    "load_ms": 13.2,
+    "stripped": 1,
+    "added": {
+     "environment": true,
+     "light": false
+    },
+    "drawn": 0.0372,
+    "bounds": [
+     -0.0380000025033951,
+     -1.49011611938477e-08,
+     -0.584749937057495,
+     0.0760000050067902,
+     0.332382321357727,
+     1.16949987411499
+    ]
+   },
+   "run": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 22,
+    "visuals": 3,
+    "open_ms": 57.2,
+    "load_ms": 18.5,
+    "stripped": 0,
+    "added": {
+     "environment": true,
+     "light": false
+    },
+    "drawn": 0.0372,
+    "bounds": [
+     -0.0380000025033951,
+     -1.49011611938477e-08,
+     -0.584749937057495,
+     0.0760000050067902,
+     0.332382321357727,
+     1.16949987411499
+    ]
+   },
+   "authored_vs_run": 0.021
+  },
+  "res://game/tools/gas_can.tscn": {
+   "authored": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 4,
+    "visuals": 1,
+    "open_ms": 21.6,
+    "load_ms": 9.1,
+    "stripped": 1,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.1605,
+    "bounds": [
+     -0.0670000016689301,
+     0.0,
+     -0.161290362477303,
+     0.13400000333786,
+     0.302580744028091,
+     0.322580724954605
+    ]
+   },
+   "run": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 4,
+    "visuals": 1,
+    "open_ms": 48.7,
+    "load_ms": 15.9,
+    "stripped": 0,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.1605,
+    "bounds": [
+     -0.0670000016689301,
+     0.0,
+     -0.161290362477303,
+     0.13400000333786,
+     0.302580744028091,
+     0.322580724954605
+    ]
+   },
+   "authored_vs_run": 0.1605
+  },
+  "res://game/tools/gas_push_mower.tscn": {
+   "authored": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 27,
+    "visuals": 13,
+    "open_ms": 112.6,
+    "load_ms": 102.0,
+    "stripped": 2,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.0706,
+    "bounds": [
+     -0.502499997615814,
+     0.0,
+     -0.695500016212463,
+     1.00500011444092,
+     1.02100002765656,
+     1.39100003242493
+    ]
+   },
+   "run": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 37,
+    "visuals": 14,
+    "open_ms": 56.3,
+    "load_ms": 31.8,
+    "stripped": 0,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.0706,
+    "bounds": [
+     -0.502499997615814,
+     0.0,
+     -0.695500016212463,
+     1.00500011444092,
+     1.02100002765656,
+     1.39100003242493
+    ]
+   },
+   "authored_vs_run": 0.0623
+  },
+  "res://game/tools/grenades.tscn": {
+   "authored": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 4,
+    "visuals": 1,
+    "open_ms": 22.8,
+    "load_ms": 4.4,
+    "stripped": 1,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.1161,
+    "bounds": [
+     -0.0364000014960766,
+     0.0,
+     -0.0365628972649574,
+     0.0728000029921532,
+     0.107999995350838,
+     0.0731257945299149
+    ]
+   },
+   "run": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 4,
+    "visuals": 1,
+    "open_ms": 139.8,
+    "load_ms": 4.8,
+    "stripped": 0,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.1163,
+    "bounds": [
+     -0.0364000014960766,
+     0.0,
+     -0.0365628972649574,
+     0.0728000029921532,
+     0.107999995350838,
+     0.0731257945299149
+    ]
+   },
+   "authored_vs_run": 0.1152
+  },
+  "res://game/tools/hammer.tscn": {
+   "authored": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 5,
+    "visuals": 2,
+    "open_ms": 20.4,
+    "load_ms": 6.5,
+    "stripped": 1,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.0324,
+    "bounds": [
+     -0.075586199760437,
+     0.0,
+     -0.16075000166893,
+     0.151172399520874,
+     0.0299999993294477,
+     0.32150000333786
+    ]
+   },
+   "run": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 6,
+    "visuals": 2,
+    "open_ms": 56.3,
+    "load_ms": 13.4,
+    "stripped": 0,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.0329,
+    "bounds": [
+     -0.075586199760437,
+     0.0,
+     -0.16075000166893,
+     0.151172399520874,
+     0.0299999993294477,
+     0.32150000333786
+    ]
+   },
+   "authored_vs_run": 0.0325
+  },
+  "res://game/tools/hand_saw.tscn": {
+   "authored": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 2,
+    "visuals": 0,
+    "open_ms": 20.8,
+    "load_ms": 4.6,
+    "stripped": 1,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.0,
+    "bounds": [
+     -1.0,
+     0.0,
+     -1.0,
+     2.0,
+     2.0,
+     2.0
+    ]
+   },
+   "run": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 10,
+    "visuals": 3,
+    "open_ms": 58.7,
+    "load_ms": 9.1,
+    "stripped": 0,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.052,
+    "bounds": [
+     -0.0135000003501773,
+     0.0,
+     -0.314999997615814,
+     0.0270000007003546,
+     0.149999991059303,
+     0.629999995231628
+    ]
+   },
+   "authored_vs_run": 0.052
+  },
+  "res://game/tools/hedge_trimmer.tscn": {
+   "authored": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 6,
+    "visuals": 3,
+    "open_ms": 29.3,
+    "load_ms": 18.0,
+    "stripped": 1,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.0492,
+    "bounds": [
+     -0.134980827569962,
+     0.0,
+     -0.542600035667419,
+     0.269961655139923,
+     0.24099999666214,
+     1.08519995212555
+    ]
+   },
+   "run": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 12,
+    "visuals": 4,
+    "open_ms": 57.1,
+    "load_ms": 8.9,
+    "stripped": 0,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.0492,
+    "bounds": [
+     -0.134980827569962,
+     0.0,
+     -0.542600035667419,
+     0.269961655139923,
+     0.24099999666214,
+     1.08519995212555
+    ]
+   },
+   "authored_vs_run": 0.0491
+  },
+  "res://game/tools/hose_end.tscn": {
+   "authored": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 4,
+    "visuals": 1,
+    "open_ms": 21.5,
+    "load_ms": 6.1,
+    "stripped": 1,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.1052,
+    "bounds": [
+     -0.025000000372529,
+     0.0,
+     -0.0562499985098839,
+     0.0500000007450581,
+     0.0500000007450581,
+     0.112499997019768
+    ]
+   },
+   "run": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 7,
+    "visuals": 3,
+    "open_ms": 54.9,
+    "load_ms": 10.0,
+    "stripped": 0,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.1052,
+    "bounds": [
+     -0.025000000372529,
+     0.0,
+     -0.0562499985098839,
+     0.0500000007450581,
+     0.0500000007450581,
+     0.112499997019768
+    ]
+   },
+   "authored_vs_run": 0.1052
+  },
+  "res://game/tools/ladder.tscn": {
+   "authored": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 5,
+    "visuals": 2,
+    "open_ms": 99.5,
+    "load_ms": 89.4,
+    "stripped": 1,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.04,
+    "bounds": [
+     -0.240000009536743,
+     0.0,
+     -0.0694999992847443,
+     0.480000019073486,
+     2.42999982833862,
+     0.138999998569489
+    ]
+   },
+   "run": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 7,
+    "visuals": 2,
+    "open_ms": 137.7,
+    "load_ms": 99.0,
+    "stripped": 0,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.04,
+    "bounds": [
+     -0.240000009536743,
+     0.0,
+     -0.0694999992847443,
+     0.480000019073486,
+     2.42999982833862,
+     0.138999998569489
+    ]
+   },
+   "authored_vs_run": 0.012
+  },
+  "res://game/tools/leaf_blower.tscn": {
+   "authored": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 7,
+    "visuals": 3,
+    "open_ms": 22.7,
+    "load_ms": 7.0,
+    "stripped": 1,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.0622,
+    "bounds": [
+     -0.130500003695488,
+     0.0,
+     -0.608854115009308,
+     0.260999977588654,
+     0.386999994516373,
+     1.21770823001862
+    ]
+   },
+   "run": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 13,
+    "visuals": 4,
+    "open_ms": 46.8,
+    "load_ms": 11.3,
+    "stripped": 0,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.062,
+    "bounds": [
+     -0.130500003695488,
+     0.0,
+     -0.608854115009308,
+     0.260999977588654,
+     0.386999994516373,
+     1.21770823001862
+    ]
+   },
+   "authored_vs_run": 0.0622
+  },
+  "res://game/tools/mulch_bag.tscn": {
+   "authored": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 5,
+    "visuals": 2,
+    "open_ms": 26.8,
+    "load_ms": 8.0,
+    "stripped": 1,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.2045,
+    "bounds": [
+     -0.21423277258873,
+     0.0,
+     -0.089727982878685,
+     0.428116232156754,
+     0.603673100471497,
+     0.180455759167671
+    ]
+   },
+   "run": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 6,
+    "visuals": 2,
+    "open_ms": 66.5,
+    "load_ms": 13.0,
+    "stripped": 0,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.2045,
+    "bounds": [
+     -0.21423277258873,
+     0.0,
+     -0.089727982878685,
+     0.428116232156754,
+     0.603673100471497,
+     0.180455759167671
+    ]
+   },
+   "authored_vs_run": 0.2045
+  },
+  "res://game/tools/paint_brush.tscn": {
+   "authored": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 6,
+    "visuals": 3,
+    "open_ms": 23.4,
+    "load_ms": 6.2,
+    "stripped": 1,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.0667,
+    "bounds": [
+     -0.0520000010728836,
+     0.0,
+     -0.119999997317791,
+     0.104000002145767,
+     0.025000000372529,
+     0.239999994635582
+    ]
+   },
+   "run": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 7,
+    "visuals": 3,
+    "open_ms": 63.8,
+    "load_ms": 11.6,
+    "stripped": 0,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.0667,
+    "bounds": [
+     -0.0520000010728836,
+     0.0,
+     -0.119999997317791,
+     0.104000002145767,
+     0.025000000372529,
+     0.239999994635582
+    ]
+   },
+   "authored_vs_run": 0.0667
+  },
+  "res://game/tools/paint_can.tscn": {
+   "authored": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 6,
+    "visuals": 3,
+    "open_ms": 24.1,
+    "load_ms": 6.4,
+    "stripped": 1,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.1118,
+    "bounds": [
+     -0.120222702622414,
+     0.0,
+     -0.0676953345537186,
+     0.240445405244827,
+     0.119999997317791,
+     0.135390669107437
+    ]
+   },
+   "run": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 6,
+    "visuals": 3,
+    "open_ms": 91.5,
+    "load_ms": 36.6,
+    "stripped": 0,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.1118,
+    "bounds": [
+     -0.120222702622414,
+     0.0,
+     -0.0676953345537186,
+     0.240445405244827,
+     0.119999997317791,
+     0.135390669107437
+    ]
+   },
+   "authored_vs_run": 0.1108
+  },
+  "res://game/tools/ph_down_tub.tscn": {
+   "authored": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 4,
+    "visuals": 1,
+    "open_ms": 23.3,
+    "load_ms": 6.5,
+    "stripped": 1,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.183,
+    "bounds": [
+     -0.0989999994635582,
+     0.0,
+     -0.0989999994635582,
+     0.197999998927116,
+     0.300000011920929,
+     0.197999998927116
+    ]
+   },
+   "run": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 6,
+    "visuals": 2,
+    "open_ms": 99.6,
+    "load_ms": 14.4,
+    "stripped": 0,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.183,
+    "bounds": [
+     -0.0989999994635582,
+     0.0,
+     -0.0989999994635582,
+     0.197999998927116,
+     0.300000011920929,
+     0.197999998927116
+    ]
+   },
+   "authored_vs_run": 0.183
+  },
+  "res://game/tools/ph_up_tub.tscn": {
+   "authored": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 4,
+    "visuals": 1,
+    "open_ms": 21.2,
+    "load_ms": 6.8,
+    "stripped": 1,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.183,
+    "bounds": [
+     -0.0989999994635582,
+     0.0,
+     -0.0989999994635582,
+     0.197999998927116,
+     0.300000011920929,
+     0.197999998927116
+    ]
+   },
+   "run": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 6,
+    "visuals": 2,
+    "open_ms": 62.3,
+    "load_ms": 11.4,
+    "stripped": 0,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.183,
+    "bounds": [
+     -0.0989999994635582,
+     0.0,
+     -0.0989999994635582,
+     0.197999998927116,
+     0.300000011920929,
+     0.197999998927116
+    ]
+   },
+   "authored_vs_run": 0.183
+  },
+  "res://game/tools/pistol.tscn": {
+   "authored": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 17,
+    "visuals": 3,
+    "open_ms": 21.5,
+    "load_ms": 7.8,
+    "stripped": 1,
+    "added": {
+     "environment": true,
+     "light": false
+    },
+    "drawn": 0.1096,
+    "bounds": [
+     -0.016499999910593,
+     -7.45058059692383e-09,
+     -0.105303861200809,
+     0.0329999998211861,
+     0.164441615343094,
+     0.21060773730278
+    ]
+   },
+   "run": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 19,
+    "visuals": 3,
+    "open_ms": 52.1,
+    "load_ms": 14.5,
+    "stripped": 0,
+    "added": {
+     "environment": true,
+     "light": false
+    },
+    "drawn": 0.1096,
+    "bounds": [
+     -0.016499999910593,
+     -7.45058059692383e-09,
+     -0.105303861200809,
+     0.0329999998211861,
+     0.164441615343094,
+     0.21060773730278
+    ]
+   },
+   "authored_vs_run": 0.0208
+  },
+  "res://game/tools/pool_brush.tscn": {
+   "authored": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 7,
+    "visuals": 3,
+    "open_ms": 27.1,
+    "load_ms": 14.5,
+    "stripped": 1,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.0064,
+    "bounds": [
+     -0.224999994039536,
+     0.0,
+     -1.3787499666214,
+     0.449999988079071,
+     0.0650000050663948,
+     2.7574999332428
+    ]
+   },
+   "run": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 8,
+    "visuals": 3,
+    "open_ms": 57.8,
+    "load_ms": 21.1,
+    "stripped": 0,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.0064,
+    "bounds": [
+     -0.224999994039536,
+     0.0,
+     -1.3787499666214,
+     0.449999988079071,
+     0.0650000050663948,
+     2.7574999332428
+    ]
+   },
+   "authored_vs_run": 0.0047
+  },
+  "res://game/tools/pool_skimmer.tscn": {
+   "authored": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 7,
+    "visuals": 3,
+    "open_ms": 33.2,
+    "load_ms": 17.3,
+    "stripped": 1,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.0064,
+    "bounds": [
+     -0.224000006914139,
+     0.0,
+     -1.54449999332428,
+     0.448000013828278,
+     0.0460000038146973,
+     3.08899998664856
+    ]
+   },
+   "run": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 11,
+    "visuals": 5,
+    "open_ms": 61.5,
+    "load_ms": 22.6,
+    "stripped": 0,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.0064,
+    "bounds": [
+     -0.224000006914139,
+     0.0,
+     -1.54449999332428,
+     0.448000013828278,
+     0.0460000038146973,
+     3.08899998664856
+    ]
+   },
+   "authored_vs_run": 0.0034
+  },
+  "res://game/tools/pool_test_kit.tscn": {
+   "authored": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 2,
+    "visuals": 0,
+    "open_ms": 23.1,
+    "load_ms": 4.5,
+    "stripped": 1,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.0,
+    "bounds": [
+     -1.0,
+     0.0,
+     -1.0,
+     2.0,
+     2.0,
+     2.0
+    ]
+   },
+   "run": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 51,
+    "visuals": 34,
+    "open_ms": 584.0,
+    "load_ms": 543.9,
+    "stripped": 0,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.1618,
+    "bounds": [
+     -0.101999998092651,
+     0.0,
+     -0.0694999992847443,
+     0.203999996185303,
+     0.159999996423721,
+     0.138999998569489
+    ]
+   },
+   "authored_vs_run": 0.1618
+  },
+  "res://game/tools/pressure_washer.tscn": {
+   "authored": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 21,
+    "visuals": 7,
+    "open_ms": 40.5,
+    "load_ms": 28.5,
+    "stripped": 6,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.0625,
+    "bounds": [
+     -0.222000002861023,
+     0.0,
+     -0.51893275976181,
+     0.444000005722046,
+     1.00402116775513,
+     1.03786563873291
+    ]
+   },
+   "run": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 29,
+    "visuals": 9,
+    "open_ms": 67.9,
+    "load_ms": 30.9,
+    "stripped": 0,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.0589,
+    "bounds": [
+     -0.237500011920929,
+     -0.0434117466211319,
+     -0.216385930776596,
+     0.511426866054535,
+     1.37184453010559,
+     0.399885952472687
+    ]
+   },
+   "authored_vs_run": 0.0804
+  },
+  "res://game/tools/push_mower.tscn": {
+   "authored": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 24,
+    "visuals": 11,
+    "open_ms": 64.8,
+    "load_ms": 53.7,
+    "stripped": 2,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.0594,
+    "bounds": [
+     -0.35300001502037,
+     0.0,
+     -0.569999992847443,
+     0.705999970436096,
+     1.0,
+     1.14000010490417
+    ]
+   },
+   "run": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 34,
+    "visuals": 12,
+    "open_ms": 55.4,
+    "load_ms": 15.7,
+    "stripped": 0,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.0594,
+    "bounds": [
+     -0.35300001502037,
+     0.0,
+     -0.569999992847443,
+     0.705999970436096,
+     1.0,
+     1.14000010490417
+    ]
+   },
+   "authored_vs_run": 0.0458
+  },
+  "res://game/tools/rake.tscn": {
+   "authored": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 6,
+    "visuals": 2,
+    "open_ms": 36.7,
+    "load_ms": 24.8,
+    "stripped": 1,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.0076,
+    "bounds": [
+     -0.270081400871277,
+     0.0,
+     -1.07404553890228,
+     0.540162801742554,
+     0.0755972266197205,
+     2.14809083938599
+    ]
+   },
+   "run": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 8,
+    "visuals": 2,
+    "open_ms": 47.3,
+    "load_ms": 9.7,
+    "stripped": 0,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.0076,
+    "bounds": [
+     -0.270081400871277,
+     0.0,
+     -1.07404553890228,
+     0.540162801742554,
+     0.0755972266197205,
+     2.14809083938599
+    ]
+   },
+   "authored_vs_run": 0.0076
+  },
+  "res://game/tools/ride_on_mower.tscn": {
+   "authored": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 25,
+    "visuals": 13,
+    "open_ms": 169.7,
+    "load_ms": 157.5,
+    "stripped": 1,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.1433,
+    "bounds": [
+     -0.563499987125397,
+     0.0,
+     -0.836119055747986,
+     1.12699997425079,
+     1.02880120277405,
+     1.67223811149597
+    ]
+   },
+   "run": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 35,
+    "visuals": 14,
+    "open_ms": 56.0,
+    "load_ms": 16.2,
+    "stripped": 0,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.1433,
+    "bounds": [
+     -0.563499987125397,
+     0.0,
+     -0.836119055747986,
+     1.12699997425079,
+     1.02880120277405,
+     1.67223811149597
+    ]
+   },
+   "authored_vs_run": 0.118
+  },
+  "res://game/tools/rifle_casing.tscn": {
+   "authored": {
+    "ok": true,
+    "kind": "3d",
+    "root": "RigidBody3D",
+    "inherits": "",
+    "nodes": 5,
+    "visuals": 1,
+    "open_ms": 22.2,
+    "load_ms": 3.8,
+    "stripped": 0,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.0208,
+    "bounds": [
+     -0.00559999980032444,
+     0.0,
+     -0.00559999980032444,
+     0.0111999996006489,
+     0.0386999994516373,
+     0.0111999996006489
+    ]
+   },
+   "run": {
+    "ok": true,
+    "kind": "3d",
+    "root": "RigidBody3D",
+    "inherits": "",
+    "nodes": 5,
+    "visuals": 1,
+    "open_ms": 44.9,
+    "load_ms": 7.9,
+    "stripped": 0,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.0208,
+    "bounds": [
+     -0.00559999980032444,
+     -0.002722222590819,
+     -0.00559999980032444,
+     0.0111999996006489,
+     0.0386999994516373,
+     0.0111999996006489
+    ]
+   },
+   "authored_vs_run": 0.0164
+  },
+  "res://game/tools/robot_mower.tscn": {
+   "authored": {
+    "ok": true,
+    "kind": "3d",
+    "root": "CharacterBody3D",
+    "inherits": "",
+    "nodes": 15,
+    "visuals": 8,
+    "open_ms": 55.6,
+    "load_ms": 42.3,
+    "stripped": 1,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.1591,
+    "bounds": [
+     -0.280000001192093,
+     0.0,
+     -0.400000005960464,
+     0.560000002384186,
+     0.266000002622604,
+     0.789999961853027
+    ]
+   },
+   "run": {
+    "ok": true,
+    "kind": "3d",
+    "root": "CharacterBody3D",
+    "inherits": "",
+    "nodes": 18,
+    "visuals": 8,
+    "open_ms": 61.0,
+    "load_ms": 24.0,
+    "stripped": 0,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.1587,
+    "bounds": [
+     -0.280000001192093,
+     -0.0163333341479301,
+     -0.464000016450882,
+     0.560000002384186,
+     0.266000002622604,
+     0.789999961853027
+    ]
+   },
+   "authored_vs_run": 0.155
+  },
+  "res://game/tools/robot_remote.tscn": {
+   "authored": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 7,
+    "visuals": 3,
+    "open_ms": 26.8,
+    "load_ms": 7.2,
+    "stripped": 1,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.1011,
+    "bounds": [
+     -0.0799999982118607,
+     0.0,
+     -0.0580025129020214,
+     0.159999996423721,
+     0.126655042171478,
+     0.116005018353462
+    ]
+   },
+   "run": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 8,
+    "visuals": 3,
+    "open_ms": 42.9,
+    "load_ms": 12.3,
+    "stripped": 0,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.1011,
+    "bounds": [
+     -0.0799999982118607,
+     0.0,
+     -0.0580025129020214,
+     0.159999996423721,
+     0.126655042171478,
+     0.116005018353462
+    ]
+   },
+   "authored_vs_run": 0.101
+  },
+  "res://game/tools/scythe.tscn": {
+   "authored": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 7,
+    "visuals": 3,
+    "open_ms": 20.6,
+    "load_ms": 7.1,
+    "stripped": 1,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.0125,
+    "bounds": [
+     -0.335500001907349,
+     0.0,
+     -0.0888430625200272,
+     0.671000003814697,
+     1.62390005588531,
+     0.177686125040054
+    ]
+   },
+   "run": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 9,
+    "visuals": 3,
+    "open_ms": 51.3,
+    "load_ms": 14.3,
+    "stripped": 0,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.0125,
+    "bounds": [
+     -0.335500001907349,
+     0.0,
+     -0.0888430625200272,
+     0.671000003814697,
+     1.62390005588531,
+     0.177686125040054
+    ]
+   },
+   "authored_vs_run": 0.0066
+  },
+  "res://game/tools/seed_bag.tscn": {
+   "authored": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 5,
+    "visuals": 2,
+    "open_ms": 29.5,
+    "load_ms": 7.4,
+    "stripped": 1,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.2153,
+    "bounds": [
+     -0.117999941110611,
+     0.0,
+     -0.0732505545020103,
+     0.235999941825867,
+     0.352810055017471,
+     0.146250545978546
+    ]
+   },
+   "run": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 6,
+    "visuals": 2,
+    "open_ms": 51.7,
+    "load_ms": 9.6,
+    "stripped": 0,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.2153,
+    "bounds": [
+     -0.117999941110611,
+     0.0,
+     -0.0732505545020103,
+     0.235999941825867,
+     0.352810055017471,
+     0.146250545978546
+    ]
+   },
+   "authored_vs_run": 0.2145
+  },
+  "res://game/tools/string_trimmer.tscn": {
+   "authored": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 7,
+    "visuals": 4,
+    "open_ms": 35.6,
+    "load_ms": 22.5,
+    "stripped": 1,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.0186,
+    "bounds": [
+     -0.150000005960464,
+     0.0,
+     -0.944072902202606,
+     0.300000011920929,
+     0.303901046514511,
+     1.88814580440521
+    ]
+   },
+   "run": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 17,
+    "visuals": 5,
+    "open_ms": 53.2,
+    "load_ms": 23.3,
+    "stripped": 0,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.0192,
+    "bounds": [
+     -0.150000005960464,
+     0.0,
+     -0.899558544158936,
+     0.300000011920929,
+     0.303901046514511,
+     1.84363150596619
+    ]
+   },
+   "authored_vs_run": 0.009
+  },
+  "res://game/tools/stump_grinder.tscn": {
+   "authored": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 8,
+    "visuals": 3,
+    "open_ms": 61.6,
+    "load_ms": 51.2,
+    "stripped": 1,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.0579,
+    "bounds": [
+     -0.34799998998642,
+     0.0,
+     -0.860499978065491,
+     0.696000039577484,
+     1.07500004768372,
+     1.72099995613098
+    ]
+   },
+   "run": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 14,
+    "visuals": 4,
+    "open_ms": 78.6,
+    "load_ms": 45.6,
+    "stripped": 0,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.0579,
+    "bounds": [
+     -0.34799998998642,
+     0.0,
+     -0.860499978065491,
+     0.696000039577484,
+     1.07500004768372,
+     1.72099995613098
+    ]
+   },
+   "authored_vs_run": 0.002
+  },
+  "res://game/tools/tree_saw.tscn": {
+   "authored": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 6,
+    "visuals": 3,
+    "open_ms": 25.9,
+    "load_ms": 12.6,
+    "stripped": 1,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.0658,
+    "bounds": [
+     -0.129000008106232,
+     0.0,
+     -0.414799988269806,
+     0.258000016212463,
+     0.25,
+     0.829599976539612
+    ]
+   },
+   "run": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 13,
+    "visuals": 4,
+    "open_ms": 50.2,
+    "load_ms": 15.9,
+    "stripped": 0,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.0658,
+    "bounds": [
+     -0.129000008106232,
+     0.0,
+     -0.414799988269806,
+     0.258000016212463,
+     0.25,
+     0.829599976539612
+    ]
+   },
+   "authored_vs_run": 0.0009
+  },
+  "res://game/tools/washer_gun.tscn": {
+   "authored": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 4,
+    "visuals": 1,
+    "open_ms": 24.3,
+    "load_ms": 8.7,
+    "stripped": 1,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.0209,
+    "bounds": [
+     -0.0225000008940697,
+     0.0,
+     -0.51893275976181,
+     0.0450000017881393,
+     0.212000012397766,
+     1.03786563873291
+    ]
+   },
+   "run": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 8,
+    "visuals": 3,
+    "open_ms": 49.7,
+    "load_ms": 12.0,
+    "stripped": 0,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.0209,
+    "bounds": [
+     -0.0225000008940697,
+     0.0,
+     -0.51893275976181,
+     0.0450000017881393,
+     0.212000012397766,
+     1.03786563873291
+    ]
+   },
+   "authored_vs_run": 0.0004
+  },
+  "res://game/tools/washer_plug.tscn": {
+   "authored": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 4,
+    "visuals": 1,
+    "open_ms": 21.6,
+    "load_ms": 5.7,
+    "stripped": 1,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.0835,
+    "bounds": [
+     -0.0209999997168779,
+     0.0,
+     -0.0587499998509884,
+     0.0419999994337559,
+     0.0420000031590462,
+     0.117499999701977
+    ]
+   },
+   "run": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 4,
+    "visuals": 1,
+    "open_ms": 50.8,
+    "load_ms": 10.0,
+    "stripped": 0,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.0835,
+    "bounds": [
+     -0.0209999997168779,
+     0.0,
+     -0.0587499998509884,
+     0.0419999994337559,
+     0.0420000031590462,
+     0.117499999701977
+    ]
+   },
+   "authored_vs_run": 0.0
+  },
+  "res://game/trees/dead_tree.tscn": {
+   "authored": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 10,
+    "visuals": 4,
+    "open_ms": 22.8,
+    "load_ms": 9.9,
+    "stripped": 2,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.0297,
+    "bounds": [
+     -1.72879803180695,
+     0.0,
+     -1.42375552654266,
+     3.45759606361389,
+     5.0565242767334,
+     2.84751105308533
+    ]
+   },
+   "run": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 11,
+    "visuals": 2,
+    "open_ms": 48.4,
+    "load_ms": 14.7,
+    "stripped": 0,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.0258,
+    "bounds": [
+     -1.72879803180695,
+     0.0,
+     -1.42375552654266,
+     3.45759606361389,
+     5.0565242767334,
+     2.84751105308533
+    ]
+   },
+   "authored_vs_run": 0.0046
+  },
+  "res://game/trees/tree_stump.tscn": {
+   "authored": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 5,
+    "visuals": 2,
+    "open_ms": 26.2,
+    "load_ms": 7.7,
+    "stripped": 1,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.0913,
+    "bounds": [
+     -0.638968586921692,
+     0.0,
+     -0.577006101608276,
+     1.27793717384338,
+     0.300010025501251,
+     1.15401220321655
+    ]
+   },
+   "run": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 5,
+    "visuals": 1,
+    "open_ms": 50.1,
+    "load_ms": 10.7,
+    "stripped": 0,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.1238,
+    "bounds": [
+     -0.400234371423721,
+     0.0,
+     -0.323924779891968,
+     0.800468742847443,
+     0.300010025501251,
+     0.647849559783936
+    ]
+   },
+   "authored_vs_run": 0.1101
+  },
+  "res://game/trees/yard_tree.tscn": {
+   "authored": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 11,
+    "visuals": 8,
+    "open_ms": 21.8,
+    "load_ms": 8.6,
+    "stripped": 1,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.077,
+    "bounds": [
+     -2.59944438934326,
+     0.0,
+     -2.32525587081909,
+     5.19888877868652,
+     5.55382871627808,
+     4.65051174163818
+    ]
+   },
+   "run": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 12,
+    "visuals": 8,
+    "open_ms": 42.9,
+    "load_ms": 11.8,
+    "stripped": 0,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.077,
+    "bounds": [
+     -2.59944438934326,
+     0.0,
+     -2.32525587081909,
+     5.19888877868652,
+     5.55382871627808,
+     4.65051174163818
+    ]
+   },
+   "authored_vs_run": 0.0011
+  },
+  "res://game/weeds/paving_weed.tscn": {
+   "authored": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 6,
+    "visuals": 3,
+    "open_ms": 22.8,
+    "load_ms": 5.9,
+    "stripped": 1,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.069,
+    "bounds": [
+     -0.0743999555706978,
+     0.0,
+     -0.0685362815856934,
+     0.135110884904861,
+     0.160945653915405,
+     0.136920928955078
+    ]
+   },
+   "run": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 7,
+    "visuals": 1,
+    "open_ms": 50.0,
+    "load_ms": 10.5,
+    "stripped": 0,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.0427,
+    "bounds": [
+     -0.0735722109675407,
+     0.0,
+     -0.0567538402974606,
+     0.131386041641235,
+     0.160945653915405,
+     0.121427819132805
+    ]
+   },
+   "authored_vs_run": 0.0702
+  },
+  "res://game/weeds/weed.tscn": {
+   "authored": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 10,
+    "visuals": 2,
+    "open_ms": 21.6,
+    "load_ms": 6.5,
+    "stripped": 0,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.0323,
+    "bounds": [
+     -0.196995541453362,
+     -0.0450000017881393,
+     -0.145938366651535,
+     0.354811489582062,
+     0.360000014305115,
+     0.301513612270355
+    ]
+   },
+   "run": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 10,
+    "visuals": 2,
+    "open_ms": 42.2,
+    "load_ms": 10.8,
+    "stripped": 0,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.0323,
+    "bounds": [
+     -0.196995541453362,
+     -0.0450000017881393,
+     -0.145938366651535,
+     0.354811489582062,
+     0.360000014305115,
+     0.301513612270355
+    ]
+   },
+   "authored_vs_run": 0.0004
+  },
+  "res://game/woody/woody_scrub.tscn": {
+   "authored": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 5,
+    "visuals": 2,
+    "open_ms": 25.0,
+    "load_ms": 8.5,
+    "stripped": 1,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.0197,
+    "bounds": [
+     -0.359916418790817,
+     0.0,
+     -0.310549855232239,
+     0.719832837581635,
+     0.930505096912384,
+     0.621099710464478
+    ]
+   },
+   "run": {
+    "ok": true,
+    "kind": "3d",
+    "root": "StaticBody3D",
+    "inherits": "",
+    "nodes": 5,
+    "visuals": 1,
+    "open_ms": 42.7,
+    "load_ms": 10.5,
+    "stripped": 0,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.0196,
+    "bounds": [
+     -0.359916418790817,
+     0.0,
+     -0.310549855232239,
+     0.719832837581635,
+     0.930505096912384,
+     0.621099710464478
+    ]
+   },
+   "authored_vs_run": 0.0015
+  },
+  "res://game/yardgen/generated_yard.tscn": {
+   "authored": {
+    "ok": true,
+    "kind": "3d",
+    "root": "Node3D",
+    "inherits": "",
+    "nodes": 1,
+    "visuals": 0,
+    "open_ms": 53.7,
+    "load_ms": 29.6,
+    "stripped": 1,
+    "added": {
+     "environment": true,
+     "light": true
+    },
+    "drawn": 0.0,
+    "bounds": [
+     -1.0,
+     0.0,
+     -1.0,
+     2.0,
+     2.0,
+     2.0
+    ]
+   },
+   "run": {
+    "ok": true,
+    "kind": "3d",
+    "root": "Node3D",
+    "inherits": "",
+    "nodes": 901,
+    "visuals": 348,
+    "open_ms": 449.3,
+    "load_ms": 28.0,
+    "stripped": 0,
+    "added": {
+     "environment": false,
+     "light": false
+    },
+    "drawn": 0.9933,
+    "bounds": [
+     -294.0,
+     -7.05614471435547,
+     -293.25,
+     600.0,
+     17.769889831543,
+     600.0
+    ]
+   },
+   "authored_vs_run": 0.999
+  }
+ },
+ "latency": {
+  "res://game/critters/raccoon.tscn": {
+   "open_ms": 24.2,
+   "nodes": 4,
+   "1280x800 jpg": {
+    "roundtrip": {
+     "median": 15.9,
+     "p95": 17.0,
+     "max": 17.1
+    },
+    "draw": {
+     "median": 0.5,
+     "p95": 0.6,
+     "max": 0.7
+    },
+    "read": {
+     "median": 3.2,
+     "p95": 3.8,
+     "max": 4.1
+    },
+    "encode": {
+     "median": 8.0,
+     "p95": 8.3,
+     "max": 8.5
+    },
+    "kb": 33.5
+   },
+   "1280x800 raw": {
+    "roundtrip": {
+     "median": 8.9,
+     "p95": 10.1,
+     "max": 10.7
+    },
+    "draw": {
+     "median": 1.6,
+     "p95": 2.9,
+     "max": 3.7
+    },
+    "read": {
+     "median": 3.1,
+     "p95": 4.1,
+     "max": 4.1
+    },
+    "encode": {
+     "median": 0.7,
+     "p95": 0.7,
+     "max": 0.8
+    },
+    "kb": 4000.0
+   },
+   "1280x800 webp": {
+    "roundtrip": {
+     "median": 93.6,
+     "p95": 107.4,
+     "max": 109.6
+    },
+    "draw": {
+     "median": 0.6,
+     "p95": 0.9,
+     "max": 0.9
+    },
+    "read": {
+     "median": 3.4,
+     "p95": 4.1,
+     "max": 4.1
+    },
+    "encode": {
+     "median": 86.3,
+     "p95": 95.1,
+     "max": 97.2
+    },
+    "kb": 12.5
+   },
+   "1280x800 png": {
+    "roundtrip": {
+     "median": 67.9,
+     "p95": 74.2,
+     "max": 75.5
+    },
+    "draw": {
+     "median": 0.7,
+     "p95": 0.9,
+     "max": 1.0
+    },
+    "read": {
+     "median": 3.5,
+     "p95": 4.4,
+     "max": 4.7
+    },
+    "encode": {
+     "median": 59.6,
+     "p95": 63.6,
+     "max": 64.1
+    },
+    "kb": 75.8
+   },
+   "1920x1200 jpg": {
+    "roundtrip": {
+     "median": 30.8,
+     "p95": 40.1,
+     "max": 45.6
+    },
+    "draw": {
+     "median": 0.6,
+     "p95": 0.7,
+     "max": 1.2
+    },
+    "read": {
+     "median": 6.3,
+     "p95": 7.4,
+     "max": 7.6
+    },
+    "encode": {
+     "median": 19.2,
+     "p95": 21.9,
+     "max": 22.2
+    },
+    "kb": 63.3
+   },
+   "640x400 jpg": {
+    "roundtrip": {
+     "median": 9.1,
+     "p95": 16.7,
+     "max": 17.4
+    },
+    "draw": {
+     "median": 1.7,
+     "p95": 3.1,
+     "max": 3.9
+    },
+    "read": {
+     "median": 1.8,
+     "p95": 2.8,
+     "max": 3.6
+    },
+    "encode": {
+     "median": 2.1,
+     "p95": 3.3,
+     "max": 3.5
+    },
+    "kb": 12.1
+   },
+   "id pass": {
+    "roundtrip": {
+     "median": 16.3,
+     "p95": 22.4,
+     "max": 22.4
+    },
+    "drawable_nodes": 1,
+    "nodes_seen": 1,
+    "undecodable_ids": 0,
+    "stray_pixels": 0,
+    "stray_share": 0.0
+   }
+  },
+  "res://game/level.tscn": {
+   "open_ms": 32.4,
+   "nodes": 42,
+   "1280x800 jpg": {
+    "roundtrip": {
+     "median": 18.0,
+     "p95": 26.2,
+     "max": 38.6
+    },
+    "draw": {
+     "median": 0.7,
+     "p95": 1.2,
+     "max": 1.2
+    },
+    "read": {
+     "median": 4.2,
+     "p95": 7.7,
+     "max": 8.9
+    },
+    "encode": {
+     "median": 8.4,
+     "p95": 10.2,
+     "max": 10.3
+    },
+    "kb": 37.9
+   },
+   "1280x800 raw": {
+    "roundtrip": {
+     "median": 11.9,
+     "p95": 21.1,
+     "max": 27.1
+    },
+    "draw": {
+     "median": 0.7,
+     "p95": 1.8,
+     "max": 2.1
+    },
+    "read": {
+     "median": 4.1,
+     "p95": 5.1,
+     "max": 5.2
+    },
+    "encode": {
+     "median": 0.8,
+     "p95": 1.5,
+     "max": 1.5
+    },
+    "kb": 4000.0
+   },
+   "1280x800 webp": {
+    "roundtrip": {
+     "median": 90.5,
+     "p95": 102.0,
+     "max": 113.4
+    },
+    "draw": {
+     "median": 0.7,
+     "p95": 1.3,
+     "max": 1.4
+    },
+    "read": {
+     "median": 3.9,
+     "p95": 4.6,
+     "max": 4.7
+    },
+    "encode": {
+     "median": 82.2,
+     "p95": 89.2,
+     "max": 100.7
+    },
+    "kb": 12.5
+   },
+   "1280x800 png": {
+    "roundtrip": {
+     "median": 125.8,
+     "p95": 140.6,
+     "max": 141.1
+    },
+    "draw": {
+     "median": 0.7,
+     "p95": 1.1,
+     "max": 1.2
+    },
+    "read": {
+     "median": 3.9,
+     "p95": 5.1,
+     "max": 5.3
+    },
+    "encode": {
+     "median": 117.2,
+     "p95": 124.7,
+     "max": 125.6
+    },
+    "kb": 213.1
+   },
+   "1920x1200 jpg": {
+    "roundtrip": {
+     "median": 32.1,
+     "p95": 40.8,
+     "max": 43.0
+    },
+    "draw": {
+     "median": 0.7,
+     "p95": 1.1,
+     "max": 1.1
+    },
+    "read": {
+     "median": 8.2,
+     "p95": 9.2,
+     "max": 9.3
+    },
+    "encode": {
+     "median": 18.0,
+     "p95": 20.3,
+     "max": 20.6
+    },
+    "kb": 70.2
+   },
+   "640x400 jpg": {
+    "roundtrip": {
+     "median": 8.9,
+     "p95": 15.7,
+     "max": 16.9
+    },
+    "draw": {
+     "median": 1.8,
+     "p95": 3.8,
+     "max": 4.0
+    },
+    "read": {
+     "median": 1.9,
+     "p95": 2.8,
+     "max": 3.0
+    },
+    "encode": {
+     "median": 2.0,
+     "p95": 2.2,
+     "max": 2.4
+    },
+    "kb": 13.8
+   },
+   "id pass": {
+    "roundtrip": {
+     "median": 16.7,
+     "p95": 19.6,
+     "max": 19.6
+    },
+    "drawable_nodes": 22,
+    "nodes_seen": 18,
+    "undecodable_ids": 0,
+    "stray_pixels": 0,
+    "stray_share": 0.0
+   }
+  },
+  "res://game/backyard_blockout.tscn": {
+   "open_ms": 1534.7,
+   "nodes": 1607,
+   "1280x800 jpg": {
+    "roundtrip": {
+     "median": 31.9,
+     "p95": 37.4,
+     "max": 41.7
+    },
+    "draw": {
+     "median": 6.2,
+     "p95": 10.5,
+     "max": 10.5
+    },
+    "read": {
+     "median": 13.1,
+     "p95": 15.7,
+     "max": 16.2
+    },
+    "encode": {
+     "median": 7.5,
+     "p95": 9.5,
+     "max": 9.8
+    },
+    "kb": 28.1
+   },
+   "1280x800 raw": {
+    "roundtrip": {
+     "median": 26.2,
+     "p95": 44.3,
+     "max": 48.9
+    },
+    "draw": {
+     "median": 5.8,
+     "p95": 8.2,
+     "max": 10.1
+    },
+    "read": {
+     "median": 13.1,
+     "p95": 14.7,
+     "max": 15.3
+    },
+    "encode": {
+     "median": 0.8,
+     "p95": 1.4,
+     "max": 1.9
+    },
+    "kb": 4000.0
+   },
+   "1280x800 webp": {
+    "roundtrip": {
+     "median": 103.3,
+     "p95": 122.6,
+     "max": 123.7
+    },
+    "draw": {
+     "median": 5.9,
+     "p95": 10.5,
+     "max": 10.9
+    },
+    "read": {
+     "median": 13.1,
+     "p95": 14.4,
+     "max": 15.1
+    },
+    "encode": {
+     "median": 80.0,
+     "p95": 95.2,
+     "max": 99.8
+    },
+    "kb": 8.4
+   },
+   "1280x800 png": {
+    "roundtrip": {
+     "median": 140.4,
+     "p95": 150.2,
+     "max": 154.0
+    },
+    "draw": {
+     "median": 6.2,
+     "p95": 11.3,
+     "max": 11.3
+    },
+    "read": {
+     "median": 13.3,
+     "p95": 14.5,
+     "max": 14.6
+    },
+    "encode": {
+     "median": 116.5,
+     "p95": 126.8,
+     "max": 128.6
+    },
+    "kb": 217.7
+   },
+   "1920x1200 jpg": {
+    "roundtrip": {
+     "median": 48.6,
+     "p95": 54.7,
+     "max": 56.8
+    },
+    "draw": {
+     "median": 6.1,
+     "p95": 10.6,
+     "max": 10.7
+    },
+    "read": {
+     "median": 20.8,
+     "p95": 22.6,
+     "max": 23.4
+    },
+    "encode": {
+     "median": 17.1,
+     "p95": 23.9,
+     "max": 24.1
+    },
+    "kb": 54.2
+   },
+   "640x400 jpg": {
+    "roundtrip": {
+     "median": 21.2,
+     "p95": 25.4,
+     "max": 25.9
+    },
+    "draw": {
+     "median": 6.3,
+     "p95": 10.6,
+     "max": 10.9
+    },
+    "read": {
+     "median": 8.3,
+     "p95": 10.0,
+     "max": 10.1
+    },
+    "encode": {
+     "median": 1.9,
+     "p95": 2.4,
+     "max": 3.6
+    },
+    "kb": 9.6
+   },
+   "id pass": {
+    "roundtrip": {
+     "median": 52.8,
+     "p95": 58.5,
+     "max": 58.5
+    },
+    "drawable_nodes": 764,
+    "nodes_seen": 223,
+    "undecodable_ids": 0,
+    "stray_pixels": 0,
+    "stray_share": 0.0
+   }
+  },
+  "res://game/lobby/home_yard.tscn": {
+   "open_ms": 654.0,
+   "nodes": 527,
+   "1280x800 jpg": {
+    "roundtrip": {
+     "median": 30.1,
+     "p95": 33.4,
+     "max": 34.6
+    },
+    "draw": {
+     "median": 6.9,
+     "p95": 9.9,
+     "max": 10.3
+    },
+    "read": {
+     "median": 11.1,
+     "p95": 13.9,
+     "max": 14.0
+    },
+    "encode": {
+     "median": 7.5,
+     "p95": 10.8,
+     "max": 11.5
+    },
+    "kb": 28.1
+   },
+   "1280x800 raw": {
+    "roundtrip": {
+     "median": 23.2,
+     "p95": 41.1,
+     "max": 49.5
+    },
+    "draw": {
+     "median": 5.1,
+     "p95": 6.9,
+     "max": 7.2
+    },
+    "read": {
+     "median": 11.2,
+     "p95": 12.1,
+     "max": 12.2
+    },
+    "encode": {
+     "median": 0.7,
+     "p95": 1.5,
+     "max": 2.2
+    },
+    "kb": 4000.0
+   },
+   "1280x800 webp": {
+    "roundtrip": {
+     "median": 100.9,
+     "p95": 112.2,
+     "max": 118.4
+    },
+    "draw": {
+     "median": 6.0,
+     "p95": 10.2,
+     "max": 10.5
+    },
+    "read": {
+     "median": 11.0,
+     "p95": 12.8,
+     "max": 13.1
+    },
+    "encode": {
+     "median": 78.1,
+     "p95": 94.4,
+     "max": 98.4
+    },
+    "kb": 8.4
+   },
+   "1280x800 png": {
+    "roundtrip": {
+     "median": 135.9,
+     "p95": 142.6,
+     "max": 142.9
+    },
+    "draw": {
+     "median": 6.1,
+     "p95": 9.7,
+     "max": 9.7
+    },
+    "read": {
+     "median": 11.2,
+     "p95": 12.1,
+     "max": 12.2
+    },
+    "encode": {
+     "median": 114.4,
+     "p95": 121.1,
+     "max": 122.0
+    },
+    "kb": 217.5
+   },
+   "1920x1200 jpg": {
+    "roundtrip": {
+     "median": 44.5,
+     "p95": 51.6,
+     "max": 59.8
+    },
+    "draw": {
+     "median": 5.3,
+     "p95": 10.2,
+     "max": 10.6
+    },
+    "read": {
+     "median": 17.7,
+     "p95": 20.2,
+     "max": 20.6
+    },
+    "encode": {
+     "median": 17.0,
+     "p95": 21.6,
+     "max": 22.4
+    },
+    "kb": 54.2
+   },
+   "640x400 jpg": {
+    "roundtrip": {
+     "median": 18.2,
+     "p95": 26.3,
+     "max": 26.6
+    },
+    "draw": {
+     "median": 5.9,
+     "p95": 9.6,
+     "max": 9.6
+    },
+    "read": {
+     "median": 6.4,
+     "p95": 7.5,
+     "max": 7.7
+    },
+    "encode": {
+     "median": 1.8,
+     "p95": 3.2,
+     "max": 3.4
+    },
+    "kb": 9.6
+   },
+   "id pass": {
+    "roundtrip": {
+     "median": 28.8,
+     "p95": 38.7,
+     "max": 38.7
+    },
+    "drawable_nodes": 256,
+    "nodes_seen": 95,
+    "undecodable_ids": 0,
+    "stray_pixels": 0,
+    "stray_share": 0.0
+   }
+  },
+  "idle": {
+   "cpu_percent": 2.2,
+   "rss_mb": 151
+  }
+ },
+ "authored_front_after": "\"Brave Browser\" ASN:0x0-0x207c07a: (in front)",
+ "authored_errors": 0,
+ "run_ready_ms": 2211,
+ "run_app_type": "UIElement",
+ "run_front_after": "\"Brave Browser\" ASN:0x0-0x207c07a: (in front)",
+ "run_errors": 2,
+ "cold_start": [
+  {
+   "ready_ms": 1117,
+   "open_ms": 80,
+   "first_frame_ms": 52,
+   "total_ms": 1249
+  },
+  {
+   "ready_ms": 1086,
+   "open_ms": 83,
+   "first_frame_ms": 49,
+   "total_ms": 1217
+  },
+  {
+   "ready_ms": 1098,
+   "open_ms": 65,
+   "first_frame_ms": 50,
+   "total_ms": 1212
+  }
+ ]
+}

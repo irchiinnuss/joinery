@@ -7,6 +7,8 @@
   import { onMount } from "svelte";
   import { assetChip, changeChip, fileChip, kindWord, type Chip } from "./chips";
   import { addChip, chips, ctx } from "./state.svelte";
+  // A scene is also something to look at: the Scenes picker opens it beside the chat.
+  import { openPicker } from "../scene/state.svelte";
 
   /** "@" in the composer: a fuzzy picker of assets, their parts, files, scenes and
    *  changes. ↑↓ move, ↵ or Tab adds, Esc closes; typing after the @ narrows it.
@@ -105,6 +107,7 @@
       <p class="none">Nothing matches “{ctx.query}”</p>
     {/each}
   </div>
+  <button type="button" class="browse" onmousedown={(e) => e.preventDefault()} onclick={() => { ctx.picker = false; openPicker(); }} data-testid="at-open-scene"><Icon name="scene" cls="sm" />Open a scene beside the chat…</button>
   {#if onbrowse}<button type="button" class="browse" onmousedown={(e) => e.preventDefault()} onclick={onbrowse}><Icon name="folder" cls="sm" />Browse files…</button>{/if}
 </div>
 

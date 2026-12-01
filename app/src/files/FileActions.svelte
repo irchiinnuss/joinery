@@ -5,6 +5,7 @@
   // Chat context: ⌘L adds the file or the lines picked.
   import { fileChip, linesChip } from "../context/chips";
   import { ctx } from "../context/state.svelte";
+  import { openScene } from "../scene/state.svelte";
 
   /** The file's toolbar, in groups split by hairlines, every control 28px: Save (with
    *  unsaved edits) and Add to chat (the file, or the lines picked); open it in Godot at
@@ -19,6 +20,8 @@
   });
   const askLabel = $derived(sel ? (sel.from === sel.to ? `Add line ${sel.from} to chat` : `Add lines ${sel.from}–${sel.to} to chat`) : "Add to chat");
   const dirty = $derived(isDirty(path) && isEditable(path));
+  // A scene opens beside the chat, never as a picture inside Files (src/scene).
+  const isScene = $derived(path.endsWith(".tscn"));
   const mod = typeof navigator !== "undefined" && /Mac/.test(navigator.platform) ? "⌘" : "Ctrl+";
 </script>
 
@@ -29,6 +32,10 @@
   </div>
   <span class="sep" aria-hidden="true"></span>
   <div class="grp">
+    {#if isScene}
+      {#if labels}<button class="btn ghost" onclick={() => void openScene(path)} data-testid="open-scene"><Icon name="scene" cls="sm" />Open scene</button>
+      {:else}<button class="icon-btn" aria-label="Open scene" title="See this scene beside the chat" onclick={() => void openScene(path)} data-testid="open-scene"><Icon name="scene" cls="sm" /></button>{/if}
+    {/if}
     {#if labels}
       <button class="btn ghost" onclick={() => void openInGodotAt(path, sel?.from ?? line)}><Icon name="viewport" cls="sm" />Open in Godot</button>
       <button class="btn ghost" onclick={() => void openExternal(path)}><Icon name="external" cls="sm" />Open in editor</button>

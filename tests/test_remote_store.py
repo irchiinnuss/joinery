@@ -253,6 +253,8 @@ def test_cli_limits_a_device_to_some_projects(
     harbour, forest = tmp_path / "Harbour", tmp_path / "Forest"
     harbour.mkdir()
     forest.mkdir()
+    for project in (harbour, forest):
+        (project / "project.godot").write_text("config_version=5\n")
     remember(harbour, "claude", store.home)
     remember(forest, "codex", store.home)
     device = store.authenticate(paired(store, now=time.time()))

@@ -1,14 +1,16 @@
-// Joinery Remote's phone page (ADR 0093): pair, then the current project's chat, with the
-// chats drawer to the left and the assets panel to the right (swipe, or the header
-// buttons). Everything the phone may do is an action the server and the chat host check
-// again.
+// Joinery Remote's phone page (ADR 0093): pair, then a project's chats. One chat is on
+// screen; the Chats button (or a swipe right) brings the drawer with the others, New chat
+// and the project switcher; the Assets button (or a swipe left) the project's assets.
+// Chats and assets are read from the project on the Mac; the live events and everything
+// the phone may do go through the project's chat host, which the server and the host
+// check again.
 import { Offline, Stream, get, post } from "./api.js";
 import { AssetsPanel } from "./assets.js";
 import { Panels } from "./gestures.js";
 import {
-  POLICY_STOP, ago, apply, checksLine, clock, diffLines, emptyProject, facts, filterChats,
-  fromHistory, greeting, isUnread, markSeen, needsOpening, notesWorstFirst, provider,
-  withContext,
+  POLICY_STOP, ago, apply, chatStatus, checksLine, clock, diffLines, emptyProject, facts,
+  filterChats, fromHistory, greeting, isUnread, markSeen, mergeHistory, needsOpening,
+  notesWorstFirst, provider, titleOf, waitingChanges, withContext, workingChats,
 } from "./state.js";
 import {
   button, compare, confirmSheet, h, icon, iconButton, mark, reconcile, rich, sheet, single,
@@ -19,25 +21,39 @@ import {
 window.__errors = [];
 addEventListener("error", (event) => window.__errors.push(String(event.message || event)));
 addEventListener("unhandledrejection", (event) => window.__errors.push(String(event.reason)));
-document.documentElement.dataset.ui = "3";
+document.documentElement.dataset.ui = "4";
 
+// The chat on screen when it is a new one, not yet sent.
+const NEW = "new";
 const app = document.getElementById("app");
 const ui = {
   me: null,
-  project: null, // {id, name, agent, editor, ...}
+  project: null, // {id, name, agent, editor, open, can_open, ...}
   projects: [],
   state: emptyProject(),
   stream: null,
-  link: "connecting", // live | connecting | asleep | gone
+  // live | connecting | waking | idle (no host; it wakes on send) | closed (no host, and
+  // nothing here can start one) | asleep (the Mac can't be reached)
+  link: "connecting",
   lastSeen: 0,
   editor: false,
   agent: "",
-  // A saved chat shown instead of the open one: {id, title, items}, or null.
-  other: null,
-  // New chat: the next message starts one; the transcript shows from [since].
-  fresh: false,
-  since: 0,
-  details: false,
+  // The chat on screen: its id, NEW, or "" until the list has come.
+  chat: "",
+  // The project's saved chats (null until they come; false when they couldn't).
+  chats: null,
+  // Each opened chat's saved turns: id → {state: loading|ready|failed, turns, built, title}.
+  history: new Map(),
+  // A new chat's first message is on its way: the chat it becomes takes the screen.
+  adopt: null,
+  // Chats whose turn ended while another was on screen.
+  unread: new Set(),
+  // The new chat on screen was only a stand-in for "nothing to show yet".
+  placeholder: false,
+  // Why the project's chat couldn't be started, when it couldn't.
+  wake: "",
+  // The change whose details are open ("" none).
+  details: "",
   unseen: 0,
   draft: "",
   sending: false,
@@ -196,7 +212,7 @@ async function loadProjects() {
 }
 
 // Straight into a project's chat: the one in the link, the last one here, or the only
-// one open. Otherwise the picker.
+// one there is. Otherwise the list of projects.
 async function start() {
   closeProject();
   screen(h("main", { class: "page" }, h("div", { class: "large-title" }, h("h1", { text: "Projects" })), skeleton(3)));
@@ -209,14 +225,15 @@ async function start() {
   if (projects === null) return pairScreen();
   const wanted = new URLSearchParams(location.hash.slice(1)).get("p") || kept.get("project", "");
   const open = projects.filter((project) => project.open);
-  const found = projects.find((project) => project.id === wanted && project.open)
-    || (open.length === 1 && !projects.some((project) => !project.open && project.id === wanted) ? open[0] : null);
+  const found = projects.find((project) => project.id === wanted)
+    || (open.length === 1 ? open[0] : projects.length === 1 ? projects[0] : null);
   if (found) return openProject(found);
   projectsScreen();
 }
 
 function projectsScreen() {
   closeProject();
+  kept.set("project", "");
   if (location.hash) history.replaceState(null, "", "/");
   const projects = ui.projects;
   screen(h("main", { class: "page" },
@@ -224,22 +241,21 @@ function projectsScreen() {
       h("h1", { text: "Projects" }),
       button("Settings", settingsSheet, "quiet", { "aria-haspopup": "dialog", glyph: "settings" })),
     projects.length
-      ? h("ul", { class: "group" }, projects.map((project, index) => h("li", { vars: { "--i": Math.min(index, 12) } }, projectRow(project))))
-      : emptyState("No project is open on your Mac", "Open one in Joinery, then look again", button("Look again", () => start(), "secondary", { glyph: "refresh" })),
+      ? h("ul", { class: "group" }, projects.map((project, index) => h("li", { class: "row-wrap", vars: { "--i": Math.min(index, 12) } },
+        projectRow(project),
+        project.open ? null : iconButton("more", `More for ${project.name}`, () => projectSheet(project), "quiet row-more", { "aria-haspopup": "dialog" }))))
+      : emptyState("No projects yet", "Open a project in Joinery on your Mac and it shows here", button("Look again", () => start(), "secondary", { glyph: "refresh" })),
     ui.me && ui.me.name ? h("p", { class: "footnote", text: `Paired as ${ui.me.name}` }) : null));
 }
 
 function projectRow(project, current = false, picked = () => {}) {
   const state = project.waiting ? "waiting" : project.working ? "working" : project.open ? "idle" : "closed";
   return h("button", {
-    type: "button", class: `row ${project.open ? "" : "closed"} ${current ? "current" : ""}`.trim(),
+    type: "button", class: `row ${project.open ? "" : "closed"} ${current ? "current" : ""}`.replace(/\s+/g, " ").trim(),
     onclick: () => {
       picked();
-      if (current) return;
-      if (project.open) openProject(project);
-      else wakeProject(project);
+      if (!current) openProject(project);
     },
-    disabled: !project.open && !project.can_open,
     "aria-current": current ? "true" : null,
   },
   h("span", { class: `avatar ${state}`, "aria-hidden": "true", text: (project.name || "?").slice(0, 1).toUpperCase() }),
@@ -251,33 +267,41 @@ function projectRow(project, current = false, picked = () => {}) {
 }
 
 function projectLine(project) {
-  if (!project.open) return project.can_open ? "Closed · tap to open it without the editor" : "Closed · open it in Joinery on your Mac";
+  if (!project.open) {
+    const when = project.last ? ago(project.last) : "";
+    return [project.can_open ? "Asleep" : "Closed on your Mac", when].filter(Boolean).join(" · ");
+  }
   const parts = [];
   if (project.waiting) parts.push(project.waiting === 1 ? "A change waits" : `${project.waiting} changes wait`);
   else if (project.working) parts.push("Working");
   if (project.todo) parts.push("To-do waits for Go");
-  if (!parts.length) parts.push(project.editor ? "Open in the editor" : "Running without the editor");
+  if (!parts.length) parts.push(project.editor ? "Open on your Mac" : "Awake");
   return parts.join(" · ");
+}
+
+// A closed project's own actions: take it off this list.
+function projectSheet(project) {
+  const made = sheet(project.name, {});
+  made.body.append(
+    h("div", { class: "group first" },
+      h("button", { type: "button", class: "row danger-row", onclick: async () => {
+        made.close();
+        const sure = await confirmSheet({
+          title: `Remove ${project.name} from this list?`,
+          text: "The project stays on your Mac. It comes back here the next time you open it in Joinery.",
+          yes: "Remove", kind: "danger", glyph: "trash",
+        });
+        if (!sure) return;
+        const answer = await post(`/api/projects/${project.id}/forget`, {}).catch(() => null);
+        if (!answer || !answer.ok) toast((answer && (answer.data.text || answer.data.error)) || "It couldn't be removed.", "warn");
+        else toast(`${project.name} removed`, "success");
+        start();
+      } }, badge("trash", "danger"), h("span", { class: "row-main" }, h("span", { class: "row-title", text: "Remove from this list" })))),
+    h("p", { class: "group-note", text: "Only this list changes: nothing in the project is touched." }));
 }
 
 function emptyState(title, text, ...actions) {
   return h("div", { class: "empty" }, h("h2", { text: title }), h("p", { class: "muted", text }), ...actions);
-}
-
-// A project no editor has open: the always-on helper starts its chat.
-async function wakeProject(project) {
-  toast(`Opening ${project.name}…`);
-  let answer;
-  try {
-    answer = await post(`/api/projects/${project.id}/open`, {});
-  } catch (error) {
-    return asleepScreen();
-  }
-  if (!answer.ok || !answer.data.ok) {
-    toast(answer.data.text || answer.data.error || "It couldn't be opened.", "warn");
-    return;
-  }
-  openProject({ ...project, ...answer.data.project, open: true });
 }
 
 function asleepScreen() {
@@ -293,8 +317,8 @@ function asleepScreen() {
     button("Try again", retry, "primary", { glyph: "refresh" })));
 }
 
-function skeleton(lines) {
-  return h("div", { class: "skeleton", "aria-busy": "true", "aria-label": "Loading" },
+function skeleton(lines, cls = "") {
+  return h("div", { class: `skeleton ${cls}`.trim(), "aria-busy": "true", "aria-label": "Loading" },
     ...Array.from({ length: lines }, () => h("div", { class: "bar" })));
 }
 
@@ -396,74 +420,343 @@ function modelSheet() {
     h("p", { class: "group-note", text: "Pick another agent in Joinery on your Mac. When this one runs out of quota, Journeyman offers the switch here." }));
 }
 
-// --- A project's chat ------------------------------------------------------------------
+// --- A project: its host, its chats ------------------------------------------------------
 
 function openProject(project) {
   closeProject();
-  ui.project = project;
+  ui.project = { ...project };
   ui.state = emptyProject();
-  ui.other = null;
-  ui.fresh = false;
-  ui.since = 0;
-  ui.draft = "";
+  ui.chat = "";
+  ui.chats = null;
+  ui.history = new Map();
+  ui.adopt = null;
+  ui.unread = new Set();
+  ui.wake = "";
+  ui.draft = kept.get(`draft:${project.id}`, "");
   ui.context = [];
-  ui.details = false;
+  ui.details = "";
   ui.link = "connecting";
-  ui.editor = project.editor;
+  ui.editor = !!project.editor;
   ui.agent = project.agent || "";
   kept.set("project", project.id);
   history.replaceState(null, "", `/#p=${project.id}`);
+  const id = project.id;
+  const mine = () => ui.project && ui.project.id === id;
   ui.stream = new Stream(project.id, {
-    hello: (hello) => {
-      ui.link = "live";
-      ui.editor = hello.editor;
+    hello: (hello, fresh) => {
+      if (!mine()) return;
+      // Another host than before (the helper's gave way to the app's, or it restarted):
+      // what the old one's events built is in the saved chats now.
+      if (fresh) {
+        ui.state = emptyProject();
+        ui.details = "";
+      }
+      ui.editor = !!hello.editor;
       if (hello.agent) ui.agent = hello.agent;
       ui.lastSeen = Date.now() / 1000;
-      if (hello.gap) loadOpenChatHistory();
-      render();
+      ui.wake = "";
+      retryMs = 1500;
+      setLink("live");
+      settle(true);
+      if (fresh || hello.gap) refreshChats(0);
     },
     event: (event, catchingUp) => {
+      if (!mine()) return;
       const alerts = ui.state.alerts.length;
-      const chat = ui.state.chatId;
+      const moved = ui.state.moved;
+      const before = new Set(workingChats(ui.state));
       apply(ui.state, event);
-      if (ui.state.chatId !== chat || ui.since > ui.state.items.length) {
-        // Another chat opened at the host (a new one, or one picked at the editor).
-        ui.since = 0;
-        ui.fresh = false;
+      followRename();
+      adoptNew(event);
+      if (ui.placeholder && ui.chat === NEW && !ui.draft && liveChat()) showChat(liveChat());
+      if (!catchingUp) {
+        for (const key of before) {
+          if (key !== ui.chat && ui.state.chats[key] && !ui.state.chats[key].working) ui.unread.add(key);
+        }
       }
       ui.lastSeen = Date.now() / 1000;
+      if (ui.state.moved !== moved) refreshChats(catchingUp ? 600 : 250);
       if (ui.state.alerts.length > alerts && !catchingUp) notify(ui.state.alerts[ui.state.alerts.length - 1]);
       render();
     },
     notice: () => {},
     gone: (reason) => {
-      ui.link = reason === "revoked" ? "revoked" : "gone";
+      if (!mine()) return;
       if (reason === "revoked") return pairScreen("This phone was unpaired at the Mac.");
-      render();
+      // The host ended: the app closed, the helper's went to sleep, or one is taking
+      // over from the other. Look again in a moment; nothing is started from here.
+      setLink("connecting");
+      clearTimeout(retryTimer);
+      retryTimer = setTimeout(() => connect(false), 1200);
     },
     down: () => {
-      ui.link = "asleep";
-      render();
+      if (!mine()) return;
+      connect(false);
     },
   });
-  ui.stream.open();
   chatScreen();
+  loadChats().then(() => { if (mine()) pickChat(); });
+  connect(true);
 }
 
 function closeProject() {
   if (ui.stream) ui.stream.close();
   ui.stream = null;
   ui.project = null;
+  clearTimeout(retryTimer);
+  clearTimeout(chatsTimer);
+  settle(false);
   dropLayout();
 }
 
-async function loadOpenChatHistory() {
-  if (!ui.state.chatId) return;
-  const answer = await get(`/api/projects/${ui.project.id}/chats/${ui.state.chatId}`).catch(() => null);
-  if (answer && answer.ok && !ui.state.items.length) {
-    ui.state.items = fromHistory(answer.data.turns);
-    render();
+function setLink(link) {
+  if (ui.link === link) return;
+  ui.link = link;
+  render();
+}
+
+// Reaching the project's host. The page first asks the Mac what is there, so a host that
+// has ended is never taken for a Mac that is offline: [wake] starts one (the always-on
+// helper's) when none is open; without it the page only waits for one to appear.
+let connecting = false;
+let retryTimer = 0;
+let retryMs = 1500;
+let waiters = [];
+
+function settle(ok) {
+  const waiting = waiters;
+  waiters = [];
+  for (const done of waiting) done(ok);
+}
+
+async function connect(wake) {
+  const project = ui.project;
+  if (!project) return;
+  if (connecting) {
+    connecting.wake = connecting.wake || wake;
+    return;
   }
+  clearTimeout(retryTimer);
+  const mine = () => ui.project === project;
+  const again = (ms) => {
+    clearTimeout(retryTimer);
+    retryTimer = setTimeout(() => connect(false), ms);
+  };
+  connecting = { wake };
+  try {
+    let list;
+    try {
+      list = await loadProjects();
+    } catch (error) {
+      if (!mine()) return;
+      setLink("asleep");
+      settle(false);
+      again(retryMs);
+      retryMs = Math.min(retryMs * 2, 15000);
+      return;
+    }
+    if (!mine()) return;
+    if (list === null) {
+      pairScreen("This phone was unpaired at the Mac.");
+      return;
+    }
+    const now = list.find((other) => other.id === project.id);
+    if (!now) {
+      // Taken off the list (or this phone may no longer see it).
+      toast(`${project.name} isn't on your Mac's list any more`, "warn");
+      projectsScreen();
+      return;
+    }
+    Object.assign(project, now);
+    if (now.open) {
+      if (!ui.stream.live) {
+        setLink("connecting");
+        ui.stream.open();
+      }
+      return;
+    }
+    if (!(wake || connecting.wake) || !now.can_open || !can("chat")) {
+      setLink(now.can_open ? "idle" : "closed");
+      settle(false);
+      if (!document.hidden) again(5000);
+      return;
+    }
+    setLink("waking");
+    let answer;
+    try {
+      answer = await post(`/api/projects/${project.id}/open`, {});
+    } catch (error) {
+      if (!mine()) return;
+      setLink("asleep");
+      settle(false);
+      again(retryMs);
+      return;
+    }
+    if (!mine()) return;
+    if (!answer.ok || !answer.data.ok) {
+      ui.wake = answer.data.text || answer.data.error || "Journeyman couldn't be started.";
+      setLink("idle");
+      settle(false);
+      again(8000);
+      return;
+    }
+    Object.assign(project, answer.data.project || {}, { open: true });
+    setLink("connecting");
+    ui.stream.open();
+  } finally {
+    connecting = false;
+  }
+}
+
+// True once the project's host is live, starting it first when it must be.
+function ensureLive() {
+  if (ui.link === "live") return Promise.resolve(true);
+  return new Promise((done) => {
+    waiters.push(done);
+    setTimeout(() => done(false), 100000);
+    connect(true);
+  });
+}
+
+addEventListener("online", () => { if (ui.project && ui.link !== "live") connect(false); });
+
+// --- Chats ------------------------------------------------------------------------------
+
+async function loadChats() {
+  const project = ui.project;
+  if (!project) return;
+  const answer = await get(`/api/projects/${project.id}/chats`).catch(() => null);
+  if (ui.project !== project) return;
+  if (answer && answer.ok) ui.chats = answer.data.chats || [];
+  else if (!ui.chats) ui.chats = false;
+  if (layout.fillDrawer) layout.fillDrawer();
+  render();
+}
+
+// The saved list (and the chat on screen's record) again, a moment after things moved.
+let chatsTimer = 0;
+function refreshChats(ms) {
+  clearTimeout(chatsTimer);
+  chatsTimer = setTimeout(() => {
+    loadChats();
+    const live = ui.state.chats[ui.chat];
+    if (isChat(ui.chat) && !(live && live.working)) loadHistory(ui.chat, true);
+  }, ms);
+}
+
+function isChat(id) {
+  return !!id && id !== NEW;
+}
+
+// The first chat shown: the one in the link, the last one read here, else the newest.
+function pickChat() {
+  if (ui.chat) return;
+  const list = ui.chats || [];
+  const wanted = new URLSearchParams(location.hash.slice(1)).get("c") || kept.get(`chat:${ui.project.id}`, "");
+  const found = list.find((chat) => chat.id === wanted) || list[0];
+  const live = liveChat();
+  showChat(found ? found.id : live || NEW);
+  // Nothing saved and nothing live yet: a new chat, until the host says what it is in.
+  ui.placeholder = !found && !live;
+}
+
+// A chat the host is in that has something to show ("" none).
+function liveChat() {
+  const has = (key) => key && ui.state.chats[key] && ui.state.chats[key].items.length;
+  if (has(ui.state.mainChat)) return ui.state.mainChat;
+  return Object.keys(ui.state.chats).find(has) || "";
+}
+
+function showChat(id, { focus = false } = {}) {
+  if (!ui.project) return;
+  ui.placeholder = false;
+  if (layout.body && ui.chat) layout.scrolls.set(ui.chat, { top: layout.body.scrollTop, pinned: nearBottom(80) });
+  ui.chat = id;
+  ui.unread.delete(id);
+  if (isChat(id)) {
+    kept.set(`chat:${ui.project.id}`, id);
+    const listed = (ui.chats || []).find((chat) => chat.id === id);
+    if (listed) kept.set(seenKey(), markSeen(kept.get(seenKey(), {}), [listed], [id]));
+    if (!ui.history.has(id)) loadHistory(id);
+  }
+  layout.restore = true;
+  render();
+  if (focus && layout.composer) layout.composer.focus();
+}
+
+async function loadHistory(id, quiet = false) {
+  const project = ui.project;
+  const known = ui.history.get(id);
+  if (!known) ui.history.set(id, { state: "loading", turns: [], built: [], title: "" });
+  else if (!quiet) known.state = known.turns.length ? "ready" : "loading";
+  if (!quiet) render();
+  const answer = await get(`/api/projects/${project.id}/chats/${id}`).catch(() => null);
+  if (ui.project !== project) return;
+  const entry = ui.history.get(id);
+  if (!entry) return;
+  if (answer && answer.ok) {
+    const turns = answer.data.turns || [];
+    // A turn already shown keeps its nodes: only what is new is built.
+    const built = turns.map((turn, index) => {
+      const old = entry.turns[index];
+      return old && JSON.stringify(old) === JSON.stringify(turn) ? entry.built[index] : fromHistory([turn]);
+    });
+    Object.assign(entry, { state: "ready", turns, built, title: answer.data.title || entry.title });
+  } else if (answer && answer.status === 404) {
+    // Not saved yet (a chat in its first moments): what the host says is all there is.
+    Object.assign(entry, { state: "ready" });
+  } else if (!quiet || entry.state === "loading") {
+    entry.state = entry.turns.length ? "ready" : "failed";
+  }
+  render();
+}
+
+// A new chat got its id under the stand-in the screen was showing.
+function followRename() {
+  const to = ui.state.renamed && ui.state.renamed[ui.chat];
+  if (to) {
+    ui.chat = to;
+    kept.set(`chat:${ui.project.id}`, to);
+    if (!ui.history.has(to)) ui.history.set(to, { state: "ready", turns: [], built: [], title: "" });
+  }
+}
+
+// The first message of a new chat went out from here: the chat it started is the one to
+// show, whether the host ran it as its main turn or beside another.
+function adoptNew(event) {
+  if (!ui.adopt) return;
+  const text = ui.adopt.text;
+  let key = "";
+  if (event.kind === "request" && !event.task_id && event.text === text) key = ui.state.mainChat;
+  else if (event.kind === "task" && event.origin === "chat" && event.request === text) key = ui.state.chatTasks[String(event.task_id)] || "";
+  if (!key) return;
+  ui.adopt = null;
+  if (!ui.history.has(key)) ui.history.set(key, { state: "ready", turns: [], built: [], title: "" });
+  if (ui.chat === NEW) {
+    ui.chat = key;
+    if (!key.startsWith("task:")) kept.set(`chat:${ui.project.id}`, key);
+    layout.restore = true;
+  }
+}
+
+// What the chat on screen shows: its saved turns, then what it has done since.
+function itemsOnScreen() {
+  if (!isChat(ui.chat)) return [];
+  const entry = ui.history.get(ui.chat);
+  return mergeHistory(entry ? entry.turns : [], ui.state.chats[ui.chat], entry ? entry.built : []);
+}
+
+function liveNow() {
+  return ui.state.chats[ui.chat] || null;
+}
+
+function chatTitle(id = ui.chat) {
+  if (id === NEW || !id) return "New chat";
+  const listed = (ui.chats || []).find((chat) => chat.id === id);
+  if (listed && listed.title) return listed.title;
+  const entry = ui.history.get(id);
+  if (entry && entry.title) return entry.title;
+  return titleOf(ui.state.chats[id], "Chat");
 }
 
 function notify(alert) {
@@ -477,17 +770,22 @@ function notify(alert) {
 }
 
 document.addEventListener("visibilitychange", () => {
-  if (!document.hidden) {
-    ui.unseen = 0;
-    document.title = "Joinery Remote";
-  }
+  if (document.hidden) return;
+  ui.unseen = 0;
+  document.title = "Joinery Remote";
+  // Back in front: phones drop a page's connections while it is away.
+  if (ui.project && ui.link !== "live" && ui.link !== "waking") connect(false);
 });
 
 function linkWords() {
-  if (ui.link === "live") return ui.editor ? "Live · editor open" : "Live · no editor";
-  if (ui.link === "connecting") return "Connecting…";
-  if (ui.link === "gone") return "Chat closed on the Mac";
-  return "Offline";
+  return {
+    live: ui.editor ? "Open on your Mac" : "Live",
+    connecting: "Connecting…",
+    waking: "Starting Journeyman…",
+    idle: "Asleep",
+    closed: "Closed on your Mac",
+    asleep: "Offline",
+  }[ui.link] || "";
 }
 
 // The chat's layout is made once per project. Each event updates only what changed: a
@@ -496,13 +794,15 @@ function linkWords() {
 const layout = {
   project: "", ready: false, header: null, headerKey: "", body: null, inner: null, log: null,
   tail: null, composer: null, jump: null, slots: new Map(), blocks: new WeakMap(), working: null,
-  stage: null, drawer: null, assets: null, panels: null, banner: null,
+  stage: null, drawer: null, assets: null, panels: null, banner: null, bannerKey: "",
+  scrolls: new Map(), restore: false, shown: "", fillDrawer: null,
 };
 
 function dropLayout() {
   if (layout.panels) layout.panels.destroy();
   layout.panels = null;
   layout.project = "";
+  layout.fillDrawer = null;
 }
 
 function chatScreen() {
@@ -515,15 +815,18 @@ function chatScreen() {
     layout.ready = false;
     layout.slots = new Map();
     layout.blocks = new WeakMap();
+    layout.scrolls = new Map();
     layout.headerKey = "";
+    layout.bannerKey = "";
     layout.working = null;
     layout.writing = null;
     layout.pinned = true;
     layout.limit = WINDOW;
     layout.firstKey = null;
     layout.hidden = 0;
+    layout.shown = "";
     layout.header = h("header", { class: "topbar" });
-    layout.banner = h("p", { class: "banner", role: "status", hidden: true });
+    layout.banner = h("div", { class: "banner", role: "status", hidden: true });
     layout.log = h("ol", { class: "log", "aria-label": "Conversation" });
     layout.tail = h("div", { class: "tail" });
     layout.inner = h("div", { class: "chat-inner" }, layout.log, layout.tail);
@@ -552,32 +855,70 @@ function chatScreen() {
       blocked: () => !!document.querySelector("dialog[open]"),
       // Fresh every time it comes out: chats move on at the Mac.
       onopening: (name) => {
-        if (name === "drawer") drawerView();
-        else layout.assets.refresh();
+        if (name === "drawer") {
+          drawerView();
+          loadChats();
+        } else {
+          layout.assets.refresh();
+        }
       },
       onchange: (name) => {
         app.dataset.panel = name || "";
       },
     });
     drawerView();
+    syncViewport();
   }
-  const pinned = fresh || nearBottom(80);
+  // Another chat on screen: its own place in its own transcript.
+  const switched = layout.shown !== ui.chat;
+  if (switched) {
+    layout.shown = ui.chat;
+    layout.limit = WINDOW;
+    layout.firstKey = null;
+  }
+  const saved = switched || layout.restore ? layout.scrolls.get(ui.chat) : null;
+  const pinned = fresh || ((switched || layout.restore) ? !saved || saved.pinned : nearBottom(80));
+  layout.restore = false;
   header(project);
   logView(pinned);
   tailView();
   layout.composer.sync();
   if (pinned) toBottom(false);
-  else layout.jump.hidden = nearBottom(240);
+  else {
+    if (saved) {
+      // Now, and once more when what was just put back (cards, pictures) has its size.
+      const chat = ui.chat;
+      const put = () => { if (ui.chat === chat && layout.body) layout.body.scrollTop = saved.top; };
+      put();
+      requestAnimationFrame(put);
+    }
+    layout.jump.hidden = nearBottom(240);
+  }
   layout.pinned = pinned || nearBottom(80);
   layout.ready = true;
+  app.dataset.link = ui.link;
+  app.dataset.chat = ui.chat;
 }
 
 // The keyboard opening (or the phone turning) shrinks the chat: keep the latest in view.
-const keepPinned = () => {
+// iOS Safari doesn't resize the page for its keyboard; it slides the page up instead,
+// which would carry the top bar off screen. The chat is sized to what is really visible
+// (visualViewport) and kept at the top of it.
+function syncViewport() {
+  const root = document.documentElement;
+  const view = window.visualViewport;
+  if (view) {
+    root.style.setProperty("--vvh", `${Math.round(view.height)}px`);
+    root.style.setProperty("--vvt", `${Math.max(0, Math.round(view.offsetTop))}px`);
+    root.classList.toggle("keyboard", window.innerHeight - view.height > 120);
+  }
   if (ui.project && layout.body && layout.pinned) layout.body.scrollTop = layout.body.scrollHeight;
-};
-addEventListener("resize", keepPinned);
-if (window.visualViewport) visualViewport.addEventListener("resize", keepPinned);
+}
+addEventListener("resize", syncViewport);
+if (window.visualViewport) {
+  visualViewport.addEventListener("resize", syncViewport);
+  visualViewport.addEventListener("scroll", syncViewport);
+}
 
 function nearBottom(slack) {
   const body = layout.body;
@@ -590,6 +931,19 @@ function toBottom(smooth) {
   body.scrollTo({ top: body.scrollHeight, behavior: smooth && !reduce ? "smooth" : "instant" });
   // Messages measured on the way in can grow the log: land on the real bottom.
   if (!smooth) requestAnimationFrame(() => { body.scrollTop = body.scrollHeight; });
+  else {
+    // A long way down on a slow phone the glide can stop short (or the log grows under
+    // it): it ends at the latest unless a finger took over meanwhile.
+    clearTimeout(layout.landing);
+    const cancel = () => clearTimeout(layout.landing);
+    body.addEventListener("touchstart", cancel, { once: true, passive: true });
+    body.addEventListener("wheel", cancel, { once: true, passive: true });
+    layout.landing = setTimeout(() => {
+      body.removeEventListener("touchstart", cancel);
+      body.removeEventListener("wheel", cancel);
+      if (layout.body === body) body.scrollTo({ top: body.scrollHeight, behavior: "instant" });
+    }, 800);
+  }
   layout.jump.hidden = true;
 }
 
@@ -601,28 +955,61 @@ function openAssets(event) {
   layout.panels.show("assets", event && event.currentTarget);
 }
 
+// Whether anything waits in a chat other than the one on screen.
+function newsElsewhere() {
+  if ([...ui.unread].some((id) => id !== ui.chat)) return true;
+  return waitingChanges(ui.state).some((change) => change.chat && change.chat !== ui.chat);
+}
+
 function header(project) {
-  const viewing = ui.other;
-  const title = viewing ? viewing.title || "Saved chat" : project.name;
-  const key = JSON.stringify([title, linkWords(), ui.link, !!viewing, ui.lastSeen && ui.link === "asleep" ? clock(ui.lastSeen) : ""]);
-  if (key === layout.headerKey) return;
-  layout.headerKey = key;
-  layout.header.replaceChildren(
-    iconButton("menu", "Chats", openDrawer, "", { "aria-haspopup": "dialog", "aria-controls": "drawer" }),
-    h("div", { class: "topbar-title" },
-      h("h1", { text: title }),
-      h("p", { class: `link ${viewing ? "saved" : ui.link}`, role: "status" },
-        h("span", { class: "link-dot", "aria-hidden": "true" }),
-        h("span", { text: viewing ? `${project.name} · saved chat` : linkWords() }))),
-    iconButton("assets", "Assets", openAssets, "", { "aria-haspopup": "dialog", "aria-controls": "assets" }));
-  const away = !viewing && (ui.link === "asleep" || ui.link === "gone");
-  layout.banner.hidden = !away;
-  if (away) {
-    layout.banner.replaceChildren(spinner(), h("span", {
-      text: ui.link === "gone"
-        ? "The chat closed on your Mac. Waiting for it to open again"
-        : `Reconnecting to your Mac${ui.lastSeen ? ` · last seen ${clock(ui.lastSeen)}` : ""}`,
-    }));
+  const title = chatTitle();
+  const others = workingChats(ui.state).filter((key) => key !== ui.chat).length;
+  const news = newsElsewhere();
+  const key = JSON.stringify([title, project.name, ui.link, ui.editor, others, news, can("chat"), ui.chat === NEW]);
+  if (key !== layout.headerKey) {
+    layout.headerKey = key;
+    const chats = h("button", {
+      type: "button", class: "nav-button", onclick: openDrawer, "aria-haspopup": "dialog", "aria-controls": "drawer",
+      "aria-label": `Chats${news ? ", something new" : others ? ", Journeyman is working in another chat" : ""}`,
+    }, icon("menu"), h("span", { text: "Chats" }),
+    news ? h("span", { class: "nav-dot", "aria-hidden": "true" }) : others ? h("span", { class: "nav-dot working", "aria-hidden": "true" }) : null);
+    layout.header.replaceChildren(
+      chats,
+      h("div", { class: "topbar-title" },
+        h("h1", { text: title }),
+        h("p", { class: `link ${ui.link}`, role: "status" },
+          h("span", { class: "link-dot", "aria-hidden": "true" }),
+          h("span", { text: `${project.name} · ${linkWords()}` }))),
+      h("div", { class: "topbar-actions" },
+        can("chat") ? iconButton("compose", "New chat", startNewChat, "", { disabled: ui.chat === NEW }) : null,
+        iconButton("assets", "Assets", openAssets, "", { "aria-haspopup": "dialog", "aria-controls": "assets" })));
+  }
+  bannerView();
+}
+
+// One line under the top bar when the project can't be reached or isn't awake, with the
+// one thing to do about it.
+function bannerView() {
+  const seen = ui.lastSeen && ui.link === "asleep" ? clock(ui.lastSeen) : "";
+  const key = JSON.stringify([ui.link, ui.wake, seen, can("chat")]);
+  if (key === layout.bannerKey) return;
+  layout.bannerKey = key;
+  const say = (text, action = null, busy = false) => {
+    layout.banner.hidden = false;
+    layout.banner.replaceChildren(...[busy ? spinner() : null, h("span", { class: "banner-text", text }), action].filter(Boolean));
+  };
+  layout.banner.className = `banner ${ui.link}`;
+  if (ui.link === "asleep") {
+    say(`Can't reach your Mac${seen ? ` · last seen ${seen}` : ""}. Trying again`, button("Retry", () => { retryMs = 1500; connect(false); }, "quiet small"), true);
+  } else if (ui.link === "waking") {
+    say("Starting Journeyman on your Mac. This can take a minute", null, true);
+  } else if (ui.link === "idle" && ui.wake) {
+    say(ui.wake, button("Try again", () => { ui.wake = ""; connect(true); }, "quiet small"));
+  } else if (ui.link === "idle") {
+    say(can("chat") ? "Journeyman is asleep on your Mac. It wakes when you send a message" : "Journeyman is asleep on your Mac");
+  } else {
+    layout.banner.hidden = true;
+    layout.banner.replaceChildren();
   }
 }
 
@@ -646,10 +1033,10 @@ function blocksOf(items) {
 const WINDOW = 60;
 
 function logView(pinned = true) {
-  const viewing = ui.other;
-  const items = viewing ? viewing.items : ui.state.items.slice(ui.since);
+  const items = itemsOnScreen();
+  const entry = isChat(ui.chat) ? ui.history.get(ui.chat) : null;
+  const live = liveNow();
   const nodes = [];
-  if (viewing) nodes.push(slot("saved-bar", "saved", savedBar));
   const blocks = blocksOf(items);
   // At the bottom the window slides back to the latest; nothing above you moves.
   if (pinned) layout.limit = WINDOW;
@@ -666,13 +1053,24 @@ function logView(pinned = true) {
   for (const block of blocks.slice(start)) nodes.push(blockNode(block));
   // The caret sits on the reply that is still being written.
   const last = blocks[blocks.length - 1];
-  const writing = !viewing && ui.state.working && last && last.type === "reply" ? layout.blocks.get(last.key).node : null;
+  const writing = live && live.working && last && last.type === "reply" ? layout.blocks.get(last.key).node : null;
   if (layout.writing !== writing) {
     if (layout.writing) layout.writing.classList.remove("streaming");
     if (writing) writing.classList.add("streaming");
     layout.writing = writing;
   }
-  if (!items.length) nodes.push(viewing ? slot("empty-saved", "e", () => h("li", { class: "empty-log", text: "Nothing in this chat yet" })) : slot("empty-chat", `${ui.fresh}`, emptyChat));
+  if (!items.length) {
+    if (!ui.chat || (entry && entry.state === "loading")) {
+      nodes.push(slot("empty-loading", "l", () => h("li", { class: "log-loading" }, skeleton(4, "lines"))));
+    } else if (entry && entry.state === "failed") {
+      nodes.push(slot("empty-failed", ui.chat, () => h("li", { class: "empty-chat" },
+        h("h2", { text: "This chat didn't load" }),
+        h("p", { class: "muted", text: "Your Mac didn't answer in time" }),
+        button("Try again", () => loadHistory(ui.chat), "secondary", { glyph: "refresh" }))));
+    } else {
+      nodes.push(slot("empty-chat", `${ui.chat === NEW}:${can("chat")}`, emptyChat));
+    }
+  }
   reconcile(layout.log, nodes);
 }
 
@@ -693,17 +1091,11 @@ function loadEarlier() {
   requestAnimationFrame(keep);
 }
 
-// A new or empty chat: one plain greeting, no icon or paragraph.
+// A new or empty chat: one plain greeting and the one thing to do.
 function emptyChat() {
   return h("li", { class: "empty-chat" },
     h("h2", { class: "greeting", text: greeting(new Date(), ui.project ? ui.project.name : "") }),
-    h("p", { class: "muted", text: ui.fresh ? "A new chat starts with your next message" : "Ask Journeyman for the next thing" }));
-}
-
-function savedBar() {
-  return h("li", { class: "saved-bar" },
-    h("span", { text: "A saved chat. A message here runs beside the live one" }),
-    button("Back to live", () => { ui.other = null; render(); }, "quiet small"));
+    h("p", { class: "muted", text: can("chat") ? "Tell Journeyman what to make or change. It works on your Mac" : "Nothing here yet" }));
 }
 
 // One block's node, made once and then only updated (a reply grows as it streams).
@@ -755,7 +1147,7 @@ function makeBlock(block) {
     return { node: h("li", { class: `decision ${item.accepted ? "kept" : "dropped"}` }, h("span", { class: "decision-pill" }, icon(item.accepted ? "check" : "close"), h("span", { text: item.text }))) };
   }
   const stop = isPolicy(item);
-  if (stop && ui.state.stop === item.text && !ui.other) {
+  if (stop && ui.state.stop === item.text) {
     // The stop card below says it in full until it is read.
     return { node: h("li", { class: "decision policy" }, h("span", { class: "decision-pill" }, icon("shield"), h("span", { text: POLICY_STOP }))) };
   }
@@ -796,24 +1188,25 @@ function slot(name, key, build) {
 
 function tailView() {
   const state = ui.state;
+  const live = liveNow();
   const nodes = [];
-  if (!ui.other) {
-    if (state.stop) nodes.push(slot("stop", state.stop, () => stopCard(state.stop)));
-    if (state.artGate) {
-      nodes.push(slot("art", true, () => h("div", { class: "card note-card", role: "note" }, badge("alert"),
-        h("p", { text: "Waiting for the art direction to be approved at the editor (/art → Approve)." }))));
-    }
-    if (state.working) nodes.push(workingRow(state.step || "Working…"));
-    for (const task of Object.values(state.tasks)) nodes.push(slot(`task:${task.task_id}`, JSON.stringify(task), () => taskCard(task)));
-    if (state.offer) nodes.push(slot("offer", [state.offer], () => offerCard(state.offer)));
-    if (state.todo) nodes.push(slot("todo", [state.todo], () => todoCard(state.todo)));
-    if (state.change) {
-      const tx = state.change.transaction_id;
-      nodes.push(slot("change", [state.change, ui.details, ui.state.opened.has(tx), can("decide"), can("chat")], () => changeCard(state.change)));
-    }
+  if (state.stop) nodes.push(slot("stop", state.stop, () => stopCard(state.stop)));
+  if (state.artGate) {
+    nodes.push(slot("art", true, () => h("div", { class: "card note-card", role: "note" }, badge("alert"),
+      h("p", { text: "Waiting for the art direction to be approved at the editor (/art → Approve)." }))));
   }
+  if (live && live.working) nodes.push(workingRow(live.step || "Working…"));
+  for (const task of Object.values(state.tasks)) nodes.push(slot(`task:${task.task_id}`, JSON.stringify(task), () => taskCard(task)));
+  if (state.offer) nodes.push(slot("offer", [state.offer], () => offerCard(state.offer)));
+  if (state.todo) nodes.push(slot("todo", [state.todo], () => todoCard(state.todo)));
+  for (const change of waitingChanges(state)) {
+    const tx = change.transaction_id;
+    const from = change.chat && change.chat !== ui.chat ? chatTitle(change.chat) : "";
+    nodes.push(slot(`change:${tx}`, [change, ui.details === tx, ui.state.opened.has(tx), can("decide"), can("chat"), from], () => changeCard(change, from)));
+  }
+  const keep = new Set(nodes);
   for (const name of [...layout.slots.keys()]) {
-    if (!nodes.includes(layout.slots.get(name).node) && !name.startsWith("empty") && name !== "saved-bar" && name !== "earlier") layout.slots.delete(name);
+    if (!keep.has(layout.slots.get(name).node) && !name.startsWith("empty") && name !== "earlier") layout.slots.delete(name);
   }
   reconcile(layout.tail, nodes);
 }
@@ -891,8 +1284,9 @@ function tally(change) {
   return chips;
 }
 
-function changeCard(change) {
+function changeCard(change, from = "") {
   const tx = change.transaction_id;
+  const open = ui.details === tx;
   const mustOpen = needsOpening(change) && !ui.state.opened.has(tx);
   const lines = facts(change);
   const checks = checksLine(change);
@@ -903,13 +1297,13 @@ function changeCard(change) {
   const card = h("section", { class: "card change", "aria-label": "Change waiting for you" },
     mediaView(change),
     h("div", { class: "change-body" },
-      h("p", { class: "eyebrow" }, h("span", { class: "eyebrow-dot", "aria-hidden": "true" }), "Waiting for you"),
+      h("p", { class: "eyebrow" }, h("span", { class: "eyebrow-dot", "aria-hidden": "true" }), from ? `Waiting for you · from “${from}”` : "Waiting for you"),
       h("h2", { text: change.summary || "Changes" }),
       chips.length ? h("div", { class: "chips" }, chips) : null,
       lines.length ? h("ul", { class: "facts" }, lines.map((fact) => h("li", { text: fact }))) : null,
-      notes.length ? h("ul", { class: "notes" }, notes.slice(0, ui.details ? notes.length : 2).map((note) => h("li", { class: note.severity }, icon(note.severity === "info" ? "chat" : "alert"), h("span", { text: note.text })))) : null));
+      notes.length ? h("ul", { class: "notes" }, notes.slice(0, open ? notes.length : 2).map((note) => h("li", { class: note.severity }, icon(note.severity === "info" ? "chat" : "alert"), h("span", { text: note.text })))) : null));
   const body = card.querySelector(".change-body");
-  if (ui.details) body.append(detailsView(change));
+  if (open) body.append(detailsView(change));
   if (can("decide")) {
     const accept = mustOpen
       ? button("Open the change", () => openChange(tx), "primary", { trailing: "next" })
@@ -922,7 +1316,7 @@ function changeCard(change) {
   }
   const more = [];
   if (can("chat")) more.push(button("Ask for changes", () => askForChanges(change), "quiet small", { glyph: "pencil" }));
-  if (!mustOpen && !ui.details) more.push(button("Details", () => openChange(tx), "quiet small", { glyph: "steps" }));
+  if (!mustOpen && !open) more.push(button("Details", () => openChange(tx), "quiet small", { glyph: "steps" }));
   if (more.length) body.append(h("div", { class: "more" }, more));
   return card;
 }
@@ -968,8 +1362,9 @@ async function openChange(tx) {
     return;
   }
   ui.state.opened.add(tx);
-  if (ui.state.change && ui.state.change.transaction_id === tx) ui.state.change = { ...ui.state.change, ...answer.data };
-  ui.details = true;
+  const known = ui.state.changes[tx];
+  if (known) ui.state.changes[tx] = { ...known, ...answer.data, chat: known.chat };
+  ui.details = tx;
   render();
 }
 
@@ -981,11 +1376,12 @@ async function decide(tx, accept, change) {
   if (!sure) return;
   tap(12);
   const done = await act({ kind: "decision", transaction_id: tx, accept });
-  if (done && done.ok) ui.details = false;
+  if (done && done.ok && ui.details === tx) ui.details = "";
 }
 
 // "Ask for changes": the next message is about this change; Journeyman revises it.
 function askForChanges(change) {
+  if (change.chat && change.chat !== ui.chat && ui.state.chats[change.chat]) showChat(change.chat);
   ui.context = [...ui.context.filter((item) => item.type !== "change"), { type: "change", label: change.summary || "this change" }];
   layout.composer.sync();
   layout.composer.focus();
@@ -1016,13 +1412,15 @@ function composer() {
   };
   input.addEventListener("input", () => {
     ui.draft = input.value;
+    if (ui.project) kept.set(`draft:${ui.project.id}`, ui.draft);
     buttons();
     grow();
   });
   // While Journeyman works, Stop takes Send's place until there is something to send.
   function buttons() {
     const typed = !!ui.draft.trim();
-    const working = ui.state.working && !ui.other;
+    const live = liveNow();
+    const working = !!(live && live.working);
     stop.hidden = !working || typed;
     send.hidden = working && !typed;
     send.classList.toggle("ready", typed);
@@ -1034,7 +1432,11 @@ function composer() {
       sendDraft();
     }
   });
-  const stop = h("button", { type: "button", class: "round stop", "aria-label": "Stop Journeyman", title: "Stop", onclick: () => { tap(); act({ kind: "cancel" }); } }, icon("stop"));
+  const stop = h("button", { type: "button", class: "round stop", "aria-label": "Stop Journeyman", title: "Stop", onclick: () => {
+    tap();
+    const live = liveNow();
+    act(live && live.taskId ? { kind: "cancel", task_id: live.taskId } : { kind: "cancel" });
+  } }, icon("stop"));
   const chips = h("div", { class: "context", "aria-label": "About" });
   const pickerName = h("span", { class: "picker-name" });
   const pickerGlyph = h("span", { class: "picker-glyph", "aria-hidden": "true" });
@@ -1046,18 +1448,33 @@ function composer() {
   const form = h("form", { class: "composer", onsubmit: (event) => { event.preventDefault(); sendDraft(); } }, box, note);
   let shownKey = "";
   let agentKey = "";
+  let wired = false;
   function sync() {
     if (input.value !== ui.draft) {
       input.value = ui.draft;
       grow();
     }
-    const chat = can("chat");
+    // No message box where a message can't go: a phone that may only follow, or a
+    // project nothing here can wake. The line in its place says what would change that.
+    const chat = can("chat") && ui.link !== "closed";
     box.hidden = !chat;
     note.hidden = chat;
+    const why = can("chat")
+      ? "To chat, open this project in Joinery on your Mac. Its chats and assets are here to read."
+      : "This phone may follow only. Chat from the editor, or allow chat in Settings → Remote on your Mac.";
+    if (note.textContent !== why) note.textContent = why;
+    // iOS brings the page back to where it was when the keyboard goes: undo its slide.
+    if (!wired) {
+      wired = true;
+      input.addEventListener("blur", () => setTimeout(() => { if (document.activeElement !== input) window.scrollTo(0, 0); }, 50));
+      input.addEventListener("focus", () => setTimeout(syncViewport, 250));
+    }
     input.placeholder = placeholder();
     send.disabled = ui.sending;
+    send.classList.toggle("busy", ui.sending);
+    send.setAttribute("aria-label", ui.sending ? "Sending" : "Send");
     buttons();
-    const shown = ui.other ? [] : ui.context;
+    const shown = ui.context;
     const key = JSON.stringify(shown);
     if (key !== shownKey) {
       shownKey = key;
@@ -1084,31 +1501,57 @@ function composer() {
 
 function placeholder() {
   if (ui.link === "asleep") return "Write now, send when it's back";
-  if (ui.other) return `Message “${ui.other.title || "this chat"}”`;
   if (ui.context.some((item) => item.type === "change")) return "What should change?";
   if (ui.context.length) return "What about it?";
-  if (ui.fresh) return "Start a new chat";
-  return ui.state.working ? "Queue a message" : "Ask Journeyman";
+  if (ui.chat === NEW) return "Start a new chat";
+  const live = liveNow();
+  if (live && live.working) return ui.editor ? "Queue a message" : "Write the next message";
+  return "Ask Journeyman";
 }
 
 async function sendDraft() {
   const typed = ui.draft.trim();
   if (!typed || ui.sending) return;
-  const text = ui.other ? typed : withContext(typed, ui.context);
-  const action = ui.other && ui.other.id !== ui.state.chatId
-    ? { kind: "chat_task", text, chat_id: ui.other.id }
-    : ui.fresh ? { kind: "prompt", text, chat_id: "" } : { kind: "prompt", text };
+  if (ui.link === "closed") {
+    toast("Open this project in Joinery on your Mac to chat.", "warn");
+    return;
+  }
+  const text = withContext(typed, ui.context);
+  const project = ui.project;
   ui.sending = true;
   tap();
   render();
+  // No host yet (asleep, or still starting): it comes first, then the message goes.
+  const live = await ensureLive();
+  if (ui.project !== project) return;
+  if (!live) {
+    ui.sending = false;
+    if (ui.link === "asleep") toast("Not sent: your Mac is asleep or offline. Send it again when it's back.", "warn");
+    else if (!ui.wake) toast("Not sent: Journeyman isn't awake yet. Try again in a moment.", "warn");
+    render();
+    return;
+  }
+  const target = isChat(ui.chat) && !ui.chat.startsWith("task:") ? ui.chat : "";
+  const main = ui.state.chats[ui.state.mainChat || ""];
+  const beside = !ui.editor && main && main.working && target !== ui.state.mainChat;
+  // With the app open it decides how the message runs; without, the host's main turn
+  // takes it when free, and a message for another chat runs beside a turn at work.
+  const action = beside
+    ? { kind: "chat_task", text, chat_id: target, ref: `phone-${Date.now().toString(36)}` }
+    : { kind: "prompt", text, chat_id: target };
+  if (!target) ui.adopt = { text };
   const done = await act(action);
+  if (ui.project !== project) return;
   ui.sending = false;
-  // Pending: it is the editor's to send now, and the outcome shows in the chat.
+  // Pending: it is the app's to send now, and the outcome shows in the chat.
   if (done && (done.ok || done.pending)) {
     ui.draft = "";
-    if (!ui.other) ui.context = [];
-    ui.fresh = false;
-    if (ui.other) ui.other.items.push({ type: "you", text });
+    kept.set(`draft:${project.id}`, "");
+    ui.context = [];
+    layout.pinned = true;
+    layout.restore = false;
+  } else if (!target) {
+    ui.adopt = null;
   }
   render();
 }
@@ -1126,6 +1569,12 @@ async function act(action) {
   }
   if (answer.status === 401) {
     pairScreen("This phone was unpaired at the Mac.");
+    return null;
+  }
+  if (answer.status === 404) {
+    // The host ended between the look and the send.
+    toast("Journeyman had gone to sleep. Send it again.", "warn");
+    connect(false);
     return null;
   }
   const text = answer.data.text || answer.data.error || "";
@@ -1149,7 +1598,7 @@ function drawerView() {
   const token = ++drawerToken;
   const projectList = h("ul", { class: "project-list", id: "project-list", hidden: true });
   const switcher = h("button", {
-    type: "button", class: "project-switch", "aria-expanded": "false", "aria-controls": "project-list", "data-autofocus": "",
+    type: "button", class: "project-switch", "aria-expanded": "false", "aria-controls": "project-list",
     onclick: () => {
       const open = projectList.hidden;
       projectList.hidden = !open;
@@ -1163,12 +1612,12 @@ function drawerView() {
     h("span", { class: "row-sub", text: "Switch project" })),
   icon("down", "chevron"));
   const search = h("input", { type: "search", id: "chat-search", placeholder: "Search chats", "aria-label": "Search chats", autocomplete: "off", enterkeyhint: "search" });
-  const list = h("ul", { class: "chat-list", "aria-label": "Chats" }, h("li", {}, skeleton(3)));
+  const list = h("ul", { class: "chat-list", "aria-label": "Chats" });
   const newChat = can("chat")
-    ? h("button", { type: "button", class: "new-chat", onclick: startNewChat }, icon("compose"), h("span", { text: "New chat" }))
+    ? h("button", { type: "button", class: "new-chat", "data-autofocus": "", onclick: startNewChat }, icon("compose"), h("span", { text: "New chat" }))
     : null;
   node.replaceChildren(
-    h("div", { class: "panel-head drawer-head" }, switcher),
+    h("div", { class: "panel-head drawer-head" }, switcher, iconButton("close", "Close chats", () => layout.panels.close(), "quiet")),
     projectList,
     newChat,
     h("label", { class: "search", for: "chat-search" }, icon("search"), search),
@@ -1180,61 +1629,78 @@ function drawerView() {
           h("span", { class: "row-title", text: (ui.me && ui.me.name) || "This phone" }),
           h("span", { class: "row-sub", text: "Settings" })),
         icon("settings", "chevron"))));
-  let chats = [];
+  let listKey = "";
   const fill = () => {
     if (token !== drawerToken) return;
+    if (ui.chats === null) {
+      list.replaceChildren(h("li", {}, skeleton(3, "rows")));
+      return;
+    }
+    if (ui.chats === false) {
+      list.replaceChildren(h("li", { class: "panel-empty" },
+        h("p", { class: "panel-empty-title", text: "The chats didn't load" }),
+        button("Try again", () => { ui.chats = null; fill(); loadChats(); }, "secondary", { glyph: "refresh" })));
+      return;
+    }
     const seen = kept.get(seenKey(), {});
-    const live = ui.state.chatId;
-    const shown = filterChats(chats, search.value);
+    const typed = search.value.trim();
+    const saved = filterChats(ui.chats, typed);
     const rows = [];
-    if (!ui.fresh && live && !chats.some((chat) => chat.id === live) && !search.value.trim()) {
-      rows.push(chatRow({ id: live, title: "Current chat", provider: ui.agent, updated: "" }, { live: true, current: !ui.other }));
+    // Chats the host knows that the saved list doesn't have yet (a new one's first moments).
+    if (!typed) {
+      for (const key of Object.keys(ui.state.chats)) {
+        if (!key || ui.chats.some((chat) => chat.id === key) || !ui.state.chats[key].items.length) continue;
+        rows.push({ id: key, title: titleOf(ui.state.chats[key]), provider: ui.agent, updated: "", turns: 0 });
+      }
     }
-    for (const chat of shown) {
-      rows.push(chatRow(chat, {
-        live: chat.id === live, current: ui.other ? ui.other.id === chat.id : !ui.fresh && chat.id === live,
-        unread: isUnread(chat, seen, ui.other ? ui.other.id : live),
-      }));
+    rows.push(...saved);
+    const key = JSON.stringify([rows.map((chat) => [chat.id, chat.title, chat.updated, chat.turns]), ui.chat, [...ui.unread], rows.map((chat) => chatStatus(ui.state, chat.id)), typed]);
+    if (key === listKey) return;
+    listKey = key;
+    const nodes = rows.map((chat) => chatRow(chat, {
+      current: chat.id === ui.chat,
+      unread: chat.id !== ui.chat && (ui.unread.has(chat.id) || isUnread(chat, seen, ui.chat)),
+      ...chatStatus(ui.state, chat.id),
+    }));
+    if (!nodes.length) {
+      nodes.push(typed
+        ? h("li", { class: "panel-empty", text: "No chat has that in its title" })
+        : h("li", { class: "panel-empty" },
+          h("p", { class: "panel-empty-title", text: "No chats yet" }),
+          h("p", { text: can("chat") ? "Start one with New chat" : "Chats started on your Mac show here" })));
     }
-    if (!rows.length) rows.push(h("li", { class: "panel-empty", text: search.value.trim() ? "No chat has that in its title" : "No chats yet" }));
-    list.replaceChildren(...rows);
+    list.replaceChildren(...nodes);
+    // What is in the list now has been seen as it is.
+    kept.set(seenKey(), markSeen(seen, ui.chats, isChat(ui.chat) ? [ui.chat] : []));
   };
   search.addEventListener("input", fill);
-  get(`/api/projects/${project.id}/chats`).catch(() => null).then((answer) => {
-    if (token !== drawerToken || !ui.project || ui.project.id !== project.id) return;
-    chats = (answer && answer.ok && answer.data.chats) || [];
-    fill();
-    const current = ui.other ? ui.other.id : ui.state.chatId;
-    kept.set(seenKey(), markSeen(kept.get(seenKey(), {}), chats, current ? [current] : []));
-  });
+  layout.fillDrawer = fill;
+  fill();
 }
 
-function chatRow(chat, { live = false, current = false, unread = false }) {
+function chatRow(chat, { current = false, unread = false, working = false, waiting = false, step = "" }) {
   const who = provider(chat.provider);
   const when = chat.updated ? ago(Date.parse(chat.updated) / 1000) : "";
-  const sub = [live ? "Live" : "", chat.turns ? `${chat.turns} ${chat.turns === 1 ? "request" : "requests"}` : "", live ? "" : when].filter(Boolean).join(" · ");
+  const sub = working ? (step || "Working…")
+    : waiting ? "A change waits for you"
+      : [chat.turns ? `${chat.turns} ${chat.turns === 1 ? "request" : "requests"}` : "", when].filter(Boolean).join(" · ");
+  const state = working ? "working" : waiting ? "waiting" : unread ? "unread" : "";
   return h("li", {}, h("button", {
-    type: "button", class: `chat-row ${current ? "current" : ""} ${unread ? "unread" : ""}`.replace(/\s+/g, " ").trim(),
-    "aria-current": current ? "true" : null,
-    "aria-label": `${chat.title || "Untitled chat"}${unread ? ", new activity" : ""}${live ? ", live" : ""}`,
+    type: "button", class: `chat-row ${current ? "current" : ""} ${state}`.replace(/\s+/g, " ").trim(),
+    "aria-current": current ? "true" : null, "data-chat": chat.id,
+    "aria-label": `${chat.title || "Untitled chat"}${working ? ", Journeyman is working" : waiting ? ", a change waits for you" : unread ? ", new activity" : ""}`,
     onclick: () => {
       layout.panels.close();
-      if (live) {
-        ui.other = null;
-        ui.fresh = false;
-        ui.since = 0;
-        render();
-      } else {
-        openSaved(chat);
-      }
-      kept.set(seenKey(), markSeen(kept.get(seenKey(), {}), [chat], [chat.id]));
+      showChat(chat.id);
     },
   },
   h("span", { class: "provider", title: who.name, "aria-hidden": "true" }, icon(who.glyph)),
   h("span", { class: "row-main" },
     h("span", { class: "row-title", text: chat.title || "Untitled chat" }),
     sub ? h("span", { class: "row-sub tabular", text: sub }) : null),
-  unread ? h("span", { class: "unread-dot", "aria-hidden": "true" }) : null));
+  working ? h("span", { class: "dots small", "aria-hidden": "true" }, h("i"), h("i"), h("i"))
+    : waiting ? h("span", { class: "waiting-dot", "aria-hidden": "true" })
+      : unread ? h("span", { class: "unread-dot", "aria-hidden": "true" }) : null));
 }
 
 async function fillProjects(list) {
@@ -1244,40 +1710,33 @@ async function fillProjects(list) {
     projects = (await loadProjects()) || ui.projects;
   } catch (error) { /* the last list */ }
   const id = ui.project && ui.project.id;
-  list.replaceChildren(...(projects.length
-    ? projects.map((project) => h("li", {}, projectRow(project, project.id === id, () => layout.panels.close())))
-    : [h("li", { class: "panel-empty", text: "No projects to show" })]));
+  list.replaceChildren(
+    ...(projects.length
+      ? projects.map((project) => h("li", {}, projectRow(project, project.id === id, () => layout.panels.close())))
+      : [h("li", { class: "panel-empty", text: "No projects to show" })]),
+    h("li", {}, h("button", { type: "button", class: "row all-projects", onclick: () => { layout.panels.close(); projectsScreen(); } },
+      h("span", { class: "row-main" }, h("span", { class: "row-title", text: "All projects" })), icon("next", "chevron"))));
 }
 
 function startNewChat() {
   tap();
-  ui.other = null;
-  ui.fresh = true;
-  ui.since = ui.state.items.length;
   ui.context = [];
-  layout.panels.close(false);
-  render();
-  layout.composer.focus();
-}
-
-async function openSaved(chat) {
-  ui.fresh = false;
-  ui.since = 0;
-  if (chat.id === ui.state.chatId) {
-    ui.other = null;
-    return render();
-  }
-  ui.other = { id: chat.id, title: chat.title, items: [] };
-  render();
-  const answer = await get(`/api/projects/${ui.project.id}/chats/${chat.id}`).catch(() => null);
-  if (answer && answer.ok && ui.other && ui.other.id === chat.id) {
-    ui.other.items = fromHistory(answer.data.turns);
-    render();
-  }
+  if (layout.panels) layout.panels.close(false);
+  showChat(NEW, { focus: true });
 }
 
 // --- Start -----------------------------------------------------------------------------
 
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+// A newer page is on the Mac (Joinery was updated): say so once, with the reload.
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("/sw.js").then((registration) => {
+    const told = () => toast("Joinery Remote was updated", "info", { sticky: true, action: { label: "Reload", run: () => location.reload() } });
+    registration.addEventListener("updatefound", () => {
+      const next = registration.installing;
+      if (!next || !navigator.serviceWorker.controller) return; // The first install: nothing older is on screen.
+      next.addEventListener("statechange", () => { if (next.state === "activated") told(); });
+    });
+  }).catch(() => {});
+}
 if (location.hash.includes("pair=")) pairScreen();
 else start();

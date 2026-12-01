@@ -257,6 +257,11 @@ pub fn inside(dir: &Path, path: &str) -> Result<PathBuf, AppError> {
     Ok(full)
 }
 
+/// Show `full` selected in Finder (the file manager).
+pub(crate) fn reveal(full: &Path) -> Result<(), AppError> {
+    spawn(&mut reveal_command(full))
+}
+
 fn spawn(cmd: &mut Command) -> Result<(), AppError> {
     cmd.spawn().map(|_| ()).map_err(|e| AppError::Project(e.to_string()))
 }

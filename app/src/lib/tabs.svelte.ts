@@ -19,6 +19,8 @@ const BASE: Tab[] = [
   { view: "whiteboard", label: "Whiteboard" },
   // Always shown: before the project has a remote it offers "Share with a team…".
   { view: "team", label: "Team" },
+  // Export: the game built for the platforms it runs on, with Godot's own exporter.
+  { view: "export", label: "Export" },
 ];
 
 const extra = $state<{ list: Tab[] }>({ list: [] });

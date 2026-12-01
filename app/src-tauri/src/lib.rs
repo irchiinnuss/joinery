@@ -51,6 +51,13 @@ pub mod context;
 // Which Godot editor opens and plays a project (env, Settings, installs, stock Godot).
 pub mod godot_bin;
 
+// Export: the presets file kept as Godot wrote it, the templates check and the headless export run.
+pub mod export;
+pub mod export_presets;
+// The scene view: scenes read from their files, and the hidden Godot that draws them.
+pub mod scene_tscn;
+pub mod scene_view;
+
 use tauri::{Manager, RunEvent};
 
 pub fn run() {
@@ -117,6 +124,19 @@ pub fn run() {
             play::play_start,
             play::play_stop,
             play::play_state,
+            // Export (user clicks only; templates are looked for, never downloaded).
+            export_presets::export_presets_read,
+            export_presets::export_presets_apply,
+            export::export_templates,
+            export::export_start,
+            export::export_cancel,
+            export::export_state,
+            export::export_reveal,
+            export::export_builds,
+            export::export_show_templates_folder,
+            export::export_templates_install,
+            export_presets::export_project_settings,
+            export_presets::export_turn_on_etc2_astc,
             // Tool app icons.
             app_icons::app_icon,
             commands::asset_info,
@@ -130,6 +150,11 @@ pub fn run() {
             commands::cancel_turn,
             commands::todo_decide,
             commands::host_command,
+            // Joinery Remote: a paired device's action answered, a hand-over stopped,
+            // and chats another process writes (the always-on helper's host).
+            commands::remote_ack,
+            commands::handover_stop,
+            chats::chats_watch,
             // Settings → Agent: chats at once, and a custom endpoint.
             agent_config::parallel_read,
             agent_config::parallel_write,
@@ -173,6 +198,18 @@ pub fn run() {
             files::files_save,
             files::files_check,
             // The Team tab (never a force push: team.rs).
+            // The scene view (src/scene): the picker, the hidden renderer, a move by hand saved.
+            scene_view::scene_list,
+            scene_view::scene_info,
+            scene_view::scene_renderer,
+            scene_view::scene_open,
+            scene_view::scene_frame,
+            scene_view::scene_call,
+            scene_view::scene_hold,
+            scene_view::scene_stop,
+            scene_view::scene_save,
+            scene_view::scene_thumb,
+            scene_view::scene_pop_out,
             team::team_activity,
             team::team_run,
             team::team_watch,
@@ -187,6 +224,10 @@ pub fn run() {
         if let RunEvent::Exit = event {
             // A game the app started ends with it.
             play::stop();
+            // So does an export under way.
+            export::cancel();
+            // And the hidden Godot that draws scenes.
+            scene_view::stop_all();
             // The host also ends by itself once this process is gone (--editor-pid).
             let state = handle.state::<commands::AppState>();
             if let Ok(slot) = state.host.try_lock() {

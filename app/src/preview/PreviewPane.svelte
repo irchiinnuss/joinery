@@ -4,6 +4,8 @@
   import Status from "../components/Status.svelte";
   import ToolGlyph from "../components/ToolGlyph.svelte";
   import OpenButton, { type OpenOption } from "./OpenButton.svelte";
+  // A scene opens beside the chat (src/scene), from Assets and from a change's files alike.
+  import { openScene } from "../scene/state.svelte";
   import ImageViewer from "./ImageViewer.svelte";
   import AudioViewer from "./AudioViewer.svelte";
   import TextViewer from "./TextViewer.svelte";
@@ -261,7 +263,7 @@
   <div class="full" class:with-parts={parts.length > 1} bind:this={full}>{#key path}{@render viewer()}{/key}</div>
   {#if parts.length > 1}{@render strip()}{/if}
   <button class="icon-btn float-close" aria-label={nested ? `Back to ${parentName}` : "Close preview"} title={nested ? `Back to ${parentName} (Esc)` : "Close preview (Esc)"} data-depth={entries.length} onclick={backPreview}><Icon name="x" /></button>
-  <div class="float-open"><AddToChat chip={shownChip} label="Add to chat" /><OpenButton {options} /></div>
+  <div class="float-open"><AddToChat chip={shownChip} label="Add to chat" />{#if path.endsWith(".tscn")}<button class="btn sm" onclick={() => void openScene(path)} data-testid="preview-open-scene"><Icon name="scene" cls="sm" />Open scene</button>{/if}<OpenButton {options} /></div>
   <div class="card" class:closed={!cardOpen}>
     <button class="card-head" aria-expanded={cardOpen} onclick={toggleCard}>
       <span class="kicker">{KIND_LABEL[kind]}</span><span class="nm">{name}</span><span class="dir mono">{dir}</span><Icon name="chevD" cls="sm {cardOpen ? '' : 'rot'}" />

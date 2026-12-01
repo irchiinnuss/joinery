@@ -91,10 +91,10 @@ async function main() {
   // The only open project's chat opens by itself.
   check(await until(`!!document.querySelector(".link.live")`, 10000), "The open project's chat opens by itself");
   check(await evaluate(`document.querySelector(".topbar h1")?.textContent.length > 0`), "The top bar names the project");
-  await evaluate(`document.querySelector('[aria-label="Chats"]').click()`);
+  await evaluate(`document.querySelector('[aria-controls="drawer"]').click()`);
   check(await until(`document.querySelector("#app").dataset.panel === "drawer"`), "The Chats button opens the drawer");
   await evaluate(`document.querySelector("#drawer .project-switch").click()`);
-  check(await until(`document.querySelectorAll("#project-list .row").length === 1`), "The open project is listed");
+  check(await until(`document.querySelectorAll("#project-list .row:not(.all-projects)").length === 1`), "The open project is listed");
   check(await until(`document.querySelector("#project-list .row-sub").textContent.length > 0`), "It says what the project is doing");
   await shot("projects");
   await evaluate(`document.querySelector("#drawer .settings-row").click()`);

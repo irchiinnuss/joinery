@@ -38,6 +38,7 @@
   import RotateCcw from "@lucide/svelte/icons/rotate-ccw";
   import Search from "@lucide/svelte/icons/search";
   import Settings from "@lucide/svelte/icons/settings";
+  import Smartphone from "@lucide/svelte/icons/smartphone";
   import Square from "@lucide/svelte/icons/square";
   import SquareTerminal from "@lucide/svelte/icons/square-terminal";
   import Sun from "@lucide/svelte/icons/sun";
@@ -87,6 +88,22 @@
   import Users from "@lucide/svelte/icons/users";
   import ArrowDown from "@lucide/svelte/icons/arrow-down";
 
+  // The scene view (src/scene): its kinds, the move / turn / size handles, undo and redo, pop out.
+  import Clapperboard from "@lucide/svelte/icons/clapperboard";
+  import LandPlot from "@lucide/svelte/icons/land-plot";
+  import Package from "@lucide/svelte/icons/package";
+  import ScrollText from "@lucide/svelte/icons/scroll-text";
+  import AppWindow from "@lucide/svelte/icons/app-window";
+  import Move3d from "@lucide/svelte/icons/move-3d";
+  import Rotate3d from "@lucide/svelte/icons/rotate-3d";
+  import Scaling from "@lucide/svelte/icons/scaling";
+  import Redo2 from "@lucide/svelte/icons/redo-2";
+  import Maximize from "@lucide/svelte/icons/maximize";
+  import PictureInPicture2 from "@lucide/svelte/icons/picture-in-picture-2";
+  import Camera from "@lucide/svelte/icons/camera";
+  import Lightbulb from "@lucide/svelte/icons/lightbulb";
+  import Shapes from "@lucide/svelte/icons/shapes";
+
   const ICONS: Record<string, typeof Settings> = {
     bolt: Zap,
     chat: MessageSquare,
@@ -119,6 +136,8 @@
     panelLeft: PanelLeft,
     panelRight: PanelRight,
     pause: Pause,
+    // A paired phone (Joinery Remote): a chat it started, a request it still runs.
+    phone: Smartphone,
     play: Play,
     plug: Plug,
     plus: Plus,
@@ -176,6 +195,21 @@
     listChecks: ListChecks,
     helper: Users,
     arrowDown: ArrowDown,
+    // The scene view.
+    scene: Clapperboard,
+    level: LandPlot,
+    object: Package,
+    script: ScrollText,
+    ui: AppWindow,
+    move: Move3d,
+    rotate: Rotate3d,
+    scale: Scaling,
+    redo: Redo2,
+    maximize: Maximize,
+    popOut: PictureInPicture2,
+    camera: Camera,
+    light: Lightbulb,
+    shapes: Shapes,
   };
 </script>
 

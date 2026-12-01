@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Export mock: A, its own tab</title>
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="shared.css">
+<script src="icons.js"></script>
+<style>
+/* A · Own tab. An Export tab after Team (the eighth tab): presets on the left, the chosen preset's options in the
+   centre, the run docked under them. ?screen=empty|presets|templates|running|done|failed&theme=dark|light */
+.presets { width: 264px; flex: none; background: var(--color-surface-sidebar); border-right: 1px solid var(--color-divider); display: flex; flex-direction: column; min-height: 0; }
+.ptools { height: 44px; display: flex; align-items: center; gap: 2px; padding: 0 var(--spacing-2); border-bottom: 1px solid var(--color-line); flex: none; }
+.plist { padding: var(--spacing-2); display: flex; flex-direction: column; gap: 2px; }
+.prow { display: grid; grid-template-columns: 16px 1fr auto; gap: 1px 10px; align-items: center; padding: 6px 10px; border-radius: var(--rounded-md); }
+.prow.on { background: var(--color-surface-selected); }
+.prow > svg { color: var(--color-on-surface-variant); grid-row: span 2; }
+.prow b { font-weight: 500; }
+.prow .p { grid-column: 2; font-size: 12px; color: var(--color-on-surface-muted); }
+.prow.on .p { color: var(--color-on-surface-variant); }
+.prow .st { grid-row: 1 / span 2; grid-column: 3; }
+.centre { flex: 1; min-width: 0; display: flex; flex-direction: column; min-height: 0; }
+.ctools { height: 44px; display: flex; align-items: center; gap: var(--spacing-2); padding: 0 var(--spacing-6); border-bottom: 1px solid var(--color-line); flex: none; }
+.ctools h2 { margin: 0; font-size: 14px; font-weight: 500; }
+.opts { flex: 1; min-height: 0; overflow: hidden; padding: var(--spacing-4) var(--spacing-6) var(--spacing-6); }
+.opts > .in { max-width: 760px; }
+.dock { flex: none; border-top: 1px solid var(--color-divider); background: var(--color-surface); padding: var(--spacing-3) var(--spacing-6) var(--spacing-4); display: grid; gap: var(--spacing-2); }
+.dock .well { max-height: 148px; }
+.menu.add { left: 8px; top: 40px; width: 200px; }
+</style></head>
+<body>
+<div id="root"></div>
+<script src="shared.js"></script>
+<script>
+const sel = PRESETS[0];
+const state = { running: 0, done: 0, failed: 0 };
+
+function presetColumn() {
+  const none = S === "empty";
+  return `<div class="presets">
+    <div class="ptools">
+      <span class="icon-btn" title="Add preset">${ico("plus")}</span>
+      <span class="icon-btn ${none ? "off" : ""}" title="Duplicate">${ico("copy")}</span>
+      <span class="icon-btn ${none ? "off" : ""}" title="Remove">${ico("trash")}</span>
+      <span class="sp"></span>
+      <span class="btn sm ${none || S === "templates" || S === "running" ? "off" : ""}">Export all</span>
+    </div>
+    ${none ? "" : `<div class="plist">${PRESETS.map((p, i) => `<div class="prow ${i === 0 ? "on" : ""}">${ico(presetIcon(p))}<b class="clip">${p.name}</b>
+        <span class="st">${i === 0 && S === "running" ? ring("making") : i === 0 && S === "failed" ? ring("failed") : i === 0 && S === "done" ? ring("ok") : ""}</span>
+        <span class="p clip">${i === 0 ? pathLine(p) : p.needs ? p.needs : pathLine(p)}</span></div>`).join("")}</div>`}
+  </div>`;
+}
+
+function dock() {
+  if (S === "running") return `<div class="dock">
+      <div class="run-head">${ring("making")}<b>Exporting macOS</b><span class="meta">Release · 38% · 0:42</span><span class="sp"></span><span class="btn sm">Stop</span></div>
+      <div class="progress"><i style="width:38%"></i></div>
+      ${logWell(7)}
+    </div>`;
+  if (S === "done") return `<div class="dock">
+      <div class="run-head">${ring("ok")}<b>${DONE.file} exported</b><span class="meta">${DONE.size} · ${DONE.took}</span><span class="mono muted clip">${DONE.folder}</span><span class="sp"></span><span class="btn sm ghost">Show log</span><span class="btn sm">Reveal in Finder</span></div>
+    </div>`;
+  if (S === "failed") return `<div class="dock">
+      <div class="run-head">${ring("failed")}<b class="bad">${FAIL.line}</b><span class="sp"></span><span class="btn sm">Details</span><span class="btn sm">Retry</span></div>
+      <div class="muted" style="padding-left:22px;margin-top:-4px">${FAIL.hint}</div>
+    </div>`;
+  return "";
+}
+
+function centre() {
+  if (S === "empty") return `<div class="centre"><div class="empty">${ico("package")}<h2>No presets yet</h2><p>Pick where Yard Day should run. You can add more later</p>${platGrid()}</div></div>`;
+  const blocked = S === "templates", busy = S === "running";
+  return `<div class="centre">
+    <div class="ctools"><h2>${sel.name}</h2><span class="muted">${S === "done" ? "Exported just now" : "Exported " + sel.last}</span><span class="sp"></span>
+      <span class="seg"><span>Debug</span><span class="on">Release</span></span>
+      <span class="btn primary ${blocked || busy ? "off" : ""}">${ico("package", "sm")}Export</span></div>
+    <div class="opts"><div class="in">
+      ${blocked ? `<div style="margin-bottom:var(--spacing-4)">${templatesNotice()}</div>` : ""}
+      ${optionCards(sel, { build: false })}
+    </div></div>
+    ${dock()}
+  </div>`;
+}
+
+mount(`<div class="app">${sidebar()}<div class="main">${tabbar({ on: "Export", extraTab: "Export" })}<div class="view">${presetColumn()}${centre()}</div></div></div>`);
+</script>
+</body></html>

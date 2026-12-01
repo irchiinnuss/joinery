@@ -193,6 +193,18 @@ export function matchCommands(query: string, list = allCommands()): SlashCommand
   return scored.map(([c]) => c);
 }
 
+/** Joinery's commands that are requests for the agent, sent as the message. */
+const REQUESTS = new Set(["/blockout", "/variant"]);
+/** Whether a message that starts with "/" is a request for the agent (its own command,
+ *  a request Joinery expands, or words no command names) and not a command the app or
+ *  the chat host runs. A paired phone may send only these (lib/remote.svelte.ts). */
+export function isPrompt(text: string): boolean {
+  const parsed = parseSlash(text);
+  if (!parsed) return true;
+  if (parsed.command.group === "Agent") return true;
+  return parsed.command.group === "Joinery" && REQUESTS.has(parsed.command.name);
+}
+
 /** The command a sent message names ("/playtest the jump"), with its words; null for
  *  anything else (an unknown "/word" is the user's text, sent as it is). */
 export function parseSlash(text: string): { command: SlashCommand; words: string } | null {

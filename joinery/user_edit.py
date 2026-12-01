@@ -1,6 +1,7 @@
 """`joinery edit`: the user's own edit of a text file, saved as a change.
 
     joinery edit save --project P --path F [--expect SHA256]   # new text on stdin
+    joinery edit save --project P --path F --create            # a file that isn't there yet
     joinery edit check --project P --path F                    # Godot's check of it
 
 The desktop app's Files view lets the user edit code and other text files by hand.
@@ -12,7 +13,9 @@ Only the user saves this way. An agent edits through its own reviewed tools, so 
 agent's shell is refused here (``agents.running_agent``) and by the hook
 (``policy.user_only_violation``). ``--expect`` is the file's hash when the editor
 opened it: a file changed on disk since then is refused with ``"conflict": true``,
-never overwritten.
+never overwritten. ``--create`` lets the save make a file that doesn't exist yet
+(the app's Export tab writes the first ``export_presets.cfg`` this way); a file
+that appeared meanwhile is a conflict too.
 
 ``check`` asks Godot about the saved file in the offline worker (``write_check``,
 never on the host: a project's ``@tool`` scripts run when Godot opens it). It never
@@ -68,12 +71,13 @@ def editable_reason(path: str) -> str:
     return ""
 
 
-def _target(project: Path, path: str) -> Path:
+def _target(project: Path, path: str, *, create: bool = False) -> Path:
     reason = editable_reason(path)
     if reason:
         raise EditError(reason)
     target = project / path
-    if target.is_symlink() or not target.is_file():
+    missing = create and not target.exists() and not target.is_symlink()
+    if not missing and (target.is_symlink() or not target.is_file()):
         raise EditError(f"{path} isn't a file in the project.")
     if not target.resolve().is_relative_to(project):
         raise EditError(f"{path} isn't in the project.")
@@ -90,32 +94,44 @@ def pending_changes(project: Path, path: str) -> list[dict[str, str]]:
 
 
 def save(
-    project: Path, path: str, content: bytes, expect: str = "", *, by_agent: str = ""
+    project: Path,
+    path: str,
+    content: bytes,
+    expect: str = "",
+    *,
+    by_agent: str = "",
+    create: bool = False,
 ) -> dict[str, Any]:
     """Save the user's new text of ``path`` as an accepted change.
 
     Returns the change's id and summary, the file's new hash, and the changes waiting
     for review that touch the same file. Raises :class:`EditError` when it is refused.
+    With ``create`` a file that isn't there yet is made (an empty ``expect`` then
+    means "still not there": one that appeared meanwhile is a conflict).
     """
     if by_agent:
         raise EditError(AGENT_REFUSAL)
     project = project.resolve()
     if not (project / "project.godot").is_file():
         raise EditError(f"{project} is not a Godot project.")
-    target = _target(project, path)
+    target = _target(project, path, create=create)
     if len(content) > MAX_BYTES:
         raise EditError(f"{path} is too big to save from the Files view.")
-    current = target.read_bytes()
-    if expect and sha256_bytes(current) != expect:
+    exists = target.is_file()
+    current = target.read_bytes() if exists else b""
+    if expect and (not exists or sha256_bytes(current) != expect):
         raise EditError(f"{path} changed on disk since you opened it.", conflict=True)
+    if create and exists and not expect:
+        raise EditError(f"{path} appeared on disk meanwhile.", conflict=True)
     pending = pending_changes(project, path)
-    if current == content:
+    if exists and current == content:
         return {"unchanged": True, "sha256": sha256_bytes(current), "pending": pending}
     tx = FileTransaction(project)
     tx.note_tool("code")
     tx.begin(f"You edited {path}")
     try:
         staged = tx.stage / path
+        staged.parent.mkdir(parents=True, exist_ok=True)
         # Write in place: the stage's clone keeps the file's mode.
         staged.write_bytes(content)
         tx.review()
@@ -182,6 +198,11 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--expect", default="", help="save: the file's sha256 when it was opened"
     )
+    parser.add_argument(
+        "--create",
+        action="store_true",
+        help="save: make the file when it isn't there yet",
+    )
 
 
 def main(args: argparse.Namespace) -> int:
@@ -193,7 +214,14 @@ def main(args: argparse.Namespace) -> int:
             print(json.dumps(check(args.project, path)))
             return 0
         content = sys.stdin.buffer.read(MAX_BYTES + 1)
-        data = save(args.project, path, content, args.expect, by_agent=running_agent())
+        data = save(
+            args.project,
+            path,
+            content,
+            args.expect,
+            by_agent=running_agent(),
+            create=args.create,
+        )
     except EditError as error:
         print(json.dumps({"error": str(error), "conflict": error.conflict}))
         return 1

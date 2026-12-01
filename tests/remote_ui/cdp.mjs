@@ -36,7 +36,9 @@ export class Browser {
   async open() {
     this.process = spawn(this.chrome, [
       "--headless=new", `--remote-debugging-port=${this.port}`, `--user-data-dir=${this.profile}`,
-      "--no-first-run", "--no-default-browser-check", "--disable-gpu", "--hide-scrollbars",
+      "--no-first-run", "--no-default-browser-check", "--hide-scrollbars",
+      // WebGL for the 3D viewer, drawn in software: the same on every machine, no GPU.
+      "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist",
       "--disable-background-timer-throttling", "--disable-renderer-backgrounding",
       ...(process.platform === "linux" ? ["--no-sandbox"] : []),
       "about:blank",
@@ -171,6 +173,37 @@ export class Browser {
       await this.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y }], timestamp: this.touchAt });
     }
     if (lift) await this.lift();
+  }
+
+  // Two fingers moving together: from [a0, b0] to [a1, b1] ({x, y} each). Apart or
+  // together is a pinch; the same way is a two-finger pan.
+  async twoFingers(a0, b0, a1, b1, { ms = 300, steps = 12 } = {}) {
+    const start = Date.now() / 1000;
+    const points = (k) => [
+      { id: 0, x: a0.x + (a1.x - a0.x) * k, y: a0.y + (a1.y - a0.y) * k },
+      { id: 1, x: b0.x + (b1.x - b0.x) * k, y: b0.y + (b1.y - b0.y) * k },
+    ];
+    await this.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [points(0)[0]], timestamp: start });
+    await this.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: points(0), timestamp: start + 0.004 });
+    for (let i = 1; i <= steps; i += 1) {
+      await sleep(ms / steps);
+      await this.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: points(i / steps), timestamp: start + (ms * i) / steps / 1000 });
+    }
+    await this.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [], timestamp: start + ms / 1000 + 0.4 });
+    await sleep(80);
+  }
+
+  // Two quick taps at one point. Each event carries the time it is meant to happen at,
+  // so a busy machine can't stretch a double tap into two single ones.
+  async doubleTapAt(x, y) {
+    const start = Date.now() / 1000;
+    for (let i = 0; i < 2; i += 1) {
+      await this.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }], timestamp: start + i * 0.11 });
+      await sleep(30);
+      await this.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [], timestamp: start + i * 0.11 + 0.035 });
+      await sleep(70);
+    }
+    await sleep(350);
   }
 
   async lift() {

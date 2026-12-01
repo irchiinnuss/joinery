@@ -1,6 +1,7 @@
 // Text contrast on the main screens, both themes: every visible text element
 // against the colour actually behind it (translucent layers composited) must
 // reach WCAG AA (4.5:1, or 3:1 for large text). Disabled controls are exempt.
+import { EVERYTHING } from "./chat-text-data";
 import { CIGARETTE_CHAT, CIGARETTE_TX, expect, test } from "./mock";
 
 type Failure = { text: string; ratio: number; fg: string; bg: string; where: string };
@@ -77,6 +78,18 @@ for (const theme of ["dark", "light"] as const) {
       await app.open({ theme, chat: CIGARETTE_CHAT, pending: [CIGARETTE_TX] });
       await expect(page.locator(`main [data-card="${CIGARETTE_TX}"]`)).toBeVisible();
       expect(await lowContrast(page)).toEqual([]);
+    });
+    test("a reply with every kind of text: headings, code, a table, maths", async ({ app, page }) => {
+      await app.open({ theme, chat: CIGARETTE_CHAT, answers: { chat_history: { chat: {}, entries: [{ type: "user", text: "Show me everything" }, { type: "agent", text: EVERYTHING }] } } });
+      const reply = page.locator("main .read .reply .prose");
+      await expect(reply.locator("pre .kw").first()).toBeVisible();
+      await expect(reply.locator(".katex-display")).toHaveCount(2);
+      // Top to bottom, a screen at a time (only what is in view is measured).
+      const scroller = page.locator("main .scroll");
+      for (let top = 0, end = await scroller.evaluate((el) => el.scrollHeight); top < end; top += 600) {
+        await scroller.evaluate((el, y) => (el.scrollTop = y), top);
+        expect(await lowContrast(page)).toEqual([]);
+      }
     });
     test("review, assets and timeline", async ({ app, page }) => {
       await app.open({ theme, view: "review", pending: [CIGARETTE_TX] });

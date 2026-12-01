@@ -43,6 +43,12 @@ export interface Session {
   error: string;
   /** A new chat's first request, for its short name once the host names it. */
   firstAsk: string;
+  /** The paired device its latest request came from ("" from this app): the sidebar
+   *  marks the chat (lib/remote.svelte.ts). */
+  from: string;
+  /** The turn's request is shown from the chat's record, not from `live` (a turn the
+   *  host started without telling its words). */
+  askInRecord: boolean;
 }
 
 export interface Pending {
@@ -77,7 +83,7 @@ export function ensure(key: string): Session {
   if (!s) {
     sessions[key] = {
       key, chatId: key.startsWith("new:") ? "" : key, mode: "main", taskId: "", busy: false, queued: false, queuedAt: 0,
-      live: [], startedAt: 0, endedAt: 0, facts: {}, attention: "", attentionLine: "", pending: null, error: "", firstAsk: "",
+      live: [], startedAt: 0, endedAt: 0, facts: {}, attention: "", attentionLine: "", pending: null, error: "", firstAsk: "", from: "", askInRecord: false,
     };
     s = sessions[key];
   }
@@ -131,7 +137,32 @@ export const hooks = {
   ended: (_s: Session, _ok: boolean) => {},
   /** The chat on screen, for routing events nobody claimed. */
   openKey: (): string => "",
+  /** A turn nobody here sent began in `s`'s chat (a paired device's, run by the host). */
+  adopted: (_s: Session) => {},
 };
+
+/** Who a turn the app didn't send is from, when the host doesn't name the device. */
+export const ELSEWHERE = "your phone";
+
+/** A turn this app didn't send is at work in `s`'s chat: the chat shows as working,
+ *  with that turn's events as its live transcript. `ask`: its words, when the host told them. */
+function adopt(s: Session, mode: "main" | "task", ask = "") {
+  s.live = ask ? [{ kind: "user", text: ask }] : [];
+  s.askInRecord = !ask;
+  s.facts = {};
+  s.attention = "";
+  s.attentionLine = "";
+  s.error = "";
+  s.pending = null;
+  s.queued = false;
+  s.startedAt = Date.now();
+  s.endedAt = 0;
+  s.mode = mode;
+  s.busy = true;
+  s.from ||= ELSEWHERE;
+  if (!s.chatId && ask) s.firstAsk = ask;
+  hooks.adopted(s);
+}
 
 const endListeners: ((s: Session, ok: boolean) => void)[] = [];
 /** Be told when any chat's turn ends (desktop notifications). */
@@ -140,25 +171,44 @@ export function onTurnEnded(fn: (s: Session, ok: boolean) => void) {
 }
 
 /** The session a host event belongs to. Main-turn events go to the main session; a
- *  chat task's to its chat's; other tasks (the lead's lanes) are part of the main turn. */
+ *  chat task's to its chat's; other tasks (the lead's lanes) are part of the main turn.
+ *  A turn nobody here sent (a paired device's chat task, which the host runs itself, or
+ *  a main turn it started) gets its chat's session, never the chat on screen. */
 function route(event: HostEvent): Session | undefined {
   const task = typeof event.task_id === "string" ? event.task_id : "";
+  const chat = typeof event.chat_id === "string" ? event.chat_id : "";
   if (task) {
     const byTask = Object.values(sessions).find((s) => s.taskId === task);
     if (byTask) return byTask;
     const ref = typeof event.ref === "string" ? event.ref : "";
     if (event.kind === "task" && event.origin === "chat") {
-      const chat = typeof event.chat_id === "string" ? event.chat_id : "";
-      const s = (ref && sessions[ref]) || sessionOfChat(chat);
-      if (s) {
+      let s = (ref && sessions[ref]) || sessionOfChat(chat);
+      const starting = !ENDED.has(String(event.state ?? ""));
+      // Not sent from here: its chat (a new one until the host names it) is at work.
+      if (starting && (!s || (!s.busy && !s.queued))) {
+        s ??= ensure(chat || newKey());
+        adopt(s, "task", typeof event.request === "string" ? event.request.trim() : "");
+      }
+      // The main turn's own chat keeps its turn: only a chat beside it takes the task.
+      if (s && !(s.busy && s.mode === "main" && host.main === s.key && !s.pending)) {
         s.taskId = task;
         s.mode = "task";
         return s;
       }
+      if (!starting) return undefined;
     }
   }
   const main = host.main && sessions[host.main];
   if (main) return main;
+  // A main turn the host started by itself names its chat first.
+  if (!task && event.kind === "chat" && chat) {
+    const s = sessionOfChat(chat) ?? ensure(chat);
+    if (!s.busy && !s.queued) {
+      adopt(s, "main");
+      host.main = s.key;
+      return s;
+    }
+  }
   // Events nobody sent a request for (another client's, or a test's): the chat on screen.
   const open = hooks.openKey();
   return open ? ensure(open) : undefined;
@@ -169,6 +219,8 @@ const ENDED = new Set(["in_review", "accepted", "discarded", "done", "failed", "
 
 /** One host event in: its session's items, state and facts. */
 export function ingest(event: HostEvent) {
+  // Joinery Remote's own lines are lib/remote.svelte.ts's, no chat's.
+  if (event.kind === "remote_action" || event.kind === "handover") return;
   if (event.kind === "chat_wait") return wait(event);
   const s = route(event);
   if (!s) return;
@@ -239,6 +291,7 @@ export async function dispatch(s: Session, p: Pending): Promise<void> {
   s.attentionLine = "";
   s.startedAt = Date.now();
   s.endedAt = 0;
+  s.askInRecord = false;
   const asTask = mainBusy() && host.main !== s.key;
   s.mode = asTask ? "task" : "main";
   s.busy = true;
@@ -271,7 +324,7 @@ export async function drain() {
 }
 
 /** Stop chat `key`'s turn: its chat task's, or the main turn; a waiting request is dropped. */
-export async function stop(key: string) {
+export async function stop(key: string, all = false) {
   const s = sessions[key];
   if (!s) return;
   s.facts.stopped = true;
@@ -282,7 +335,8 @@ export async function stop(key: string) {
     return;
   }
   if (!s.busy) return;
-  await api.cancelTurn(s.mode === "task" ? s.taskId || undefined : undefined);
+  // `all`: the main turn's tasks too (a paired device's "Stop all").
+  await api.cancelTurn(s.mode === "task" ? s.taskId || undefined : undefined, all && s.mode !== "task");
 }
 
 /** The host ended or another project opened: nothing is at work any more. */

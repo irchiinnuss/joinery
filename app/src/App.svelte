@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
 
   import Sidebar from "./components/Sidebar.svelte";
   import Inspector from "./components/Inspector.svelte";
@@ -26,6 +26,8 @@
     // The Team tab (src/team): shown once the project has a remote.
     team: () => import("./team/TeamView.svelte"),
     teamPane: () => import("./team/TeamPane.svelte"),
+    // The Export tab (src/export): presets, templates and the export run.
+    export: () => import("./export/ExportView.svelte"),
     shareDialog: () => import("./team/ShareDialog.svelte"),
     addonsPane: () => import("./addons/AddonsPane.svelte"),
     preview: () => import("./preview/PreviewPane.svelte"),
@@ -36,8 +38,10 @@
   // A chat's short name ("Enemy ideas") in the palette, as in the sidebar.
   import { chatName } from "./lib/chatTitle";
   import { startNotifications } from "./lib/notifier.svelte";
+  // Joinery Remote at the desk: what a paired phone asks, the hand-over, chats written elsewhere.
+  import { startRemote } from "./lib/remote.svelte";
   import {
-    app, connect, decide, disconnect, go, initTheme, openPreview, listen, loadAssets, loadTimeline, newChat,
+    app, connect, data, decide, disconnect, go, initTheme, openPreview, listen, loadAssets, loadTimeline, newChat,
     openChat, openProject, refreshTxs, select, toggleTheme, txById, undo, VIEWS, type View, changeAgent, closeProject, setAgent,
   } from "./lib/store.svelte";
   // Shortcuts shared with the native menu bar (⌘ combos, Esc), the shortcuts sheet and find.
@@ -53,6 +57,8 @@
   import { openInGodot } from "./lib/godot.svelte";
   // Play (⌘R, ⇧⌘R, the top bar, the Run menu) and an error's Details sheet.
   import { currentScene, openSceneMenu, play, playGame, sceneName, stopGame } from "./lib/play.svelte";
+  // Export (the Export tab, ⌘K "Export…" and "Export all").
+  import { ex, exportAll, stopExport } from "./export/state.svelte";
   import ErrorDetails from "./components/ErrorDetails.svelte";
   import { details } from "./lib/details.svelte";
   import { handleKey, initShortcuts, openFind, run as runShortcut, shortcutHooks, ui, toggleSettings } from "./lib/shortcuts.svelte";
@@ -70,17 +76,80 @@
   // The app's own context menu: the webview's default menu never shows (lib/contextMenu.svelte.ts).
   import ContextMenu from "./components/ContextMenu.svelte";
   import { installContextMenu } from "./lib/contextMenu.svelte";
+  // The scene view (src/scene): a scene open beside its chat, the Scenes picker (⇧⌘O, ⌘K
+  // "Open scene…"), and a popped-out scene in a window of its own.
+  const sceneView = () => import("./scene/SceneView.svelte");
+  import { active as activeScene, adoptNewChat, changesMoved, closeScene, load as loadScene, open as openScenes, openPicker, projectChanged, scene, sceneName as sceneFile, startScenes, toggleDrawer } from "./scene/state.svelte";
+  const scenePicker = () => import("./scene/ScenePicker.svelte");
 
   /** The Timeline shows the inspector only once a change on it is clicked. */
   /** A new chat with nothing picked has nothing to inspect: the pane folds (the user's setting stays) and comes back with the first pick. */
   const newChatEmpty = $derived(app.view === "chat" && !app.chatId && !app.preview && !txById(app.selected));
   // The Add-ons hub has no right pane: an add-on opens as a sheet over it (AddonSheet);
   // only a library's import summary takes the right column.
-  const noInspector = $derived((app.view === "timeline" && !timelineLayout.inspect) || app.view === "settings" || app.view === "whiteboard" || (app.view === "files" && !app.preview) || (app.view === "addons" && hub.mode !== "library") || (app.view === "team" && !shared()) || newChatEmpty);
+  /** A scene shows beside the open chat: the chat takes the right, and the inspector folds
+   *  (the change waiting on the scene is decided in a bar over it). */
+  const sceneShown = $derived(app.view === "chat" && !!app.project && !!activeScene());
+  const noInspector = $derived(sceneShown || (app.view === "timeline" && !timelineLayout.inspect) || app.view === "settings" || app.view === "whiteboard" || app.view === "export" || (app.view === "files" && !app.preview) || (app.view === "addons" && hub.mode !== "library") || (app.view === "team" && !shared()) || newChatEmpty);
   /** Whether the current view has a right pane at all (the preview, or the inspector). */
   const hasRight = $derived(!noInspector);
   // The top bar's right-pane toggle shows only where there is a right pane (or the view's own panel).
   $effect(() => setRightAvailable(hasRight));
+  // Another project: its own remembered scenes, and the last one's renderers stop.
+  let sceneProject = "";
+  $effect(() => {
+    const now = app.project?.path ?? "";
+    if (now === sceneProject) return;
+    const before = sceneProject;
+    sceneProject = now;
+    untrack(() => projectChanged(before));
+  });
+  // The scene beside the chat follows the chat: another chat shows its own scene (or none).
+  let sceneFor = "";
+  let lastChat = { id: "", fresh: "" };
+  $effect(() => {
+    // A new chat named by its first request keeps the scenes opened in it.
+    const was = lastChat;
+    lastChat = { id: app.chatId, fresh: app.newKey };
+    if (!was.id && was.fresh && app.chatId && !app.historyLoading) untrack(() => adoptNewChat(app.chatId));
+  });
+  $effect(() => {
+    const now = app.project && app.view === "chat" ? `${app.project.path}\u0000${app.chatId}\u0000${activeScene()}` : "";
+    if (now === sceneFor) return;
+    const had = sceneFor;
+    sceneFor = now;
+    if (now && activeScene() && scene.info?.path !== activeScene()) void loadScene();
+    else if (now && activeScene() && had.split("\u0000")[1] !== app.chatId) void loadScene();
+  });
+  // A change landing on, or leaving, the shown scene draws it again.
+  $effect(() => {
+    void data.txs;
+    changesMoved();
+  });
+  // The chat column beside a scene: resizable, remembered.
+  const CHAT_MIN = 360;
+  let chatW = $state(Number((() => { try { return localStorage.getItem("joinery.sceneChatWidth"); } catch { return null; } })()) || 432);
+  let splitEl: HTMLDivElement | undefined = $state();
+  function resizeChat(e: PointerEvent) {
+    const el = e.currentTarget as HTMLElement;
+    el.setPointerCapture(e.pointerId);
+    const move = (m: PointerEvent) => {
+      const r = splitEl?.getBoundingClientRect();
+      if (r) chatW = Math.round(Math.max(CHAT_MIN, Math.min(r.width - 360, r.right - m.clientX)));
+    };
+    const up = () => {
+      el.removeEventListener("pointermove", move);
+      el.removeEventListener("pointerup", up);
+      try { localStorage.setItem("joinery.sceneChatWidth", String(chatW)); } catch { /* a convenience only */ }
+    };
+    el.addEventListener("pointermove", move);
+    el.addEventListener("pointerup", up);
+  }
+  function chatKeys(e: KeyboardEvent) {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    e.preventDefault();
+    chatW = Math.max(CHAT_MIN, Math.min(900, chatW + (e.key === "ArrowLeft" ? 16 : -16)));
+  }
   /** Set once the launch project is open and its first chat shown (tests wait for it). */
   let ready = $state(false);
   $effect(() => {
@@ -100,9 +169,25 @@
     void startBoard();
     startTeam();
     void startNotifications();
+    startRemote();
+    startScenes();
     void (async () => {
       const launch = await launchOptions();
       initTheme(launch.theme);
+      // A scene popped out of the main window: this window shows that scene and its chat only.
+      const asked = new URLSearchParams(location.search);
+      if (asked.get("window") === "scene" && asked.get("project") && asked.get("scene")) {
+        scene.popped = true;
+        try {
+          await openProject(asked.get("project")!, asked.get("chat") || null);
+          scene.chats[`${app.project?.path ?? ""}\u0000${app.chatId}`] = { tabs: [asked.get("scene")!], active: asked.get("scene")!, from: {} };
+          document.title = sceneFile(asked.get("scene")!);
+        } catch {
+          /* the picker shows */
+        }
+        ready = true;
+        return;
+      }
       void warmUp(launch.project ?? undefined);
       if (!launch.project) {
         ready = true;
@@ -163,7 +248,7 @@
   // Change commands only when they'd do something: Accept/Discard for a change
   // waiting for you, Undo when there's a decision to undo.
   const selectedPending = $derived(app.focus === "change" && txById(app.selected)?.state === "review");
-  const TAB_ICONS: Partial<Record<View, string>> = { chat: "chat", review: "inbox", assets: "cube", files: "folder", timeline: "clock", whiteboard: "whiteboard", team: "user" };
+  const TAB_ICONS: Partial<Record<View, string>> = { chat: "chat", review: "inbox", assets: "cube", files: "folder", timeline: "clock", whiteboard: "whiteboard", team: "user", export: "cube" };
   const commands = $derived.by((): Command[] => [
     ...(selectedPending
       ? [
@@ -194,12 +279,24 @@
     { group: "Run", label: "Play", icon: "play", shortcut: "play", run: () => void playGame(null) },
     ...((s) => (s ? [{ group: "Run", label: `Play current scene: ${sceneName(s)}`, icon: "play", run: () => void playGame(s) }] : []))(currentScene()),
     { group: "Run", label: "Play scene…", icon: "play", shortcut: "play-scene", run: openSceneMenu },
+    { group: "Run", label: "Export…", icon: "cube", run: () => go("export") },
+    ...(ex.run
+      ? [{ group: "Run", label: "Stop the export", icon: "stop", run: () => void stopExport() }]
+      : [{ group: "Run", label: "Export all", icon: "cube", run: () => { go("export"); void exportAll(); } }]),
     ...(play.running ? [{ group: "Run", label: "Stop the game", icon: "stop", shortcut: "stop", run: () => void stopGame() }] : []),
     ...(app.project?.agents ?? []).filter((a) => a !== app.agent).map((a) => ({ group: "Agent", label: `Use ${agentName(a)} for this project`, icon: "user", run: () => void setAgent(a) })),
     { group: "Agent", label: "Change agent…", icon: "user", run: () => { closeProject(); changeAgent(); } },
     { group: "Project", label: "Refresh changes, assets and timeline", icon: "refresh", run: () => { void refreshTxs(); void loadAssets(true); void loadTimeline(); } },
     { group: "Preferences", label: "Toggle dark / light theme", icon: app.theme === "dark" ? "sun" : "moon", run: toggleTheme },
     { group: "Help", label: "Keyboard shortcuts", icon: "grid", shortcut: "shortcuts", run: () => (ui.sheet = true) },
+    { group: "Scenes", label: "Open scene…", icon: "scene", shortcut: "scene-open", run: openPicker },
+    ...(sceneShown
+      ? [
+          { group: "Scenes", label: scene.drawer ? "Hide the scene's nodes" : "Show the scene's nodes", icon: "listTree", shortcut: "scene-nodes", run: toggleDrawer },
+          { group: "Scenes", label: `Close ${sceneFile(activeScene())}`, icon: "x", run: () => void closeScene() },
+        ]
+      : []),
+    ...(openScenes()?.tabs ?? []).filter((t) => t !== activeScene()).map((t) => ({ group: "Scenes", label: `Show scene: ${sceneFile(t)}`, icon: "scene", run: () => { go("chat"); const mine = openScenes(); if (mine) { mine.active = t; void loadScene(); } } })),
     { group: "Files", label: "Go to file", icon: "search", shortcut: "quick-open", run: () => openQuick() },
     { group: "Files", label: "Search in files", icon: "textSearch", shortcut: "find-in-files", run: openSearch },
     ...whiteboardCommands(),
@@ -223,20 +320,34 @@
        does: the column changes once, the pane's content slides and fades (lib/panes.svelte.ts). -->
   <!-- The sidebar is always there: full, or collapsed to its icon rail. Its column
        changes in one step; the sidebar eases its own width over it (Sidebar.svelte). -->
-  <div class="app" style:--side-w="{panes.sideColumn}px" style:--right-w="{panes.rightWidth}px">
-    <div class="slot side">
-      <Sidebar />
-      <PaneHandle pane="side" label="Resize sidebar" />
-    </div>
+  <div class="app" class:popped={scene.popped} style:--side-w="{panes.sideColumn}px" style:--right-w="{panes.rightWidth}px">
+    {#if !scene.popped}
+      <div class="slot side">
+        <Sidebar />
+        <PaneHandle pane="side" label="Resize sidebar" />
+      </div>
+    {/if}
     <main class="centre">
-      <SegNav />
+      {#if !scene.popped}<SegNav />{/if}
       <!-- A view swap fades and rises in. -->
       {#key app.view}
         <div class="view-in">
-          {#if app.view === "chat"}<ChatView />
+          {#if app.view === "chat"}
+            <!-- A scene open in this chat takes the left; the conversation keeps the right. -->
+            <div class="chat-split" class:with-scene={sceneShown} bind:this={splitEl} style:--chat-w="{chatW}px">
+              {#if sceneShown}
+                {#await sceneView() then m}<m.default />{/await}
+                <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+                <div class="split-edge" role="separator" aria-orientation="vertical" aria-label="Resize the chat" aria-valuenow={chatW} aria-valuemin={CHAT_MIN} aria-valuemax={900} tabindex="0" onpointerdown={resizeChat} onkeydown={chatKeys} ondblclick={() => (chatW = 432)}></div>
+              {/if}
+              <div class="chat-col">
+                <ChatView />
+              </div>
+            </div>
           {:else if app.view === "addons"}{#await lazy.addons() then m}<m.default />{/await}
           {:else if app.view === "whiteboard"}{#await lazy.whiteboard() then m}<m.default />{/await}
           {:else if app.view === "team"}{#await lazy.team() then m}<m.default />{/await}
+          {:else if app.view === "export"}{#await lazy.export() then m}<m.default />{/await}
           {:else}
             {#await lazy[app.view === "files" ? "files" : app.view === "review" ? "review" : app.view === "assets" ? "assets" : app.view === "timeline" ? "timeline" : "settings"]() then m}<m.default />{/await}
           {/if}
@@ -256,6 +367,7 @@
 {/if}
 
 {#if app.paletteOpen}<Palette {commands} context={app.paletteCtx} />{/if}
+{#if scene.picker && app.project}{#await scenePicker() then m}<m.default />{/await}{/if}
 {#if files.quickOpen && app.project}{#await quickOpen() then m}<m.default />{/await}{/if}
 {#if diffView.open && app.project}{#await diffSheet() then m}<m.default />{/await}{/if}
 {#if ui.sheet}<ShortcutsSheet />{/if}
@@ -274,4 +386,13 @@
   /* Above the centre: while the sidebar shrinks to the rail it overlaps it. */
   .slot.side { grid-area: side; width: var(--side-w); z-index: 2; }
   .slot.right { grid-area: right; width: var(--right-w); }
+  /* The chat view; with a scene open, the scene on the left and the conversation on the right. */
+  .chat-split { display: flex; flex: 1; min-width: 0; min-height: 0; }
+  .chat-col { position: relative; display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; }
+  .chat-split.with-scene .chat-col { flex: none; width: min(var(--chat-w), calc(100% - 360px)); min-width: 320px; border-left: 1px solid var(--divider); }
+  .split-edge { position: relative; width: 6px; margin: 0 -3px; z-index: 3; cursor: col-resize; flex: none; }
+  .split-edge:hover::after, .split-edge:focus-visible::after { content: ""; position: absolute; left: 2px; top: 0; bottom: 0; width: 2px; background: var(--line-strong); }
+  .split-edge:focus-visible { outline: none; }
+  /* A popped-out scene: no sidebar, no tab row. */
+  .app.popped { grid-template-columns: minmax(0, 1fr); grid-template-areas: "centre"; }
 </style>

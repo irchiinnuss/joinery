@@ -162,3 +162,63 @@ def test_a_change_waiting_for_review_on_the_same_file_is_named(game: Path) -> No
 def test_check_says_when_godot_does_not_check_the_kind(game: Path) -> None:
     (game / "notes.md").write_text("# hi\n")
     assert user_edit.check(game, "notes.md")["checked"] is False
+
+
+PRESETS = '[preset.0]\n\nname="Linux"\nplatform="Linux"\n'
+
+
+def test_create_makes_a_file_that_is_not_there_yet(
+    game: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # Without --create a missing file is still refused.
+    with pytest.raises(user_edit.EditError, match="isn't a file"):
+        user_edit.save(game, "export_presets.cfg", PRESETS.encode())
+    code, out = run(
+        game,
+        monkeypatch,
+        capsys,
+        "save",
+        "--path",
+        "export_presets.cfg",
+        "--create",
+        stdin=PRESETS.encode(),
+    )
+    assert code == 0, out
+    assert out["state"] == "accepted"
+    assert out["summary"] == "You edited export_presets.cfg"
+    assert out["changes"] == ["export_presets.cfg"]
+    assert (game / "export_presets.cfg").read_text() == PRESETS
+    assert out["sha256"] == user_edit.sha256_bytes(PRESETS.encode())
+    # On the Timeline like any save.
+    assert [t.summary for t in list_transactions(game)] == [
+        "You edited export_presets.cfg"
+    ]
+
+
+def test_create_never_overwrites_a_file_that_appeared(game: Path) -> None:
+    (game / "export_presets.cfg").write_text("; Godot got there first\n")
+    with pytest.raises(user_edit.EditError) as refused:
+        user_edit.save(game, "export_presets.cfg", PRESETS.encode(), create=True)
+    assert refused.value.conflict
+    assert (game / "export_presets.cfg").read_text() == "; Godot got there first\n"
+    # With the hash of what is there, --create is an ordinary save.
+    there = user_edit.sha256_bytes(b"; Godot got there first\n")
+    out = user_edit.save(
+        game, "export_presets.cfg", PRESETS.encode(), there, create=True
+    )
+    assert out["state"] == "accepted"
+    # A hash for a file that is gone is a conflict, and nothing is made.
+    with pytest.raises(user_edit.EditError) as gone:
+        user_edit.save(game, "new/sub/file.cfg", b"x", there, create=True)
+    assert gone.value.conflict and not (game / "new").exists()
+
+
+def test_create_keeps_the_same_refusals(game: Path) -> None:
+    for path in ("../out.cfg", ".godot/x.cfg", "joinery.lock", "a.import"):
+        with pytest.raises(user_edit.EditError):
+            user_edit.save(game, path, b"x", create=True)
+    with pytest.raises(user_edit.EditError, match="Only the user"):
+        user_edit.save(game, "new.cfg", b"x", by_agent="claude", create=True)
+    out = user_edit.save(game, "docs/notes/new.cfg", b"x", create=True)
+    assert "docs/notes/new.cfg" in out["changes"]
+    assert (game / "docs" / "notes" / "new.cfg").read_bytes() == b"x"

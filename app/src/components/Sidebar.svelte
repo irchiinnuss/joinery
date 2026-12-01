@@ -5,11 +5,14 @@
   import ProjectMenu from "./ProjectMenu.svelte";
   import JoineryMark from "./JoineryMark.svelte";
   import SidebarAddonsRow from "../addons/SidebarAddonsRow.svelte";
+  import SidebarScenesRow from "../scene/SidebarScenesRow.svelte";
   import { ago, agentName, plural } from "../lib/format";
   import { unread } from "../lib/notifier.svelte";
   import { app, newChat, openChat, openNewSession, pendingInChat, refreshChats, renameChat, anyWorking } from "../lib/store.svelte";
   // Each chat's state while several work at once (lib/sessions.svelte.ts).
   import { chatState, sessions } from "../lib/sessions.svelte";
+  // Joinery Remote: chats a paired phone started here, and ones it works in elsewhere.
+  import { fromDevice, phoneHas } from "../lib/remote.svelte";
   import { chatName, shortTitle } from "../lib/chatTitle";
   // The Whiteboard's API for a chat: live work on the board, and the board on that chat.
   import { chatHasLiveWork, focusChat } from "../whiteboard/state.svelte";
@@ -123,6 +126,8 @@
   </div>
   <button class="newchat" title={tip("New chat", "new-chat")} aria-label={rail ? "New chat" : undefined} onclick={newChat}><Icon name="plus" /><span class="lbl">New chat</span></button>
   <SidebarAddonsRow {rail} />
+  <!-- Scenes: the picker of every scene, opened beside the chat (src/scene). -->
+  <SidebarScenesRow {rail} />
 
   <div class="sec-lbl"><span class="lbl">Chats</span></div>
   <div class="threads" bind:this={threads}>
@@ -134,12 +139,13 @@
           class:queued={u.queued}
           aria-current={app.view === "chat" && !app.chatId && app.newKey === u.key ? "page" : "false"}
           title={rail ? `${shortTitle(u.firstAsk) || "New chat"}\n${u.queued ? "Waiting for a free turn" : "Working"}` : undefined}
-          aria-label="{shortTitle(u.firstAsk) || 'New chat'}, {u.queued ? 'waiting for a free turn' : 'working'}"
+          aria-label="{shortTitle(u.firstAsk) || 'New chat'}, {u.queued ? 'waiting for a free turn' : 'working'}{u.from ? `, from ${u.from}` : ''}"
+          data-from={u.from || undefined}
           onclick={() => openNewSession(u.key)}
         >
           <span class="ic">{#if u.queued}<Icon name="clock" cls="sm" />{:else}<Status status="making" />{/if}</span>
           <span class="tt lbl">{shortTitle(u.firstAsk) || "New chat"}</span>
-          <span></span>
+          <span class="marks lbl">{#if u.from}<span class="from" title="From {u.from}" aria-label="From {u.from}"><Icon name="phone" cls="sm" /></span>{/if}</span>
           <span class="tl lbl">{u.queued ? "Waiting for a free turn" : "Working…"}</span>
         </button>
       </div>
@@ -151,16 +157,20 @@
       {@const live = chatHasLiveWork(c.id)}
       {@const need = st.attention && st.attention !== "finished" && st.attention !== "review" ? st.attention : ""}
       {@const meta = `${agentName(c.provider)} · ${ago(c.updated)} · ${plural(c.turns, "turn")}`}
-      {@const said = [st.working ? "working" : st.queued ? "waiting for a free turn" : "", need ? NEED[need] : "", unread[c.id] && !need ? NEED.finished : "", n ? `${n} waiting for you` : "", live ? "live on the Whiteboard" : ""].filter(Boolean).join(", ")}
+      {@const from = fromDevice(c.id)}
+      {@const away = phoneHas(c.id)}
+      {@const said = [st.working ? "working" : st.queued ? "waiting for a free turn" : away ? "your phone has it" : "", from ? `from ${from}` : "", need ? NEED[need] : "", unread[c.id] && !need ? NEED.finished : "", n ? `${n} waiting for you` : "", live ? "live on the Whiteboard" : ""].filter(Boolean).join(", ")}
       <div class="row" class:has-live={live}>
         {#if editing === c.id}
           <input class="rename" aria-label="Chat name" bind:value={draftName} maxlength="80" onkeydown={(e) => { if (e.key === "Enter") { e.preventDefault(); endRename(true); } else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); endRename(false); } }} onblur={() => endRename(true)} />
         {:else}
           <button
             class="thread"
-            class:working={st.working}
+            class:working={st.working || away}
             class:queued={st.queued}
             data-chat={c.id}
+            data-from={from || undefined}
+            data-elsewhere={away || undefined}
             data-attention={need || (unread[c.id] ? "finished" : "") || (n ? "review" : "")}
             aria-current={app.view === "chat" && app.chatId === c.id ? "page" : "false"}
             title={rail ? `${name}\n${meta}${said ? `\n${said}` : ""}` : undefined}
@@ -170,14 +180,14 @@
             oncontextmenu={(e) => openContextMenu(e, chatItems({ ...c, title: name }), name)}
           >
             <span class="ic">
-              {#if st.working}<Status status="making" />{:else if st.queued}<Icon name="clock" cls="sm" />{:else}<ProviderMark agent={c.provider} />{/if}
+              {#if st.working || away}<Status status="making" />{:else if st.queued}<Icon name="clock" cls="sm" />{:else}<ProviderMark agent={c.provider} />{/if}
               {#if need || unread[c.id] || n}<span class="pip {need || (n ? 'waiting' : '')}" aria-hidden="true"></span>{/if}
             </span>
             <span class="tt lbl">{name}{#if !need && unread[c.id]}<span class="unread" title="Finished while you were in another chat" aria-label="Finished while you were in another chat"></span>{/if}</span>
             <!-- What it needs from you, beside the name (never cut off with it): a dot, and the count of changes waiting. -->
-            <span class="marks lbl">{#if need}<span class="need {need}" title={NEED[need]}></span>{/if}{#if n}{#key n}<span class="badge num">{n}</span>{/key}{/if}</span>
+            <span class="marks lbl">{#if from}<span class="from" title="From {from}" aria-label="From {from}"><Icon name="phone" cls="sm" /></span>{:else if away}<span class="from" title="Your phone has it" aria-label="Your phone has it"><Icon name="phone" cls="sm" /></span>{/if}{#if need}<span class="need {need}" title={NEED[need]}></span>{/if}{#if n}{#key n}<span class="badge num">{n}</span>{/key}{/if}</span>
             <!-- The agent is the mark beside the title (its name in the tooltip): the line keeps time and turns whole. -->
-            <span class="tl lbl" title={meta}>{st.working ? "Working…" : st.queued ? "Waiting for a free turn" : `${ago(c.updated)} · ${plural(c.turns, "turn")}`}</span>
+            <span class="tl lbl" title={away ? "Your phone has it" : meta}>{st.working ? "Working…" : st.queued ? "Waiting for a free turn" : away ? "Your phone has it" : `${ago(c.updated)} · ${plural(c.turns, "turn")}`}</span>
           </button>
           {#if live && !rail}
             <button class="board-badge" title="Live on the Whiteboard: open it on this chat" aria-label="{name} is live on the Whiteboard: open it" onclick={() => focusChat(c.id)}><span class="live-dot" aria-hidden="true"></span><Icon name="whiteboard" cls="sm" /></button>
@@ -301,6 +311,9 @@
   .marks { display: inline-flex; align-items: center; gap: 6px; }
   .need { display: inline-block; width: 8px; height: 8px; border-radius: var(--r-full); background: var(--pending); animation: settle var(--t-slow) var(--ease-out); }
   .need.stop, .need.failed { background: var(--bad); }
+  /* From a paired phone: a quiet glyph beside the name, its device in the tooltip. */
+  .from { display: inline-grid; place-items: center; color: var(--text-3); }
+  .from :global(.ico) { width: 12px; height: 12px; }
   .rename { width: 100%; height: 36px; padding: 0 10px; border-radius: var(--r-md); border: 1px solid color-mix(in srgb, var(--accent) 50%, var(--line-strong)); background: var(--bg-raised); font: inherit; font-weight: 500; outline: none; box-shadow: 0 0 0 3px var(--accent-soft); }
   .unread { display: inline-block; width: 6px; height: 6px; margin-left: 6px; border-radius: var(--r-full); background: var(--accent); vertical-align: middle; }
   .badge { min-width: 18px; height: 18px; padding: 0 4px; border-radius: var(--r-full); background: var(--accent); color: var(--on-accent); font-size: 12px; font-weight: 500; display: grid; place-items: center; animation: settle var(--t-slow) var(--ease-out); }

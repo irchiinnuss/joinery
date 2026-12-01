@@ -1,7 +1,8 @@
 // The two side panels of the chat: the chats drawer on the left and the assets panel on
 // the right. A finger drags them (the chat follows, as in a native app), a flick or a
 // drag past half way opens one, and the header buttons, a tap outside, Escape and Back
-// close it. The physics are pure functions, tested in tests/remote_page/gestures.test.mjs.
+// close it. A drag never starts at the very edge of the screen: that swipe is the
+// system's (back and forward on iOS). The physics are pure functions, tested in tests/remote_page/gestures.test.mjs.
 
 // How far past its end a panel moves, as a share of its width, however far it is pulled.
 export const RUBBER = 0.12;
@@ -11,8 +12,14 @@ export const FLICK = 0.35;
 // up or down it must be.
 export const SLOP = 10;
 export const SIDEWAYS = 1.2;
-// A touch this close to the left edge always opens the drawer, even over a scroller.
-export const EDGE = 24;
+// A touch that starts this close to either side of the screen is the system's (iOS goes
+// back and forward with it): the panels never take it. They open from inside the chat.
+export const EDGE = 20;
+
+// Whether a touch starting at [x] on a screen [width] wide is left to the system.
+export function systemEdge(x, width) {
+  return x <= EDGE || x >= width - EDGE;
+}
 const OPEN_MS = 200;
 const CLOSE_MS = 160;
 
@@ -65,7 +72,7 @@ export function velocityOf(samples, window = 100) {
 // picture, and anything that can still scroll sideways in that direction.
 export function claimedBy(target, dx, root) {
   for (let node = target; node && node !== root && node.nodeType === 1; node = node.parentElement) {
-    if (node.matches("input, textarea, select, .compare, [data-no-swipe]")) return true;
+    if (node.matches("input, textarea, select, .compare, canvas, [data-no-swipe]")) return true;
     const style = getComputedStyle(node);
     if (/(auto|scroll)/.test(style.overflowX) && node.scrollWidth > node.clientWidth + 1) {
       const atStart = node.scrollLeft <= 0;
@@ -186,9 +193,11 @@ export class Panels {
 
   down(event) {
     if (event.pointerType === "mouse" || this.touch || this.blocked()) return;
+    // With a panel open the whole screen drags it shut; closed, the edges are the system's.
+    if (!this.open && systemEdge(event.clientX, this.root.clientWidth || window.innerWidth)) return;
     this.touch = {
       id: event.pointerId, x: event.clientX, y: event.clientY, target: event.target,
-      edge: event.clientX <= EDGE, name: null, start: 0, samples: [{ x: event.clientX, t: event.timeStamp }],
+      name: null, start: 0, samples: [{ x: event.clientX, t: event.timeStamp }],
     };
   }
 
@@ -204,7 +213,7 @@ export class Panels {
         return;
       }
       const name = this.open || (dx > 0 ? this.named("left") : this.named("right"));
-      if (!name || (!(touch.edge && !this.open && dx > 0) && claimedBy(touch.target, dx, this.root))) {
+      if (!name || claimedBy(touch.target, dx, this.root)) {
         this.touch = null;
         return;
       }

@@ -653,6 +653,9 @@ class ClaudeSession:
         self.process.stdin.close()
         stderr = asyncio.create_task(self.process.stderr.read())
         streamed = False
+        #: The next words start a message of their own (the first, and the
+        #: first after a call or a new block of text).
+        fresh = True
         ok = False
         #: Each call's name and the gate's guess (its refusal, "" to run), by id,
         #: until its result shows what really happened: one activity per call,
@@ -682,11 +685,21 @@ class ClaudeSession:
                 if parent and kind == "stream_event":
                     continue
                 if kind == "stream_event":
-                    delta = event.get("event", {}).get("delta", {})
+                    inner = event.get("event", {})
+                    if (
+                        inner.get("type") == "content_block_start"
+                        and inner.get("content_block", {}).get("type") == "text"
+                    ):
+                        # Each block of words (before a call, after it) is a
+                        # message of its own, never glued to the one before.
+                        fresh = True
+                    delta = inner.get("delta", {})
                     if delta.get("type") == "text_delta":
                         yield MessageDelta(
-                            text=str(delta.get("text", "")), new_message=not streamed
+                            text=str(delta.get("text", "")),
+                            new_message=fresh or not streamed,
                         )
+                        fresh = False
                         streamed = True
                 elif kind == "assistant":
                     for part in event.get("message", {}).get("content", []):
@@ -700,6 +713,7 @@ class ClaudeSession:
                                     else thought
                                 )
                         elif part.get("type") == "tool_use":
+                            fresh = fresh or not parent
                             name = str(part.get("name", ""))
                             call_id = str(part.get("id", ""))
                             started = trail_calls.start(

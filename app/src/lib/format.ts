@@ -1,4 +1,4 @@
-// Small pure helpers: status mapping, tool glyphs, times, markdown.
+// Small pure helpers: status mapping, tool glyphs, times. (Replies' markdown: lib/markdown.svelte.ts.)
 import type { Transaction } from "./types";
 
 export type Status = "pending" | "making" | "accepted" | "discarded" | "failed";
@@ -201,50 +201,6 @@ export function clock(when: string | undefined): string {
 
 export function escapeHtml(text: string): string {
   return text.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
-}
-
-function inline(text: string): string {
-  return escapeHtml(text)
-    .replace(/`([^`]+)`/g, "<code>$1</code>")
-    .replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>");
-}
-
-/** A small, safe markdown subset for agent replies: paragraphs, lists, bold, code. */
-export function markdown(text: string): string {
-  const out: string[] = [];
-  let list: { tag: "ul" | "ol"; items: string[] } | null = null;
-  const flush = () => {
-    if (list) out.push(`<${list.tag}>${list.items.map((i) => `<li>${i}</li>`).join("")}</${list.tag}>`);
-    list = null;
-  };
-  let para: string[] = [];
-  const endPara = () => {
-    if (para.length) out.push(`<p>${para.join("<br>")}</p>`);
-    para = [];
-  };
-  for (const raw of text.split("\n")) {
-    const line = raw.trimEnd();
-    const bullet = /^\s*[-*]\s+(.*)$/.exec(line);
-    const numbered = /^\s*\d+[.)]\s+(.*)$/.exec(line);
-    if (bullet || numbered) {
-      endPara();
-      const tag = bullet ? "ul" : "ol";
-      if (!list || list.tag !== tag) {
-        flush();
-        list = { tag, items: [] };
-      }
-      list.items.push(inline((bullet ?? numbered)![1]));
-    } else if (!line.trim()) {
-      flush();
-      endPara();
-    } else {
-      flush();
-      para.push(inline(line));
-    }
-  }
-  flush();
-  endPara();
-  return out.join("");
 }
 
 export function splitPath(path: string): [string, string] {

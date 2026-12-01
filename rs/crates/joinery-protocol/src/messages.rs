@@ -364,9 +364,16 @@ pub enum UiMessage {
     /// A user request.
     Prompt(UiPrompt),
     /// Accept or reject the change waiting for review.
+    ///
+    /// `decided_from` / `decided_via` name the paired device a relayed decision came
+    /// from (its name, and `remote:<device id>`); left out for the user's own click.
     Decision {
         transaction_id: String,
         accept: bool,
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        decided_from: String,
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        decided_via: String,
     },
     /// Stop the current turn (`all`: this chat's tasks too).
     Cancel {
@@ -387,6 +394,18 @@ pub enum UiMessage {
     },
     /// Refresh the agent's model list.
     ModelsRequest,
+    /// What came of a paired device's `remote_action` (Joinery Remote, ADR 0093):
+    /// `ref` is the action's, `text` what the device is told.
+    RemoteAck {
+        #[serde(rename = "ref")]
+        reference: String,
+        ok: bool,
+        #[serde(default)]
+        text: String,
+    },
+    /// "Stop it now" on a `handover` offer: the phone's request that still holds
+    /// the project is stopped (joinery/remote/handoff.py).
+    HandoverStop,
     /// Any other line, sent as is (it must carry its own `kind`).
     #[serde(untagged)]
     Raw(Value),

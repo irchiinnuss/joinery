@@ -1,12 +1,16 @@
 // Joinery Remote's service worker: the page itself works offline (it then says the Mac is
 // asleep), and push notifications arrive (ADR 0093). It never caches project data: only the
 // page's own files, and nothing under /api.
-const SHELL = "joinery-remote-v4";
+// Bumped whenever the page's files change: the old cache goes, and the page that was open
+// says "Joinery Remote was updated" with Reload (app.js).
+const SHELL = "joinery-remote-v5";
 const FILES = [
   "/", "/app.css", "/js/app.js", "/js/api.js", "/js/state.js", "/js/view.js", "/js/gestures.js",
-  "/js/assets.js",
+  "/js/assets.js", "/js/viewer.js", "/js/model.js", "/js/zoom.js",
   "/manifest.webmanifest", "/icon.svg", "/apple-touch-icon.png", "/icon-192.png",
 ];
+// Kept once it has been fetched (the 3D viewer's library, only when a model is opened).
+const LAZY = ["/vendor/three-viewer.min.js"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(SHELL).then((cache) => cache.addAll(FILES)).then(() => self.skipWaiting()));
@@ -28,7 +32,7 @@ self.addEventListener("fetch", (event) => {
   event.respondWith(
     fetch(event.request)
       .then((answer) => {
-        if (answer.ok && FILES.includes(url.pathname)) {
+        if (answer.ok && (FILES.includes(url.pathname) || LAZY.includes(url.pathname))) {
           const copy = answer.clone();
           caches.open(SHELL).then((cache) => cache.put(event.request, copy));
         }

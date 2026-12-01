@@ -106,7 +106,7 @@ fn bundle_executable(app: &Path) -> Option<PathBuf> {
 }
 
 /// Joinery's own editor builds are named `godot.<platform>.editor.<arch>` or live in a Joinery.app.
-fn is_joinery_editor(bin: &Path) -> bool {
+pub fn is_joinery_editor(bin: &Path) -> bool {
     let name = bin.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     (name.starts_with("godot.") && name.contains(".editor.")) || bin.to_string_lossy().contains("Joinery.app/Contents/MacOS/")
 }

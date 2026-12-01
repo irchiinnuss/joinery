@@ -22,8 +22,9 @@ import type {
 // "files": the Files view prototype (src/files), shown only while its layout flag is set.
 // "whiteboard": live work across chats and tools (src/whiteboard).
 // "team": teammates, sync and the branch graph (src/team), once the project has a remote.
-export type View = "chat" | "review" | "assets" | "files" | "timeline" | "settings" | "addons" | "whiteboard" | "team";
-export const VIEWS: View[] = ["chat", "review", "assets", "files", "timeline", "settings", "addons", "whiteboard", "team"];
+// "export": the project's export presets and the export run (src/export).
+export type View = "chat" | "review" | "assets" | "files" | "timeline" | "settings" | "addons" | "whiteboard" | "team" | "export";
+export const VIEWS: View[] = ["chat", "review", "assets", "files", "timeline", "settings", "addons", "whiteboard", "team", "export"];
 
 export interface Ask {
   chatId: string;
@@ -102,6 +103,9 @@ export const app = $state({
   agentStatus: [] as AgentStatus[],
   /** Whether the selected change rides along as context (the other chips: src/context). */
   contextChange: true,
+  /** A phone's request still holds the project this app's host is taking over (Joinery
+   *  Remote's `handover` event): "waiting" offers Stop it now or Wait; `hidden` after Wait. */
+  handover: null as null | { state: string; text: string; hidden: boolean },
 });
 
 /** The big listings, kept raw: each is replaced whole, never changed in place, so
@@ -259,6 +263,7 @@ export async function openProject(path: string, wantChat?: string | null) {
     chatChanges: {},
     undoStack: [],
     error: "",
+    handover: null,
     tools: [],
     toolChoice: [],
     preview: null,
@@ -296,6 +301,7 @@ export function closeProject(then: "" | "new" | "import" = "") {
   void flushDecisions();
   if (app.status.state === "running" || app.status.state === "starting") void api.stopChat();
   resetSessions(true);
+  app.handover = null;
   app.startAction = then;
   app.project = null;
   app.stage = "projects";
@@ -364,13 +370,7 @@ export async function openChat(chatId: string) {
   try {
     const history = await api.chatHistory(project, chatId);
     if (app.chatId !== chatId) return;
-    const items = fromEntries(history.entries);
-    // A turn at work is shown live: its request (already in the record) once.
-    const at = sessionOfChat(chatId);
-    if (at?.busy && at.live.some((i) => i.kind === "user")) {
-      const cut = items.findLastIndex((i) => i.kind === "user");
-      data.items = cut >= 0 ? items.slice(0, cut) : items;
-    } else data.items = items;
+    data.items = recordItems(chatId, history.entries);
     recordChat(chatId, history.chat.title, history.entries);
     const firstChange = [...data.items].reverse().find((i) => i.kind === "change");
     if (firstChange && firstChange.kind === "change") {
@@ -383,6 +383,35 @@ export async function openChat(chatId: string) {
     data.items = [];
   } finally {
     app.historyLoading = false;
+  }
+}
+
+/** A chat's record as shown beside its turn at work, which is shown live: that turn's
+ *  request once (from the live copy, or from the record when the host started the turn
+ *  without telling its words), and nothing of what the record already holds of its reply. */
+function recordItems(chatId: string, entries: Parameters<typeof fromEntries>[0]): Item[] {
+  const items = fromEntries(entries);
+  const at = sessionOfChat(chatId);
+  if (!at?.busy) return items;
+  const ask = items.findLastIndex((i) => i.kind === "user");
+  if (at.live.some((i) => i.kind === "user")) return ask >= 0 ? items.slice(0, ask) : items;
+  if (at.askInRecord) return ask >= 0 ? items.slice(0, ask + 1) : items;
+  return items;
+}
+
+/** Read the open chat's record again, in place (no skeleton, nothing selected or
+ *  scrolled): another process wrote it, or a turn nobody here sent began in it. */
+export async function reloadOpenChat(chatId: string) {
+  const project = app.project?.path;
+  if (!project || !chatId || app.chatId !== chatId) return;
+  try {
+    const history = await api.chatHistory(project, chatId);
+    if (app.chatId !== chatId || app.project?.path !== project) return;
+    data.items = recordItems(chatId, history.entries);
+    app.chatError = null;
+    recordChat(chatId, history.chat.title, history.entries);
+  } catch {
+    /* what is on screen stays; the next change or opening the chat reads it again */
   }
 }
 
@@ -535,21 +564,40 @@ export async function flushDecisions() {
   );
 }
 
-async function sendDecision(project: string, id: string, accept: boolean) {
+async function sendDecision(project: string, id: string, accept: boolean, device?: { from: string; via: string }): Promise<boolean> {
   const h = held.get(id);
   if (h) h.timer = undefined;
   // Sent: Undo no longer applies (an accepted change is reverted from then on).
   app.undoStack = app.undoStack.filter((u) => u.id !== id);
   try {
-    await api.decide(project, id, accept);
+    await api.decide(project, id, accept, device);
   } catch (e) {
     held.delete(id);
-    toast.failure(`Couldn't ${accept ? "accept" : "discard"} the change`, e, { id: `decision:${id}`, retry: () => void decide(accept, id) });
+    // A device hears why itself (lib/remote.svelte.ts); the user's own click gets the toast.
+    if (!device) toast.failure(`Couldn't ${accept ? "accept" : "discard"} the change`, e, { id: `decision:${id}`, retry: () => void decide(accept, id) });
     if (app.project?.path === project) data.txs = data.txs.map((t) => (t.id === id ? { ...t, state: "review", decided: null } : t));
-    return;
+    if (device) throw e;
+    return false;
   }
   if (app.project?.path === project) await refreshTxs();
   held.delete(id);
+  return true;
+}
+
+/** A paired device's Accept or Discard (lib/remote.svelte.ts): the same decision as a
+ *  click here, sent at once (the person who decided isn't at this screen to Undo it)
+ *  and naming the device. False: that change isn't waiting for a decision here. */
+export async function decideFrom(id: string, accept: boolean, device: { from: string; via: string }): Promise<boolean> {
+  const project = app.project?.path;
+  if (!project) return false;
+  if (!txById(id)) await refreshTxs();
+  const tx = txById(id);
+  if (!tx || tx.state !== "review" || held.has(id)) return false;
+  held.set(id, { state: accept ? "accepted" : "rejected", accept, project, at: Date.now() / 1000 });
+  showHeld();
+  nextPending();
+  await sendDecision(project, id, accept, device);
+  return true;
 }
 
 /** Undo the last decision still in its Undo window: it is called off, and the
@@ -602,12 +650,16 @@ export async function disconnect() {
  *  connects, is an error; "stopped" before it started is just the state before. */
 function waitForRunning(timeoutMs = 180_000): Promise<void> {
   return new Promise((resolve, reject) => {
-    const started = Date.now();
+    let started = Date.now();
     const tick = () => {
       const s = app.status;
       if (s.state === "running") resolve();
       else if (s.state === "exited") reject(new Error(`The chat host ended before it connected. ${s.detail}`.trim()));
-      else if (Date.now() - started > timeoutMs) reject(new Error("The chat host didn't connect in time."));
+      // A phone's request still holds the project: the host connects once it lets go.
+      else if (app.handover) {
+        started = Date.now();
+        setTimeout(tick, 100);
+      } else if (Date.now() - started > timeoutMs) reject(new Error("The chat host didn't connect in time."));
       else setTimeout(tick, 100);
     };
     tick();
@@ -675,6 +727,8 @@ export async function send(text: string) {
     if (!s.chatId) await openHooks.beforeNewChat?.(text).catch(() => {});
     s.live.push({ kind: "user", text: body });
     if (!s.chatId) s.firstAsk = text.trim();
+    // Asked here: the chat is no longer marked as the phone's.
+    s.from = "";
     await dispatch(s, { text: body, selection: { mode: prefs.mode, model: agentModel(app.agent, app.project.path) }, targets: requestHooks.targets() });
     requestHooks.sent();
   } catch (e) {
@@ -698,6 +752,7 @@ export async function listen() {
   hooks.openKey = openKey;
   hooks.named = named;
   hooks.ended = (s, ok) => void afterTurn(s, ok);
+  hooks.adopted = adopted;
   // What the chat view and the sidebar show of the chat on screen.
   $effect.root(() => {
     $effect(() => {
@@ -713,6 +768,8 @@ export async function listen() {
   });
   await api.onHostStatus((status) => {
     app.status = status;
+    // Connected (or ended), nothing is left of a hand-over to offer.
+    if (status.state !== "starting") app.handover = null;
     if (status.state !== "running" && status.state !== "starting") {
       const s = session(host.main) ?? openSession();
       if (status.state === "exited" && status.code && s) {
@@ -729,6 +786,20 @@ export async function listen() {
     ensure(host.main || openKey()).live.push({ kind: "notice", level: "warn", text: "The agent asked for a live edit in the editor; no Godot editor is connected yet, so it was declined." });
   });
 }
+
+/** A turn nobody here sent began (a paired device's, run by the host): the list has
+ *  its chat, and on screen its record is read again, since the request is in it. */
+function adopted(s: Session) {
+  void refreshChats();
+  const chatId = s.chatId;
+  // Its request is shown live when the host told it; otherwise it is read from the
+  // record, where the host writes it as the turn starts (a beat later it is there).
+  if (!chatId || chatId !== app.chatId || !s.askInRecord) return;
+  setTimeout(() => void reloadOpenChat(chatId), 300);
+}
+
+/** What lib/remote.svelte.ts does once a turn has settled (its record read again). */
+export const turnHooks = { settled: (_s: Session) => {} };
 
 /** A new chat was named by the host: on screen it becomes that chat, and its name is
  *  made short from its first request ("Enemy ideas"), unless the user named it. */
@@ -793,6 +864,7 @@ async function afterTurn(s: Session, _ok: boolean) {
     const history = await api.chatHistory(app.project?.path ?? "", id).catch(() => null);
     if (history) recordChat(id, history.chat.title, history.entries);
   }
+  turnHooks.settled(s);
 }
 
 // ---------- notification targets (lib/notifier.svelte.ts) ----------

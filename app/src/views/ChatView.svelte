@@ -16,8 +16,11 @@
   import { toast } from "../lib/toast";
   // The Whiteboard's API for a chat: live work on the board, and the board on this chat.
   import { chatHasLiveWork, focusChat } from "../whiteboard/state.svelte";
-  import { clock, markdown } from "../lib/format";
+  import Markdown from "../components/Markdown.svelte";
+  import { clock } from "../lib/format";
   import { app, txById, data, openChat } from "../lib/store.svelte";
+  // Joinery Remote: a phone's request that still holds the project (the hand-over offer).
+  import { stopPhoneRequest, waitForPhone } from "../lib/remote.svelte";
   import { errorText, failureOf, oneLine } from "../lib/errors";
   import { showDetails } from "../lib/details.svelte";
   import type { Item } from "../lib/transcript";
@@ -311,7 +314,7 @@
 {#snippet entry(item: Item)}
   {#if item.kind === "agent"}
     <div class="reply" class:streaming={item === streaming}>
-      <div class="prose">{@html markdown(item.text)}</div>
+      <Markdown text={item.text} streaming={item === streaming} />
       {#if needsEditor(item.text) && item !== streaming}<OpenInGodot variant="inline" />{/if}
     </div>
   {:else if item.kind === "steps"}
@@ -327,6 +330,22 @@
     {#if needsEditor(item.text)}<div class="block"><OpenInGodot variant="inline" /></div>{/if}
   {/if}
 {/snippet}
+
+<!-- A phone's request still holds the project (Joinery Remote): said right above the
+     composer, wherever the transcript is scrolled, with Stop it now or Wait. -->
+{#if app.handover && !app.handover.hidden}
+  <div class="handover-wrap">
+    {#if app.handover.state === "waiting"}
+      <div class="handover" role="group" aria-label="A request from your phone is still running">
+        <Icon name="phone" cls="sm" /><span class="ho-t">{app.handover.text}</span>
+        <button type="button" class="btn sm" onclick={() => void stopPhoneRequest()}>Stop it now</button>
+        <button type="button" class="btn ghost sm" onclick={waitForPhone}>Wait</button>
+      </div>
+    {:else}
+      <div class="handover" role="status"><Icon name="info" cls="sm" /><span class="ho-t">{app.handover.text}</span></div>
+    {/if}
+  </div>
+{/if}
 
 <Composer placeholder={app.chatId ? "Reply to Journeyman…" : "What should Journeyman make or change?"} />
 
@@ -356,8 +375,8 @@
   .chat-skel .ask { align-self: flex-end; width: 46%; height: 36px; border-radius: var(--r-xl); margin-bottom: 8px; }
   .chat-skel .step { height: 34px; border-radius: var(--r-md); margin: 8px 0; }
   /* Streaming: the newest line fades in under a soft mask, so words arrive without a hard edge. */
-  .turn:last-of-type .reply .prose { mask-image: linear-gradient(to bottom, #000 calc(100% - var(--reveal)), transparent); transition: --reveal var(--t-slow) var(--ease-out); }
-  .reply.streaming .prose { --reveal: 1.4em; }
+  .turn:last-of-type .reply :global(.prose) { mask-image: linear-gradient(to bottom, #000 calc(100% - var(--reveal)), transparent); transition: --reveal var(--t-slow) var(--ease-out); }
+  .reply.streaming :global(.prose) { --reveal: 1.4em; }
   .turn { display: flex; flex-direction: column; gap: 12px; content-visibility: auto; contain-intrinsic-size: auto 160px; }
   .reply { position: relative; font-size: 14px; line-height: 1.55; overflow-wrap: anywhere; }
   .block { display: flex; flex-direction: column; gap: 8px; }
@@ -366,6 +385,13 @@
   .notice { flex-direction: row; align-items: flex-start; gap: 8px; font-size: 13px; color: var(--text-2); white-space: pre-wrap; }
   .notice.warn, .notice.refuse { color: var(--pending-text); }
   .notice :global(.ico) { margin-top: 4px; }
+  /* A phone's request still holds the project: one line on the composer's column, then
+     Stop it now / Wait at its end. */
+  .handover-wrap { flex: none; padding: 4px 24px 0; }
+  .handover { max-width: 720px; margin: 0 auto; display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 12px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--bg-raised); font-size: 13px; color: var(--text-2); animation: rise var(--t-med) var(--ease-out); }
+  .handover :global(.ico) { flex: none; color: var(--text-3); }
+  .ho-t { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .handover .btn { flex: none; }
   .typing { display: inline-flex; gap: 4px; padding-top: 4px; }
   .typing i { width: 6px; height: 6px; border-radius: var(--r-full); background: var(--text-3); animation: blink 1.2s var(--ease-io) infinite; }
   .typing i:nth-child(2) { animation-delay: .15s; } .typing i:nth-child(3) { animation-delay: .3s; }

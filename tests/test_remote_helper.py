@@ -111,6 +111,11 @@ def test_an_editor_takes_the_project_over(tmp_path: Path) -> None:
         assert await take_over(project, said.append, home, wait=20)
         assert hosts.find(host.id, home) is None
         assert said == []
+        # A phone asking again at once is told to wait: the editor is taking the
+        # project's lease, and a second host would race it for that.
+        with pytest.raises(ValueError, match="opening this project"):
+            await launcher.ensure_host(project)
+        launcher.yield_seconds = 0
         # A phone's request still running: the editor is told, and waits for it.
         host = await launcher.ensure_host(project)
         assert host is not None

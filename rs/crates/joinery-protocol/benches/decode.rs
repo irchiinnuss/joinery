@@ -45,6 +45,8 @@ fn decode(c: &mut Criterion) {
         let m = UiMessage::Decision {
             transaction_id: "f47324e8a2fc4951af65d49cde7c2846".into(),
             accept: true,
+            decided_from: String::new(),
+            decided_via: String::new(),
         };
         b.iter(|| encode(black_box(&m)).unwrap())
     });

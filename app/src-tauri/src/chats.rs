@@ -93,6 +93,119 @@ pub fn read(project: &Path, chat_id: &str) -> Result<Value, String> {
     Ok(json!({"chat": Value::Object(first.clone()), "entries": entries}))
 }
 
+// ---------- chats another process writes ----------
+//
+// With Joinery Remote on (ADR 0093), a phone's request may run in a host this app
+// didn't start: the always-on helper's, before this app's host has the project, or
+// while it waits for the hand-over. That host writes the chat files; the app follows
+// them here (a cheap look at the folder once a second while the window is visible)
+// and tells the webview which chats changed, as `chats://changed`:
+// `{project, chats: [{id, open}], removed: [id]}`. `open`: a request in that chat has
+// no end yet, so somebody is working in it.
+
+/// The Tauri event a change to the project's chat files is told with.
+pub const CHANGED_EVENT: &str = "chats://changed";
+const WATCH_EVERY: std::time::Duration = std::time::Duration::from_secs(1);
+
+/// What a chat file looked like: its size and when it was written (nanoseconds).
+pub type Prints = std::collections::BTreeMap<String, (u64, u128)>;
+
+/// Every chat file of `project`, by chat id (the file's name).
+pub fn prints(project: &Path) -> Prints {
+    let mut out = Prints::new();
+    let Ok(dir) = std::fs::read_dir(project.join(CHAT_DIR)) else { return out };
+    for entry in dir.flatten() {
+        let path = entry.path();
+        if path.extension().and_then(|e| e.to_str()) != Some("jsonl") {
+            continue;
+        }
+        let (Some(stem), Ok(meta)) = (path.file_stem().and_then(|s| s.to_str()), entry.metadata()) else { continue };
+        let written = meta.modified().ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map_or(0, |d| d.as_nanos());
+        out.insert(stem.to_owned(), (meta.len(), written));
+    }
+    out
+}
+
+/// The chats that are new or were written since `before`, and the ones that are gone.
+pub fn changed(before: &Prints, now: &Prints) -> (Vec<String>, Vec<String>) {
+    let written = now.iter().filter(|(id, print)| before.get(*id) != Some(print)).map(|(id, _)| id.clone()).collect();
+    let removed = before.keys().filter(|id| !now.contains_key(*id)).cloned().collect();
+    (written, removed)
+}
+
+/// Whether a request in the chat has no end yet: a `user` entry after the last
+/// `turn` entry (the recorder writes `turn` when a request ends, bridge/chat_record.py).
+pub fn turn_open(project: &Path, chat_id: &str) -> bool {
+    let Ok(records) = lines(&project.join(CHAT_DIR).join(format!("{chat_id}.jsonl"))) else { return false };
+    for record in records.iter().rev() {
+        match record.get("type").and_then(Value::as_str) {
+            Some("turn") => return false,
+            Some("user") => return true,
+            _ => {}
+        }
+    }
+    false
+}
+
+#[derive(Default)]
+struct Watch {
+    project: Option<std::path::PathBuf>,
+    visible: bool,
+    last: Prints,
+    started: bool,
+}
+
+fn watch() -> &'static std::sync::Mutex<Watch> {
+    static WATCH: std::sync::OnceLock<std::sync::Mutex<Watch>> = std::sync::OnceLock::new();
+    WATCH.get_or_init(|| std::sync::Mutex::new(Watch::default()))
+}
+
+/// Follow `project`'s chat files (None: stop) while the window is `visible`.
+#[tauri::command]
+pub async fn chats_watch<R: tauri::Runtime>(app: tauri::AppHandle<R>, project: Option<String>, visible: bool) -> Result<(), crate::error::AppError> {
+    let project = match project {
+        Some(p) => Some(crate::commands::resolve_project(&p)?),
+        None => None,
+    };
+    let start = {
+        let mut w = watch().lock().unwrap_or_else(|e| e.into_inner());
+        if w.project != project {
+            // What is there now is known: only what changes from here on is told.
+            w.last = project.as_deref().map(prints).unwrap_or_default();
+        }
+        w.project = project;
+        w.visible = visible;
+        let start = !w.started;
+        w.started = true;
+        start
+    };
+    if start {
+        tauri::async_runtime::spawn(watch_loop(app));
+    }
+    Ok(())
+}
+
+async fn watch_loop<R: tauri::Runtime>(app: tauri::AppHandle<R>) {
+    use tauri::Emitter;
+    loop {
+        tokio::time::sleep(WATCH_EVERY).await;
+        let (project, written, removed) = {
+            let mut w = watch().lock().unwrap_or_else(|e| e.into_inner());
+            // Hidden, nothing is looked at; what changed meanwhile is told when it shows again.
+            let (Some(project), true) = (w.project.clone(), w.visible) else { continue };
+            let now = prints(&project);
+            let (written, removed) = changed(&w.last, &now);
+            w.last = now;
+            (project, written, removed)
+        };
+        if written.is_empty() && removed.is_empty() {
+            continue;
+        }
+        let chats: Vec<Value> = written.iter().map(|id| json!({"id": id, "open": turn_open(&project, id)})).collect();
+        let _ = app.emit(CHANGED_EVENT, json!({"project": project.to_string_lossy(), "chats": chats, "removed": removed}));
+    }
+}
+
 /// `datetime.fromtimestamp(stamp, UTC).isoformat(timespec="seconds")`.
 fn iso_seconds(secs: u64) -> String {
     let days = (secs / 86_400) as i64;
@@ -145,5 +258,37 @@ mod tests {
         assert_eq!(types, ["user", "step", "agent"]);
         assert!(read(base.path(), "../../etc").is_err());
         assert!(read(base.path(), "20261101-000000-abcdef").is_err());
+    }
+
+    #[test]
+    fn chats_another_process_writes_are_noticed() {
+        let base = tempfile::tempdir().unwrap();
+        let dir = base.path().join(CHAT_DIR);
+        assert!(prints(base.path()).is_empty());
+        std::fs::create_dir_all(&dir).unwrap();
+        let head = "{\"type\":\"chat\",\"id\":\"20261128-203642-3d006b\",\"title\":\"Bumpy lawn\"}\n";
+        let file = dir.join("20261128-203642-3d006b.jsonl");
+        std::fs::write(&file, format!("{head}{{\"type\":\"user\",\"text\":\"a\"}}\n{{\"type\":\"turn\",\"outcome\":\"done\"}}\n{{\"type\":\"change\"}}\n")).unwrap();
+        std::fs::write(dir.join("notes.txt"), "x").unwrap();
+        let before = prints(base.path());
+        assert_eq!(before.keys().collect::<Vec<_>>(), ["20261128-203642-3d006b"]);
+        // Nothing written: nothing told.
+        assert_eq!(changed(&before, &prints(base.path())), (vec![], vec![]));
+        // Its last request ended: nobody is working in it.
+        assert!(!turn_open(base.path(), "20261128-203642-3d006b"));
+
+        // A phone's request arrives in it, and a new chat beside it.
+        std::fs::write(&file, format!("{head}{{\"type\":\"user\",\"text\":\"a\"}}\n{{\"type\":\"turn\",\"outcome\":\"done\"}}\n{{\"type\":\"user\",\"text\":\"b\"}}\n{{\"type\":\"step\",\"text\":\"Thinking\"}}\n")).unwrap();
+        std::fs::write(dir.join("20261201-090000-abcdef.jsonl"), "{\"type\":\"chat\",\"id\":\"20261201-090000-abcdef\"}\n").unwrap();
+        let now = prints(base.path());
+        let (written, removed) = changed(&before, &now);
+        assert_eq!(written, ["20261128-203642-3d006b", "20261201-090000-abcdef"]);
+        assert!(removed.is_empty());
+        assert!(turn_open(base.path(), "20261128-203642-3d006b"));
+        assert!(!turn_open(base.path(), "20261201-090000-abcdef"));
+        assert!(!turn_open(base.path(), "20261101-000000-abcdef"));
+
+        std::fs::remove_file(&file).unwrap();
+        assert_eq!(changed(&now, &prints(base.path())), (vec![], vec!["20261128-203642-3d006b".to_owned()]));
     }
 }

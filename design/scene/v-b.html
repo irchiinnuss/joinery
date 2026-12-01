@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scene view B: a Scenes tab</title>
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="board.css">
+<script src="icons.js"></script>
+<style>
+/* B: scenes get their own tab. A library of scenes by kind on the left; the scene fills the
+   centre; the node list and the picked node float over it; a placed scene opens in place with
+   a trail back. The chat docks as the right column. */
+.app { grid-template-columns: var(--spacing-sidebar-rail) 236px minmax(0, 1fr) 372px; }
+.lib { border-right: 1px solid var(--color-divider); }
+.lib .group { font-size: 12px; font-weight: 500; color: var(--color-on-surface-muted); padding: 12px 12px 4px; display: flex; gap: 6px; }
+.item { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 8px; margin: 0 6px; border-radius: var(--rounded-md); white-space: nowrap; }
+.item.on { background: var(--color-surface-selected); }
+.item img, .item .none { width: 44px; height: 28px; border-radius: var(--rounded-xs); object-fit: cover; flex: none; background: var(--color-viewport); display: grid; place-items: center; color: var(--color-on-viewport); }
+.item .n { overflow: hidden; text-overflow: ellipsis; }
+.item .m { margin-left: auto; font-size: 12px; color: var(--color-on-surface-muted); }
+.search { margin: 8px 10px 0; height: 28px; display: flex; align-items: center; gap: 6px; padding: 0 8px; border: 1px solid var(--color-line-strong); border-radius: var(--rounded-sm); background: var(--color-surface-raised); color: var(--color-on-surface-muted); }
+.float { position: absolute; border-radius: var(--rounded-lg); border: 1px solid var(--color-line-strong); box-shadow: 0 16px 48px rgba(0,0,0,.35), 0 2px 8px rgba(0,0,0,.2); overflow: hidden; color: var(--color-on-surface); }
+.float.nodes { left: 10px; top: 48px; width: 232px; max-height: calc(100% - 130px); }
+.float.info { right: 10px; top: 48px; width: 252px; }
+.float .details { border-top: 0; }
+.wrap { position: relative; display: flex; flex: 1; min-height: 0; }
+.trail { height: 26px; display: inline-flex; align-items: center; gap: 4px; padding: 0 8px 0 4px; color: rgba(255,255,255,.78); }
+.trail b { color: #fff; font-weight: 500; }
+</style></head>
+<body><div class="app" id="app"></div>
+<script src="board.js"></script>
+<script>
+const LIB = [
+  ["Levels", [["home_yard.tscn", "level-home-yard", "527"], ["backyard_blockout.tscn", "level-backyard", "1,607"], ["level.tscn", "level-test-room", "42"]]],
+  ["Objects", [["grill.tscn", "object-grill", ""], ["beer_cooler.tscn", "object-beer-cooler", ""], ["raccoon.tscn", "object-raccoon", ""], ["ride_on_mower.tscn", "object-ride-on-mower", ""], ["garden_bed.tscn", "object-garden-bed", ""], ["pressure_washer.tscn", "object-pressure-washer", ""]]],
+  ["UI", [["phone_feed.tscn", "ui-phone-run", ""], ["main.tscn", "ui-main-run", ""]]],
+  ["Built by script", [["generated_yard.tscn", "", ""]]],
+];
+const counts = { Levels: 3, Objects: 76, UI: 3, "Built by script": 1 };
+const lib = LIB.map(([group, items]) => `<div class="group">${group}<span class="num" style="font-weight:400">${counts[group] ?? ""}</span></div>` + items.map(([name, thumb, meta]) =>
+  `<div class="item ${name === S.file ? "on" : ""}">${thumb ? `<img src="${shot(thumb)}" alt="">` : `<span class="none">${ico("scroll-text", "sm")}</span>`}<span class="n">${name}</span>${name === HOME && S.pending ? `<span class="dot"></span>` : ""}<span class="m num">${meta}</span></div>`).join("")).join("");
+const trail = S.from
+  ? `<span class="trail">${ico("arrow-left", "sm")}${S.from[0]} ${ico("chevron-right", "xs")} ${S.from.slice(1, -1).join(` ${ico("chevron-right", "xs")} `)} ${ico("chevron-right", "xs")} <b>${S.file}</b></span><span class="vr"></span>`
+  : `<span class="trail" style="padding-left:8px"><b>${S.file}</b></span><span class="vr"></span>`;
+const floats = S.loading ? `<div class="float nodes panel raised"><div class="panel-head">Nodes<span class="muted">from the file</span></div>${tree({ short: true })}</div>`
+  : `<div class="float nodes panel raised"><div class="panel-head">Nodes<span class="sp"></span><span class="ib sm">${ico("chevron-down", "sm")}</span></div>${tree({ short: true })}</div>${details() ? `<div class="float info panel raised">${details()}</div>` : ""}`;
+document.getElementById("app").innerHTML = `
+  ${rail()}
+  <div class="panel lib"><div style="height:var(--spacing-tabbar);border-bottom:1px solid var(--color-divider)" class="row"><span style="padding:0 12px;font-weight:500">Yard Day</span></div><div class="search">${ico("search", "sm")}Find a scene<span class="sp"></span><span class="kbd">/</span></div>${lib}<div class="group" style="font-weight:400">82 scenes</div></div>
+  <div class="col">${tabbar("Scenes", "Scenes")}
+    <div class="wrap">${stage({ compare: "ghost", crumb: trail, posX: 0, bannerLeft: 252 })}${floats}</div>
+    <div class="row" style="height:28px;padding:0 12px;gap:12px;border-top:1px solid var(--color-line);font-size:12px;color:var(--color-on-surface-muted);white-space:nowrap">${kindTag()}<span>${S.facts}</span><span class="sp"></span><span class="btn sm ghost">${ico("code", "xs")}Text</span><span class="btn sm ghost">${ico("external-link", "xs")}Open in Godot</span></div>
+  </div>
+  ${chat({ dock: true, edge: true })}`;
+</script></body></html>

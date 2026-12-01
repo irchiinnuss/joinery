@@ -59,6 +59,17 @@ const ICONS = {
   scene: "M4 5h16v14H4zM4 9h16M9 5v4M15 5v4",
   other: "M7 3h7l5 5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM14 3v5h5",
   ask: "M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H10l-5 4V6a1 1 0 0 1 1-1zM9 10.5h6",
+  more: "M5 12h.01M12 12h.01M19 12h.01",
+  trash: "M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3",
+  play: "M7 5l12 7-12 7z",
+  pause: "M8 5v14M16 5v14",
+  wire: "M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12v9M12 12 4 7.5M8 5.25l8 4.5M16 5.25l-8 4.5",
+  reset: "M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5",
+  info: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v5M12 8v.01",
+  half: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 3v18M12 7.5h7.7M12 12h9M12 16.5h7.7",
+  loop: "M17 2l4 4-4 4M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v1a4 4 0 0 1-4 4H3",
+  mac: "M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM8 21h8M12 17v4",
+  moon: "M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z",
   "p-claude": "M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6 5.6 18.4",
   "p-codex": "M8.5 7.5 4 12l4.5 4.5M15.5 7.5 20 12l-4.5 4.5",
   "p-gemini": "M12 3c.8 4.6 4.4 8.2 9 9-4.6.8-8.2 4.4-9 9-.8-4.6-4.4-8.2-9-9 4.6-.8 8.2-4.4 9-9z",
@@ -330,18 +341,25 @@ export function confirmSheet({ title, text, yes, kind = "primary", glyph = "" })
   });
 }
 
-// A short message at the bottom for a moment; [kind] colours it.
-export function toast(text, kind = "info") {
+// A short message at the bottom for a moment; [kind] colours it. With [action] ({label,
+// run}) it carries one button and stays until it is used or [sticky] is false and its
+// time is up.
+export function toast(text, kind = "info", { action = null, sticky = false } = {}) {
   const shelf = document.getElementById("toasts");
-  if (!shelf || !text) return;
+  if (!shelf || !text) return null;
   const glyph = { warn: "alert", success: "check", accent: "bell" }[kind];
-  const note = h("div", { class: `toast ${kind}`, role: kind === "warn" ? "alert" : "status" }, glyph ? icon(glyph) : null, h("span", { text }));
-  shelf.append(note);
-  while (shelf.children.length > 3) shelf.firstChild.remove();
-  setTimeout(() => {
+  const note = h("div", { class: `toast ${kind}${action ? " with-action" : ""}`, role: kind === "warn" ? "alert" : "status" }, glyph ? icon(glyph) : null, h("span", { text }));
+  const leave = () => {
     note.classList.add("leaving");
     setTimeout(() => note.remove(), reduced() ? 0 : 180);
-  }, 3400);
+  };
+  if (action) {
+    note.append(h("button", { type: "button", class: "toast-action", onclick: () => { leave(); action.run(); } }, action.label));
+  }
+  shelf.append(note);
+  while (shelf.children.length > 3) shelf.firstChild.remove();
+  if (!sticky) setTimeout(leave, action ? 7000 : 3400);
+  return note;
 }
 
 // A light tap where the phone has one (Android); nothing elsewhere.

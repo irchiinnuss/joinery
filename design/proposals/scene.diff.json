@@ -1,0 +1,81 @@
+{
+  "tokens": {
+    "colors": {
+      "added": [
+        "scene-axis-x",
+        "scene-axis-y",
+        "scene-axis-z"
+      ],
+      "removed": [],
+      "modified": []
+    },
+    "typography": {
+      "added": [],
+      "removed": [],
+      "modified": []
+    },
+    "rounded": {
+      "added": [],
+      "removed": [],
+      "modified": []
+    },
+    "spacing": {
+      "added": [],
+      "removed": [],
+      "modified": []
+    },
+    "components": {
+      "added": [
+        "sidebar-scenes-row",
+        "scene-pane-header",
+        "scene-pill",
+        "scene-pill-active",
+        "scene-back",
+        "scene-drawer",
+        "scene-node-row",
+        "scene-node-row-selected",
+        "scene-picked-line",
+        "scene-number-field",
+        "scene-accept-bar",
+        "scene-picker-thumb",
+        "scene-stage",
+        "scene-hud",
+        "scene-draft-banner",
+        "scene-handle-x",
+        "scene-handle-y",
+        "scene-handle-z",
+        "sidebar-scenes-row-dark",
+        "scene-pane-header-dark",
+        "scene-pill-dark",
+        "scene-pill-active-dark",
+        "scene-back-dark",
+        "scene-drawer-dark",
+        "scene-node-row-dark",
+        "scene-node-row-selected-dark",
+        "scene-picked-line-dark",
+        "scene-number-field-dark",
+        "scene-accept-bar-dark",
+        "scene-picker-thumb-dark"
+      ],
+      "removed": [],
+      "modified": []
+    }
+  },
+  "findings": {
+    "before": {
+      "errors": 0,
+      "warnings": 0,
+      "infos": 1
+    },
+    "after": {
+      "errors": 0,
+      "warnings": 0,
+      "infos": 1
+    },
+    "delta": {
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "regression": false
+}

@@ -63,7 +63,9 @@ def test_assets_are_listed_newest_first_with_parts_folded(tmp_path: Path) -> Non
         assert "art/models/bench_render.png" not in paths
         bench = items[1]
         assert bench["kind"] == "model" and bench["picture"] and not bench["sound"]
-        assert bench["parts"] == [{"name": "bench_render.png", "kind": "image"}]
+        assert [(p["name"], p["kind"]) for p in bench["parts"]] == [
+            ("bench_render.png", "image")
+        ]
         assert items[0]["kind"] == "sound" and items[0]["sound"]
         # Where a picture lives is never sent, only that there is one.
         assert all(not k.startswith("_") for item in items for k in item)

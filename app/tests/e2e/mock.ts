@@ -74,6 +74,9 @@ export interface MockOptions {
   oldInstall?: boolean;
   /** Commands that answer only after this many ms (a loading toast shows meanwhile). */
   delay?: Record<string, number>;
+  /** The scene view (src-tauri/src/scene_view.rs): `stock` answers scene_renderer as an install
+   *  with stock Godot only (the draft view); `conflict` makes scene_save find the file changed. */
+  scene?: { stock?: boolean; conflict?: boolean };
   /** The Add-ons hub (src-tauri/src/addons.rs): installed rows, `info` answers by id or
    *  file, local manifest files, settings fields, library items; commands that fail. */
   addons?: AddonsMock;
@@ -171,6 +174,79 @@ function backend(data: {
     return text;
   };
   const sha = async (t: string) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)))].map((b) => b.toString(16).padStart(2, "0")).join("");
+  // ---- the scene view's stand-in project: yard-day's real scene names and nodes ----
+  const sceneNode = (path: string, name: string, type: string, extra: Record<string, unknown> = {}) => ({ path, name, type, depth: path === "." ? 0 : path.split("/").length, scene: "", model: "", script: "", dim: type.endsWith("3D") || extra.model ? "3d" : type === "" ? "" : "ui", line: 1, ...extra });
+  const placedScene = (path: string, scene: string) => sceneNode(path, path.split("/").pop()!, "", { scene, dim: "" });
+  const SCENE_ROWS = [
+    { path: "game/lobby/home_yard.tscn", kind: "level", dim: "3d", nodes: 144, used_by: 7, main: false },
+    { path: "game/backyard_blockout.tscn", kind: "level", dim: "3d", nodes: 314, used_by: 46, main: false },
+    { path: "game/level.tscn", kind: "level", dim: "3d", nodes: 42, used_by: 1, main: false },
+    { path: "game/hangout/grill.tscn", kind: "object", dim: "3d", nodes: 5, used_by: 2, main: false },
+    { path: "game/hangout/garden_chair.tscn", kind: "object", dim: "3d", nodes: 5, used_by: 2, main: false },
+    { path: "game/critters/raccoon.tscn", kind: "object", dim: "3d", nodes: 3, used_by: 1, main: false },
+    { path: "game/phone/phone_feed.tscn", kind: "ui", dim: "ui", nodes: 7, used_by: 1, main: false },
+    { path: "core/main.tscn", kind: "script", dim: "ui", nodes: 3, used_by: 3, main: true },
+    { path: "game/yardgen/generated_yard.tscn", kind: "script", dim: "3d", nodes: 1, used_by: 3, main: false },
+  ];
+  const SCENE_INFOS: Record<string, { kind: string; dim: string; root: string; nodes: unknown[]; placed: number; built_by: string }> = {
+    "game/lobby/home_yard.tscn": {
+      kind: "level", dim: "3d", root: "Node3D", placed: 24, built_by: "",
+      nodes: [
+        sceneNode(".", "HomeYard", "Node3D", { script: "game/blockout/blockout_level.gd" }), sceneNode("Environment", "Environment", "WorldEnvironment", { dim: "3d" }), sceneNode("Sun", "Sun", "DirectionalLight3D"),
+        sceneNode("Rooms", "Rooms", "Node3D"), sceneNode("Rooms/Hangout", "Hangout", "Node3D"), sceneNode("Rooms/Hangout/Floor", "Floor", "CSGBox3D"),
+        placedScene("Rooms/Hangout/Grill", "game/hangout/grill.tscn"), placedScene("Rooms/Hangout/ChairA", "game/hangout/garden_chair.tscn"), placedScene("Rooms/Hangout/ChairB", "game/hangout/garden_chair.tscn"),
+        placedScene("Rooms/Hangout/BeerCooler", "game/hangout/beer_cooler.tscn"), sceneNode("Walls", "Walls", "Node3D"),
+      ],
+    },
+    "game/hangout/grill.tscn": {
+      kind: "object", dim: "3d", root: "StaticBody3D", placed: 1, built_by: "",
+      nodes: [sceneNode(".", "Grill", "StaticBody3D"), sceneNode("Model", "Model", "", { model: "art/props/grill.glb", dim: "3d" }), sceneNode("KettleCollision", "KettleCollision", "CollisionShape3D"), sceneNode("EatPoint", "EatPoint", "StaticBody3D", { script: "game/hangout/eat_point.gd" }), sceneNode("EatPoint/EatCollision", "EatCollision", "CollisionShape3D")],
+    },
+    "game/phone/phone_feed.tscn": {
+      kind: "ui", dim: "ui", root: "SubViewport", placed: 0, built_by: "",
+      nodes: [sceneNode(".", "PhoneFeed", "SubViewport", { script: "game/phone/phone_feed.gd", dim: "" }), sceneNode("Screen", "Screen", "Control"), sceneNode("Screen/Background", "Background", "ColorRect"), sceneNode("Screen/TopBar", "TopBar", "Control"), sceneNode("Screen/TopBar/Title", "Title", "Label")],
+    },
+    "game/yardgen/generated_yard.tscn": { kind: "script", dim: "3d", root: "Node3D", placed: 0, built_by: "game/yardgen/generated_yard.gd", nodes: [sceneNode(".", "Yard", "Node3D", { script: "game/yardgen/generated_yard.gd" })] },
+    // tests/fixtures/files/level.tscn: one placed model, the fixture cube.
+    "game/level.tscn": { kind: "level", dim: "3d", root: "Node3D", placed: 1, built_by: "", nodes: [sceneNode(".", "Level", "Node3D"), sceneNode("Cube", "Cube", "", { model: "art/props/cube.glb", dim: "3d" })] },
+    "game/critters/raccoon.tscn": {
+      kind: "object", dim: "3d", root: "StaticBody3D", placed: 1, built_by: "",
+      nodes: [sceneNode(".", "Raccoon", "StaticBody3D", { script: "game/critters/raccoon.gd" }), sceneNode("Model", "Model", "", { model: "art/props/raccoon.glb", dim: "3d" }), sceneNode("HitShape", "HitShape", "CollisionShape3D")],
+    },
+  };
+  interface ScenePlace { position: number[]; rotation: number[]; scale: number[]; start_rotation: number[]; start_scale: number[]; undo: Record<string, { position: number[]; rotation: number[]; scale: number[] }> }
+  interface SceneState { open: Record<string, { path: string; before: boolean }>; places: Record<string, ScenePlace>; pictures: Record<string, number[]>; saves: number }
+  const sceneState = () => ((w as unknown as { __scene?: SceneState }).__scene ??= { open: {}, places: {}, pictures: {}, saves: 0 });
+  const scenePlace = (node: string): ScenePlace => {
+    const st = sceneState();
+    const home: Record<string, number[][]> = { "Rooms/Hangout/Grill": [[-7.4, 0.2, -10.6], [0, 20, 0]], "Rooms/Hangout/ChairA": [[-5.2, 0.2, -8.2], [0, 135, 0]] };
+    const [position, rotation] = home[node] ?? [[0, 0, 0], [0, 0, 0]];
+    return (st.places[node] ??= { position: [...position], rotation: [...rotation], scale: [1, 1, 1], start_rotation: [...rotation], start_scale: [1, 1, 1], undo: {} });
+  };
+  /** The part of a 16:10 render a view of another shape shows (fractions of the picture). */
+  const sceneCut = (size: { w: number; h: number }) => {
+    const aspect = size.w / size.h;
+    const wide = Math.min(1, aspect / 1.6);
+    const tall = Math.min(1, 1.6 / aspect);
+    return { x: (1 - wide) * 0.2, y: (1 - tall) * 0.5, w: wide, h: tall };
+  };
+  /** Where a node is in the picture: the grill where yard-day's own render has it, moving with its place. */
+  const sceneSpot = (node: string, size: { w: number; h: number }): [number, number] => {
+    const at = scenePlace(node);
+    const home = node.endsWith("ChairA") ? [0.29, 0.46, -5.2, -8.2] : [0.282, 0.43, -7.4, -10.6];
+    const cut = sceneCut(size);
+    const [fx, fy] = [home[0] + (at.position[0] - home[2]) * 0.05, home[1] + (at.position[2] - home[3]) * 0.04 - (at.position[1] - 0.2) * 0.05];
+    return [(size.w * (fx - cut.x)) / cut.w, (size.h * (fy - cut.y)) / cut.h];
+  };
+  const sceneNumber = (v: number) => String(Math.round(v * 10000) / 10000);
+  const sceneDescribe = (node: string, at: ScenePlace) => {
+    const yaw = (at.rotation[1] * Math.PI) / 180;
+    const [c, s] = [Math.cos(yaw), Math.sin(yaw)];
+    const transform = [c * at.scale[0], 0, s * at.scale[2], 0, at.scale[1], 0, -s * at.scale[0], 0, c * at.scale[2], ...at.position];
+    const identity = transform.every((v, i) => Math.abs(v - [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0][i]) < 1e-6);
+    const owned = !/\/(Model|Body)$/.test(node);
+    return { ok: true, node, type: "Node3D", owned, dim: "3d", transform, position: [...at.position], rotation: [...at.rotation], scale: [...at.scale], props: { transform: identity ? null : `Transform3D(${transform.map(sceneNumber).join(", ")})` } };
+  };
   const status = (s: unknown) => w.__emit("host://status", s);
   // Every answer is a fresh copy, as real IPC (JSON over the bridge) gives.
   w.__joineryMock = async (cmd: string, args: Record<string, unknown>) => {
@@ -182,6 +258,20 @@ function backend(data: {
     if (opts.delay?.[cmd]) await new Promise((r) => setTimeout(r, opts.delay![cmd]));
     if (opts.fail?.[cmd]) throw opts.fail[cmd];
     if (opts.answers && cmd in opts.answers) return opts.answers[cmd];
+    // The Export tab (src-tauri/src/export.rs, export_presets.rs). A test sets window.__export
+    // (tests/e2e/export-mock.ts: presets kept in the page, templates, a run it steers);
+    // without it the project has no presets and nothing is exporting.
+    if (cmd.startsWith("export_")) {
+      const own = (w as unknown as { __export?: (cmd: string, args: Record<string, unknown>) => unknown }).__export;
+      if (own) return own(cmd, args);
+      if (cmd === "export_presets_read") return { exists: false, sha256: "", presets: [], platforms: ["macOS", "Linux", "Windows Desktop", "Web", "Android", "iOS"], conflict: false };
+      if (cmd === "export_templates") return { editor: "/home/dev/joinery/bin/godot", editor_version: "4.7.2.stable.custom_build.ba6e08c89", version: "4.7.2.stable", custom_build: true, dir: "/home/dev/.local/share/godot/export_templates/4.7.2.stable", installed: true, other_versions: [], platforms: [], presets: [] };
+      if (cmd === "export_builds") return [];
+      if (cmd === "export_project_settings") return { etc2_astc: true };
+      if (cmd === "export_state") return null;
+      if (cmd === "export_cancel") return false;
+      throw `Unmocked command: ${cmd}`;
+    }
     // Desktop notifications, window attention and the Dock badge (lib/notifier.svelte.ts).
     // window.__focused says whether the app window has focus (default true: silent);
     // window.__notifyChannel is the click listener's channel, for simulating a click.
@@ -595,6 +685,10 @@ function backend(data: {
       // window.__endpoint: `joinery endpoint show`.
       case "todo_decide":
       case "host_command":
+      // Joinery Remote at the desk (lib/remote.svelte.ts): answers and the chat files' watch.
+      case "remote_ack":
+      case "handover_stop":
+      case "chats_watch":
         return null;
       case "parallel_read":
         return { parallel: (w as unknown as { __parallel?: number }).__parallel ?? 0, default: 0 };
@@ -626,6 +720,121 @@ function backend(data: {
       case "endpoint_test":
         return (w as unknown as { __endpointTest?: unknown }).__endpointTest ?? { ok: false, error: "Couldn't connect.", status: null };
       // ---- end chats at work ----
+      // ---- the scene view (src-tauri/src/scene_view.rs). Pictures are yard-day's own scenes as
+      // Godot drew them (tests/fixtures/scene, from design/scene/spike). The stand-in renderer
+      // keeps each node's place in window.__scene, so a handle drag moves the picked node's
+      // rectangle and handles, and a save is recorded like a Files save. ----
+      case "scene_list":
+        return SCENE_ROWS;
+      case "scene_renderer":
+        return opts.scene?.stock
+          ? { available: false, editor: "/Applications/Godot.app/Contents/MacOS/Godot", reason: "Joinery's Godot editor isn't installed, so this is a draft: grass, shaders and anything scripts build are missing." }
+          : { available: true, editor: "/home/dev/joinery/bin/godot.macos.editor.arm64", reason: "" };
+      case "scene_info": {
+        const p = String(args.path).replace(/^res:\/\//, "");
+        const known = SCENE_INFOS[p];
+        const row = SCENE_ROWS.find((r) => r.path === p);
+        if (!known && !row) throw `${p} isn't a scene.`;
+        const base = known ?? { kind: row!.kind, dim: row!.dim, root: "Node3D", nodes: [sceneNode(".", p.split("/").pop()!.replace(".tscn", ""), "Node3D")], placed: 0, built_by: "" };
+        return { path: p, inherits: "", ...base, sha256: `${"5c".repeat(30)}${String(sceneState().saves).padStart(4, "0")}` };
+      }
+      case "scene_open": {
+        const p = String(args.path).replace(/^res:\/\//, "");
+        const st = sceneState();
+        st.open[String(args.slot ?? "main")] = { path: p, before: !!args.beforeOf };
+        const ui = SCENE_INFOS[p]?.dim === "ui";
+        return { ok: true, slot: args.slot ?? "main", kind: ui ? "ui" : "3d", root: SCENE_INFOS[p]?.root ?? "Node3D", nodes: p.endsWith("home_yard.tscn") ? 527 : 8, visuals: 3, scripts_stripped: args.mode === "run" ? 0 : 1, ui_size: ui ? [540, 1080] : [1152, 648], cameras: [], added: {} };
+      }
+      case "scene_frame": {
+        const req = args.request as Record<string, unknown>;
+        const st = sceneState();
+        const slot = st.open[String(req.slot ?? "main")] ?? { path: "", before: false };
+        const ui = SCENE_INFOS[slot.path]?.dim === "ui";
+        const name = ui ? "phone" : slot.path.endsWith("grill.tscn") ? "grill" : slot.before || !(opts.pending ?? []).length ? "hangout-before" : "hangout-after";
+        const size = { w: ui ? 540 : Number(req.w ?? 1280), h: ui ? 1080 : Number(req.h ?? 800) };
+        // The real render, cut to the asked shape as a camera of that shape would see it.
+        const key = ui ? name : `${name}:${Math.round((size.w / size.h) * 50)}`;
+        if (!st.pictures[key]) {
+          const blob = await (await fetch(`/tests/fixtures/scene/${name}.jpg`)).blob();
+          if (ui) st.pictures[key] = [...new Uint8Array(await blob.arrayBuffer())];
+          else {
+            const image = await createImageBitmap(blob);
+            const cut = sceneCut(size);
+            const canvas = new OffscreenCanvas(Math.min(size.w, 1100), Math.round((Math.min(size.w, 1100) * size.h) / size.w));
+            canvas.getContext("2d")!.drawImage(image, cut.x * image.width, cut.y * image.height, cut.w * image.width, cut.h * image.height, 0, 0, canvas.width, canvas.height);
+            st.pictures[key] = [...new Uint8Array(await (await canvas.convertToBlob({ type: "image/jpeg", quality: 0.8 })).arrayBuffer())];
+          }
+        }
+        const head: Record<string, unknown> = { ok: true, kind: ui ? "ui" : "3d", ...size, right: [1, 0, 0], up: [0, 1, 0], metres_per_px: 0.02 };
+        const node = String(req.select ?? "");
+        if (node && !ui) {
+          const o = sceneSpot(node, size);
+          const half = (size.w * 0.042) / sceneCut(size).w;
+          head.select = [o[0] - half, o[1] - size.h * 0.1, half * 2, size.h * 0.12];
+          head.gizmo = { visible: true, origin: o, tips: [[o[0] + size.w * 0.06, o[1] + size.h * 0.012], [o[0], o[1] - size.h * 0.11], [o[0] - size.w * 0.03, o[1] + size.h * 0.06]], facing: [0.3, 0.5, 0.8], length: 1.2 };
+        }
+        const text = new TextEncoder().encode(JSON.stringify(head));
+        const n = text.length;
+        return [n & 255, (n >> 8) & 255, (n >> 16) & 255, (n >> 24) & 255, ...text, ...st.pictures[key]];
+      }
+      case "scene_call": {
+        const req = args.request as Record<string, unknown>;
+        const node = String(req.node ?? "");
+        if (req.op === "pick") {
+          const size = { w: Number(req.w ?? 1280), h: Number(req.h ?? 800) };
+          for (const candidate of ["Rooms/Hangout/Grill", "Rooms/Hangout/ChairA"]) {
+            const o = sceneSpot(candidate, size);
+            if (Math.abs(Number(req.x) - o[0]) < (size.w * 0.042) / sceneCut(size).w && Number(req.y) > o[1] - size.h * 0.1 && Number(req.y) < o[1] + size.h * 0.02) return { ok: true, node: candidate, inner: `${candidate}/Model` };
+          }
+          return { ok: true, node: "", inner: "" };
+        }
+        if (req.op === "close") return { ok: true };
+        const at = scenePlace(node);
+        if (req.op === "drag") {
+          const start = req.start as number[];
+          const axis = Number(req.axis);
+          const snap = Number(req.snap ?? 0);
+          let amount = Number(req.amount ?? 0);
+          if (req.kind === "move") {
+            if (snap) amount = Math.round(amount / snap) * snap;
+            at.position = [start[9], start[10], start[11]];
+            at.position[axis] += amount;
+          } else if (req.kind === "turn") {
+            let deg = (amount * 180) / Math.PI;
+            if (snap) deg = Math.round(deg / snap) * snap;
+            at.rotation = [...at.rotation];
+            at.rotation[axis] = Math.round((at.start_rotation[axis] + deg) * 1000) / 1000;
+          } else {
+            if (snap) amount = Math.round(amount / snap) * snap;
+            at.scale = at.start_scale.map((v, i) => (axis === 3 || axis === i ? Math.round(v * Math.max(amount, 0.01) * 1000) / 1000 : v));
+          }
+        } else if (req.op === "set") {
+          if (req.transform) at.position = (req.transform as number[]).slice(9, 12);
+          for (const key of ["position", "rotation", "scale"] as const) if (req[key] && !req.transform) at[key] = [...(req[key] as number[])];
+          if (req.transform && at.undo[JSON.stringify(req.transform)]) Object.assign(at, at.undo[JSON.stringify(req.transform)]);
+        }
+        if (req.op !== "drag") {
+          at.start_rotation = [...at.rotation];
+          at.start_scale = [...at.scale];
+        }
+        const described = sceneDescribe(node, at);
+        at.undo[JSON.stringify(described.transform)] = { position: [...at.position], rotation: [...at.rotation], scale: [...at.scale] };
+        return described;
+      }
+      case "scene_save": {
+        const st = sceneState();
+        if (opts.scene?.conflict) return { conflict: true, sha256: "f".repeat(64) };
+        st.saves += 1;
+        return { transaction_id: "e".repeat(32), summary: `You edited ${args.path}`, state: "accepted", sha256: `${"5c".repeat(30)}${String(st.saves).padStart(4, "0")}`, changes: [args.path], pending: [] };
+      }
+      case "scene_thumb":
+      case "scene_hold":
+        return null;
+      case "scene_stop":
+        return 0;
+      case "scene_pop_out":
+        return "scene-0123456789ab";
+      // ---- end scene view ----
       case "open_external":
       case "warm_up":
       case "perf_mark":

@@ -26,6 +26,9 @@
     "@tauri-apps/api": "2.12.4",
     "@tauri-apps/plugin-dialog": "2.8.4",
     "@tauri-apps/plugin-notification": "2.8.1",
+    "dompurify": "3.4.18",
+    "katex": "0.19.1",
+    "marked": "18.2.1",
     "svelte-sonner": "1.2.3",
     "three": "0.187.0"
   },

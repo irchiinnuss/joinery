@@ -26,7 +26,9 @@ async function call(path, options = {}) {
   return { status: answer.status, ok: answer.ok, data };
 }
 
-// The project's live events, resumed from the last seq after a drop.
+// The project's live events, resumed from the last seq after a drop. One try per open():
+// the page decides when to try again (it first asks whether the project still has a
+// host, so a host that simply ended is never mistaken for a Mac that is offline).
 export class Stream {
   constructor(projectId, handlers) {
     this.projectId = projectId;
@@ -35,51 +37,54 @@ export class Stream {
     this.started = 0;
     this.source = null;
     this.closed = false;
-    this.retry = 1000;
   }
 
   open() {
     if (this.closed) return;
+    if (this.source) this.source.close();
     const path = `/api/projects/${this.projectId}/events?since=${this.seq}&started=${this.started}`;
     const source = new EventSource(path);
     this.source = source;
+    const mine = () => this.source === source && !this.closed;
     source.addEventListener("hello", (message) => {
+      if (!mine()) return;
       const hello = JSON.parse(message.data);
-      if (hello.started !== this.started) this.seq = 0;
+      // Another host than last time: its events start over, and so does what they built.
+      const fresh = hello.started !== this.started;
+      if (fresh) this.seq = 0;
       this.started = hello.started;
       // Events up to here are the catch-up: shown, never announced.
       this.caughtUp = hello.seq;
-      this.retry = 1000;
-      this.handlers.hello(hello);
+      this.handlers.hello(hello, fresh);
     });
     source.addEventListener("event", (message) => {
+      if (!mine()) return;
       this.seq = Number(message.lastEventId) || this.seq;
       this.handlers.event(JSON.parse(message.data), this.seq <= (this.caughtUp || 0));
     });
-    source.addEventListener("notice", (message) => this.handlers.notice(JSON.parse(message.data)));
+    source.addEventListener("notice", (message) => { if (mine()) this.handlers.notice(JSON.parse(message.data)); });
     source.addEventListener("gone", (message) => {
+      if (!mine()) return;
       const why = JSON.parse(message.data || "{}");
       source.close();
+      this.source = null;
       this.handlers.gone(why.reason || "closed");
-      if (why.reason !== "revoked") this.later();
     });
     source.onerror = () => {
+      if (!mine()) return;
       source.close();
+      this.source = null;
       this.handlers.down();
-      this.later();
     };
   }
 
-  later() {
-    if (this.closed) return;
-    clearTimeout(this.timer);
-    this.timer = setTimeout(() => this.open(), this.retry);
-    this.retry = Math.min(this.retry * 2, 15000);
+  get live() {
+    return !!this.source;
   }
 
   close() {
     this.closed = true;
-    clearTimeout(this.timer);
     if (this.source) this.source.close();
+    this.source = null;
   }
 }

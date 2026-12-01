@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Export mock: C, a Settings category</title>
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="shared.css">
+<script src="icons.js"></script>
+<style>
+/* C · Settings-like sheet. Export is a category of the Settings view (Project group). Presets are card rows
+   that open in place; a run is a status row in its card. Reached from ⌘K "Export…" and the Run menu; the top
+   bar gains nothing. ?screen=empty|presets|templates|running|done|failed&theme=dark|light */
+.settings { display: grid; grid-template-columns: 216px 1fr; height: 100vh; position: relative; }
+.cats { background: var(--color-surface-sidebar); border-right: 1px solid var(--color-divider); padding: var(--spacing-3) var(--spacing-2); display: flex; flex-direction: column; gap: 2px; }
+.cats .field { margin: 0 2px var(--spacing-2); color: var(--color-on-surface-muted); }
+.cat { height: var(--spacing-row); display: flex; align-items: center; gap: 10px; padding: 0 10px; border-radius: var(--rounded-md); font-weight: 500; }
+.cat svg { color: var(--color-on-surface-muted); }
+.cat.on { background: var(--color-surface-selected); }
+.cats hr { border: 0; height: 1px; background: var(--color-line); margin: 6px 10px; }
+.pane { overflow: hidden; padding: var(--spacing-6) var(--spacing-8); position: relative; display: flex; flex-direction: column; }
+.pane .close { position: absolute; right: var(--spacing-4); top: var(--spacing-4); }
+.pane .in { width: 100%; max-width: 720px; }
+.phead { display: flex; align-items: center; gap: var(--spacing-2); margin-bottom: var(--spacing-4); min-height: var(--spacing-control-md); }
+.phead h1 { margin: 0; font-size: 15px; font-weight: 500; }
+.prow { cursor: default; }
+.prow > svg { color: var(--color-on-surface-variant); }
+.prow .chev { color: var(--color-on-surface-muted); display: flex; }
+.sub { background: var(--color-surface); }
+.sub .row { padding-left: 42px; min-height: 44px; padding-top: var(--spacing-2); padding-bottom: var(--spacing-2); }
+.status { display: grid; gap: var(--spacing-2); padding: 10px var(--spacing-4) var(--spacing-3) 42px; border-top: 1px solid var(--color-line); }
+.status .hint { color: var(--color-on-surface-muted); margin-top: -4px; padding-left: 22px; }
+</style></head>
+<body>
+<div id="root"></div>
+<script src="shared.js"></script>
+<script>
+const CATS = [["bot", "Agent"], ["palette", "Appearance"], ["bell", "Notifications"], ["keyboard", "Keyboard shortcuts"], 0,
+  ["folder-cog", "Project"], ["package", "Export"], ["users", "Team"], ["puzzle", "Add-ons"], ["smartphone", "Remote"], 0,
+  ["download", "Updates"], ["sliders-horizontal", "Advanced"]];
+const cats = () => `<nav class="cats"><span class="field">${ico("search", "sm")}Search</span>
+  ${CATS.map(c => c ? `<div class="cat ${c[1] === "Export" ? "on" : ""}">${ico(c[0])}${c[1]}</div>` : "<hr>").join("")}</nav>`;
+
+function status() {
+  if (S === "running") return `<div class="status"><div class="run-head">${ring("making")}<b>Exporting</b><span class="meta">Release · 38% · 0:42</span><span class="sp"></span><span class="btn sm ghost">View log</span><span class="btn sm">Stop</span></div>
+      <div class="progress"><i style="width:38%"></i></div>
+      <div class="mono muted clip">${LOG[LOG.length - 1][1]}</div></div>`;
+  if (S === "done") return `<div class="status"><div class="run-head">${ring("ok")}<b>${DONE.file} exported</b><span class="meta">${DONE.size} · ${DONE.took}</span><span class="sp"></span><span class="btn sm ghost">View log</span><span class="btn sm">Reveal in Finder</span></div></div>`;
+  if (S === "failed") return `<div class="status"><div class="run-head">${ring("failed")}<b class="bad">${FAIL.line}</b><span class="sp"></span><span class="btn sm">Details</span><span class="btn sm">Retry</span></div>
+      <div class="hint">${FAIL.hint}</div></div>`;
+  return "";
+}
+
+/* The open preset's options, as rows inside its card. */
+function openRows(p) {
+  const pf = plat(p.platform);
+  return `<div class="sub">
+    <div class="row"><div class="what"><b>Platform</b><span>${pf.note}</span></div><div class="ctl"><span class="fixed-value">${ico(pf.icon, "sm")}${pf.name}</span></div></div>
+    <div class="row"><div class="what"><b>Build</b></div><div class="ctl"><span class="seg"><span>Debug</span><span class="on">Release</span></span></div></div>
+    <div class="row"><div class="what"><b>Output</b></div><div class="ctl"><span class="field mono clip" style="width:240px">${p.path}</span><span class="btn">Choose…</span></div></div>
+    <div class="row"><div class="what"><b>What goes in</b></div><div class="ctl"><span class="seg"><span class="on">Everything</span><span>Chosen scenes</span><span>Chosen resources</span></span></div></div>
+    <div class="row"><div class="what"><b>Leave out</b></div><div class="ctl"><span class="field mono clip" style="width:330px">${EXCLUDE}</span></div></div>
+    <div class="row"><div class="what"><b>More options</b><span>${p.more}</span></div><div class="ctl">${ico("chevron-right", "sm")}</div></div>
+    <div class="row"><div class="what"></div><div class="ctl"><span class="btn sm">Duplicate</span><span class="btn sm">Remove</span></div></div>
+  </div>`;
+}
+
+function presetCard() {
+  const open = S === "presets" || S === "templates";
+  const blocked = S === "templates", busy = S === "running";
+  return `<div class="card">${PRESETS.map((p, i) => `
+    <div class="row prow">${ico(presetIcon(p))}<div class="what"><b>${p.name}</b><span class="clip">${pathLine(p)}</span></div>
+      <div class="ctl"><span class="muted num" style="font-size:12px">${i === 0 && S !== "presets" && S !== "templates" ? "" : p.last}</span>
+      <span class="btn sm ${blocked || busy ? "off" : ""}">Export</span><span class="chev">${ico(i === 0 && open ? "chevron-down" : "chevron-right", "sm")}</span></div></div>
+    ${i === 0 ? status() : ""}${i === 0 && open ? openRows(p) : ""}`).join("")}</div>`;
+}
+
+function pane() {
+  const head = (tools = "") => `<div class="phead"><h1>Export</h1><span class="tag">This project</span><span class="sp"></span>${tools}</div>`;
+  if (S === "empty") return `<div class="in">${head()}</div><div class="empty">${ico("package")}<h2>No presets yet</h2><p>Pick where Yard Day should run. You can add more later</p>${platGrid()}</div>`;
+  const off = S === "templates" || S === "running" ? "off" : "";
+  return `<div class="in">${head(`<span class="btn">${ico("plus", "sm")}Add preset${ico("chevron-down", "xs")}</span><span class="btn ${off}">Export all</span>`)}
+    ${S === "templates" ? `<div style="margin-bottom:var(--spacing-4)">${templatesNotice()}</div>` : ""}
+    ${presetCard()}
+    <div class="note" style="margin-top:var(--spacing-3)">${ico("info", "xs")}Exports use Godot 4.7.2 and run in the background</div></div>`;
+}
+
+mount(`<div class="settings">${cats()}<section class="pane"><span class="icon-btn close">${ico("x")}</span>${pane()}</section></div>`);
+</script>
+</body></html>

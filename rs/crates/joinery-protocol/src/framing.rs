@@ -195,6 +195,8 @@ mod tests {
         let line = encode(&UiMessage::Decision {
             transaction_id: "tx1".into(),
             accept: false,
+            decided_from: String::new(),
+            decided_via: String::new(),
         })
         .unwrap();
         assert_eq!(
@@ -216,5 +218,55 @@ mod tests {
         let back: Value = serde_json::from_slice(&line).unwrap();
         assert_eq!(back["selection"]["mode"], "auto");
         assert_eq!(back["text"], "hi\nthere");
+    }
+
+    /// Joinery Remote (ADR 0093): the lines the sidebar answers a paired device's
+    /// relayed action and a hand-over offer with, as chat_bridge.gd sends them.
+    #[test]
+    fn remote_lines_encode_as_chat_bridge_does() {
+        let line = encode(&UiMessage::RemoteAck {
+            reference: "a1b2c3d4e5f60718".into(),
+            ok: true,
+            text: "Sent.".into(),
+        })
+        .unwrap();
+        assert_eq!(
+            line,
+            b"{\"kind\":\"remote_ack\",\"ref\":\"a1b2c3d4e5f60718\",\"ok\":true,\"text\":\"Sent.\"}\n"
+        );
+        let line = encode(&UiMessage::HandoverStop).unwrap();
+        assert_eq!(line, b"{\"kind\":\"handover_stop\"}\n");
+        // A device's decision names the device; the user's own click names none.
+        let line = encode(&UiMessage::Decision {
+            transaction_id: "tx1".into(),
+            accept: true,
+            decided_from: "Ana's iPhone".into(),
+            decided_via: "remote:d_4f2a".into(),
+        })
+        .unwrap();
+        let back: Value = serde_json::from_slice(&line).unwrap();
+        assert_eq!(
+            back,
+            serde_json::json!({"kind": "decision", "transaction_id": "tx1", "accept": true,
+                "decided_from": "Ana's iPhone", "decided_via": "remote:d_4f2a"})
+        );
+    }
+
+    #[test]
+    fn remote_lines_decode_typed() {
+        let ack: UiMessage =
+            serde_json::from_str(r#"{"kind":"remote_ack","ref":"r1","ok":false,"text":"Commands run at the editor."}"#).unwrap();
+        assert_eq!(
+            ack,
+            UiMessage::RemoteAck { reference: "r1".into(), ok: false, text: "Commands run at the editor.".into() }
+        );
+        // `text` may be left out, as the host reads it (`data.get("text", "")`).
+        let bare: UiMessage = serde_json::from_str(r#"{"kind":"remote_ack","ref":"r2","ok":true}"#).unwrap();
+        assert_eq!(bare, UiMessage::RemoteAck { reference: "r2".into(), ok: true, text: String::new() });
+        let stop: UiMessage = serde_json::from_str(r#"{"kind":"handover_stop"}"#).unwrap();
+        assert_eq!(stop, UiMessage::HandoverStop);
+        // A decision without the device fields is the user's own.
+        let own: UiMessage = serde_json::from_str(r#"{"kind":"decision","transaction_id":"tx1","accept":true}"#).unwrap();
+        assert!(matches!(own, UiMessage::Decision { decided_from, decided_via, .. } if decided_from.is_empty() && decided_via.is_empty()));
     }
 }

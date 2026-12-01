@@ -339,6 +339,53 @@ Serve guide (https://tailscale.com/kb/1312/serve, "Identity headers"):
   any of these headers itself; they say who a tailnet request is from, never that it is
   allowed.
 
+## Amendment: chats are chats, on every client
+
+The first phone page showed "the chat open at the editor" plus saved chats beside it, and
+the desktop app never answered the host's `remote_action`. A message sent from the phone
+with the app open was therefore handed to an app that ignored it (the phone heard "The
+editor hasn't answered yet"), and with no app open it landed in whatever chat the helper's
+host happened to have, a new one after every restart. What changed:
+
+- **One model for all clients.** A project has chats; each has its saved record and, while
+  a host runs, what it has done since that host started. The phone builds that per chat
+  from the events: the main turn's belong to the chat the host names (`chat`, `request`), a
+  chat running beside it carries `task_id` and `chat_id` (`task` with `origin: "chat"`).
+  The chat on screen is its record followed by its live turns, the turns both hold shown
+  once. The phone always names the chat it sends to (`chat_id`, `""` for a new one).
+- **The desktop app carries out what a phone asks**, as the Godot sidebar did: it answers
+  `remote_action` through its own send, Stop, Go and decide paths and replies `remote_ack`
+  (`app/src/lib/remote.svelte.ts`). The chat appears in its sidebar marked as from the
+  phone, and the transcript says "Sent from …". It shows the `handover` offer ("Stop it
+  now" sends `handover_stop`) and follows `.joinery/chats` for chats another host writes.
+- **Who owns the host.** One host per project (the lease). With the app open on the
+  project its host serves the phone through its channel. With no host, the helper starts
+  one when a phone opens the project or sends. When the app opens, the helper's host lets
+  go (as before); the helper then leaves that project alone for 20 s
+  (`YIELD_SECONDS`), so a phone reconnecting can't start a second host that races the
+  app's for the lease. The phone, told `gone`, asks the server what is there and attaches
+  to the new host; it never starts one in that moment.
+- **Reading needs no host.** `chats`, `chats/{id}`, `assets` and the asset files are read
+  from the project's folder for any project on the list (a host's, or one the known list
+  holds), under the same device and per-project checks. Only `events` and `actions` need
+  the host. A closed project opens on the phone at once; its host starts beside that.
+- **The list holds only real projects.** A known entry counts only while its folder holds
+  `project.godot`, and in the user's own Remote home never when it sits under a system
+  temporary folder (a test run's project). `POST /api/projects/{id}/forget` (scope chat,
+  closed projects only, audited) is the page's "Remove from this list"; the project itself
+  is untouched.
+- **Models by key.** `assets/{key}/model/{name}` serves the item's `.glb`/`.gltf`, and for
+  a `.gltf` only the buffers and pictures that file itself names, beside or under it:
+  `name` is compared with that closed set, never joined to a folder as sent, and the file
+  is reached through no link. `assets/{key}` adds what the desktop's preview shows (source,
+  tool, recipe, origin and the Generative mark, the changes that touched it, its parts).
+  The viewer is three.js at the app's pinned version, built into one file of this page
+  (`joinery/remote/vendor/`); the CSP gains only `connect-src 'self' blob:` (a model's
+  embedded textures).
+- **The screen's edges are the system's.** The drawer and the assets panel open from a
+  drag that starts inside the chat (or their buttons), never within 20 px of either edge:
+  that swipe is iOS's back and forward.
+
 ## Not verified
 
 - A real `tailscale serve` against this server (the forwarding above is from the source and

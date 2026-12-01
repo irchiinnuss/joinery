@@ -303,10 +303,6 @@ button { cursor: pointer; background: none; border: 0; padding: 0; }
 }
 
 
-.prose p { margin: 0 0 8px; } .prose p:last-child { margin-bottom: 0; }
-.prose code { font-family: var(--mono); font-size: .88em; background: var(--bg-sunk); padding: 1px 4px; border-radius: var(--r-xs); }
-.prose ul, .prose ol { margin: 0 0 8px; padding-left: 20px; }
-
 /* ---------- centre column chrome (shared by every view) ---------- */
 .bar { display: flex; align-items: center; gap: 8px; height: var(--header); padding: 0 16px 0 24px; border-bottom: 1px solid var(--line); flex: none; min-width: 0; }
 .bar h1 { margin: 0; font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
@@ -466,3 +462,68 @@ select.input { padding-right: 8px; }
 /* A view's title for screen readers and landmarks only: views carry no visible
    title bar (design/proposals/no-view-header.DESIGN.md); the sidebar names them. */
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; text-overflow: ellipsis; clip: rect(0 0 0 0); white-space: nowrap; border: 0; font-size: 14px; font-weight: 500; }
+
+/* ---------- an agent's reply (components/Markdown.svelte; DESIGN.md Message) ----------
+   body-lg text; headings step down title-lg, title-md, title-sm; code in code-md with the
+   files-syntax colours. Hierarchy from size, colour and space: two weights only. */
+.prose { display: flex; flex-direction: column; min-width: 0; }
+.prose > .md { min-width: 0; margin-top: 12px; }
+.prose > .md:first-child { margin-top: 0; }
+.prose > .md-heading { margin-top: 20px; }
+.prose > .md-heading + .md { margin-top: 8px; }
+.prose p { margin: 0 0 8px; } .prose p:last-child { margin-bottom: 0; }
+.prose h1, .prose h2, .prose h3, .prose h4, .prose h5, .prose h6 { margin: 0; font-weight: 500; color: var(--text); text-wrap: balance; }
+.prose h1 { font-size: 20px; line-height: 1.3; }
+.prose h2 { font-size: 15px; line-height: 1.35; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+.prose h3 { font-size: 14px; line-height: 1.35; }
+.prose h4, .prose h5, .prose h6 { font-size: 13px; line-height: 1.35; color: var(--text-2); }
+.prose strong { font-weight: 500; color: var(--text); }
+.prose em { font-style: italic; }
+.prose del { color: var(--text-3); }
+.prose code { font-family: var(--mono); font-size: .88em; background: var(--bg-sunk); padding: 1px 4px; border-radius: var(--r-xs); }
+.prose code.file, .prose a.file { cursor: pointer; text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
+.prose code.file:hover, .prose a.file:hover { text-decoration-color: currentColor; }
+.prose a { color: var(--accent-text); text-decoration: underline; text-decoration-color: var(--brass-line); text-underline-offset: 3px; cursor: pointer; overflow-wrap: anywhere; }
+.prose a:hover { text-decoration-color: currentColor; }
+.prose a:focus-visible, .prose code.file:focus-visible, .prose pre:focus-visible, .prose .table-wrap:focus-visible, .prose .math-block:focus-visible { outline: 2px solid var(--brass); outline-offset: 1px; border-radius: var(--r-xs); }
+.prose ul, .prose ol { margin: 0; padding-left: 22px; }
+.prose li { margin: 4px 0; padding-left: 2px; }
+.prose li:first-child { margin-top: 0; } .prose li:last-child { margin-bottom: 0; }
+.prose li > ul, .prose li > ol { margin-top: 4px; }
+.prose li::marker { color: var(--text-3); font-variant-numeric: tabular-nums; }
+.prose li > p { margin-bottom: 4px; }
+.prose li:has(> .task-box) { list-style: none; margin-left: -22px; padding-left: 0; display: grid; grid-template-columns: 14px minmax(0, 1fr); column-gap: 8px; }
+.prose li:has(> .task-box) > :not(.task-box) { grid-column: 2; }
+.prose .task-box { grid-column: 1; width: 14px; height: 14px; margin-top: 4px; border: 1.5px solid var(--text-3); border-radius: var(--r-xs); display: grid; place-items: center; }
+.prose .task-box.done { background: var(--ok); border-color: var(--ok); }
+.prose .task-box.done::after { content: ""; width: 7px; height: 4px; margin-top: -2px; border-left: 1.5px solid var(--bg); border-bottom: 1.5px solid var(--bg); transform: rotate(-45deg); }
+.prose blockquote { margin: 0; padding: 0 0 0 12px; border-left: 2px solid var(--line-strong); color: var(--text-2); }
+.prose blockquote > * + * { margin-top: 8px; }
+.prose hr { height: 1px; margin: 4px 0; border: 0; background: var(--line-strong); }
+/* A code block: its language and Copy above the code, which scrolls sideways on its own. */
+.prose .code-block { border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--bg-raised); overflow: hidden; }
+.prose .code-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 28px; padding: 0 4px 0 12px; border-bottom: 1px solid var(--line); color: var(--text-3); font-size: 12px; font-weight: 500; }
+.prose .code-copy { height: 20px; padding: 0 8px; border: 0; border-radius: var(--r-sm); background: none; color: var(--text-2); font: 500 12px var(--font); cursor: pointer; transition: background var(--t-fast), color var(--t-fast); }
+.prose .code-copy:hover { background: var(--bg-hover); color: var(--text); }
+.prose .code-copy:active { transform: scale(var(--press)); }
+.prose .code-copy[data-copied] { color: var(--ok-text); }
+.prose pre { margin: 0; padding: 10px 12px; overflow-x: auto; font-family: var(--mono); font-size: 11.5px; line-height: 1.6; tab-size: 4; overflow-wrap: normal; white-space: pre; color: var(--text); }
+.prose pre code { font-size: inherit; background: none; padding: 0; border-radius: 0; }
+.prose li .code-block, .prose blockquote .code-block { margin: 6px 0; }
+.prose { --syn-kw: var(--color-syntax-keyword); --syn-str: var(--color-syntax-string); --syn-num: var(--color-syntax-number); --syn-type: var(--color-syntax-type); --syn-sec: var(--color-syntax-section); }
+.prose pre .kw { color: var(--syn-kw); } .prose pre .str { color: var(--syn-str); } .prose pre .num { color: var(--syn-num); }
+.prose pre .type { color: var(--syn-type); } .prose pre .sec { color: var(--syn-sec); } .prose pre .com { color: var(--text-3); }
+.prose pre .add { color: var(--ok-text); } .prose pre .del { color: var(--bad-text); }
+/* A table keeps its columns and scrolls sideways inside its own box. */
+.prose .table-wrap { max-width: 100%; overflow-x: auto; border: 1px solid var(--line-strong); border-radius: var(--r-md); }
+.prose table { border-collapse: collapse; width: 100%; font-size: 13px; line-height: 1.45; font-variant-numeric: tabular-nums; overflow-wrap: normal; }
+.prose th, .prose td { padding: 6px 12px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.prose td { white-space: normal; min-width: 72px; }
+.prose th { font-weight: 500; color: var(--text-2); background: var(--bg-side); border-bottom-color: var(--line-strong); }
+.prose tbody tr:last-child td { border-bottom: 0; }
+.prose th[align="center"], .prose td[align="center"] { text-align: center; } .prose th[align="right"], .prose td[align="right"] { text-align: right; }
+/* Maths: KaTeX's own type, at the text's size; a display line scrolls sideways if it must. */
+.prose .math-block { overflow-x: auto; overflow-y: hidden; padding: 4px 0; text-align: center; }
+.prose .math-block .katex-display { margin: 0; }
+.prose .katex { font-size: 1.1em; }
+.prose .math-src { background: none; padding: 0; color: var(--text-2); white-space: pre-wrap; }

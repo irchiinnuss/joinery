@@ -73,8 +73,10 @@ export const listTimeline = (project: string, limit = 50) =>
   invoke<Timeline>("list_timeline", { project, limit });
 export const listAssets = (project: string, refresh = false) =>
   invoke<Workspace>("list_assets", { project, refresh });
-export const decide = (project: string, transactionId: string, accept: boolean) =>
-  invoke<Record<string, unknown>>("decide", { project, transactionId, accept });
+/** Accept or discard a change. `device`: the paired device a relayed decision came from
+ *  (lib/remote.svelte.ts), named on the change's history and Timeline entry. */
+export const decide = (project: string, transactionId: string, accept: boolean, device?: { from: string; via: string }) =>
+  invoke<Record<string, unknown>>("decide", { project, transactionId, accept, ...(device ? { decidedFrom: device.from, decidedVia: device.via } : {}) });
 export const revertChange = (project: string, transactionId: string) =>
   invoke<Record<string, unknown>>("revert_change", { project, transactionId });
 
@@ -103,8 +105,25 @@ export const sendMessage = (text: string, chatId?: string, selection?: PromptSel
 /** A slash command the chat host runs itself ("playtest", "variants"…; commands.rs `host_command`). */
 export const hostCommand = (command: string, words: string, selection?: PromptSelection) =>
   invoke<void>("host_command", { command, words, mode: selection?.mode ?? null, model: selection?.model ?? null });
-/** Stop a turn: a chat task's (`taskId`, beside the main turn), else the main turn. */
-export const cancelTurn = (taskId?: string) => invoke<void>("cancel_turn", taskId ? { taskId } : {});
+/** Stop a turn: a chat task's (`taskId`, beside the main turn), else the main turn
+ *  (`all`: its tasks too). */
+export const cancelTurn = (taskId?: string, all = false) => invoke<void>("cancel_turn", { ...(taskId ? { taskId } : {}), ...(all ? { all: true } : {}) });
+
+// ---------- Joinery Remote at the desk (lib/remote.svelte.ts; ADR 0093) ----------
+/** What came of a paired device's `remote_action` `reference`, for the device. */
+export const remoteAck = (reference: string, ok: boolean, text: string) => invoke<void>("remote_ack", { reference, ok, text });
+/** "Stop it now" on a hand-over offer: the phone's request that holds the project stops. */
+export const handoverStop = () => invoke<void>("handover_stop");
+/** Chats written by another process (src-tauri/src/chats.rs): `open` is a request without an end yet. */
+export interface ChatsChanged {
+  project: string;
+  chats: { id: string; open: boolean }[];
+  removed: string[];
+}
+/** Follow the project's chat files (null: stop) while the window is visible. */
+export const chatsWatch = (project: string | null, visible: boolean) => invoke<void>("chats_watch", { project, visible }).catch(() => {});
+export const onChatsChanged = (fn: (e: ChatsChanged) => void): Promise<UnlistenFn> =>
+  listen<ChatsChanged>("chats://changed", (e) => fn(e.payload));
 /** Go or Cancel on a to-do waiting for Go. */
 export const todoDecide = (todoId: string, go: boolean, selection?: PromptSelection) =>
   invoke<void>("todo_decide", { todoId, go, mode: selection?.mode ?? null, model: selection?.model ?? null });

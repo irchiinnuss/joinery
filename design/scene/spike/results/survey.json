@@ -1,0 +1,1991 @@
+{
+ "summary": {
+  "scenes": 82,
+  "kinds": {
+   "ui": 3,
+   "level": 3,
+   "object": 76
+  },
+  "verdicts": {
+   "partial": 55,
+   "faithful": 19,
+   "empty": 8
+  },
+  "parse_ms_total": 25,
+  "gaps": {
+   "UI layout, theme and fonts": 2,
+   "CSG subtract/intersect": 1,
+   "Label3D": 3,
+   "mesh set by script": 3,
+   "GPUParticles3D": 4,
+   "shader material": 2,
+   "SubViewport": 1,
+   "change to a node inside a model": 3
+  },
+  "builders": 60
+ },
+ "rows": [
+  {
+   "scene": "core/main.tscn",
+   "kind": "ui",
+   "main": true,
+   "root": "Node",
+   "inherits": "",
+   "usedBy": {
+    "scenes": 0,
+    "scripts": 3
+   },
+   "nodes": 3,
+   "drawable": 1,
+   "models": 0,
+   "placed": 0,
+   "scripts": 2,
+   "gaps": {
+    "UI layout, theme and fonts": 1
+   },
+   "builders": [
+    "game/ui/theme/menu_backdrop.gd"
+   ],
+   "tweakers": [],
+   "verdict": "partial",
+   "parse_ms": 1.1
+  },
+  {
+   "scene": "game/backyard_blockout.tscn",
+   "kind": "level",
+   "main": false,
+   "root": "Node3D",
+   "inherits": "",
+   "usedBy": {
+    "scenes": 0,
+    "scripts": 46
+   },
+   "nodes": 802,
+   "drawable": 314,
+   "models": 67,
+   "placed": 63,
+   "scripts": 153,
+   "gaps": {
+    "CSG subtract/intersect": 3,
+    "Label3D": 1,
+    "mesh set by script": 3,
+    "GPUParticles3D": 3,
+    "shader material": 1
+   },
+   "builders": [
+    "game/grime/grime_layer.gd",
+    "game/hangout/karaoke.gd",
+    "game/grass/grass_mask.gd",
+    "game/hedge/hedge_volume.gd",
+    "game/props/wall_socket.gd",
+    "game/props/garden_tap.gd",
+    "game/tools/garden_hose_end.gd",
+    "game/tools/cable.gd",
+    "game/tools/push_mower.gd",
+    "game/tools/ride_on_mower.gd",
+    "game/tools/robot_mower.gd",
+    "game/tools/robot_remote.gd",
+    "game/tools/hedge_trimmer.gd",
+    "game/tools/string_trimmer.gd",
+    "game/tools/pressure_washer.gd",
+    "game/tools/washer_gun.gd",
+    "game/tools/seed_bag.gd",
+    "game/job/job_meter.gd",
+    "game/woody/woody_scrub.gd",
+    "game/grass/tall_grass.gd",
+    "game/job/yard_replay.gd",
+    "game/critters/pigeon_flock.gd",
+    "game/critters/squirrel_spawner.gd",
+    "game/critters/alligator_spawner.gd",
+    "game/critters/raccoon_spawner.gd",
+    "game/critters/crow_spawner.gd",
+    "core/audio/ambience_zone.gd",
+    "game/tools/rake.gd",
+    "game/tools/scythe.gd",
+    "game/tools/leaf_blower.gd",
+    "game/leaves/leaf_litter.gd",
+    "game/weeds/weed_meter.gd",
+    "game/weeds/weed.gd",
+    "game/garden_bed/garden_bed.gd",
+    "game/tools/mulch_bag.gd",
+    "game/pool/pool.gd",
+    "game/pool/floating_leaves.gd",
+    "game/pool/floating_algae.gd",
+    "game/tools/pool_skimmer.gd",
+    "game/tools/pool_brush.gd",
+    "game/tools/pool_test_kit.gd",
+    "game/tools/chem_tub.gd",
+    "game/repair/repairable.gd",
+    "game/paint/paint_target.gd",
+    "game/tools/hammer.gd",
+    "game/tools/paint_brush.gd",
+    "game/repair/plank_pile.gd",
+    "game/repair/sawhorse.gd",
+    "game/tools/hand_saw.gd",
+    "game/trees/yard_tree.gd",
+    "game/trees/dead_tree.gd",
+    "game/critters/bees/beehive_spawner.gd",
+    "game/tools/ladder.gd",
+    "game/tools/tree_saw.gd",
+    "game/tools/stump_grinder.gd",
+    "game/weeds/paving_weed.gd",
+    "game/tools/flame_weeder.gd",
+    "game/tools/fun_rifle.gd",
+    "game/tools/grenades.gd",
+    "game/fire/fire_field.gd"
+   ],
+   "tweakers": [
+    "game/paint/paint_can.gd",
+    "game/trees/tree_stump.gd"
+   ],
+   "verdict": "partial",
+   "parse_ms": 17.5
+  },
+  {
+   "scene": "game/critters/crow.tscn",
+   "kind": "object",
+   "main": false,
+   "root": "StaticBody3D",
+   "inherits": "",
+   "usedBy": {
+    "scenes": 0,
+    "scripts": 1
+   },
+   "nodes": 3,
+   "drawable": 1,
+   "models": 1,
+   "placed": 0,
+   "scripts": 1,
+   "gaps": {},
+   "builders": [],
+   "tweakers": [],
+   "verdict": "faithful",
+   "parse_ms": 0.1
+  },
+  {
+   "scene": "game/critters/pigeon.tscn",
+   "kind": "object",
+   "main": false,
+   "root": "StaticBody3D",
+   "inherits": "",
+   "usedBy": {
+    "scenes": 0,
+    "scripts": 2
+   },
+   "nodes": 3,
+   "drawable": 1,
+   "models": 1,
+   "placed": 0,
+   "scripts": 1,
+   "gaps": {},
+   "builders": [
+    "game/critters/pigeon.gd"
+   ],
+   "tweakers": [],
+   "verdict": "partial",
+   "parse_ms": 0.1
+  },
+  {
+   "scene": "game/critters/pigeon_dropping.tscn",
+   "kind": "object",
+   "main": false,
+   "root": "Node3D",
+   "inherits": "",
+   "usedBy": {
+    "scenes": 0,
+    "scripts": 1
+   },
+   "nodes": 2,
+   "drawable": 1,
+   "models": 1,
+   "placed": 0,
+   "scripts": 1,
+   "gaps": {},
+   "builders": [
+    "game/critters/pigeon_dropping.gd"
+   ],
+   "tweakers": [],
+   "verdict": "partial",
+   "parse_ms": 0
+  },
+  {
+   "scene": "game/critters/raccoon.tscn",
+   "kind": "object",
+   "main": false,
+   "root": "StaticBody3D",
+   "inherits": "",
+   "usedBy": {
+    "scenes": 0,
+    "scripts": 1
+   },
+   "nodes": 3,
+   "drawable": 1,
+   "models": 1,
+   "placed": 0,
+   "scripts": 1,
+   "gaps": {},
+   "builders": [],
+   "tweakers": [],
+   "verdict": "faithful",
+   "parse_ms": 0.1
+  },
+  {
+   "scene": "game/critters/squirrel.tscn",
+   "kind": "object",
+   "main": false,
+   "root": "StaticBody3D",
+   "inherits": "",
+   "usedBy": {
+    "scenes": 0,
+    "scripts": 1
+   },
+   "nodes": 3,
+   "drawable": 1,
+   "models": 1,
+   "placed": 0,
+   "scripts": 1,
+   "gaps": {},
+   "builders": [
+    "game/critters/squirrel.gd"
+   ],
+   "tweakers": [],
+   "verdict": "partial",
+   "parse_ms": 0.1
+  },
+  {
+   "scene": "game/garden_bed/garden_bed.tscn",
+   "kind": "object",
+   "main": false,
+   "root": "StaticBody3D",
+   "inherits": "",
+   "usedBy": {
+    "scenes": 1,
+    "scripts": 3
+   },
+   "nodes": 26,
+   "drawable": 5,
+   "models": 2,
+   "placed": 1,
+   "scripts": 5,
+   "gaps": {},
+   "builders": [
+    "game/garden_bed/garden_bed.gd",
+    "game/weeds/weed.gd"
+   ],
+   "tweakers": [],
+   "verdict": "partial",
+   "parse_ms": 0
+  },
+  {
+   "scene": "game/garden_bed/garden_bed_small.tscn",
+   "kind": "object",
+   "main": false,
+   "root": "StaticBody3D",
+   "inherits": "",
+   "usedBy": {
+    "scenes": 1,
+    "scripts": 1
+   },
+   "nodes": 21,
+   "drawable": 4,
+   "models": 2,
+   "placed": 1,
+   "scripts": 4,
+   "gaps": {},
+   "builders": [
+    "game/garden_bed/garden_bed.gd",
+    "game/weeds/weed.gd"
+   ],
+   "tweakers": [],
+   "verdict": "partial",
+   "parse_ms": 0
+  },
+  {
+   "scene": "game/grass/grass.tscn",
+   "kind": "object",
+   "main": false,
+   "root": "Node3D",
+   "inherits": "",
+   "usedBy": {
+    "scenes": 2,
+    "scripts": 14
+   },
+   "nodes": 1,
+   "drawable": 0,
+   "models": 0,
+   "placed": 0,
+   "scripts": 1,
+   "gaps": {},
+   "builders": [
+    "game/grass/grass_mask.gd"
+   ],
+   "tweakers": [],
+   "verdict": "empty",
+   "parse_ms": 0
+  },
+  {
+   "scene": "game/grass/tall_grass.tscn",
+   "kind": "object",
+   "main": false,
+   "root": "Node3D",
+   "inherits": "",
+   "usedBy": {
+    "scenes": 1,
+    "scripts": 1
+   },
+   "nodes": 1,
+   "drawable": 0,
+   "models": 0,
+   "placed": 0,
+   "scripts": 1,
+   "gaps": {},
+   "builders": [
+    "game/grass/tall_grass.gd"
+   ],
+   "tweakers": [],
+   "verdict": "empty",
+   "parse_ms": 0
+  },
+  {
+   "scene": "game/hangout/beer_cooler.tscn",
+   "kind": "object",
+   "main": false,
+   "root": "StaticBody3D",
+   "inherits": "",
+   "usedBy": {
+    "scenes": 2,
+    "scripts": 1
+   },
+   "nodes": 4,
+   "drawable": 1,
+   "models": 1,
+   "placed": 0,
+   "scripts": 1,
+   "gaps": {},
+   "builders": [],
+   "tweakers": [],
+   "verdict": "faithful",
+   "parse_ms": 0
+  },
+  {
+   "scene": "game/hangout/buzz_overlay.tscn",
+   "kind": "ui",
+   "main": false,
+   "root": "CanvasLayer",
+   "inherits": "",
+   "usedBy": {
+    "scenes": 0,
+    "scripts": 1
+   },
+   "nodes": 2,
+   "drawable": 0,
+   "models": 0,
+   "placed": 0,
+   "scripts": 1,
+   "gaps": {},
+   "builders": [],
+   "tweakers": [
+    "game/hangout/buzz_overlay.gd"
+   ],
+   "verdict": "empty",
+   "parse_ms": 0.1
+  },
+  {
+   "scene": "game/hangout/garden_chair.tscn",
+   "kind": "object",
+   "main": false,
+   "root": "StaticBody3D",
+   "inherits": "",
+   "usedBy": {
+    "scenes": 2,
+    "scripts": 0
+   },
+   "nodes": 5,
+   "drawable": 1,
+   "models": 1,
+   "placed": 0,
+   "scripts": 1,
+   "gaps": {},
+   "builders": [],
+   "tweakers": [],
+   "verdict": "faithful",
+   "parse_ms": 0
+  },
+  {
+   "scene": "game/hangout/grill.tscn",
+   "kind": "object",
+   "main": false,
+   "root": "StaticBody3D",
+   "inherits": "",
+   "usedBy": {
+    "scenes": 2,
+    "scripts": 0
+   },
+   "nodes": 5,
+   "drawable": 1,
+   "models": 1,
+   "placed": 0,
+   "scripts": 1,
+   "gaps": {},
+   "builders": [],
+   "tweakers": [],
+   "verdict": "faithful",
+   "parse_ms": 0
+  },
+  {
+   "scene": "game/hangout/held_beer.tscn",
+   "kind": "object",
+   "main": false,
+   "root": "Node3D",
+   "inherits": "",
+   "usedBy": {
+    "scenes": 0,
+    "scripts": 1
+   },
+   "nodes": 2,
+   "drawable": 1,
+   "models": 1,
+   "placed": 0,
+   "scripts": 0,
+   "gaps": {},
+   "builders": [],
+   "tweakers": [],
+   "verdict": "faithful",
+   "parse_ms": 0.1
+  },
+  {
+   "scene": "game/hangout/held_cigarette.tscn",
+   "kind": "object",
+   "main": false,
+   "root": "Node3D",
+   "inherits": "",
+   "usedBy": {
+    "scenes": 0,
+    "scripts": 1
+   },
+   "nodes": 2,
+   "drawable": 1,
+   "models": 1,
+   "placed": 0,
+   "scripts": 0,
+   "gaps": {},
+   "builders": [],
+   "tweakers": [],
+   "verdict": "faithful",
+   "parse_ms": 0.1
+  },
+  {
+   "scene": "game/hangout/karaoke.tscn",
+   "kind": "object",
+   "main": false,
+   "root": "Node3D",
+   "inherits": "",
+   "usedBy": {
+    "scenes": 2,
+    "scripts": 1
+   },
+   "nodes": 9,
+   "drawable": 2,
+   "models": 2,
+   "placed": 0,
+   "scripts": 3,
+   "gaps": {
+    "Label3D": 1
+   },
+   "builders": [
+    "game/hangout/karaoke.gd"
+   ],
+   "tweakers": [],
+   "verdict": "partial",
+   "parse_ms": 0
+  },
+  {
+   "scene": "game/hangout/smokes.tscn",
+   "kind": "object",
+   "main": false,
+   "root": "StaticBody3D",
+   "inherits": "",
+   "usedBy": {
+    "scenes": 2,
+    "scripts": 2
+   },
+   "nodes": 3,
+   "drawable": 1,
+   "models": 1,
+   "placed": 0,
+   "scripts": 1,
+   "gaps": {},
+   "builders": [],
+   "tweakers": [],
+   "verdict": "faithful",
+   "parse_ms": 0
+  },
+  {
+   "scene": "game/hedge/hedge.tscn",
+   "kind": "object",
+   "main": false,
+   "root": "StaticBody3D",
+   "inherits": "",
+   "usedBy": {
+    "scenes": 1,
+    "scripts": 3
+   },
+   "nodes": 8,
+   "drawable": 5,
+   "models": 1,
+   "placed": 0,
+   "scripts": 1,
+   "gaps": {},
+   "builders": [
+    "game/hedge/hedge_volume.gd"
+   ],
+   "tweakers": [],
+   "verdict": "partial",
+   "parse_ms": 0
+  },
+  {
+   "scene": "game/level.tscn",
+   "kind": "level",
+   "main": false,
+   "root": "Node3D",
+   "inherits": "",
+   "usedBy": {
+    "scenes": 0,
+    "scripts": 1
+   },
+   "nodes": 42,
+   "drawable": 22,
+   "models": 0,
+   "placed": 2,
+   "scripts": 5,
+   "gaps": {},
+   "builders": [
+    "game/props/switch.gd"
+   ],
+   "tweakers": [],
+   "verdict": "partial",
+   "parse_ms": 1.1
+  },
+  {
+   "scene": "game/lobby/home_yard.tscn",
+   "kind": "level",
+   "main": false,
+   "root": "Node3D",
+   "inherits": "",
+   "usedBy": {
+    "scenes": 0,
+    "scripts": 7
+   },
+   "nodes": 287,
+   "drawable": 106,
+   "models": 24,
+   "placed": 11,
+   "scripts": 18,
+   "gaps": {
+    "Label3D": 4
+   },
+   "builders": [
+    "game/grass/grass_mask.gd",
+    "game/hangout/karaoke.gd",
+    "game/props/wall_socket.gd",
+    "game/lobby/job_board.gd",
+    "game/tools/push_mower.gd",
+    "core/audio/ambience_zone.gd"
+   ],
+   "tweakers": [],
+   "verdict": "partial",
+   "parse_ms": 2.5
+  },
+  {
+   "scene": "game/phone/phone_feed.tscn",
+   "kind": "ui",
+   "main": false,
+   "root": "SubViewport",
+   "inherits": "",
+   "usedBy": {
+    "scenes": 0,
+    "scripts": 1
+   },
+   "nodes": 7,
+   "drawable": 5,
+   "models": 0,
+   "placed": 0,
+   "scripts": 1,
+   "gaps": {
+    "SubViewport": 1,
+    "UI layout, theme and fonts": 5
+   },
+   "builders": [
+    "game/phone/phone_feed.gd"
+   ],
+   "tweakers": [],
+   "verdict": "partial",
+   "parse_ms": 0.1
+  },
+  {
+   "scene": "game/player/player.tscn",
+   "kind": "object",
+   "main": false,
+   "root": "CharacterBody3D",
+   "inherits": "",
+   "usedBy": {
+    "scenes": 0,
+    "scripts": 13
+   },
+   "nodes": 9,
+   "drawable": 1,
+   "models": 1,
+   "placed": 0,
+   "scripts": 4,
+   "gaps": {},
+   "builders": [
+    "game/player/player.gd",
+    "game/player/swim.gd"
+   ],
+   "tweakers": [],
+   "verdict": "partial",
+   "parse_ms": 0.6
+  },
+  {
+   "scene": "game/pool/pool.tscn",
+   "kind": "object",
+   "main": false,
+   "root": "Node3D",
+   "inherits": "",
+   "usedBy": {
+    "scenes": 1,
+    "scripts": 7
+   },
+   "nodes": 11,
+   "drawable": 2,
+   "models": 1,
+   "placed": 0,
+   "scripts": 8,
+   "gaps": {
+    "shader material": 1
+   },
+   "builders": [
+    "game/pool/pool.gd",
+    "game/pool/floating_leaves.gd",
+    "game/pool/floating_algae.gd"
+   ],
+   "tweakers": [],
+   "verdict": "partial",
+   "parse_ms": 0.1
+  },
+  {
+   "scene": "game/props/clippings_pile.tscn",
+   "kind": "object",
+   "main": false,
+   "root": "Node3D",
+   "inherits": "",
+   "usedBy": {
+    "scenes": 0,
+    "scripts": 2
+   },
+   "nodes": 4,
+   "drawable": 1,
+   "models": 1,
+   "placed": 0,
+   "scripts": 1,
+   "gaps": {},
+   "builders": [],
+   "tweakers": [],
+   "verdict": "faithful",
+   "parse_ms": 0.2
+  },
+  {
+   "scene": "game/props/door.tscn",
+   "kind": "object",
+   "main": false,
+   "root": "AnimatableBody3D",
+   "inherits": "",
+   "usedBy": {
+    "scenes": 1,
+    "scripts": 1
+   },
+   "nodes": 4,
+   "drawable": 2,
+   "models": 0,
+   "placed": 0,
+   "scripts": 1,
+   "gaps": {},
+   "builders": [],
+   "tweakers": [],
+   "verdict": "faithful",
+   "parse_ms": 0
+  },
+  {
+   "scene": "game/props/fence_section.tscn",
+   "kind": "object",
+   "main": false,
+   "root": "StaticBody3D",
+   "inherits": "",
+   "usedBy": {
+    "scenes": 2,
+    "scripts": 1
+   },
+   "nodes": 3,
+   "drawable": 1,
+   "models": 1,
+   "placed": 0,
+   "scripts": 0,
+   "gaps": {
+    "change to a node inside a model": 1
+   },
+   "builders": [],
+   "tweakers": [],
+   "verdict": "partial",
+   "parse_ms": 0
+  },
+  {
+   "scene": "game/props/garden_tap.tscn",
+   "kind": "object",
+   "main": false,
+   "root": "StaticBody3D",
+   "inherits": "",
+   "usedBy": {
+    "scenes": 1,
+    "scripts": 1
+   },
+   "nodes": 7,
+   "drawable": 3,
+   "models": 2,
+   "placed": 1,
+   "scripts": 3,
+   "gaps": {
+    "mesh set by script": 1
+   },
+   "builders": [
+    "game/props/garden_tap.gd",
+    "game/tools/garden_hose_end.gd",
+    "game/tools/cable.gd"
+   ],
+   "tweakers": [],
+   "verdict": "partial",
+   "parse_ms": 0
+  },
+  {
+   "scene": "game/props/green_waste_bin.tscn",
+   "kind": "object",
+   "main": false,
+   "root": "StaticBody3D",
+   "inherits": "",
+   "usedBy": {
+    "scenes": 2,
+    "scripts": 1
+   },
+   "nodes": 3,
+   "drawable": 1,
+   "models": 1,
+   "placed": 0,
+   "scripts": 1,
+   "gaps": {},
+   "builders": [],
+   "tweakers": [],
+   "verdict": "faithful",
+   "parse_ms": 0
+  },
+  {
+   "scene": "game/props/house_back_wall.tscn",
+   "kind": "object",
+   "main": false,
+   "root": "StaticBody3D",
+   "inherits": "",
+   "usedBy": {
+    "scenes": 2,
+    "scripts": 1
+   },
+   "nodes": 3,
+   "drawable": 1,
+   "models": 1,
+   "placed": 0,
+   "scripts": 0,
+   "gaps": {},
+   "builders": [],
+   "tweakers": [],
+   "verdict": "faithful",
+   "parse_ms": 0
+  },
+  {
+   "scene": "game/props/switch.tscn",
+   "kind": "object",
+   "main": false,
+   "root": "StaticBody3D",
+   "inherits": "",
+   "usedBy": {
+    "scenes": 1,
+    "scripts": 0
+   },
+   "nodes": 5,
+   "drawable": 2,
+   "models": 0,
+   "placed": 0,
+   "scripts": 1,
+   "gaps": {},
+   "builders": [
+    "game/props/switch.gd"
+   ],
+   "tweakers": [],
+   "verdict": "partial",
+   "parse_ms": 0
+  },
+  {
+   "scene": "game/props/wall_socket.tscn",
+   "kind": "object",
+   "main": false,
+   "root": "StaticBody3D",
+   "inherits": "",
+   "usedBy": {
+    "scenes": 2,
+    "scripts": 1
+   },
+   "nodes": 3,
+   "drawable": 1,
+   "models": 1,
+   "placed": 0,
+   "scripts": 1,
+   "gaps": {},
+   "builders": [
+    "game/props/wall_socket.gd"
+   ],
+   "tweakers": [],
+   "verdict": "partial",
+   "parse_ms": 0
+  },
+  {
+   "scene": "game/repair/fence_panel.tscn",
+   "kind": "object",
+   "main": false,
+   "root": "StaticBody3D",
+   "inherits": "",
+   "usedBy": {
+    "scenes": 1,
+    "scripts": 1
+   },
+   "nodes": 4,
+   "drawable": 1,
+   "models": 1,
+   "placed": 0,
+   "scripts": 2,
+   "gaps": {},
+   "builders": [
+    "game/repair/repairable.gd",
+    "game/paint/paint_target.gd"
+   ],
+   "tweakers": [],
+   "verdict": "partial",
+   "parse_ms": 0
+  },
+  {
+   "scene": "game/repair/garden_bench.tscn",
+   "kind": "object",
+   "main": false,
+   "root": "StaticBody3D",
+   "inherits": "",
+   "usedBy": {
+    "scenes": 1,
+    "scripts": 1
+   },
+   "nodes": 5,
+   "drawable": 1,
+   "models": 1,
+   "placed": 0,
+   "scripts": 2,
+   "gaps": {},
+   "builders": [
+    "game/repair/repairable.gd",
+    "game/paint/paint_target.gd"
+   ],
+   "tweakers": [],
+   "verdict": "partial",
+   "parse_ms": 0
+  },
+  {
+   "scene": "game/repair/garden_gate.tscn",
+   "kind": "object",
+   "main": false,
+   "root": "StaticBody3D",
+   "inherits": "",
+   "usedBy": {
+    "scenes": 1,
+    "scripts": 1
+   },
+   "nodes": 5,
+   "drawable": 1,
+   "models": 1,
+   "placed": 0,
+   "scripts": 2,
+   "gaps": {},
+   "builders": [
+    "game/repair/repairable.gd",
+    "game/paint/paint_target.gd"
+   ],
+   "tweakers": [],
+   "verdict": "partial",
+   "parse_ms": 0
+  },
+  {
+   "scene": "game/repair/plank_pile.tscn",
+   "kind": "object",
+   "main": false,
+   "root": "StaticBody3D",
+   "inherits": "",
+   "usedBy": {
+    "scenes": 1,
+    "scripts": 1
+   },
+   "nodes": 2,
+   "drawable": 0,
+   "models": 0,
+   "placed": 0,
+   "scripts": 1,
+   "gaps": {},
+   "builders": [
+    "game/repair/plank_pile.gd"
+   ],
+   "tweakers": [],
+   "verdict": "empty",
+   "parse_ms": 0
+  },
+  {
+   "scene": "game/repair/sawhorse.tscn",
+   "kind": "object",
+   "main": false,
+   "root": "StaticBody3D",
+   "inherits": "",
+   "usedBy": {
+    "scenes": 1,
+    "scripts": 1
+   },
+   "nodes": 3,
+   "drawable": 0,
+   "models": 0,
+   "placed": 0,
+   "scripts": 1,
+   "gaps": {},
+   "builders": [
+    "game/repair/sawhorse.gd"
+   ],
+   "tweakers": [],
+   "verdict": "empty",
+   "parse_ms": 0
+  },
+  {
+   "scene": "game/tools/algaecide_bottle.tscn",
+   "kind": "object",
+   "main": false,
+   "root": "StaticBody3D",
+   "inherits": "",
+   "usedBy": {
+    "scenes": 1,
+    "scripts": 1
+   },
+   "nodes": 3,
+   "drawable": 1,
+   "models": 1,
+   "placed": 0,
+   "scripts": 1,
+   "gaps": {},
+   "builders": [
+    "game/tools/chem_tub.gd"
+   ],
+   "tweakers": [],
+   "verdict": "partial",
+   "parse_ms": 0
+  },
+  {
+   "scene": "game/tools/chlorine_tub.tscn",
+   "kind": "object",
+   "main": false,
+   "root": "StaticBody3D",
+   "inherits": "",
+   "usedBy": {
+    "scenes": 1,
+    "scripts": 1
+   },
+   "nodes": 3,
+   "drawable": 1,
+   "models": 1,
+   "placed": 0,
+   "scripts": 1,
+   "gaps": {},
+   "builders": [
+    "game/tools/chem_tub.gd"
+   ],
+   "tweakers": [],
+   "verdict": "partial",
+   "parse_ms": 0
+  },
+  {
+   "scene": "game/tools/flame_weeder.tscn",
+   "kind": "object",
+   "main": false,
+   "root": "StaticBody3D",
+   "inherits": "",
+   "usedBy": {
+    "scenes": 1,
+    "scripts": 3
+   },
+   "nodes": 7,
+   "drawable": 1,
+   "models": 1,
+   "placed": 0,
+   "scripts": 1,
+   "gaps": {
+    "GPUParticles3D": 1
+   },
+   "builders": [
+    "game/tools/flame_weeder.gd"
+   ],
+   "tweakers": [],
+   "verdict": "partial",
+   "parse_ms": 0
+  },
+  {
+   "scene": "game/tools/flower_tray.tscn",
+   "kind": "object",
+   "main": false,
+   "root": "StaticBody3D",
+   "inherits": "",
+   "usedBy": {
+    "scenes": 1,
+    "scripts": 2
+   },
+   "nodes": 3,
+   "drawable": 1,
+   "models": 1,
+   "placed": 0,
+   "scripts": 1,
+   "gaps": {},
+   "builders": [],
+   "tweakers": [],
+   "verdict": "faithful",
+   "parse_ms": 0
+  },
+  {
+   "scene": "game/tools/fun_rifle.tscn",
+   "kind": "object",
+   "main": false,
+   "root": "StaticBody3D",
+   "inherits": "",
+   "usedBy": {
+    "scenes": 1,
+    "scripts": 4
+   },
+   "nodes": 11,
+   "drawable": 1,
+   "models": 1,
+   "placed": 0,
+   "scripts": 1,
+   "gaps": {},
+   "builders": [
+    "game/tools/fun_rifle.gd"
+   ],
+   "tweakers": [],
+   "verdict": "partial",
+   "parse_ms": 0
+  },
+  {
+   "scene": "game/tools/gas_can.tscn",
+   "kind": "object",
+   "main": false,
+   "root": "StaticBody3D",
+   "inherits": "",
+   "usedBy": {
+    "scenes": 1,
+    "scripts": 1
+   },
+   "nodes": 3,
+   "drawable": 1,
+   "models": 1,
+   "placed": 0,
+   "scripts": 1,
+   "gaps": {},
+   "builders": [],
+   "tweakers": [],
+   "verdict": "faithful",
+   "parse_ms": 0
+  },
+  {
+   "scene": "game/tools/gas_push_mower.tscn",
+   "kind": "object",
+   "main": false,
+   "root": "StaticBody3D",
+   "inherits": "",
+   "usedBy": {
+    "scenes": 1,
+    "scripts": 5
+   },
+   "nodes": 8,
+   "drawable": 1,
+   "models": 2,
+   "placed": 0,
+   "scripts": 2,
+   "gaps": {},
+   "builders": [],
+   "tweakers": [],
+   "verdict": "faithful",
+   "parse_ms": 0
+  },
+  {
+   "scene": "game/tools/grenades.tscn",
+   "kind": "object",
+   "main": false,
+   "root": "StaticBody3D",
+   "inherits": "",
+   "usedBy": {
+    "scenes": 1,
+    "scripts": 3
+   },
+   "nodes": 3,
+   "drawable": 1,
+   "models": 1,
+   "placed": 0,
+   "scripts": 1,
+   "gaps": {},
+   "builders": [
+    "game/tools/grenades.gd"
+   ],
+   "tweakers": [],
+   "verdict": "partial",
+   "parse_ms": 0
+  },
+  {
+   "scene": "game/tools/hammer.tscn",
+   "kind": "object",
+   "main": false,
+   "root": "StaticBody3D",
+   "inherits": "",
+   "usedBy": {
+    "scenes": 1,
+    "scripts": 5
+   },
+   "nodes": 3,
+   "drawable": 1,
+   "models": 1,
+   "placed": 0,
+   "scripts": 1,
+   "gaps": {},
+   "builders": [
+    "game/tools/hammer.gd"
+   ],
+   "tweakers": [],
+   "verdict": "partial",
+   "parse_ms": 0
+  },
+  {
+   "scene": "game/tools/hand_saw.tscn",
+   "kind": "object",
+   "main": false,
+   "root": "StaticBody3D",
+   "inherits": "",
+   "usedBy": {
+    "scenes": 1,
+    "scripts": 4
+   },
+   "nodes": 2,
+   "drawable": 0,
+   "models": 0,
+   "placed": 0,
+   "scripts": 1,
+   "gaps": {},
+   "builders": [
+    "game/tools/hand_saw.gd"
+   ],
+   "tweakers": [],
+   "verdict": "empty",
+   "parse_ms": 0
+  },
+  {
+   "scene": "game/tools/hedge_trimmer.tscn",
+   "kind": "object",
+   "main": false,
+   "root": "StaticBody3D",
+   "inherits": "",
+   "usedBy": {
+    "scenes": 1,
+    "scripts": 2
+   },
+   "nodes": 3,
+   "drawable": 1,
+   "models": 1,
+   "placed": 0,
+   "scripts": 1,
+   "gaps": {},
+   "builders": [
+    "game/tools/hedge_trimmer.gd"
+   ],
+   "tweakers": [],
+   "verdict": "partial",
+   "parse_ms": 0
+  },
+  {
+   "scene": "game/tools/hose_end.tscn",
+   "kind": "object",
+   "main": false,
+   "root": "StaticBody3D",
+   "inherits": "",
+   "usedBy": {
+    "scenes": 1,
+    "scripts": 0
+   },
+   "nodes": 3,
+   "drawable": 1,
+   "models": 1,
+   "placed": 0,
+   "scripts": 1,
+   "gaps": {},
+   "builders": [
+    "game/tools/garden_hose_end.gd"
+   ],
+   "tweakers": [],
+   "verdict": "partial",
+   "parse_ms": 0
+  },
+  {
+   "scene": "game/tools/ladder.tscn",
+   "kind": "object",
+   "main": false,
+   "root": "StaticBody3D",
+   "inherits": "",
+   "usedBy": {
+    "scenes": 1,
+    "scripts": 4
+   },
+   "nodes": 3,
+   "drawable": 1,
+   "models": 1,
+   "placed": 0,
+   "scripts": 1,
+   "gaps": {},
+   "builders": [
+    "game/tools/ladder.gd"
+   ],
+   "tweakers": [],
+   "verdict": "partial",
+   "parse_ms": 0
+  },
+  {
+   "scene": "game/tools/leaf_blower.tscn",
+   "kind": "object",
+   "main": false,
+   "root": "StaticBody3D",
+   "inherits": "",
+   "usedBy": {
+    "scenes": 1,
+    "scripts": 3
+   },
+   "nodes": 4,
+   "drawable": 1,
+   "models": 1,
+   "placed": 0,
+   "scripts": 1,
+   "gaps": {},
+   "builders": [
+    "game/tools/leaf_blower.gd"
+   ],
+   "tweakers": [],
+   "verdict": "partial",
+   "parse_ms": 0
+  },
+  {
+   "scene": "game/tools/mulch_bag.tscn",
+   "kind": "object",
+   "main": false,
+   "root": "StaticBody3D",
+   "inherits": "",
+   "usedBy": {
+    "scenes": 1,
+    "scripts": 2
+   },
+   "nodes": 4,
+   "drawable": 1,
+   "models": 1,
+   "placed": 0,
+   "scripts": 1,
+   "gaps": {
+    "GPUParticles3D": 1
+   },
+   "builders": [
+    "game/tools/mulch_bag.gd"
+   ],
+   "tweakers": [],
+   "verdict": "partial",
+   "parse_ms": 0
+  },
+  {
+   "scene": "game/tools/paint_brush.tscn",
+   "kind": "object",
+   "main": false,
+   "root": "StaticBody3D",
+   "inherits": "",
+   "usedBy": {
+    "scenes": 1,
+    "scripts": 1
+   },
+   "nodes": 3,
+   "drawable": 1,
+   "models": 1,
+   "placed": 0,
+   "scripts": 1,
+   "gaps": {},
+   "builders": [
+    "game/tools/paint_brush.gd"
+   ],
+   "tweakers": [],
+   "verdict": "partial",
+   "parse_ms": 0
+  },
+  {
+   "scene": "game/tools/paint_can.tscn",
+   "kind": "object",
+   "main": false,
+   "root": "StaticBody3D",
+   "inherits": "",
+   "usedBy": {
+    "scenes": 1,
+    "scripts": 1
+   },
+   "nodes": 3,
+   "drawable": 1,
+   "models": 1,
+   "placed": 0,
+   "scripts": 1,
+   "gaps": {},
+   "builders": [],
+   "tweakers": [
+    "game/paint/paint_can.gd"
+   ],
+   "verdict": "faithful",
+   "parse_ms": 0
+  },
+  {
+   "scene": "game/tools/ph_down_tub.tscn",
+   "kind": "object",
+   "main": false,
+   "root": "StaticBody3D",
+   "inherits": "",
+   "usedBy": {
+    "scenes": 1,
+    "scripts": 1
+   },
+   "nodes": 3,
+   "drawable": 1,
+   "models": 1,
+   "placed": 0,
+   "scripts": 1,
+   "gaps": {
+    "change to a node inside a model": 1
+   },
+   "builders": [
+    "game/tools/chem_tub.gd"
+   ],
+   "tweakers": [],
+   "verdict": "partial",
+   "parse_ms": 0
+  },
+  {
+   "scene": "game/tools/ph_up_tub.tscn",
+   "kind": "object",
+   "main": false,
+   "root": "StaticBody3D",
+   "inherits": "",
+   "usedBy": {
+    "scenes": 1,
+    "scripts": 1
+   },
+   "nodes": 3,
+   "drawable": 1,
+   "models": 1,
+   "placed": 0,
+   "scripts": 1,
+   "gaps": {
+    "change to a node inside a model": 1
+   },
+   "builders": [
+    "game/tools/chem_tub.gd"
+   ],
+   "tweakers": [],
+   "verdict": "partial",
+   "parse_ms": 0
+  },
+  {
+   "scene": "game/tools/pistol.tscn",
+   "kind": "object",
+   "main": false,
+   "root": "StaticBody3D",
+   "inherits": "",
+   "usedBy": {
+    "scenes": 1,
+    "scripts": 3
+   },
+   "nodes": 10,
+   "drawable": 1,
+   "models": 1,
+   "placed": 0,
+   "scripts": 1,
+   "gaps": {},
+   "builders": [
+    "game/tools/fun_rifle.gd"
+   ],
+   "tweakers": [],
+   "verdict": "partial",
+   "parse_ms": 0
+  },
+  {
+   "scene": "game/tools/pool_brush.tscn",
+   "kind": "object",
+   "main": false,
+   "root": "StaticBody3D",
+   "inherits": "",
+   "usedBy": {
+    "scenes": 1,
+    "scripts": 4
+   },
+   "nodes": 4,
+   "drawable": 1,
+   "models": 1,
+   "placed": 0,
+   "scripts": 1,
+   "gaps": {},
+   "builders": [
+    "game/tools/pool_brush.gd"
+   ],
+   "tweakers": [],
+   "verdict": "partial",
+   "parse_ms": 0
+  },
+  {
+   "scene": "game/tools/pool_skimmer.tscn",
+   "kind": "object",
+   "main": false,
+   "root": "StaticBody3D",
+   "inherits": "",
+   "usedBy": {
+    "scenes": 1,
+    "scripts": 3
+   },
+   "nodes": 4,
+   "drawable": 1,
+   "models": 1,
+   "placed": 0,
+   "scripts": 1,
+   "gaps": {},
+   "builders": [
+    "game/tools/pool_skimmer.gd"
+   ],
+   "tweakers": [],
+   "verdict": "partial",
+   "parse_ms": 0
+  },
+  {
+   "scene": "game/tools/pool_test_kit.tscn",
+   "kind": "object",
+   "main": false,
+   "root": "StaticBody3D",
+   "inherits": "",
+   "usedBy": {
+    "scenes": 1,
+    "scripts": 1
+   },
+   "nodes": 2,
+   "drawable": 0,
+   "models": 0,
+   "placed": 0,
+   "scripts": 1,
+   "gaps": {},
+   "builders": [
+    "game/tools/pool_test_kit.gd"
+   ],
+   "tweakers": [],
+   "verdict": "empty",
+   "parse_ms": 0
+  },
+  {
+   "scene": "game/tools/pressure_washer.tscn",
+   "kind": "object",
+   "main": false,
+   "root": "StaticBody3D",
+   "inherits": "",
+   "usedBy": {
+    "scenes": 1,
+    "scripts": 1
+   },
+   "nodes": 16,
+   "drawable": 5,
+   "models": 3,
+   "placed": 2,
+   "scripts": 6,
+   "gaps": {
+    "mesh set by script": 2
+   },
+   "builders": [
+    "game/tools/pressure_washer.gd",
+    "game/tools/washer_gun.gd",
+    "game/tools/cable.gd"
+   ],
+   "tweakers": [],
+   "verdict": "partial",
+   "parse_ms": 0
+  },
+  {
+   "scene": "game/tools/push_mower.tscn",
+   "kind": "object",
+   "main": false,
+   "root": "StaticBody3D",
+   "inherits": "",
+   "usedBy": {
+    "scenes": 2,
+    "scripts": 7
+   },
+   "nodes": 7,
+   "drawable": 1,
+   "models": 2,
+   "placed": 0,
+   "scripts": 2,
+   "gaps": {},
+   "builders": [
+    "game/tools/push_mower.gd"
+   ],
+   "tweakers": [],
+   "verdict": "partial",
+   "parse_ms": 0
+  },
+  {
+   "scene": "game/tools/rake.tscn",
+   "kind": "object",
+   "main": false,
+   "root": "StaticBody3D",
+   "inherits": "",
+   "usedBy": {
+    "scenes": 1,
+    "scripts": 1
+   },
+   "nodes": 4,
+   "drawable": 1,
+   "models": 1,
+   "placed": 0,
+   "scripts": 1,
+   "gaps": {},
+   "builders": [
+    "game/tools/rake.gd"
+   ],
+   "tweakers": [],
+   "verdict": "partial",
+   "parse_ms": 0
+  },
+  {
+   "scene": "game/tools/ride_on_mower.tscn",
+   "kind": "object",
+   "main": false,
+   "root": "StaticBody3D",
+   "inherits": "",
+   "usedBy": {
+    "scenes": 1,
+    "scripts": 5
+   },
+   "nodes": 6,
+   "drawable": 1,
+   "models": 2,
+   "placed": 0,
+   "scripts": 1,
+   "gaps": {},
+   "builders": [
+    "game/tools/ride_on_mower.gd"
+   ],
+   "tweakers": [],
+   "verdict": "partial",
+   "parse_ms": 0
+  },
+  {
+   "scene": "game/tools/rifle_casing.tscn",
+   "kind": "object",
+   "main": false,
+   "root": "RigidBody3D",
+   "inherits": "",
+   "usedBy": {
+    "scenes": 0,
+    "scripts": 2
+   },
+   "nodes": 4,
+   "drawable": 1,
+   "models": 1,
+   "placed": 0,
+   "scripts": 0,
+   "gaps": {},
+   "builders": [],
+   "tweakers": [],
+   "verdict": "faithful",
+   "parse_ms": 0.1
+  },
+  {
+   "scene": "game/tools/robot_mower.tscn",
+   "kind": "object",
+   "main": false,
+   "root": "CharacterBody3D",
+   "inherits": "",
+   "usedBy": {
+    "scenes": 1,
+    "scripts": 5
+   },
+   "nodes": 5,
+   "drawable": 2,
+   "models": 2,
+   "placed": 0,
+   "scripts": 1,
+   "gaps": {},
+   "builders": [
+    "game/tools/robot_mower.gd"
+   ],
+   "tweakers": [],
+   "verdict": "partial",
+   "parse_ms": 0
+  },
+  {
+   "scene": "game/tools/robot_remote.tscn",
+   "kind": "object",
+   "main": false,
+   "root": "StaticBody3D",
+   "inherits": "",
+   "usedBy": {
+    "scenes": 1,
+    "scripts": 3
+   },
+   "nodes": 3,
+   "drawable": 1,
+   "models": 1,
+   "placed": 0,
+   "scripts": 1,
+   "gaps": {},
+   "builders": [
+    "game/tools/robot_remote.gd"
+   ],
+   "tweakers": [],
+   "verdict": "partial",
+   "parse_ms": 0
+  },
+  {
+   "scene": "game/tools/scythe.tscn",
+   "kind": "object",
+   "main": false,
+   "root": "StaticBody3D",
+   "inherits": "",
+   "usedBy": {
+    "scenes": 1,
+    "scripts": 2
+   },
+   "nodes": 4,
+   "drawable": 1,
+   "models": 1,
+   "placed": 0,
+   "scripts": 1,
+   "gaps": {},
+   "builders": [
+    "game/tools/scythe.gd"
+   ],
+   "tweakers": [],
+   "verdict": "partial",
+   "parse_ms": 0
+  },
+  {
+   "scene": "game/tools/seed_bag.tscn",
+   "kind": "object",
+   "main": false,
+   "root": "StaticBody3D",
+   "inherits": "",
+   "usedBy": {
+    "scenes": 1,
+    "scripts": 1
+   },
+   "nodes": 4,
+   "drawable": 1,
+   "models": 1,
+   "placed": 0,
+   "scripts": 1,
+   "gaps": {
+    "GPUParticles3D": 1
+   },
+   "builders": [
+    "game/tools/seed_bag.gd"
+   ],
+   "tweakers": [],
+   "verdict": "partial",
+   "parse_ms": 0
+  },
+  {
+   "scene": "game/tools/string_trimmer.tscn",
+   "kind": "object",
+   "main": false,
+   "root": "StaticBody3D",
+   "inherits": "",
+   "usedBy": {
+    "scenes": 1,
+    "scripts": 8
+   },
+   "nodes": 3,
+   "drawable": 1,
+   "models": 1,
+   "placed": 0,
+   "scripts": 1,
+   "gaps": {},
+   "builders": [
+    "game/tools/string_trimmer.gd"
+   ],
+   "tweakers": [],
+   "verdict": "partial",
+   "parse_ms": 0
+  },
+  {
+   "scene": "game/tools/stump_grinder.tscn",
+   "kind": "object",
+   "main": false,
+   "root": "StaticBody3D",
+   "inherits": "",
+   "usedBy": {
+    "scenes": 1,
+    "scripts": 3
+   },
+   "nodes": 5,
+   "drawable": 1,
+   "models": 1,
+   "placed": 0,
+   "scripts": 1,
+   "gaps": {},
+   "builders": [
+    "game/tools/stump_grinder.gd"
+   ],
+   "tweakers": [],
+   "verdict": "partial",
+   "parse_ms": 0
+  },
+  {
+   "scene": "game/tools/tree_saw.tscn",
+   "kind": "object",
+   "main": false,
+   "root": "StaticBody3D",
+   "inherits": "",
+   "usedBy": {
+    "scenes": 1,
+    "scripts": 5
+   },
+   "nodes": 3,
+   "drawable": 1,
+   "models": 1,
+   "placed": 0,
+   "scripts": 1,
+   "gaps": {},
+   "builders": [
+    "game/tools/tree_saw.gd"
+   ],
+   "tweakers": [],
+   "verdict": "partial",
+   "parse_ms": 0
+  },
+  {
+   "scene": "game/tools/washer_gun.tscn",
+   "kind": "object",
+   "main": false,
+   "root": "StaticBody3D",
+   "inherits": "",
+   "usedBy": {
+    "scenes": 1,
+    "scripts": 1
+   },
+   "nodes": 3,
+   "drawable": 1,
+   "models": 1,
+   "placed": 0,
+   "scripts": 1,
+   "gaps": {},
+   "builders": [
+    "game/tools/washer_gun.gd"
+   ],
+   "tweakers": [],
+   "verdict": "partial",
+   "parse_ms": 0
+  },
+  {
+   "scene": "game/tools/washer_plug.tscn",
+   "kind": "object",
+   "main": false,
+   "root": "StaticBody3D",
+   "inherits": "",
+   "usedBy": {
+    "scenes": 1,
+    "scripts": 0
+   },
+   "nodes": 3,
+   "drawable": 1,
+   "models": 1,
+   "placed": 0,
+   "scripts": 1,
+   "gaps": {},
+   "builders": [],
+   "tweakers": [],
+   "verdict": "faithful",
+   "parse_ms": 0
+  },
+  {
+   "scene": "game/trees/dead_tree.tscn",
+   "kind": "object",
+   "main": false,
+   "root": "StaticBody3D",
+   "inherits": "",
+   "usedBy": {
+    "scenes": 1,
+    "scripts": 4
+   },
+   "nodes": 6,
+   "drawable": 2,
+   "models": 2,
+   "placed": 1,
+   "scripts": 2,
+   "gaps": {},
+   "builders": [
+    "game/trees/dead_tree.gd"
+   ],
+   "tweakers": [
+    "game/trees/tree_stump.gd"
+   ],
+   "verdict": "partial",
+   "parse_ms": 0
+  },
+  {
+   "scene": "game/trees/tree_stump.tscn",
+   "kind": "object",
+   "main": false,
+   "root": "StaticBody3D",
+   "inherits": "",
+   "usedBy": {
+    "scenes": 1,
+    "scripts": 1
+   },
+   "nodes": 3,
+   "drawable": 1,
+   "models": 1,
+   "placed": 0,
+   "scripts": 1,
+   "gaps": {},
+   "builders": [],
+   "tweakers": [
+    "game/trees/tree_stump.gd"
+   ],
+   "verdict": "faithful",
+   "parse_ms": 0
+  },
+  {
+   "scene": "game/trees/yard_tree.tscn",
+   "kind": "object",
+   "main": false,
+   "root": "StaticBody3D",
+   "inherits": "",
+   "usedBy": {
+    "scenes": 1,
+    "scripts": 4
+   },
+   "nodes": 3,
+   "drawable": 1,
+   "models": 1,
+   "placed": 0,
+   "scripts": 1,
+   "gaps": {},
+   "builders": [
+    "game/trees/yard_tree.gd"
+   ],
+   "tweakers": [],
+   "verdict": "partial",
+   "parse_ms": 0
+  },
+  {
+   "scene": "game/weeds/paving_weed.tscn",
+   "kind": "object",
+   "main": false,
+   "root": "StaticBody3D",
+   "inherits": "",
+   "usedBy": {
+    "scenes": 1,
+    "scripts": 1
+   },
+   "nodes": 3,
+   "drawable": 1,
+   "models": 1,
+   "placed": 0,
+   "scripts": 1,
+   "gaps": {},
+   "builders": [
+    "game/weeds/paving_weed.gd"
+   ],
+   "tweakers": [],
+   "verdict": "partial",
+   "parse_ms": 0
+  },
+  {
+   "scene": "game/weeds/weed.tscn",
+   "kind": "object",
+   "main": false,
+   "root": "StaticBody3D",
+   "inherits": "",
+   "usedBy": {
+    "scenes": 3,
+    "scripts": 1
+   },
+   "nodes": 3,
+   "drawable": 1,
+   "models": 1,
+   "placed": 0,
+   "scripts": 1,
+   "gaps": {},
+   "builders": [
+    "game/weeds/weed.gd"
+   ],
+   "tweakers": [],
+   "verdict": "partial",
+   "parse_ms": 0
+  },
+  {
+   "scene": "game/woody/woody_scrub.tscn",
+   "kind": "object",
+   "main": false,
+   "root": "StaticBody3D",
+   "inherits": "",
+   "usedBy": {
+    "scenes": 1,
+    "scripts": 3
+   },
+   "nodes": 3,
+   "drawable": 1,
+   "models": 1,
+   "placed": 0,
+   "scripts": 1,
+   "gaps": {},
+   "builders": [
+    "game/woody/woody_scrub.gd"
+   ],
+   "tweakers": [],
+   "verdict": "partial",
+   "parse_ms": 0
+  },
+  {
+   "scene": "game/yardgen/generated_yard.tscn",
+   "kind": "object",
+   "main": false,
+   "root": "Node3D",
+   "inherits": "",
+   "usedBy": {
+    "scenes": 0,
+    "scripts": 3
+   },
+   "nodes": 1,
+   "drawable": 0,
+   "models": 0,
+   "placed": 0,
+   "scripts": 1,
+   "gaps": {},
+   "builders": [],
+   "tweakers": [],
+   "verdict": "empty",
+   "parse_ms": 0.1
+  }
+ ]
+}

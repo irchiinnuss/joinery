@@ -40,6 +40,37 @@ function lastSteps(items: Item[], tool: string): Extract<Item, { kind: "steps" }
   return fresh;
 }
 
+/** A sentence's end with the next sentence set straight against it ("…in parallel.I have…"). */
+const GLUED = /([a-z`)\]*"”’][.!?:])(?=[A-Z][a-z’']*(?: [A-Za-z`0-9]|, ))/g;
+
+/** Records written before each block of an agent's words was saved as its own message
+ *  hold them joined end to start, with nothing between ("…in parallel.I have the tool
+ *  catalog."). Shown, each starts its own paragraph again. Code is left as it is. */
+export function unglue(text: string): string {
+  if (!/[.!?:][A-Z]/.test(text)) return text;
+  let fenced = false;
+  return text
+    .split("\n")
+    .map((line) => {
+      if (/^ {0,3}(`{3,}|~{3,})/.test(line)) {
+        fenced = !fenced;
+        return line;
+      }
+      if (fenced || /^(?: {4}|\t)/.test(line)) return line;
+      // Outside `code` only.
+      return line
+        .split(/(`[^`]*`)/)
+        .map((part, i) => {
+          if (i % 2) return part;
+          // After `code`, its closing mark is what the stop follows.
+          const before = i > 0 ? "`" : "";
+          return (before + part).replace(GLUED, "$1\n\n").slice(before.length);
+        })
+        .join("");
+    })
+    .join("\n");
+}
+
 /** The chat record's entries as items, oldest first. */
 export function fromEntries(entries: ChatEntry[]): Item[] {
   const items: Item[] = [];
@@ -50,7 +81,7 @@ export function fromEntries(entries: ChatEntry[]): Item[] {
         items.push({ kind: "user", text, at: e.at });
         break;
       case "agent":
-        items.push({ kind: "agent", text, at: e.at });
+        items.push({ kind: "agent", text: unglue(text), at: e.at });
         break;
       case "step":
         if (HELPER.test(text)) items.push({ kind: "helper", id: "", title: text.replace(HELPER, "") || "Helper", state: "done", started: 0, ended: 0, items: [] });

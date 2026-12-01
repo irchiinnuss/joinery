@@ -88,14 +88,14 @@ async fn create_accept_discard_and_revert_on_a_throwaway_project() {
 
     // 2. A change, accepted through the app's decide (no host: the CLI path).
     let first = stage_feature(&project, "translations").await;
-    let accepted = decide_with(None, &project, &first, true).await.expect("accept");
+    let accepted = decide_with(None, &project, &first, true, &Default::default()).await.expect("accept");
     println!("accepted: {}", accepted["state"]);
     assert_eq!(accepted["state"], "accepted");
     assert!(pending(&project).await.is_empty());
 
     // 3. Another, discarded.
     let second = stage_feature(&project, "dialogue").await;
-    let rejected = decide_with(None, &project, &second, false).await.expect("discard");
+    let rejected = decide_with(None, &project, &second, false, &Default::default()).await.expect("discard");
     assert_eq!(rejected["state"], "rejected");
 
     // 4. The accepted one, reverted (the app's Undo).

@@ -75,6 +75,10 @@ export const COMMANDS: KeyCommand[] = [
   { id: "files-find", group: "Files", label: "Find in the file", keys: ["Mod+F"], fixed: true, info: true },
   { id: "files-replace", group: "Files", label: "Find and replace in the file", keys: ["Mod+Alt+F"], fixed: true, info: true },
   { id: "files-undo", group: "Files", label: "Undo, redo an edit", keys: ["Mod+Z", "Mod+Shift+Z"], fixed: true, info: true },
+  // The scene view (src/scene): a scene open beside its chat.
+  { id: "scene-open", group: "Scenes", label: "Open a scene beside the chat", keys: ["Mod+Shift+O"] },
+  { id: "scene-nodes", group: "Scenes", label: "Show or hide the scene's nodes", keys: ["Mod+Shift+L"] },
+  { id: "scene-undo", group: "Scenes", label: "Undo, redo your move of a node", keys: ["Mod+Z", "Mod+Shift+Z"], fixed: true, info: true },
   // The Whiteboard (src/whiteboard): only while it shows.
   { id: "board-fit", group: "Whiteboard", label: "Fit everything", keys: ["Mod+0"], editing: false },
   { id: "board-zoom-in", group: "Whiteboard", label: "Zoom in", keys: ["Mod+=", "Mod+Shift+="], editing: false },

@@ -100,18 +100,18 @@ test.describe("keymap", () => {
 
   test("⌘1–⌘8 go to the tab at that place and ⌘9 to the last, from anywhere", async ({ app, page }) => {
     await app.open({ chat: CIGARETTE_CHAT });
-    const order = ["Chat", "Review", "Assets", "Files", "Timeline", "Whiteboard", "Team"];
+    const order = ["Chat", "Review", "Assets", "Files", "Timeline", "Whiteboard", "Team", "Export"];
     for (const [i, name] of [...order.entries()].reverse()) {
       await page.keyboard.press(`ControlOrMeta+${i + 1}`);
       await expect(tab(page, name)).toHaveAttribute("aria-current", "page");
     }
     await page.keyboard.press("ControlOrMeta+9");
-    await expect(tab(page, "Team")).toHaveAttribute("aria-current", "page");
-    // No eighth tab: nothing happens.
+    await expect(tab(page, "Export")).toHaveAttribute("aria-current", "page");
+    // Export is the eighth and the last tab: ⌘8 and ⌘9 both open it.
     await page.keyboard.press("ControlOrMeta+6");
-    await page.keyboard.press("ControlOrMeta+8");
-    await page.waitForTimeout(50);
     await expect(tab(page, "Whiteboard")).toHaveAttribute("aria-current", "page");
+    await page.keyboard.press("ControlOrMeta+8");
+    await expect(tab(page, "Export")).toHaveAttribute("aria-current", "page");
     // From the composer…
     await page.keyboard.press("ControlOrMeta+1");
     await page.getByLabel("Message").fill("half a thought");
@@ -137,18 +137,19 @@ test.describe("keymap", () => {
   test("a tab added later shifts the indexes; ⌘9 picks the new last tab; menu and sheet follow", async ({ app, page }) => {
     await app.open({ chat: CIGARETTE_CHAT });
     await page.evaluate(() => (window as unknown as { __joineryAddTab: (v: string, l: string) => void }).__joineryAddTab("addons", "Later"));
-    await expect(page.locator(".segnav button[aria-current]")).toHaveText(["Chat", /Review/, "Assets", "Files", "Timeline", "Whiteboard", "Team", "Later"]);
+    await expect(page.locator(".segnav button[aria-current]")).toHaveText(["Chat", /Review/, "Assets", "Files", "Timeline", "Whiteboard", "Team", "Export", "Later"]);
+    // A ninth tab: ⌘8 stays the eighth (Export), ⌘9 is the new last one.
     await page.keyboard.press("ControlOrMeta+8");
-    await expect(tab(page, "Later")).toHaveAttribute("aria-current", "page");
+    await expect(tab(page, "Export")).toHaveAttribute("aria-current", "page");
     await page.keyboard.press("ControlOrMeta+6");
     await expect(tab(page, "Whiteboard")).toHaveAttribute("aria-current", "page");
     await page.keyboard.press("ControlOrMeta+9");
     await expect(tab(page, "Later")).toHaveAttribute("aria-current", "page");
-    await expect(tab(page, "Later")).toHaveAttribute("title", /^Later \((⌘8|Ctrl\+8)\)$/);
+    await expect(tab(page, "Later")).toHaveAttribute("title", /^Later \((⌘9|Ctrl\+9)\)$/);
     await expect.poll(async () => (await menuBindings(app))?.tabs.at(-1)).toBe("Later");
     expect((await menuBindings(app))?.bindings).toMatchObject({ "tab-8": "CmdOrCtrl+8", "tab-last": "CmdOrCtrl+9" });
     await page.keyboard.press("ControlOrMeta+/");
-    await expect(sheet(page).locator('[data-shortcut="tab-8"]')).toContainText(/Tab 8: Later\s*(⌘8|Ctrl\+8)/);
+    await expect(sheet(page).locator('[data-shortcut="tab-8"]')).toContainText(/Tab 8: Export\s*(⌘8|Ctrl\+8)/);
     await expect(sheet(page).locator('[data-shortcut="tab-last"]')).toContainText(/Last tab: Later\s*(⌘9|Ctrl\+9)/);
   });
 

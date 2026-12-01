@@ -35,6 +35,8 @@ import { addSelection } from "../context/state.svelte";
 // The Files view (src/files): quick open ⌘P, search in files ⇧⌘F, go to line ⌘G.
 import { files, openQuick, openSearch } from "../files/state.svelte";
 import { NUMBERED_TABS, visibleTabs } from "./tabs.svelte";
+// The scene view: the Scenes picker, the node list drawer, and ⌘W closing the scene.
+import { active as activeScene, closeScene, openPicker, scene, toggleDrawer } from "../scene/state.svelte";
 import { commandAt, comboOf, firesWhileTyping, isEditable, menuBindings } from "./keymap.svelte";
 
 export { isMac, keyLabel, shortcutLabel, tip } from "./keymap.svelte";
@@ -84,6 +86,8 @@ async function closeSomething() {
   else if (app.paletteOpen) app.paletteOpen = false;
   else if (app.preview) closePreview();
   else if (ui.find) ui.find = false;
+  else if (scene.picker) scene.picker = false;
+  else if (app.project && app.view === "chat" && activeScene() && !scene.popped) void closeScene();
   else if (app.project && app.view === "settings") toggleSettings();
   else {
     try {
@@ -103,6 +107,7 @@ function escape(): boolean {
   if (ui.sheet) ui.sheet = false;
   else if (app.paletteOpen) app.paletteOpen = false;
   else if (app.menuOpen) app.menuOpen = false;
+  else if (scene.picker) scene.picker = false;
   else if (ui.find) ui.find = false;
   else if (app.preview) backPreview();
   else return false;
@@ -196,6 +201,8 @@ const actions: Record<string, () => void> = {
   "diff-prev-file": () => stepFile(-1),
   "voice": needsProject(toggleVoice),
   "add-to-chat": needsProject(() => void addSelection()),
+  "scene-open": needsProject(() => (scene.picker ? (scene.picker = false) : openPicker())),
+  "scene-nodes": needsProject(() => { if (app.view === "chat" && activeScene()) toggleDrawer(); }),
 };
 
 const DEDUPE_MS = 300;

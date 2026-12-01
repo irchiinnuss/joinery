@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "The main window: core events, the folder picker, closing the window (⌘W with nothing else to close), and dragging it by the top row (data-tauri-drag-region; double-click zoom is in core:window:default).",
-  "windows": ["main"],
+  "description": "The main window, and a scene popped out into a window of its own (scene-*): core events, the folder picker, closing the window (⌘W with nothing else to close), and dragging it by the top row (data-tauri-drag-region; double-click zoom is in core:window:default).",
+  "windows": ["main", "scene-*"],
   "permissions": ["core:default", "core:window:allow-close", "dialog:allow-open", "notification:default", "core:window:allow-request-user-attention", "core:window:allow-set-badge-count", "core:window:allow-set-focus", "core:window:allow-unminimize", "core:window:allow-show", "core:window:allow-start-dragging"]
 }

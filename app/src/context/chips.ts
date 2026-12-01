@@ -19,6 +19,8 @@ export interface Chip {
   lines?: { from: number; to: number };
   /** A mesh part picked in the 3D preview: the object, or one material slot of it. */
   part?: { object: string; material?: string; slot?: number };
+  /** A node of a scene, picked in the scene view: its path from the scene's root. */
+  node?: string;
   /** A change: its transaction id and summary (with `lines`: a hunk of that change's diff). */
   tx?: string;
   summary?: string;
@@ -48,6 +50,7 @@ const name = (p: string) => p.split("/").pop() ?? p;
 
 /** The word under a chip's name. */
 export function kindWord(c: Chip): string {
+  if (c.node) return "node";
   if (c.kind === "file" && c.lines) return c.lines.from === c.lines.to ? `file:${c.lines.from}` : `file:${c.lines.from}–${c.lines.to}`;
   return c.kind;
 }
@@ -67,6 +70,11 @@ export function fileChip(path: string, owner?: string): Chip {
   if (role === "model") return { key: `part:${path}`, kind: "part", label, path, icon: "cube" };
   if (ext(path) === "tscn") return { key: `scene:${path}`, kind: "scene", label: name(path), path, icon: "viewport" };
   return { key: `file:${path}`, kind: "file", label: name(path), path, icon: "fileCode" };
+}
+
+/** A node picked in the scene view: the scene's file and the node's path in it. */
+export function nodeChip(scene: string, node: string, label: string): Chip {
+  return { key: `node:${scene}#${node}`, kind: "scene", label, path: scene, node, icon: "target" };
 }
 
 /** Some lines of a file ("hud.gd:12-30"). */
@@ -167,6 +175,11 @@ export function toTarget(c: Chip, assets: WorkspaceAsset[]): Record<string, stri
     out.lines = `${c.lines.from}-${c.lines.to}`;
     out.id = `${res}:${out.lines}`;
   }
+  if (c.node) {
+    // A node of the scene, by its path from the scene's root (new: the addon picked nodes in its own tree).
+    out.node = c.node;
+    out.id = `${res}#node=${c.node}`;
+  }
   if (c.part) {
     // A mesh part (part_pick.gd part_for): the object, or one material of it.
     out.part_kind = c.part.material ? "material" : "object";
@@ -189,6 +202,7 @@ export function contextLine(c: Chip): string {
   if (c.commit) return `- Commit ${c.commit.slice(0, 7)}: ${c.summary ?? c.label}`;
   if (c.kind === "change") return `- Change ${(c.tx ?? "").slice(0, 7)}: ${c.summary ?? c.label}`;
   const where = c.lines ? `${c.path}:${c.lines.from}${c.lines.to !== c.lines.from ? `-${c.lines.to}` : ""}` : (c.path ?? "");
+  if (c.node) return `- ${where} › node ${c.node}`;
   if (c.part) return `- ${where} › ${c.part.material ? `${c.part.object}/${c.part.material}` : c.part.object}`;
   return c.tx ? `- ${where} (in change ${c.tx.slice(0, 7)})` : `- ${where}`;
 }

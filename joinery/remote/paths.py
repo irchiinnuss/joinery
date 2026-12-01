@@ -93,13 +93,59 @@ def known_path(home: Path | None = None) -> Path:
     return (home or remote_home()) / "known.json"
 
 
+def _temp_roots() -> tuple[Path, ...]:
+    """The system's temporary folders, resolved (``/tmp`` is ``/private/tmp`` on macOS)."""
+    named = [tempfile.gettempdir(), os.environ.get("TMPDIR", "")]
+    if os.name != "nt":
+        named += ["/tmp", "/var/tmp", "/private/tmp", "/var/folders"]
+    roots: list[Path] = []
+    for name in named:
+        if not name:
+            continue
+        for root in (Path(name), Path(os.path.realpath(name))):
+            if root not in roots:
+                roots.append(root)
+    return tuple(roots)
+
+
+def in_temp(project: Path) -> bool:
+    """``project`` sits under a system temporary folder (a test's, a scratch copy)."""
+    candidates = (project, Path(os.path.realpath(project)))
+    return any(
+        candidate == root or root in candidate.parents
+        for candidate in candidates
+        for root in _temp_roots()
+    )
+
+
+def isolated(home: Path | None = None) -> bool:
+    """A Remote home that isn't the user's own (a test's, a second install): its list
+    is its own business, wherever its projects live."""
+    return home is not None or bool(os.environ.get(HOME_ENV, "").strip())
+
+
+def listable(project: Path, home: Path | None = None) -> bool:
+    """A real project a phone may be offered: its folder still holds ``project.godot``
+    and, in the user's own Remote home, it isn't under a system temporary folder (a
+    test run's project never belongs in the user's list)."""
+    try:
+        if not (project / "project.godot").is_file():
+            return False
+    except OSError:
+        return False
+    return isolated(home) or not in_temp(project)
+
+
 def remember(project: Path, agent: str, home: Path | None = None) -> None:
     """Note a project a host served, so a phone can open it again with no editor open
-    (the always-on helper). Never raises."""
+    (the always-on helper). Never raises. A project that isn't :func:`listable` is
+    never noted."""
     import time
 
     path = known_path(home)
     try:
+        if not listable(project, home):
+            return
         known = read_json(path)
         known = known if isinstance(known, dict) else {}
         known[project_id(project)] = {
@@ -118,12 +164,29 @@ def remember(project: Path, agent: str, home: Path | None = None) -> None:
 
 
 def known(home: Path | None = None) -> dict[str, dict[str, Any]]:
-    """{project id: {project, name, agent, seen}} for projects hosts served here."""
+    """{project id: {project, name, agent, seen}} for the real projects hosts served
+    here: an entry whose folder is gone, no longer holds ``project.godot`` or sits under
+    a system temporary folder is left out (:func:`listable`)."""
     data = read_json(known_path(home))
     if not isinstance(data, dict):
         return {}
     return {
         k: v
         for k, v in data.items()
-        if isinstance(v, dict) and Path(str(v.get("project", ""))).is_dir()
+        if isinstance(v, dict)
+        and isinstance(v.get("project"), str)
+        and listable(Path(v["project"]), home)
     }
+
+
+def forget(identifier: str, home: Path | None = None) -> bool:
+    """Take a project off the list a phone is offered ("Remove from this list"). The
+    project itself is untouched; a host serving it later notes it again. True when it
+    was listed."""
+    path = known_path(home)
+    data = read_json(path)
+    if not isinstance(data, dict) or identifier not in data:
+        return False
+    del data[identifier]
+    write_private_json(path, data)
+    return True

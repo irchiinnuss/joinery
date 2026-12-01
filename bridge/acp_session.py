@@ -655,6 +655,8 @@ class ACPSession:
         )
         self.instructed = True
         streamed = False
+        #: The next words start a message of their own (the first after a step).
+        fresh = True
         trail_calls = trail.Calls(self.project)
         #: The agent's thinking since its last step, said as one line before the next.
         thinking: list[str] = []
@@ -685,8 +687,12 @@ class ACPSession:
                 if thinking and kind in {"agent_message_chunk", "tool_call"}:
                     if line := trail.thinking("".join(thinking)):
                         yield line
+                        fresh = True
                     thinking.clear()
                 if kind == "tool_call":
+                    # The words after a step are a message of their own, never
+                    # glued to the ones before it.
+                    fresh = True
                     yield acp_trail(trail_calls, update)
                 elif kind == "tool_call_update" and update.get("status") in {
                     "completed",
@@ -704,8 +710,10 @@ class ACPSession:
                     and update.get("content", {}).get("type") == "text"
                 ):
                     yield MessageDelta(
-                        text=str(update["content"]["text"]), new_message=not streamed
+                        text=str(update["content"]["text"]),
+                        new_message=fresh or not streamed,
                     )
+                    fresh = False
                     streamed = True
                 elif update.get("sessionUpdate") == "tool_call":
                     yield ToolActivity(

@@ -1,14 +1,13 @@
-// The assets panel (swipe left on the chat): what this project has made, newest first,
-// one row per item with its picture, waveform or a plain box, and a full-screen preview
-// with "Ask about this". Read-only; the server serves pictures by key (ADR 0093).
+// The assets panel (the header's Assets button, or a swipe left on the chat): what this
+// project has made, newest first, one row per item with its picture, waveform or a plain
+// box. A tap opens it full screen (viewer.js): a model to turn around, a picture to zoom,
+// a sound to play, with its details and "Ask about this". Read-only; the server serves
+// everything by key (ADR 0093).
 import { get } from "./api.js";
 import { ago, assetKinds, assetSections, clock } from "./state.js";
-import { button, h, icon, iconButton, sheet, tap, waveform } from "./view.js";
+import { button, h, icon, iconButton, tap, waveform } from "./view.js";
+import { KIND_WORDS, openAsset } from "./viewer.js";
 
-const KIND_WORDS = {
-  model: ["Model", "Models"], image: ["Image", "Images"], material: ["Material", "Materials"],
-  sound: ["Sound", "Sounds"], scene: ["Scene", "Scenes"], other: ["File", "Other"],
-};
 // Waveforms already drawn, by project and key.
 const shapes = new Map();
 
@@ -45,7 +44,12 @@ export class AssetsPanel {
     if (!this.assets) this.list.replaceChildren(skeletonRows());
     const answer = await get(this.base()).catch(() => null);
     if (!answer || !answer.ok) {
-      if (!this.assets) this.list.replaceChildren(h("p", { class: "panel-empty", text: "Your Mac didn't answer. Try again in a moment" }));
+      if (!this.assets) {
+        this.list.replaceChildren(h("div", { class: "panel-empty" },
+          h("p", { class: "panel-empty-title", text: "Your Mac didn't answer" }),
+          h("p", { text: "It may be asleep, or this phone is offline" }),
+          button("Try again", () => this.refresh(true), "secondary", { glyph: "refresh" })));
+      }
       return;
     }
     this.assets = answer.data.assets || [];
@@ -83,7 +87,7 @@ export class AssetsPanel {
     const sub = [asset.tool, when].filter(Boolean).join(" · ");
     return h("button", {
       type: "button", class: "asset-row", "data-key": asset.key,
-      "aria-label": `${asset.name}, ${KIND_WORDS[asset.kind] ? KIND_WORDS[asset.kind][0].toLowerCase() : "file"}${asset.pending ? ", waiting for you" : ""}`,
+      "aria-label": `${asset.name}, ${KIND_WORDS[asset.kind] ? KIND_WORDS[asset.kind][0].toLowerCase() : "file"}${asset.model ? ", opens in 3D" : ""}${asset.pending ? ", waiting for you" : ""}`,
       onclick: () => this.preview(asset),
     },
     this.thumb(asset, "thumb"),
@@ -92,7 +96,9 @@ export class AssetsPanel {
       h("span", { class: "row-sub" },
         asset.pending ? h("span", { class: "pending-dot", "aria-hidden": "true" }) : null,
         asset.pending ? "Waiting for you" : sub)),
-    asset.parts.length ? h("span", { class: "parts tabular", "aria-hidden": "true", text: `+${asset.parts.length}` }) : null);
+    asset.model ? h("span", { class: "kind-mark", title: "Opens in 3D", "aria-hidden": "true" }, icon("model")) : null,
+    asset.parts.length ? h("span", { class: "parts tabular", "aria-hidden": "true", text: `+${asset.parts.length}` }) : null,
+    icon("next", "chevron"));
   }
 
   // The real picture, the sound's waveform, or a plain box: never a stand-in icon.
@@ -117,46 +123,12 @@ export class AssetsPanel {
     return shapes.get(id);
   }
 
-  // Full screen: the picture or sound, what it is, and Ask about this.
+  // Full screen (viewer.js). "Ask about this" hands the asset to the message box once the
+  // viewer has closed, which is when focus is free to go there.
   preview(asset) {
-    tap();
-    // "Ask about this" focuses the message box in the tap (so a phone's keyboard comes up)
-    // and again once the preview has closed, which hands focus back to the row it came from.
-    let asking = false;
-    const made = sheet(null, { label: asset.name, kind: "preview", onclose: () => { if (asking) this.ask(asset); } });
-    const stage = h("div", { class: `preview-stage ${asset.kind}` });
-    if (asset.picture) {
-      stage.append(h("img", { src: `${this.base()}/${asset.key}/picture`, alt: asset.name, decoding: "async" }));
-    } else if (asset.sound) {
-      const wave = h("div", { class: "preview-wave" });
-      this.shape(asset).then((peaks) => { if (peaks) wave.replaceChildren(waveform(peaks, "waveform large")); });
-      stage.append(wave, h("audio", { controls: true, preload: "none", src: `${this.base()}/${asset.key}/sound`, "aria-label": `Play ${asset.name}` }));
-    } else {
-      stage.append(h("div", { class: "preview-blank", "aria-hidden": "true" }));
-    }
-    const facts = [
-      ["Kind", KIND_WORDS[asset.kind] ? KIND_WORDS[asset.kind][0] : "File"],
-      asset.tool ? ["Made in", asset.tool] : null,
-      ["Changed", ago(asset.changed) || "Unknown"],
-      ["Where", asset.path, "path"],
-      ["Recorded", asset.recorded ? asset.origin : "Not recorded in joinery.lock"],
-      asset.pending ? ["Status", "In a change waiting for you"] : null,
-    ].filter(Boolean);
-    const ask = this.can("chat")
-      ? button("Ask about this", () => { asking = true; this.ask(asset); made.close(); }, "primary wide", { glyph: "ask" })
-      : null;
-    made.body.append(
-      h("div", { class: "preview-bar" },
-        iconButton("back", "Back to assets", made.close, "", {}),
-        h("h2", { class: "preview-title", text: asset.name })),
-      stage,
-      h("div", { class: "preview-details" },
-        h("dl", { class: "facts-list" }, facts.map(([term, value, cls]) => h("div", { class: "fact" },
-          h("dt", { text: term }), h("dd", { class: cls || "", text: value })))),
-        asset.parts.length ? h("div", { class: "subsection" },
-          h("h3", { text: `Parts (${asset.parts.length})` }),
-          h("ul", { class: "parts-list" }, asset.parts.map((part) => h("li", {}, icon(KIND_WORDS[part.kind] ? part.kind : "other"), h("span", { text: part.name }))))) : null,
-        ask));
+    return openAsset(asset, {
+      base: this.base(), can: this.can, ask: this.ask, shape: (item) => this.shape(item),
+    });
   }
 }
 

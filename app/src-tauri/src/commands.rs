@@ -239,7 +239,9 @@ pub fn enabled_tools(dir: &Path) -> Vec<String> {
 /// Accept or reject a change. While this project's host runs, the decision
 /// goes over its pipe, as the editor's click does (the outcome comes back as
 /// an event); otherwise through `joinery transactions accept|reject`. `key`
-/// (the chat that made it) is accepted for callers that know it.
+/// (the chat that made it) is accepted for callers that know it. `decided_from`
+/// and `decided_via` name the paired device a relayed decision came from
+/// (Joinery Remote, ADR 0093), for the change's history and Timeline entry.
 #[tauri::command]
 pub async fn decide(
     state: State<'_, AppState>,
@@ -247,18 +249,42 @@ pub async fn decide(
     transaction_id: String,
     accept: bool,
     key: Option<String>,
+    decided_from: Option<String>,
+    decided_via: Option<String>,
 ) -> Result<Value, AppError> {
     let _ = key;
+    let device = Device::new(decided_from.as_deref(), decided_via.as_deref());
     {
         // Over the pipe while this project's host runs (it owns every chat's
         // changes, its chat tasks' too); the lock isn't held for a CLI call.
         let host = state.host.lock().await;
         let dir = path_str(&resolve_project(&project)?);
         if let Some(h) = host.as_ref().filter(|h| h.project == dir && h.is_alive()) {
-            return decide_with(Some(h), &project, &transaction_id, accept).await;
+            return decide_with(Some(h), &project, &transaction_id, accept, &device).await;
         }
     }
-    decide_with(None, &project, &transaction_id, accept).await
+    decide_with(None, &project, &transaction_id, accept, &device).await
+}
+
+/// The paired device a decision was relayed from; empty for the user's own click.
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct Device {
+    /// Its name, for the Timeline ("Ana's iPhone").
+    pub from: String,
+    /// `remote:<device id>`.
+    pub via: String,
+}
+
+impl Device {
+    /// As the host reads them (bridge/stdio.py `decided_from`, `decided_via`): the
+    /// name on one line, at most 60 characters; `via` only in its own shape.
+    pub fn new(from: Option<&str>, via: Option<&str>) -> Self {
+        let via = via.unwrap_or_default();
+        let id = via.strip_prefix("remote:").unwrap_or_default();
+        let known = !id.is_empty() && id.len() <= 40 && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
+        let from: String = from.unwrap_or_default().split_whitespace().collect::<Vec<_>>().join(" ").chars().take(60).collect();
+        Self { from, via: if known { via.to_owned() } else { String::new() } }
+    }
 }
 
 /// `decide`, given the running host (if any).
@@ -267,6 +293,7 @@ pub async fn decide_with(
     project: &str,
     transaction_id: &str,
     accept: bool,
+    device: &Device,
 ) -> Result<Value, AppError> {
     let transaction_id = transaction_id.to_owned();
     let (dir, repo) = project_and_repo(project, None)?;
@@ -278,6 +305,8 @@ pub async fn decide_with(
             host.send(&UiMessage::Decision {
                 transaction_id: transaction_id.clone(),
                 accept,
+                decided_from: device.from.clone(),
+                decided_via: device.via.clone(),
             })?;
             return Ok(serde_json::json!({"transaction_id": transaction_id, "sent": true}));
         }
@@ -501,22 +530,57 @@ pub async fn send_message(
     host.send(&prompt)
 }
 
-/// The Stop line: a chat task's own (`task_id`), else the main turn's.
-pub fn cancel_message(task_id: Option<&str>) -> UiMessage {
+/// The Stop line: a chat task's own (`task_id`), else the main turn's (`all`: its
+/// tasks too, a paired device's "Stop all").
+pub fn cancel_message(task_id: Option<&str>, all: bool) -> UiMessage {
     match task_id.filter(|t| !t.is_empty()) {
         Some(task) => UiMessage::Raw(serde_json::json!({"kind": "cancel", "task_id": task})),
-        None => UiMessage::Cancel { all: false },
+        None => UiMessage::Cancel { all },
     }
 }
 
 /// Stop a turn: a chat task's (`task_id`), or the main turn.
 #[tauri::command]
-pub async fn cancel_turn(state: State<'_, AppState>, task_id: Option<String>) -> Result<(), AppError> {
+pub async fn cancel_turn(state: State<'_, AppState>, task_id: Option<String>, all: Option<bool>) -> Result<(), AppError> {
     let host = state.host.lock().await;
     match host.as_ref() {
-        Some(host) => host.send(&cancel_message(task_id.as_deref())),
+        Some(host) => host.send(&cancel_message(task_id.as_deref(), all.unwrap_or(false))),
         None => Ok(()),
     }
+}
+
+/// The answer to a paired device's `remote_action` (Joinery Remote, ADR 0093): what
+/// came of it, for the device. `reference` is the action's `ref`, as the host sent it.
+pub fn remote_ack_message(reference: &str, ok: bool, text: &str) -> Result<UiMessage, AppError> {
+    if reference.is_empty() || reference.len() > 64 || !reference.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
+        return Err(AppError::Host("Unknown remote action.".into()));
+    }
+    // One line of plain words, as the device shows it.
+    let text: String = text.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(300).collect();
+    Ok(UiMessage::RemoteAck { reference: reference.to_owned(), ok, text })
+}
+
+/// Tell the host what the app did with a device's action. Without a host there is
+/// nobody waiting for the answer.
+#[tauri::command]
+pub async fn remote_ack(state: State<'_, AppState>, reference: String, ok: bool, text: Option<String>) -> Result<(), AppError> {
+    let message = remote_ack_message(&reference, ok, text.as_deref().unwrap_or_default())?;
+    let host = state.host.lock().await;
+    match host.as_ref() {
+        Some(host) => host.send(&message),
+        None => Ok(()),
+    }
+}
+
+/// "Stop it now" on a hand-over offer: the phone's request that still holds the
+/// project is stopped, and this app's host takes over (joinery/remote/handoff.py).
+#[tauri::command]
+pub async fn handover_stop(state: State<'_, AppState>) -> Result<(), AppError> {
+    let host = state.host.lock().await;
+    let host = host
+        .as_ref()
+        .ok_or_else(|| AppError::Host("Connect to the chat host first.".into()))?;
+    host.send(&UiMessage::HandoverStop)
 }
 
 /// Go or Cancel on a to-do waiting for Go: `todo_go` (the work starts as a request
@@ -702,12 +766,14 @@ mod tests {
         assert_eq!(line["selection"]["mode"], "fast");
         assert_eq!(line["targets"], serde_json::json!([]));
         // Stop: a chat task's own, else the main turn.
-        let stop = serde_json::to_value(cancel_message(Some("t1"))).unwrap();
+        let stop = serde_json::to_value(cancel_message(Some("t1"), false)).unwrap();
         assert_eq!(stop, serde_json::json!({"kind": "cancel", "task_id": "t1"}));
-        let stop = serde_json::to_value(cancel_message(None)).unwrap();
+        let stop = serde_json::to_value(cancel_message(None, false)).unwrap();
         assert_eq!(stop["kind"], "cancel");
         assert!(stop.get("task_id").is_none());
-        assert_eq!(serde_json::to_value(cancel_message(Some(""))).unwrap()["kind"], "cancel");
+        assert_eq!(serde_json::to_value(cancel_message(Some(""), false)).unwrap()["kind"], "cancel");
+        // A paired device's "Stop all": the main turn and its tasks.
+        assert_eq!(serde_json::to_value(cancel_message(None, true)).unwrap(), serde_json::json!({"kind": "cancel", "all": true}));
         let raw = |c: &str, w: &str| {
             let UiMessage::Raw(v) = host_command_message(c, w, None, None).unwrap() else { panic!("raw") };
             v
@@ -722,6 +788,30 @@ mod tests {
         assert!(host_command_message("remember", " ", None, None).is_err());
         assert!(host_command_message("idle", "sometimes", None, None).is_err());
         assert!(host_command_message("rm", "", None, None).is_err());
+    }
+
+    #[test]
+    fn a_device_action_is_answered_by_its_ref() {
+        let ack = serde_json::to_value(remote_ack_message("9f1c2ab34d5e6f70", true, "Sent.").unwrap()).unwrap();
+        assert_eq!(ack, serde_json::json!({"kind": "remote_ack", "ref": "9f1c2ab34d5e6f70", "ok": true, "text": "Sent."}));
+        let no = serde_json::to_value(remote_ack_message("r1", false, "Not available remotely.\n Use the editor.").unwrap()).unwrap();
+        assert_eq!(no["ok"], false);
+        assert_eq!(no["text"], "Not available remotely. Use the editor.");
+        assert!(remote_ack_message("", true, "").is_err());
+        assert!(remote_ack_message("a b", true, "").is_err());
+        assert!(remote_ack_message(&"a".repeat(65), true, "").is_err());
+        assert_eq!(serde_json::to_value(UiMessage::HandoverStop).unwrap(), serde_json::json!({"kind": "handover_stop"}));
+    }
+
+    #[test]
+    fn a_device_decision_names_the_device_as_the_host_reads_it() {
+        let d = Device::new(Some("  Ana's \n iPhone "), Some("remote:d_4f2a"));
+        assert_eq!(d, Device { from: "Ana's iPhone".into(), via: "remote:d_4f2a".into() });
+        // Anything but `remote:<id>` isn't a way a decision comes.
+        assert_eq!(Device::new(Some("x"), Some("remote:../etc")).via, "");
+        assert_eq!(Device::new(Some("x"), Some("editor")).via, "");
+        assert_eq!(Device::new(Some(&"n".repeat(90)), Some("remote:d1")).from.len(), 60);
+        assert_eq!(Device::new(None, None), Device::default());
     }
 
     #[test]
