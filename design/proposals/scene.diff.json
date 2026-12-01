@@ -26,7 +26,6 @@
     },
     "components": {
       "added": [
-        "sidebar-scenes-row",
         "scene-pane-header",
         "scene-pill",
         "scene-pill-active",
@@ -44,7 +43,6 @@
         "scene-handle-x",
         "scene-handle-y",
         "scene-handle-z",
-        "sidebar-scenes-row-dark",
         "scene-pane-header-dark",
         "scene-pill-dark",
         "scene-pill-active-dark",
