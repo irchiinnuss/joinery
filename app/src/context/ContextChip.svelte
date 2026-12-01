@@ -83,7 +83,8 @@
   .sel .cl { color: inherit; }
   .kd { color: var(--text-3); font-size: 11px; font-weight: 400; white-space: nowrap; flex: none; }
   .sel .kd { color: inherit; opacity: .8; }
-  .rm { width: 16px; height: 16px; display: grid; place-items: center; border-radius: var(--r-xs); color: inherit; opacity: .7; flex: none; }
+  /* A 24px target (WCAG 2.5.8) drawn as a 16px button: the margin gives the space back. */
+  .rm { width: 24px; height: 24px; margin: -4px -4px -4px -2px; display: grid; place-items: center; border-radius: var(--r-xs); color: inherit; opacity: .7; flex: none; }
   .rm:hover { opacity: 1; background: var(--bg-active); }
 
   /* Exactly what goes with the message for this chip. */
