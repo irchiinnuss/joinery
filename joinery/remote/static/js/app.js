@@ -242,13 +242,13 @@ function projectsScreen() {
       button("Settings", settingsSheet, "quiet", { "aria-haspopup": "dialog", glyph: "settings" })),
     projects.length
       ? h("ul", { class: "group" }, projects.map((project, index) => h("li", { class: "row-wrap", vars: { "--i": Math.min(index, 12) } },
-        projectRow(project),
+        projectRow(project, false, () => {}, { more: !project.open }),
         project.open ? null : iconButton("more", `More for ${project.name}`, () => projectSheet(project), "quiet row-more", { "aria-haspopup": "dialog" }))))
       : emptyState("No projects yet", "Open a project in Joinery on your Mac and it shows here", button("Look again", () => start(), "secondary", { glyph: "refresh" })),
     ui.me && ui.me.name ? h("p", { class: "footnote", text: `Paired as ${ui.me.name}` }) : null));
 }
 
-function projectRow(project, current = false, picked = () => {}) {
+function projectRow(project, current = false, picked = () => {}, { more = false } = {}) {
   const state = project.waiting ? "waiting" : project.working ? "working" : project.open ? "idle" : "closed";
   return h("button", {
     type: "button", class: `row ${project.open ? "" : "closed"} ${current ? "current" : ""}`.replace(/\s+/g, " ").trim(),
@@ -263,7 +263,8 @@ function projectRow(project, current = false, picked = () => {}) {
     h("span", { class: "row-title", text: project.name }),
     h("span", { class: "row-sub", text: projectLine(project) })),
   project.waiting ? h("span", { class: "pill accent tabular", text: String(project.waiting), "aria-hidden": "true" }) : null,
-  current ? icon("check", "chevron") : icon("next", "chevron"));
+  // A row with More beside it ends at More, so every row's last control lines up.
+  current ? icon("check", "chevron") : more ? null : icon("next", "chevron"));
 }
 
 function projectLine(project) {
@@ -1095,7 +1096,7 @@ function loadEarlier() {
 function emptyChat() {
   return h("li", { class: "empty-chat" },
     h("h2", { class: "greeting", text: greeting(new Date(), ui.project ? ui.project.name : "") }),
-    h("p", { class: "muted", text: can("chat") ? "Tell Journeyman what to make or change. It works on your Mac" : "Nothing here yet" }));
+    h("p", { class: "muted", text: can("chat") ? "Tell Journeyman what to make or change. It works on your Mac." : "Nothing here yet" }));
 }
 
 // One block's node, made once and then only updated (a reply grows as it streams).
