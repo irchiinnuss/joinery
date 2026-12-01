@@ -403,14 +403,33 @@ fn checked(request: &Value) -> Result<Value, AppError> {
     Ok(Value::Object(object.iter().filter(|(k, _)| KEYS.contains(&k.as_str())).map(|(k, v)| (k.clone(), v.clone())).collect()))
 }
 
+/// The open request for a scene: `frame` is how the camera fits it, "level" (the middle 90%
+/// of what it places) or "object" (all of it); anything else leaves it to the renderer.
+pub fn open_request(scene: &str, slot: &str, fresh: bool, frame: &str) -> Value {
+    let mut request = json!({"op": "open", "scene": scene, "slot": slot, "fresh": fresh});
+    if matches!(frame, "level" | "object") {
+        request["frame"] = json!(frame);
+    }
+    request
+}
+
+/// How a scene of this kind is framed (the kind the file says, scene_tscn::describe).
+pub fn framing(kind: &str) -> &'static str {
+    match kind {
+        "level" => "level",
+        "object" => "object",
+        _ => "",
+    }
+}
+
 /// Load a scene into a slot of the renderer ("main", "before"…); the reply says what it is.
 #[tauri::command]
-pub async fn scene_open(project: String, path: String, mode: String, slot: Option<String>, before_of: Option<String>, fresh: Option<bool>) -> Result<Value, AppError> {
+pub async fn scene_open(project: String, path: String, mode: String, slot: Option<String>, before_of: Option<String>, fresh: Option<bool>, frame: Option<String>) -> Result<Value, AppError> {
     let dir = resolve_project(&project)?;
     let scene = scene_path(&dir, &path, before_of.as_deref())?;
     sweep_in_background();
     blocking(move || {
-        let request = json!({"op": "open", "scene": scene, "slot": slot.unwrap_or_else(|| "main".into()), "fresh": fresh.unwrap_or(false)});
+        let request = open_request(&scene, slot.as_deref().unwrap_or("main"), fresh.unwrap_or(false), framing(frame.as_deref().unwrap_or("")));
         ask(&dir, &mode, &request).map(|(head, _)| head)
     })
     .await
@@ -503,7 +522,8 @@ pub async fn scene_thumb(project: String, path: String) -> Result<Option<String>
         if !renderer_for(&dir).available {
             return Ok(None);
         }
-        let opened = ask(&dir, "saved", &json!({"op": "open", "scene": format!("res://{rel}"), "slot": "thumb"}));
+        let kind = std::fs::read_to_string(&full).map(|text| scene_tscn::describe(&dir, &rel, &text, 0).kind).unwrap_or_default();
+        let opened = ask(&dir, "saved", &open_request(&format!("res://{rel}"), "thumb", false, framing(&kind)));
         let Ok((head, _)) = opened else { return Ok(None) };
         let frame = ask(&dir, "saved", &json!({"op": "frame", "slot": "thumb", "w": 320, "h": 200, "quality": 0.8, "pitch": -28}));
         let _ = ask(&dir, "saved", &json!({"op": "close", "slot": "thumb"}));
@@ -717,6 +737,16 @@ mod tests {
         let back = apply_edits(&after, &[edit("A", Some("Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0, 0)")), edit("B", None)]).unwrap();
         assert_eq!(back, text);
         assert!(apply_edits(text, &[edit("Nope", None)]).is_err());
+    }
+
+    #[test]
+    fn a_level_and_an_object_are_framed_their_own_way() {
+        assert_eq!(open_request("res://yard.tscn", "main", false, framing("level"))["frame"], "level");
+        assert_eq!(open_request("res://grill.tscn", "thumb", true, framing("object")), json!({"op": "open", "scene": "res://grill.tscn", "slot": "thumb", "fresh": true, "frame": "object"}));
+        // UI, 2D and scenes their scripts build: the renderer decides.
+        for kind in ["ui", "2d", "script", "", "anything"] {
+            assert!(open_request("res://x.tscn", "main", false, framing(kind)).get("frame").is_none(), "{kind}");
+        }
     }
 
     #[test]

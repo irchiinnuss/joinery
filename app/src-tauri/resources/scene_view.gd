@@ -188,7 +188,7 @@ func _open(request: Dictionary) -> void:
 	var cameras: Array[String] = []
 	if slot.kind == "3d":
 		slot.whole = _bounds_3d(scene)
-		slot.bounds = _content_3d(scene, slot.whole)
+		slot.bounds = _content_3d(scene, slot.whole, str(request.get("frame", "")))
 		slot.camera = Camera3D.new()
 		slot.camera.fov = FOV
 		slot.viewport.add_child(slot.camera)
@@ -299,9 +299,12 @@ func _bounds_3d(scene: Node) -> AABB:
 	return got["box"] if got["found"] else AABB(Vector3(-1, 0, -1), Vector3(2, 2, 2))
 
 
-## Where a level's things are: the middle 90% of what it places, so one huge ground
-## plane or sky dome doesn't shrink everything else to a dot. Small scenes: all of it.
-func _content_3d(scene: Node, whole: AABB) -> AABB:
+## What the camera frames. A level ("level"): the middle 90% of what it places, so one
+## huge ground plane or sky dome doesn't shrink everything else to a dot. A single object
+## ("object"): all of it. Not said: a level's framing once there are many things to place.
+func _content_3d(scene: Node, whole: AABB, frame := "") -> AABB:
+	if frame == "object":
+		return whole
 	var centres: Array[Vector3] = []
 	var boxes: Array[AABB] = []
 	for node: Node in _all(scene):
@@ -313,7 +316,7 @@ func _content_3d(scene: Node, whole: AABB) -> AABB:
 			continue
 		centres.append(world.get_center())
 		boxes.append(world)
-	if centres.size() < 24:
+	if centres.size() < (2 if frame == "level" else 24):
 		return whole
 	var xs: Array[float] = []
 	var zs: Array[float] = []
@@ -322,8 +325,8 @@ func _content_3d(scene: Node, whole: AABB) -> AABB:
 		zs.append(centre.z)
 	xs.sort()
 	zs.sort()
-	var low := int(xs.size() * 0.05)
-	var high := int(xs.size() * 0.95) - 1
+	var low := int(floor(xs.size() * 0.05))
+	var high := maxi(low, int(ceil(xs.size() * 0.95)) - 1)
 	var area := Rect2(xs[low], zs[low], xs[high] - xs[low], zs[high] - zs[low]).grow(1.0)
 	var limit: float = maxf(area.size.x, area.size.y) * 0.5
 	var box := AABB()

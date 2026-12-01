@@ -305,13 +305,13 @@ export async function load(fresh = false) {
     scene.renderer = renderer;
     syncChips();
     if (!renderer.available || scriptOnly()) return;
-    const opened = await api.sceneOpen(project, path, scene.mode, "main", undefined, fresh || same);
+    const opened = await api.sceneOpen(project, path, scene.mode, "main", undefined, fresh || same, info.kind);
     if (mine !== run) return;
     scene.opened = opened;
     const tx = waiting();
     if (tx) {
       // The scene as it was before the waiting change, in a slot of its own.
-      scene.beforeReady = await api.sceneOpen(project, path, scene.mode, "before", tx.id).then(() => true, () => false);
+      scene.beforeReady = await api.sceneOpen(project, path, scene.mode, "before", tx.id, false, info.kind).then(() => true, () => false);
       if (mine !== run) return;
     }
     if (scene.picked) await refreshPlaced();

@@ -58,10 +58,12 @@ const numbers = async (page: Page) => Promise.all(["x", "y", "z"].map(async (a) 
 const saves = async (app: App) => (await app.calls("scene_save")).map((c) => c.args);
 
 test.describe("opening a scene", () => {
-  test("the sidebar's Scenes row: every scene by kind, opened beside the conversation", async ({ app, page }) => {
+  test("the chat's Scenes button: every scene by kind, opened beside the conversation", async ({ app, page }) => {
     await app.open({ chat: SMALL_CHAT });
     await expect(view(page)).toHaveCount(0);
-    await page.getByTestId("scenes-button").click();
+    // In the chat's header row, not the sidebar.
+    await expect(page.locator("#sidebar").getByTestId("scenes-button")).toHaveCount(0);
+    await page.getByRole("navigation", { name: "Views" }).getByRole("button", { name: "Scenes" }).click();
     const list = picker(page);
     await expect(list.locator(".cmdk-group")).toHaveText([/Levels\s*3/, /Objects\s*3/, /UI\s*1/, /Built by script\s*2/]);
     await expect(list.locator('[data-kind="level"]')).toHaveCount(3);
@@ -83,7 +85,8 @@ test.describe("opening a scene", () => {
     // Never inside Files: the view is still Chat.
     await expect(page.getByRole("navigation", { name: "Views" }).getByRole("button", { name: "Chat", exact: true })).toHaveAttribute("aria-current", "page");
     const [opened] = await app.calls("scene_open");
-    expect(opened.args).toMatchObject({ project: PROJECT, path: HOME, mode: "saved", slot: "main" });
+    // A level is framed as one: the middle of what it places.
+    expect(opened.args).toMatchObject({ project: PROJECT, path: HOME, mode: "saved", slot: "main", frame: "level" });
   });
 
   test("⌘K “Open scene…” and ⇧⌘O open the same picker; Esc closes it", async ({ app, page }) => {
@@ -100,6 +103,11 @@ test.describe("opening a scene", () => {
     await page.keyboard.press("Enter");
     await expect(view(page)).toHaveAttribute("data-scene", "game/hangout/grill.tscn");
     await expect(page.getByTestId("scene-kind")).toHaveText(/Object\s*· 3D/);
+    // An object is framed whole.
+    expect((await app.calls("scene_open")).at(-1)?.args).toMatchObject({ path: "game/hangout/grill.tscn", frame: "object" });
+    // Other views have no Scenes button: it belongs to the chat.
+    await page.getByRole("navigation", { name: "Views" }).getByRole("button", { name: "Files", exact: true }).click();
+    await expect(page.getByTestId("scenes-button")).toHaveCount(0);
   });
 
   test("the composer's @ picker has a way in too", async ({ app, page }) => {

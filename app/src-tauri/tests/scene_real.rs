@@ -86,6 +86,50 @@ offset_bottom = 60.0
 text = "Tiny"
 "#;
 
+/// A level: a few crates on a ground far bigger than where anything is.
+const WIDE: &str = r#"[gd_scene format=3]
+
+[sub_resource type="BoxMesh" id="BoxMesh_ground"]
+size = Vector3(400, 0.2, 400)
+
+[sub_resource type="BoxMesh" id="BoxMesh_crate"]
+
+[node name="Wide" type="Node3D"]
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.5, 0.8660254, 0, -0.8660254, 0.5, 0, 4, 0)
+
+[node name="Ground" type="MeshInstance3D" parent="."]
+mesh = SubResource("BoxMesh_ground")
+
+[node name="A" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, 0.5, -2)
+mesh = SubResource("BoxMesh_crate")
+
+[node name="B" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3, 0.5, 2)
+mesh = SubResource("BoxMesh_crate")
+
+[node name="C" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 0)
+mesh = SubResource("BoxMesh_crate")
+"#;
+
+/// A 2D scene: a pond and a lily pad on it.
+const POND: &str = r#"[gd_scene format=3]
+
+[node name="Pond" type="Node2D"]
+
+[node name="Water" type="Polygon2D" parent="."]
+color = Color(0.2, 0.45, 0.7, 1)
+polygon = PackedVector2Array(0, 0, 400, 0, 400, 240, 0, 240)
+
+[node name="Lily" type="Polygon2D" parent="."]
+position = Vector2(250, 120)
+color = Color(0.3, 0.7, 0.3, 1)
+polygon = PackedVector2Array(-30, -20, 30, -20, 30, 20, -30, 20)
+"#;
+
 fn tiny_project(dir: &Path) -> PathBuf {
     let p = dir.join("tiny");
     std::fs::create_dir_all(&p).unwrap();
@@ -98,7 +142,17 @@ fn tiny_project(dir: &Path) -> PathBuf {
     std::fs::write(p.join("prop.tscn"), PROP).unwrap();
     std::fs::write(p.join("prop.gd"), PROP_SCRIPT).unwrap();
     std::fs::write(p.join("menu.tscn"), MENU).unwrap();
+    std::fs::write(p.join("wide.tscn"), WIDE).unwrap();
+    std::fs::write(p.join("pond.tscn"), POND).unwrap();
     p.canonicalize().unwrap()
+}
+
+/// Keep a picture for the design notes when JOINERY_SCENE_SHOTS names a folder.
+fn shot(name: &str, picture: &[u8]) {
+    if let Some(dir) = std::env::var_os("JOINERY_SCENE_SHOTS") {
+        let _ = std::fs::create_dir_all(&dir);
+        let _ = std::fs::write(Path::new(&dir).join(format!("{name}.jpg")), picture);
+    }
 }
 
 fn floats(value: &Value) -> Vec<f64> {
@@ -127,7 +181,7 @@ fn a_scene_is_drawn_picked_moved_and_saved_by_a_hidden_godot() {
     // What the file says, without Godot.
     let rows = scene_tscn::list(&project);
     let kinds: Vec<(&str, &str)> = rows.iter().map(|r| (r.path.as_str(), r.kind.as_str())).collect();
-    assert_eq!(kinds, [("menu.tscn", "ui"), ("prop.tscn", "object"), ("yard.tscn", "level")]);
+    assert_eq!(kinds, [("menu.tscn", "ui"), ("pond.tscn", "2d"), ("prop.tscn", "object"), ("wide.tscn", "level"), ("yard.tscn", "level")]);
 
     // Open: Godot agrees on what it is, and the prop's script was taken off (as saved).
     let started = std::time::Instant::now();
@@ -253,6 +307,34 @@ fn a_scene_is_drawn_picked_moved_and_saved_by_a_hidden_godot() {
     assert!(blue[2] > blue[0] + 40, "the ColorRect's blue is in the picture: {blue:?}");
     assert_eq!(ask("saved", json!({"op": "pick", "x": 40, "y": 40})).unwrap().0["node"], "Title");
     assert_eq!(ask("saved", json!({"op": "pick", "x": 300, "y": 160})).unwrap().0["node"], "Back");
+
+    // A level frames the middle of what it places, not its 400 m ground; framed as one
+    // object, the same scene is all ground.
+    let (level, _) = ask("saved", scene_view::open_request("res://wide.tscn", "main", false, scene_view::framing("level"))).unwrap();
+    let (framed, whole) = (floats(&level["bounds"]), floats(&level["whole"]));
+    assert!(near(whole[3], 400.0), "{level}");
+    assert!(framed[3] < 10.0 && framed[3] > 6.0 && framed[5] < 8.0, "the crates, not the ground: {framed:?}");
+    shot("level", &ask("saved", json!({"op": "frame", "w": 480, "h": 300})).unwrap().1);
+    let (object, _) = ask("saved", scene_view::open_request("res://wide.tscn", "main", true, scene_view::framing("object"))).unwrap();
+    assert!(near(floats(&object["bounds"])[3], 400.0), "{object}");
+
+    // A 2D scene is drawn by its canvas and picked by what covers the point.
+    let (pond, _) = ask("saved", json!({"op": "open", "scene": "res://pond.tscn", "slot": "main"})).unwrap();
+    assert_eq!((pond["kind"].as_str(), pond["visuals"].as_u64()), (Some("2d"), Some(2)), "{pond}");
+    let (flat_head, flat_picture) = ask("saved", json!({"op": "frame", "w": 400, "h": 300, "select": "Lily"})).unwrap();
+    shot("2d", &flat_picture);
+    let lily = floats(&flat_head["select"]);
+    assert_eq!(lily.len(), 4, "{flat_head}");
+    assert!(flat_head["units_per_px"].as_f64().unwrap() > 0.0);
+    let pond_image = image::load_from_memory(&flat_picture).unwrap().to_rgb8();
+    let green = pond_image.get_pixel((lily[0] + lily[2] / 2.0) as u32, (lily[1] + lily[3] / 2.0) as u32).0;
+    assert!(green[1] > green[0] + 40 && green[1] > green[2], "the lily pad is green where its rectangle says: {green:?}");
+    let at = |x: f64, y: f64| ask("saved", json!({"op": "pick", "w": 400, "h": 300, "x": x, "y": y})).unwrap().0["node"].as_str().unwrap().to_owned();
+    assert_eq!(at(lily[0] + lily[2] / 2.0, lily[1] + lily[3] / 2.0), "Lily");
+    assert_eq!(at(lily[0] - 20.0, lily[1] + lily[3] / 2.0), "Water");
+    // Its place is Godot's own text for the file.
+    let (place, _) = ask("saved", json!({"op": "get", "node": "Lily"})).unwrap();
+    assert_eq!((place["dim"].as_str(), place["props"]["position"].as_str()), (Some("2d"), Some("Vector2(250, 120)")));
 
     // With scripts running the prop's own script hides its body; as saved it never ran.
     let (ran, _) = ask("run", json!({"op": "open", "scene": "res://prop.tscn", "slot": "main"})).expect("the scripts-running renderer opens the scene");

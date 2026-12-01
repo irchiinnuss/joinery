@@ -89,8 +89,9 @@ export interface Placed {
 export const sceneList = (project: string) => invoke<SceneRow[]>("scene_list", { project });
 export const sceneInfo = (project: string, path: string) => invoke<SceneInfo>("scene_info", { project, path });
 export const sceneRenderer = (project: string) => invoke<Renderer>("scene_renderer", { project });
-export const sceneOpen = (project: string, path: string, mode: Mode, slot = "main", beforeOf?: string, fresh = false) =>
-  invoke<Opened>("scene_open", { project, path, mode, slot, beforeOf: beforeOf ?? null, fresh });
+/** `frame`: the scene's kind from its file; a level frames the middle 90% of what it places, an object all of it. */
+export const sceneOpen = (project: string, path: string, mode: Mode, slot = "main", beforeOf?: string, fresh = false, frame: SceneKind | "" = "") =>
+  invoke<Opened>("scene_open", { project, path, mode, slot, beforeOf: beforeOf ?? null, fresh, frame });
 export const sceneCall = <T>(project: string, mode: Mode, request: Record<string, unknown>) => invoke<T>("scene_call", { project, mode, request });
 export const sceneHold = (project: string, held: boolean) => invoke<void>("scene_hold", { project, held }).catch(() => {});
 export const sceneStop = (project: string) => invoke<number>("scene_stop", { project }).catch(() => 0);
