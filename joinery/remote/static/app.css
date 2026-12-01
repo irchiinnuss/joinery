@@ -758,7 +758,7 @@ body:has(#app.chat-app) { overflow: hidden; overscroll-behavior: none; position:
 .zoom-box { position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden; touch-action: none; }
 .zoom-holder { display: grid; place-items: center; transform-origin: center; will-change: transform; }
 .zoom-holder.easing { transition: transform var(--slow) var(--ease-out); }
-.zoom-holder img, .zoom-holder canvas { max-width: 100vw; max-height: calc(var(--vvh, 100dvh) - 220px); object-fit: contain; display: block; -webkit-user-drag: none; pointer-events: none; }
+.zoom-holder img, .zoom-holder canvas { max-width: 100vw; max-height: var(--room, calc(var(--vvh, 100dvh) - 220px)); object-fit: contain; display: block; -webkit-user-drag: none; pointer-events: none; }
 .zoom-holder.pixels img, .zoom-holder.pixels canvas { image-rendering: pixelated; }
 /* A sound: its waveform, what has played drawn over it, and Play. */
 .sound-view { width: 100%; padding: var(--s5) var(--s4); display: flex; flex-direction: column; align-items: center; gap: var(--s5); touch-action: manipulation; }

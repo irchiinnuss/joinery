@@ -561,6 +561,9 @@ async function main() {
     await b.lift();
     ok(await b.until(`document.querySelector(${JSON.stringify(`${V} .details-sheet`)}).dataset.stop === "half"`, 2000), "it didn't settle at half");
     await sleep(300);
+    // At half the model is still to be looked at: the stage is the room above the sheet.
+    const room = await b.ev(`(() => { const s = document.querySelector(${JSON.stringify(`${V} .viewer-stage`)}).getBoundingClientRect(); const d = document.querySelector(${JSON.stringify(`${V} .details-sheet`)}).getBoundingClientRect(); return { gap: Math.abs(s.bottom - d.top), height: s.height }; })()`);
+    ok(room.gap < 4 && room.height > 120, `the model is under the sheet (stage ends ${Math.round(room.gap)} px from it, ${Math.round(room.height)} px high)`);
     const facts = await b.ev(`[...document.querySelectorAll(${JSON.stringify(`${V} .fact`)})].map((f) => f.textContent)`);
     for (const word of ["KindModel", "ToolBlender", "OriginMade with a tool here", "Reciperecipes/bench.toml", "Sourceart/models/bench.blend", "12 triangles"]) {
       ok(facts.some((f) => f.includes(word)), `no ${word} in: ${facts.join(" | ")}`);

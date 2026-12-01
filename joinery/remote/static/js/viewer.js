@@ -167,6 +167,12 @@ export function openAsset(asset, { base, can, ask, shape }) {
     box.append(holder);
     stage.append(box);
     let view = fitView();
+    // The picture fits the room the stage has (less with the details sheet at half).
+    new ResizeObserver(() => {
+      if (!box.isConnected) return;
+      holder.style.setProperty("--room", `${box.clientHeight}px`);
+      paint();
+    }).observe(box);
     const sizes = () => {
       const node = canvas.hidden ? picture : canvas;
       return [node.offsetWidth || 1, node.offsetHeight || 1, box.clientWidth || 1, box.clientHeight || 1];
@@ -444,6 +450,9 @@ export function openAsset(asset, { base, can, ask, shape }) {
     details.style.height = `${Math.round(value)}px`;
     const stop = stops.indexOf(value);
     details.dataset.stop = stop < 0 ? "" : ["peek", "half", "full"][stop];
+    // The model keeps the room above the sheet (at half too, so it can be looked at
+    // beside its details); at full the sheet is read, and the stage stays at half.
+    if (stop >= 0) place(stops[Math.min(stop, 1)]);
     grip.setAttribute("aria-expanded", String(stop > 0));
     scroller.inert = stop === 0;
   };
@@ -452,10 +461,19 @@ export function openAsset(asset, { base, can, ask, shape }) {
     const peek = grip.offsetHeight + (strip.hidden ? 0 : strip.offsetHeight) + 8;
     const index = Math.max(0, stops.indexOf(height));
     stops = [peek, Math.round(whole * 0.55), Math.round(whole - 64)];
-    stage.style.bottom = `${peek}px`;
-    below.style.bottom = `${peek}px`;
-    tools.style.bottom = `${peek + (below.firstChild && !below.firstChild.hidden ? 64 : 12)}px`;
     setHeight(stops[index], false);
+  }
+  function place(bottom) {
+    const lift = below.firstChild && !below.firstChild.hidden ? 64 : 12;
+    stage.style.bottom = `${bottom}px`;
+    below.style.bottom = `${bottom}px`;
+    tools.style.bottom = `${bottom + lift}px`;
+    // What the floating controls cover: the model is framed above it.
+    const band = `${lift + 44 + 8}px`;
+    if (stage.style.getPropertyValue("--band") !== band) {
+      stage.style.setProperty("--band", band);
+      stage.dispatchEvent(new Event("band"));
+    }
   }
   let drag = null;
   grip.addEventListener("pointerdown", (event) => {

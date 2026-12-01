@@ -105,12 +105,19 @@ export async function mountModel(host, url, onstate = () => {}) {
     host.dataset.camera = `${f(camera.position)};${f(controls.target)}`;
   };
   controls.addEventListener("change", () => { dirty = true; showCamera(); });
+  // The controls float over the bottom of the stage (the band): the model is framed in
+  // the room above them, and the floor still runs on underneath.
+  const stageNode = host.closest(".viewer-stage");
   const resize = () => {
     const w = host.clientWidth;
     const h = host.clientHeight;
     if (!w || !h) return;
+    const band = Math.min(h * 0.4, parseFloat(getComputedStyle(host).getPropertyValue("--band")) || 0);
+    const room = h - band;
     renderer.setSize(w, h, false);
-    camera.aspect = w / h;
+    camera.aspect = w / room;
+    if (band > 0) camera.setViewOffset(w, room, 0, 0, w, h);
+    else camera.clearViewOffset();
     camera.updateProjectionMatrix();
     // Until it has been turned, the model stays fitted to the room it has (the details
     // sheet takes its place a moment after the viewer opens).
@@ -119,6 +126,7 @@ export async function mountModel(host, url, onstate = () => {}) {
   };
   const watcher = new ResizeObserver(resize);
   watcher.observe(host);
+  if (stageNode) stageNode.addEventListener("band", resize);
   resize();
 
   const loop = (now) => {
@@ -145,6 +153,7 @@ export async function mountModel(host, url, onstate = () => {}) {
     dead = true;
     cancelAnimationFrame(frame);
     watcher.disconnect();
+    if (stageNode) stageNode.removeEventListener("band", resize);
     canvas.removeEventListener("pointerdown", tapDown);
     canvas.removeEventListener("pointerup", tapUp);
     canvas.removeEventListener("pointercancel", tapCancel);
