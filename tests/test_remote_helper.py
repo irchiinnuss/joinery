@@ -265,6 +265,116 @@ def test_the_server_opens_known_projects_only_with_the_helper(tmp_path: Path) ->
     run(body)
 
 
+def test_a_phone_is_served_by_the_helper_then_the_app_then_the_helper_again(
+    tmp_path: Path,
+) -> None:
+    """Hand-over both ways, through the server a phone talks to. App closed: the phone
+    opens the project and its message runs in the helper's host, which saves the chat
+    where the app reads its chats. The app opens it: the helper lets go and the phone's
+    next message goes to the app, naming the chat. The app closes: the phone opens it
+    again and the helper serves it."""
+    from bridge.remote_channel import RemoteChannel
+    from joinery import chats
+    from tests.test_remote_server import PORT, call
+
+    home, project, launcher = setup(tmp_path)
+    remember(project, "claude", home)
+    store = Store(home)
+    made = store.new_code()
+    request = store.redeem(
+        made["code"], "Ana's iPhone", "iOS", digest("tok"), digest("s")
+    )
+    store.answer(request["id"], True)
+    pid = project_id(project)
+    server = RemoteServer(store, port=PORT, home=home, launcher=launcher).app()
+
+    async def listed() -> dict[str, Any]:
+        got = await call(server, "GET", "/api/projects", token="tok")
+        assert got.status == 200, got.body
+        [entry] = got.json()["projects"]
+        return dict(entry)
+
+    async def prompt(text: str, chat: str) -> Any:
+        return await call(
+            server,
+            "POST",
+            f"/api/projects/{pid}/actions",
+            body={"kind": "prompt", "text": text, "chat_id": chat},
+            token="tok",
+        )
+
+    async def helper_serves(text: str) -> str:
+        entry = await listed()
+        assert entry["open"] is False and entry["can_open"] is True
+        opened = await call(server, "POST", f"/api/projects/{pid}/open", token="tok")
+        assert opened.status == 200, opened.body
+        [host] = hosts.discover(home)
+        assert host.helper and not host.editor
+        assert (await listed())["editor"] is False
+        before = {c["id"] for c in chats.listing(project)}
+        sent = await prompt(text, "")
+        assert sent.status == 200 and sent.json()["ok"], sent.body
+        # The chat is saved in the project, where the app's chat list reads it.
+        for _ in range(100):
+            new = [c for c in chats.listing(project) if c["id"] not in before]
+            if new:
+                return str(new[0]["id"])
+            await asyncio.sleep(0.1)
+        raise AssertionError("the helper's host saved no chat")
+
+    async def body() -> None:
+        chat = await helper_serves("Plant ivy")
+        # The app opens the project: the helper's host lets go, the app's starts.
+        assert await take_over(project, lambda e: None, home, wait=20)
+        relayed: list[dict[str, Any]] = []
+        app_host = RemoteChannel(
+            project, "claude", editor=True, to_editor=relayed.append, home=home
+        )
+        await app_host.start()
+
+        async def app_loop() -> None:
+            while True:
+                action, origin = await app_host.inbox.get()
+                app_host.relay(action, origin)
+
+        loop = asyncio.create_task(app_loop())
+        try:
+            [host] = hosts.discover(home)
+            assert host.editor and not host.helper
+            entry = await listed()
+            assert entry["open"] is True and entry["editor"] is True
+            sending = asyncio.create_task(prompt("Taller", chat))
+            for _ in range(100):
+                if relayed:
+                    break
+                await asyncio.sleep(0.05)
+            assert relayed[0]["action"] == {
+                "kind": "prompt",
+                "text": "Taller",
+                "chat_id": chat,
+            }
+            assert relayed[0]["device"]["name"] == "Ana's iPhone"
+            app_host.acked(relayed[0]["ref"], True, "Sent.")
+            answer = await sending
+            assert answer.status == 200 and answer.json()["text"] == "Sent."
+            # While the app has it, opening it from the phone starts no second host.
+            again = await call(server, "POST", f"/api/projects/{pid}/open", token="tok")
+            assert again.json()["project"]["editor"] is True
+            assert [h.pid for h in hosts.discover(home)] == [host.pid]
+        finally:
+            loop.cancel()
+            await app_host.close()
+        # The app closed: the helper serves the phone again, in a chat of its own.
+        assert hosts.discover(home) == []
+        # (The app had it longer than the moment the helper keeps out of its way.)
+        launcher.yield_seconds = 0
+        second = await helper_serves("More moss")
+        assert second != chat
+        await launcher.close()
+
+    run(body)
+
+
 def test_idle_and_quiet() -> None:
     server = RemoteServer(Store.__new__(Store), port=1)
     server.states["h"] = {"working": False, "waiting": [], "todo": False, "last": 1.0}
