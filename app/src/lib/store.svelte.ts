@@ -633,6 +633,12 @@ export async function revert(id = app.selected) {
 
 const isAlive = () => app.status.state === "running" || app.status.state === "starting";
 
+/** Read the chat host's state as it is now (a second window joining a host the first started). */
+export async function syncHostStatus() {
+  const status = await api.hostStatus().catch(() => null);
+  if (status) app.status = status;
+}
+
 export async function connect() {
   if (!app.project) return;
   app.error = "";

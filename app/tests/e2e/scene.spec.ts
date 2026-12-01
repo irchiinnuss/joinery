@@ -529,6 +529,19 @@ test.describe("beyond the main window", () => {
     await expect(page.getByTestId("scene-selection")).toBeVisible();
   });
 
+  test("the popped-out window joins the chat host the main window runs; it never starts another", async ({ app, page }) => {
+    await app.open({ chat: SMALL_CHAT, answers: { host_status: { state: "running", detail: "Claude Code" } } });
+    await page.goto(`/tests/harness.html?window=scene&project=${encodeURIComponent(PROJECT)}&chat=${SMALL_CHAT}&scene=${encodeURIComponent(HOME)}`);
+    await page.locator('body[data-ready="true"]').waitFor();
+    await drawn(page);
+    await page.getByRole("textbox", { name: "Message" }).fill("Move the grill nearer the chairs");
+    await page.keyboard.press("Enter");
+    await expect.poll(async () => (await app.calls("send_message")).length).toBe(1);
+    expect(await app.calls("start_chat")).toHaveLength(0);
+    // What was sent carries the scene, as the main window's would.
+    expect(JSON.stringify((await app.calls("send_message"))[0].args)).toContain(HOME);
+  });
+
   test("a change waiting on the scene: before in the corner, Accept and Discard over the scene, nothing moved by hand", async ({ app, page }) => {
     await app.open({ chat: CIGARETTE_CHAT, pending: [SCENE_CHANGE], txPatch: { [SCENE_CHANGE]: { summary: "Grill by the back door", files: [{ path: HOME, change: "modified" }] } } });
     await openScene(page, "home_yard.tscn");

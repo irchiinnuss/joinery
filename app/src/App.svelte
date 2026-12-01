@@ -42,7 +42,7 @@
   import { startRemote } from "./lib/remote.svelte";
   import {
     app, connect, data, decide, disconnect, go, initTheme, openPreview, listen, loadAssets, loadTimeline, newChat,
-    openChat, openProject, refreshTxs, select, toggleTheme, txById, undo, VIEWS, type View, changeAgent, closeProject, setAgent,
+    openChat, openProject, refreshTxs, select, syncHostStatus, toggleTheme, txById, undo, VIEWS, type View, changeAgent, closeProject, setAgent,
   } from "./lib/store.svelte";
   // Shortcuts shared with the native menu bar (⌘ combos, Esc), the shortcuts sheet and find.
   import { timelineLayout } from "./lib/store.svelte";
@@ -166,20 +166,28 @@
     shortcutHooks.openPalette = openPalette;
     initShortcuts();
     initPanes();
+    // A scene popped out of the main window: this window shows that scene and its chat only.
+    // The main window keeps what is the app's once: desktop notifications, the team's
+    // polling, the phone's sync.
+    const asked = new URLSearchParams(location.search);
+    const popped = asked.get("window") === "scene" && !!asked.get("project") && !!asked.get("scene");
     void startBoard();
-    startTeam();
-    void startNotifications();
-    startRemote();
+    if (!popped) {
+      startTeam();
+      void startNotifications();
+      startRemote();
+    }
     startScenes();
     void (async () => {
       const launch = await launchOptions();
       initTheme(launch.theme);
-      // A scene popped out of the main window: this window shows that scene and its chat only.
-      const asked = new URLSearchParams(location.search);
-      if (asked.get("window") === "scene" && asked.get("project") && asked.get("scene")) {
+      if (popped) {
         scene.popped = true;
         try {
           await openProject(asked.get("project")!, asked.get("chat") || null);
+          // The chat host is the app's, already running for the main window: this window
+          // joins it, never starts another (that would end the main window's turns).
+          await syncHostStatus();
           scene.chats[`${app.project?.path ?? ""}\u0000${app.chatId}`] = { tabs: [asked.get("scene")!], active: asked.get("scene")!, from: {} };
           document.title = sceneFile(asked.get("scene")!);
         } catch {
