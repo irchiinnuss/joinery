@@ -721,7 +721,7 @@ class CodexSession:
                 prompt.editor_context,
             )
             if not prompt.editor_context.get("scene_instance"):
-                raise ValueError("Open a 3D scene before asking for a scene edit.")
+                raise ValueError("Open a scene before asking for a scene edit.")
             future: asyncio.Future[dict[str, Any]] = (
                 asyncio.get_running_loop().create_future()
             )

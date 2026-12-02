@@ -34,6 +34,11 @@ static func describe(scene: Node, targets: Array, context: Dictionary) -> Dictio
 					node.rotation_degrees.x, node.rotation_degrees.y, node.rotation_degrees.z
 				]
 				row["scale"] = [node.scale.x, node.scale.y, node.scale.z]
+			elif node is Node2D:
+				# 2D scenes: pixels, scalar rotation in degrees (clockwise), a 2-vector scale.
+				row["position"] = [node.position.x, node.position.y]
+				row["rotation_degrees"] = node.rotation_degrees
+				row["scale"] = [node.scale.x, node.scale.y]
 			var script: Script = node.get_script()
 			if script != null:
 				row["script"] = script.resource_path

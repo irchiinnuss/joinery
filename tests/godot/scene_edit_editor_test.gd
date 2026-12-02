@@ -56,6 +56,7 @@ func _run() -> void:
 	else:
 		await _play_staged_script(plugin)
 		await _existing_scene(plugin, box)
+		await _scene_2d_editor(plugin)
 	# This fixture exits the SceneTree directly rather than using the editor's
 	# window-close flow. Drain owned preview viewports before renderer shutdown.
 	plugin._workspace._clear_preview()
@@ -920,6 +921,69 @@ func _capture(filename: String = "joinery-live-box-preview.png") -> void:
 		return
 	var path := directory.path_join(filename)
 	_check(image.save_png(path) == OK, "Save native editor screenshot: " + path)
+
+
+## A 2D scene in the real editor: an agent-style Node2D transform previews, accepts, and
+## undo/redo restores the exact Transform2D; the change is offered on the 2D view.
+func _scene_2d_editor(plugin: EditorPlugin) -> void:
+	var path := "res://scene2d.tscn"
+	FileAccess.open(path, FileAccess.WRITE).store_string(
+		'[gd_scene format=3]\n[node name="Pond" type="Node2D"]\n[node name="Lily" type="Node2D" parent="."]\nposition=Vector2(250, 120)\n'
+	)
+	EditorInterface.open_scene_from_path(path)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var scene := EditorInterface.get_edited_scene_root()
+	_check(scene is Node2D, "A 2D scene opens")
+	if scene == null or not scene is Node2D:
+		return
+	var lily := scene.get_node_or_null("Lily") as Node2D
+	_check(lily != null, "The 2D child is in the scene")
+	if lily == null:
+		return
+	var before: Transform2D = lily.transform
+	var id := path + "::Lily"
+	var move := {
+		"summary": "Move and turn the lily pad",
+		"operations": [
+			{
+				"operation": "set_transform",
+				"target": id,
+				"relative": true,
+				"position": [10, 0],
+				"rotation_degrees": 30.0,
+				"scale": [2, 1]
+			}
+		]
+	}
+	var result: Dictionary = plugin._preview_scene_edit(_event(plugin, move, [id]))
+	_check(result["success"], "An agent 2D change previews in real Godot: " + str(result))
+	_check(lily.position == Vector2(260, 120), "A 2D preview moves in pixels")
+	_check(is_equal_approx(lily.rotation_degrees, 30.0), "A 2D preview turns in scalar degrees")
+	_check(lily.scale == Vector2(2, 1), "A 2D preview scales on x and y")
+	_check(plugin._edits.pending(), "An agent 2D change waits for review")
+	_check(
+		FileAccess.get_file_as_string(path).contains("Vector2(250, 120)"),
+		"A 2D preview must not write the scene file"
+	)
+	plugin._dock.accept_edit_requested.emit()
+	_check(not plugin._edits.pending(), "Accepting a 2D change commits it")
+	_check(lily.position == Vector2(260, 120), "Accepted 2D position stays")
+	_check(is_equal_approx(lily.rotation_degrees, 30.0), "Accepted 2D rotation stays")
+	_check(lily.scale == Vector2(2, 1), "Accepted 2D scale stays")
+	_check(_history(plugin).undo(), "A 2D change supports editor undo")
+	_check(lily.transform == before, "Undo restores the exact original Transform2D")
+	_check(_history(plugin).redo(), "A 2D change supports redo")
+	_check(lily.position == Vector2(260, 120), "Redo reapplies 2D movement")
+	_check(is_equal_approx(lily.rotation_degrees, 30.0), "Redo reapplies 2D rotation")
+	_check(lily.scale == Vector2(2, 1), "Redo reapplies 2D scale")
+	_history(plugin).undo()
+	var packed := PackedScene.new()
+	_check(packed.pack(scene) == OK, "Accepted 2D changes serialize")
+	var reloaded := packed.instantiate()
+	var reread := reloaded.get_node_or_null("Lily") as Node2D
+	_check(reread != null and reread.position == Vector2(250, 120), "Round trip keeps the 2D scene")
+	reloaded.free()
 
 
 func _history(plugin: EditorPlugin) -> UndoRedo:

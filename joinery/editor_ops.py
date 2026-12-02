@@ -23,6 +23,8 @@ from joinery import placement
 from joinery.hook import mcp_violation
 
 Vector = tuple[FiniteFloat, FiniteFloat, FiniteFloat]
+#: A 2D scene's vector: pixels, not metres.
+Vector2 = tuple[FiniteFloat, FiniteFloat]
 
 #: Characters Godot refuses in a node name (it swaps them for ``_`` or drops the
 #: name), and ``#``, which node paths and scene identities can't round-trip.
@@ -101,9 +103,13 @@ class Transform(BaseModel):
     model_config = ConfigDict(extra="forbid")
     operation: Literal["set_transform"]
     target: str = Field(min_length=1, max_length=1024)
-    position: Vector | None = None
-    rotation_degrees: Vector | None = None
-    scale: Vector | None = None
+    #: 3D scenes: metres, 3 numbers. 2D scenes: pixels, 2 numbers [x, y].
+    position: Vector | Vector2 | None = None
+    #: 3D scenes: 3 euler angles in degrees. 2D scenes: one scalar degrees
+    #: (clockwise in the view, the node's own `rotation_degrees`).
+    rotation_degrees: Vector | FiniteFloat | None = None
+    #: 3D scenes: 3 numbers. 2D scenes: 2 numbers [x, y]; uniform scale is [s, s].
+    scale: Vector | Vector2 | None = None
     relative: bool = False
 
     @model_validator(mode="after")
@@ -116,10 +122,18 @@ class Transform(BaseModel):
             raise ValueError("Supply a position, rotation, or scale.")
         if self.scale and any(not 0.001 <= v <= 10000 for v in self.scale):
             raise ValueError("Scale must be positive and nonzero.")
-        for vector in (self.position, self.rotation_degrees):
-            if vector and any(abs(v) > 1_000_000 for v in vector):
+        for number in _numbers(self.position) + _numbers(self.rotation_degrees):
+            if abs(number) > 1_000_000:
                 raise ValueError("Transform is outside the supported scene bounds.")
         return self
+
+
+def _numbers(value: Vector | Vector2 | FiniteFloat | None) -> list[float]:
+    if value is None:
+        return []
+    if isinstance(value, (int, float)):
+        return [float(value)]
+    return [float(v) for v in value]
 
 
 class NodeOperation(BaseModel):
@@ -344,11 +358,15 @@ SCENE_TOOL = {
     "type": "function",
     "name": "joinery_edit_scene",
     "description": (
-        "Preview a reversible edit in the currently open Godot scene. "
+        "Preview a reversible edit in the currently open Godot scene (3D or 2D). "
         "Create, delete, duplicate, rename, reparent or instantiate nodes; set properties/resources; attach an existing validated "
         "GDScript and connect/disconnect persistent signals. Targets use stable current editor identities. "
         "Vector properties use numeric arrays. Resources use {resource_type: ClassName, properties: {...}} or "
-        "{resource_path: res://existing.tres}. Plain greyboxes are scene scaffolding; finished assets use the owning creative app. "
+        "{resource_path: res://existing.tres}. "
+        "set_transform matches the node's kind: a Node3D target takes 3-vectors (metres; euler degrees; scale), "
+        "a Node2D target takes pixels [x, y], scalar rotation_degrees in degrees, scale [x, y]; "
+        "create_box sizes are 3-vectors in metres. "
+        "Plain greyboxes are scene scaffolding; finished assets use the owning creative app. "
         "instantiate_scene places a model or scene by its res:// path, including one made earlier in this same change "
         "(it is reviewed together with the model). To swap a placeholder for it, pass replace with the placeholder's identity "
         "(it keeps the placeholder's parent and transform) and fit_size true to keep the placeholder's size. "

@@ -770,7 +770,10 @@ func _preview_scene_edit(event: Dictionary) -> Dictionary:
 		return result
 	_edits.owns_preview_root = empty
 	_flow.live_ready(_edits.summary, str(event.get("owner", "")))
-	EditorInterface.set_main_screen_editor("3D")
+	# Show the edit where it happens: the 2D view for a 2D scene, the 3D view otherwise.
+	EditorInterface.set_main_screen_editor(
+		"2D" if scene is Node2D or scene is Control else "3D"
+	)
 	if not empty:
 		var selection := EditorInterface.get_selection()
 		selection.clear()

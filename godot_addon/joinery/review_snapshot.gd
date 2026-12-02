@@ -38,7 +38,8 @@ static func open_in_editor() -> void:
 	var editor := Engine.get_singleton("EditorInterface")
 	if changed.is_empty() or editor == null:
 		return
-	editor.call("set_main_screen_editor", "3D")
+	var scene := editor.call("get_edited_scene_root") as Node
+	editor.call("set_main_screen_editor", "2D" if scene is Node2D or scene is Control else "3D")
 	var selection: Object = editor.call("get_selection")
 	selection.call("clear")
 	for node: Node in changed:
@@ -94,15 +95,19 @@ static func media() -> Array:
 	]
 
 
-## The editor's first 3D viewport as an image, scaled to MAX_SIDE; null outside the editor or
-## when it has not drawn.
+## The editor's first viewport as an image, scaled to MAX_SIDE; the 2D viewport for a 2D
+## scene, the first 3D viewport otherwise. Null outside the editor or when it has not drawn.
 static func capture() -> Image:
 	if not Engine.is_editor_hint() or DisplayServer.get_name() == "headless":
 		return null
 	var editor := Engine.get_singleton("EditorInterface")
 	if editor == null:
 		return null
-	var viewport := editor.call("get_editor_viewport_3d", 0) as SubViewport
+	var scene := editor.call("get_edited_scene_root") as Node
+	var scene_2d := scene is Node2D or scene is Control
+	var viewport := (
+		editor.call("get_editor_viewport_2d") if scene_2d else editor.call("get_editor_viewport_3d", 0)
+	) as SubViewport
 	if viewport == null or viewport.size.x <= 0 or viewport.size.y <= 0:
 		return null
 	var image := viewport.get_texture().get_image()

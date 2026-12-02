@@ -8,6 +8,7 @@ from pydantic import ValidationError
 from joinery.editor_ops import (
     NodeOperation,
     SceneEdit,
+    Transform,
     node_name_problem,
     suggest_node_name,
     validate_edit,
@@ -59,6 +60,64 @@ def test_target_binding(game: Path) -> None:
     with pytest.raises(ValueError, match="selected"):
         validate_edit(game, args, ("@Window",))
     assert validate_edit(game, args, ("@Door",))
+
+
+def test_set_transform_accepts_2d_shapes_for_a_node2d_target(game: Path) -> None:
+    target = "res://pond.tscn::Lily"
+    edit = validate_edit(
+        game,
+        {
+            "summary": "Move, turn and size the lily pad",
+            "operations": [
+                {
+                    "operation": "set_transform",
+                    "target": target,
+                    "relative": True,
+                    "position": [10, 0],
+                    "rotation_degrees": 30.0,
+                    "scale": [2, 1],
+                }
+            ],
+        },
+        (target,),
+    )
+    op = edit.operations[0]
+    assert isinstance(op, Transform)
+    assert op.position == (10.0, 0.0)
+    assert op.rotation_degrees == 30.0
+    assert op.scale == (2.0, 1.0)
+    assert op.relative is True
+    # Malformed shapes are refused; a 2D-only shape can't smuggle a 3rd number where
+    # 2D isn't allowed, and the kind match itself is enforced in the editor.
+    for bad in (
+        {"position": 1},
+        {"position": []},
+        {"position": [1]},
+        {"rotation_degrees": "x"},
+        {"rotation_degrees": []},
+        {"scale": [2]},
+        {"scale": 2},
+        {"scale": [-1, 1]},
+        {"scale": [0, 1]},
+    ):
+        with pytest.raises(ValidationError):
+            validate_edit(
+                game,
+                {"summary": "Bad", "operations": [{"operation": "set_transform", "target": target, **bad}]},
+                (target,),
+            )
+
+
+def test_set_transform_3d_shapes_still_accepted_for_node3d(game: Path) -> None:
+    target = "res://kitchen.tscn::Room"
+    edit = validate_edit(
+        game,
+        {"summary": "Move", "operations": [{"operation": "set_transform", "target": target, "position": [1, 2, 3]}]},
+        (target,),
+    )
+    assert isinstance(edit.operations[0], Transform)
+    assert edit.operations[0].position == (1.0, 2.0, 3.0)
+    assert edit.operations[0].rotation_degrees is None
 
 
 def test_respects_shared_project_gate(

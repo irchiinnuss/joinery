@@ -1,5 +1,7 @@
 extends SceneTree
 
+const EDITOR_CONTEXT := preload("res://addons/joinery/editor_context.gd")
+
 var _failed := false
 
 
@@ -160,6 +162,7 @@ func _run() -> void:
 	_check(restored == order, "Reject restores exact sibling ordering")
 	_check(nested.owner == scene, "Reject restores descendant ownership")
 	_check(scene.get_node("B/Nested") == nested, "Reject restores the original subtree identity")
+	_scene_2d(edits)
 	_rest_on(edits, scene, context)
 	scene.queue_free()
 	await process_frame
@@ -168,6 +171,101 @@ func _run() -> void:
 
 
 ## A model put on a table rests on its top, centred, beside it under the same parent.
+## A 2D scene: a Node2D target moves in pixels, turns in scalar degrees, scales on two axes,
+## and reject restores the exact Transform2D.
+func _scene_2d(edits: RefCounted) -> void:
+	var scene := Node2D.new()
+	scene.name = "Pond"
+	scene.scene_file_path = "res://pond.tscn"
+	root.add_child(scene)
+	var lily := Node2D.new()
+	lily.name = "Lily"
+	scene.add_child(lily)
+	lily.owner = scene
+	lily.position = Vector2(250, 120)
+	var context: Dictionary = edits.context(scene)
+	var id := scene.scene_file_path + "::Lily"
+	var before: Transform2D = lily.transform
+	var edit := {
+		"summary": "Move and turn the lily pad",
+		"operations": [
+			{
+				"operation": "set_transform",
+				"target": id,
+				"relative": true,
+				"position": [10, 0],
+				"rotation_degrees": 30.0,
+				"scale": [2, 1]
+			}
+		]
+	}
+	var result: Dictionary = edits.preview(scene, edit, context, [id])
+	_check(result["success"], "A 2D scene can be edited: " + str(result))
+	_check(lily.position == Vector2(260, 120), "A 2D node moves in pixels")
+	_check(is_equal_approx(lily.rotation_degrees, 30.0), "A 2D node turns in scalar degrees")
+	_check(lily.scale == Vector2(2, 1), "A 2D node scales on x and y")
+	edits.reject()
+	_check(lily.transform == before, "Reject restores the exact original Transform2D")
+	# Absolute form, not just relative.
+	edit["operations"][0].erase("relative")
+	edit["operations"][0]["position"] = [100, 50]
+	edit["operations"][0]["rotation_degrees"] = -45.0
+	edit["operations"][0]["scale"] = [0.5, 0.5]
+	result = edits.preview(scene, edit, context, [id])
+	_check(result["success"], "Absolute 2D transforms preview")
+	_check(lily.position == Vector2(100, 50), "Absolute 2D position")
+	_check(is_equal_approx(lily.rotation_degrees, -45.0), "Absolute scalar rotation in degrees")
+	_check(lily.scale == Vector2(0.5, 0.5), "Absolute 2D scale")
+	edits.reject()
+	_check(lily.transform == before, "Reject restores a 2D node exactly")
+	# 3D shapes on a 2D target are refused; the node is untouched.
+	for bad in [
+		{"position": [1, 2, 3]},
+		{"position": 1},
+		{"rotation_degrees": [0, 0, 30]},
+		{"rotation_degrees": []},
+		{"scale": [2]},
+		{"scale": [2, 2, 2]},
+		{"scale": 2},
+		{"scale": [-1, 1]}
+	]:
+		var invalid := {"summary": "Bad 2D", "operations": [{"operation": "set_transform", "target": id}]}
+		for key: String in bad.keys():
+			invalid["operations"][0][key] = bad[key]
+		var refused: Dictionary = edits.preview(scene, invalid, context, [id])
+		_check(not refused["success"], "Invalid 2D transform refused: " + str(bad))
+		_check(not edits.pending(), "A refused batch applies nothing")
+	_check(lily.transform == before, "Invalid 2D transforms leave the node untouched")
+	# A node that can't be transformed at all is refused.
+	var plain := Node.new()
+	plain.name = "Plain"
+	scene.add_child(plain)
+	plain.owner = scene
+	var plain_id := scene.scene_file_path + "::Plain"
+	var on_plain := {"summary": "No", "operations": [{"operation": "set_transform", "target": plain_id, "position": [1, 1]}]}
+	_check(not edits.preview(scene, on_plain, context, [plain_id])["success"], "A plain Node can't be transformed")
+	# create_box doesn't break a 2D scene; reject removes the new node.
+	var box_edit := {"summary": "Block", "operations": [{"operation": "create_box", "name": "Block", "size": [1, 1, 1]}]}
+	var made: Dictionary = edits.preview(scene, box_edit, context, [])
+	_check(made["success"], "create_box doesn't break a 2D scene: " + str(made))
+	_check(scene.has_node("Block"), "The block is in the scene")
+	edits.reject()
+	_check(not scene.has_node("Block"), "Reject removes it from a 2D scene")
+	# The agent's context reads 2D transforms in pixels and scalar degrees.
+	var manifest: Dictionary = EDITOR_CONTEXT.describe(scene, [], {})
+	var rows: Array = JSON.parse_string(str(manifest["nodes"]))
+	var lily_row := {}
+	for row in rows:
+		if str(row["name"]) == "Lily":
+			lily_row = row
+	_check(lily_row.get("position") == [250.0, 120.0], "2D position reads in pixels")
+	_check(lily_row.get("rotation_degrees") == 0, "2D rotation reads as scalar degrees")
+	_check(lily_row.get("scale") == [1.0, 1.0], "2D scale reads on two axes")
+	_check(str(lily_row.get("type")) == "Node2D", "The node kind says it is 2D")
+	root.remove_child(scene)
+	scene.free()
+
+
 func _rest_on(edits: RefCounted, scene: Node3D, context: Dictionary) -> void:
 	var room := Node3D.new()
 	room.name = "Room"

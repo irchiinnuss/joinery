@@ -40,7 +40,7 @@ func preview(
 	if pending():
 		return _error("Accept or reject the current preview first.")
 	if scene == null:
-		return _error("Open a 3D scene before editing it.")
+		return _error("Open a scene before editing it.")
 	if context(scene) != expected:
 		return _error("The open scene changed. Send the request again.")
 	var ops: Variant = payload.get("operations")
@@ -82,9 +82,11 @@ func preview(
 				var parts := target.split("::", true, 1)
 				if parts[0] != scene.scene_file_path or parts[1].begins_with("/"):
 					return _error("The selected object belongs to a different scene.")
-				var node := scene.get_node_or_null(NodePath(parts[1])) as Node3D
+				var node := scene.get_node_or_null(NodePath(parts[1]))
 				if node == null or (node != scene and not scene.is_ancestor_of(node)):
 					return _error("The selected object no longer exists in this scene.")
+				if not (node is Node3D or node is Node2D):
+					return _error("The selected object can't be moved or transformed.")
 				if used.has(node):
 					return _error("Combine transform changes for an object into one operation.")
 				used.append(node)
@@ -92,8 +94,7 @@ func preview(
 				var has_change := false
 				for key: String in ["position", "rotation_degrees", "scale"]:
 					if op.get(key) != null:
-						var vector: Variant = _vector(op[key])
-						if vector == null or (key == "scale" and not _positive(vector)):
+						if not _check_transform_value(node, key, op[key]):
 							return _error("Invalid transform value.")
 						has_change = true
 				if not has_change:
@@ -128,21 +129,35 @@ func preview(
 			node.position = item["position"]
 			changes.append({"kind": "create", "node": node, "after": node.transform})
 		else:
-			var node: Node3D = item["node"]
-			var before := node.transform
+			var node := item["node"] as Node
+			var before: Variant = _transform_of(node)
 			var op: Dictionary = item["op"]
 			var relative := bool(op.get("relative", false))
-			if op.get("position") != null:
-				var vector: Vector3 = _vector(op["position"])
-				node.position = node.position + vector if relative else vector
-			if op.get("rotation_degrees") != null:
-				var vector: Vector3 = _vector(op["rotation_degrees"])
-				node.rotation_degrees = node.rotation_degrees + vector if relative else vector
-			if op.get("scale") != null:
-				var vector: Vector3 = _vector(op["scale"])
-				node.scale = node.scale * vector if relative else vector
+			if node is Node2D:
+				# A 2D node: pixels, scalar rotation in degrees (clockwise), a 2-vector scale.
+				var flat := node as Node2D
+				if op.get("position") != null:
+					var spot: Vector2 = _vector2(op["position"])
+					flat.position = flat.position + spot if relative else spot
+				if op.get("rotation_degrees") != null:
+					var angle: float = _scalar(op["rotation_degrees"])
+					flat.rotation_degrees = flat.rotation_degrees + angle if relative else angle
+				if op.get("scale") != null:
+					var resize: Vector2 = _vector2(op["scale"])
+					flat.scale = flat.scale * resize if relative else resize
+			else:
+				var solid := node as Node3D
+				if op.get("position") != null:
+					var vector: Vector3 = _vector(op["position"])
+					solid.position = solid.position + vector if relative else vector
+				if op.get("rotation_degrees") != null:
+					var vector: Vector3 = _vector(op["rotation_degrees"])
+					solid.rotation_degrees = solid.rotation_degrees + vector if relative else vector
+				if op.get("scale") != null:
+					var vector: Vector3 = _vector(op["scale"])
+					solid.scale = solid.scale * vector if relative else vector
 			changes.append(
-				{"kind": "transform", "node": node, "before": before, "after": node.transform}
+				{"kind": "transform", "node": node, "before": before, "after": _transform_of(node)}
 			)
 	_generic.apply_group(_generic_plans)
 	for plan: Dictionary in _generic_plans:
@@ -169,11 +184,11 @@ func prepare_accept() -> Dictionary:
 	for change: Dictionary in changes:
 		if change["kind"] == "generic":
 			continue
-		var node: Node3D = change["node"]
+		var node: Node = change["node"]
 		if (
 			not is_instance_valid(node)
 			or not node.is_inside_tree()
-			or node.transform != change["after"]
+			or _transform_of(node) != change["after"]
 		):
 			return _error(
 				"Part of this preview was changed in the editor after it was shown. Discard it and ask again."
@@ -195,7 +210,7 @@ func accept(undo: EditorUndoRedoManager) -> Dictionary:
 	for change: Dictionary in changes:
 		if change["kind"] == "generic":
 			continue
-		var node: Node3D = change["node"]
+		var node: Node = change["node"]
 		if change["kind"] == "create":
 			undo.add_do_method(root, "add_child", node, true)
 			undo.add_do_property(node, "owner", root)
@@ -247,7 +262,7 @@ func reject() -> void:
 		var change := changes[index]
 		if change["kind"] == "generic":
 			continue
-		var node: Node3D = change["node"]
+		var node: Node = change["node"]
 		if not is_instance_valid(node):
 			continue
 		if change["kind"] == "create":
@@ -255,7 +270,8 @@ func reject() -> void:
 				node.get_parent().remove_child(node)
 			node.free()
 		else:
-			node.transform = change["before"]
+			# Put the node back exactly as it was, Transform3D or Transform2D alike.
+			node.set("transform", change["before"])
 	if owns_preview_root and is_instance_valid(root):
 		if root.get_parent() != null:
 			root.get_parent().remove_child(root)
@@ -336,6 +352,64 @@ func _vector(value: Variant) -> Variant:
 		if not is_finite(float(component)) or absf(float(component)) > 1000000.0:
 			return null
 	return Vector3(float(value[0]), float(value[1]), float(value[2]))
+
+
+## A 2-vector (two finite numbers within bounds) as a Vector2, or null.
+func _vector2(value: Variant) -> Variant:
+	if not value is Array or value.size() != 2:
+		return null
+	for component: Variant in value:
+		if not (component is float or component is int):
+			return null
+		if not is_finite(float(component)) or absf(float(component)) > 1000000.0:
+			return null
+	return Vector2(float(value[0]), float(value[1]))
+
+
+## One finite number within bounds as a float, or null.
+func _scalar(value: Variant) -> Variant:
+	if not (value is float or value is int):
+		return null
+	if not is_finite(float(value)) or absf(float(value)) > 1000000.0:
+		return null
+	return float(value)
+
+
+func _positive2(value: Vector2) -> bool:
+	return value.x >= 0.001 and value.y >= 0.001 and value.x <= 10000 and value.y <= 10000
+
+
+## A node's current transform (Transform3D for Node3D, Transform2D for Node2D), or null.
+func _transform_of(node: Node) -> Variant:
+	if node is Node3D:
+		return node.transform
+	if node is Node2D:
+		return node.transform
+	return null
+
+
+## Whether [param value] is a valid [param key] transform field for [param node]'s kind.
+func _check_transform_value(node: Node, key: String, value: Variant) -> bool:
+	if node is Node2D:
+		# Pixels, scalar rotation in degrees, a 2-vector scale.
+		match key:
+			"position":
+				return _vector2(value) != null
+			"rotation_degrees":
+				return _scalar(value) != null
+			"scale":
+				var resize: Variant = _vector2(value)
+				return resize != null and _positive2(resize)
+		return false
+	match key:
+		"position":
+			return _vector(value) != null
+		"rotation_degrees":
+			return _vector(value) != null
+		"scale":
+			var vector: Variant = _vector(value)
+			return vector != null and _positive(vector)
+	return false
 
 
 func _error(message: String) -> Dictionary:
