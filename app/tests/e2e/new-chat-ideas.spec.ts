@@ -1,4 +1,4 @@
-// The new chat: a short greeting under a small ASCII piece (a saw, a dovetail, a lathe…) in the middle, and four
+// The new chat: a short greeting under a small dot-matrix piece (a saw, a dovetail, a lathe…) in the middle, and four
 // ideas (two by two) right above the composer. Ideas come from the host's offers first, then the brief
 // and its features, then discarded changes to try again, then missing assets. A click
 // only writes the idea in the message box; nothing is sent.
@@ -135,10 +135,10 @@ test.describe("new chat", () => {
     });
   });
 
-  test.describe("ASCII saw", () => {
+  test.describe("Dot matrix piece", () => {
     test("is hidden from assistive tech, moves while visible, pauses when hidden", async ({ app, page }) => {
       await newChat(app, page);
-      const saw = page.locator("main .hello pre.saw");
+      const saw = page.locator("main .hello canvas.saw");
       await expect(saw).toHaveAttribute("aria-hidden", "true");
       // mock.ts opens with reduced motion; allow it here.
       await page.emulateMedia({ reducedMotion: "no-preference" });
@@ -176,7 +176,7 @@ test.describe("new chat", () => {
         await page.reload();
         await page.locator('body[data-ready="true"]').waitFor();
         await page.getByRole("button", { name: /New chat/ }).click();
-        const art = page.locator("main .hello pre.saw");
+        const art = page.locator("main .hello canvas.saw");
         const shown = (await art.getAttribute("data-piece"))!;
         expect(PIECES.map((p) => p.id)).toContain(shown);
         expect(shown).not.toBe(last);
@@ -189,15 +189,15 @@ test.describe("new chat", () => {
 
     test("a static frame of the saw looks right", async ({ app, page }) => {
       await newChat(app, page);
-      const art = page.locator("main .hello pre.saw");
+      const art = page.locator("main .hello canvas.saw");
       for (let i = 0; i < PIECES.length && (await art.getAttribute("data-piece")) !== "saw"; i++) await art.click();
       await expect(art).toHaveAttribute("data-frame", "0");
-      await expect(art).toHaveScreenshot("ascii-saw-dark.png");
+      await expect(art).toHaveScreenshot("dot-saw-dark.png");
     });
 
     test("is still with reduced motion, from the system or from Settings", async ({ app, page }) => {
       await newChat(app, page);
-      const saw = page.locator("main .hello pre.saw");
+      const saw = page.locator("main .hello canvas.saw");
       await page.waitForTimeout(400);
       await expect(saw).toHaveAttribute("data-frame", "0");
       await page.emulateMedia({ reducedMotion: "no-preference" });
@@ -212,22 +212,25 @@ test.describe("new chat", () => {
       await expect(saw).toHaveAttribute("data-frame", "0");
     });
 
-    // The sheet of every piece, one still frame each: ASCII_SHEET=1 writes design/new-chat/ascii-sheet-dark.png.
+    // The sheet of every piece, one frame each: DOT_SHEET=1 writes design/new-chat/pieces-sheet-dark.png.
     test("sheet of every piece", async ({ app, page }) => {
-      test.skip(!process.env.ASCII_SHEET, "the sheet is written with ASCII_SHEET=1");
+      test.skip(!process.env.DOT_SHEET, "the sheet is written with DOT_SHEET=1");
       await newChat(app, page);
-      const art = page.locator("main .hello pre.saw");
-      const seen: string[] = [];
+      await page.emulateMedia({ reducedMotion: "no-preference" });
+      const art = page.locator("main .hello canvas.saw");
+      const shots: { name: string; url: string }[] = [];
       for (let i = 0; i < PIECES.length; i++) {
-        seen.push((await art.getAttribute("data-piece"))!);
+        const id = (await art.getAttribute("data-piece"))!;
+        // Let it run to a mid-loop frame, then keep what the canvas is drawing.
+        await page.waitForTimeout(500);
+        shots.push({ name: PIECES.find((p) => p.id === id)!.name, url: await art.evaluate((c) => (c as HTMLCanvasElement).toDataURL()) });
         await art.click();
       }
-      // Every piece came round once by clicking; the sheet draws a mid-loop frame of each, large.
-      expect(new Set(seen).size).toBe(PIECES.length);
-      const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;");
-      await page.setContent(`<body style="margin:0;background:#141312;font:13px system-ui;color:#8b867d"><div style="display:grid;grid-template-columns:repeat(4,max-content);gap:40px 56px;padding:40px">${PIECES.map((p) => `<figure style="margin:0;display:flex;flex-direction:column;gap:12px"><pre style="margin:0;font:18px/1.25 ui-monospace,Menlo,monospace;color:#8b867d">${esc(p.frames[Math.floor(p.frames.length / 2)])}</pre><figcaption style="color:#c9c4bb">${p.name}</figcaption></figure>`).join("")}</div></body>`);
+      // Every piece came round once by clicking; the sheet shows each one large.
+      expect(new Set(shots.map((s) => s.name)).size).toBe(PIECES.length);
+      await page.setContent(`<body style="margin:0;background:#141312;font:13px system-ui;color:#8b867d"><div style="display:grid;grid-template-columns:repeat(4,max-content);gap:40px 56px;padding:40px">${shots.map((s) => `<figure style="margin:0;display:flex;flex-direction:column;gap:12px;align-items:center"><img src="${s.url}" style="width:234px;height:auto;display:block"><figcaption style="color:#c9c4bb">${s.name}</figcaption></figure>`).join("")}</div></body>`);
       await page.setViewportSize({ width: 1400, height: 500 });
-      await page.screenshot({ path: "../design/new-chat/ascii-sheet-dark.png", fullPage: true });
+      await page.screenshot({ path: "../design/new-chat/pieces-sheet-dark.png", fullPage: true });
     });
   });
 });

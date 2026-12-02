@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>New chat: dot matrix instead of ASCII</title>
+<style>
+:root { --bg:#fafafa; --raised:#fff; --line:#eaeaeb; --text:#1b1c22; --t3:#62646e; color-scheme: light dark; }
+@media (prefers-color-scheme: dark) { :root { --bg:#101010; --raised:#171717; --line:#2a2a2a; --text:#e8e9ed; --t3:#868893; } }
+body { margin:0; background:var(--bg); color:var(--text); font:14px/1.5 -apple-system, BlinkMacSystemFont, "Inter", system-ui, sans-serif; }
+main { max-width:1400px; margin:0 auto; padding:32px 24px 64px; }
+h1 { font-size:22px; margin:0 0 4px; } h2 { font-size:16px; margin:36px 0 12px; }
+.t3 { color:var(--t3); } code { font-size:12px; } a { color:inherit; }
+.cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:16px; margin-top:20px; }
+article { background:var(--raised); border:1px solid var(--line); border-radius:10px; padding:14px 16px; }
+article h3 { font-size:14px; margin:0 0 6px; } article p { margin:4px 0; font-size:13px; }
+figure { margin:0; } figure img { display:block; max-width:100%; height:auto; border:1px solid var(--line); border-radius:8px; }
+figcaption { text-align:center; font-size:12px; color:var(--t3); margin-top:6px; }
+.two { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; align-items:start; }
+@media (max-width:760px) { .two { grid-template-columns:1fr; } }
+</style></head>
+<body><main>
+<h1>New chat: dot matrix instead of ASCII</h1>
+<p class="t3"><b>Chosen: B · LED panel.</b> The empty chat's looping piece keeps its seven subjects and its timing (about 10 frames a second, still with reduced motion). The ASCII frames are now sampled onto a grid of dots (3 across and 6 down each character cell) and drawn on a canvas, so the art reads as a dot display instead of text. Same size in the window, same click for another piece, still hidden from assistive tech. Captures: the Playwright harness with the mock backend (yard-day's real chats, the saw on a mid-loop frame).</p>
+
+<h2>The three surfaces</h2>
+<div class="cards">
+  <article><h3>A · Dots only</h3><p>Just the lit dots, the colour of secondary text. The quietest of the three; from a distance it reads as a dotted line drawing.</p><p class="t3"><a href="steady-compare.png">Dark and light, zoomed</a> · <a href="steady-dark.png">full window</a></p></article>
+  <article><h3>B · LED panel — chosen</h3><p>Every dot of the panel shows faintly, the lit ones sit a little brighter with a soft glow: the dot grid stays visible even where nothing is drawn. The most clearly a display.</p><p class="t3"><a href="panel-compare.png">Dark and light, zoomed</a> · <a href="panel-dark.png">full window</a></p></article>
+  <article><h3>C · Phosphor trail</h3><p>No panel; a dot that goes out fades over about a third of a second, so the moving parts (sawdust, chips, shavings) leave a short after-image.</p><p class="t3"><a href="trail-compare.png">Dark and light, zoomed</a> · <a href="trail-dark.png">full window</a></p></article>
+</div>
+
+<h2>Full windows</h2>
+<div class="two">
+  <figure><a href="panel-dark.png"><img src="panel-dark.png" alt="LED panel, dark"></a><figcaption>B · LED panel · dark</figcaption></figure>
+  <figure><a href="panel-light.png"><img src="panel-light.png" alt="LED panel, light"></a><figcaption>B · LED panel · light</figcaption></figure>
+</div>
+<p class="t3">The other two in dark and light: <a href="steady-dark.png">A dark</a>, <a href="steady-light.png">A light</a>, <a href="trail-dark.png">C dark</a>, <a href="trail-light.png">C light</a>.</p>
+</main></body></html>

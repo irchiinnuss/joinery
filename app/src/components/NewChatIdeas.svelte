@@ -1,7 +1,7 @@
 <script lang="ts">
   import { tick } from "svelte";
   import Icon from "./Icon.svelte";
-  import SawAscii from "./SawAscii.svelte";
+  import DotMatrix from "./DotMatrix.svelte";
   import ToolGlyph from "./ToolGlyph.svelte";
   import { greeting } from "../lib/greeting";
   import { app } from "../lib/store.svelte";
@@ -46,7 +46,7 @@
 </script>
 
 <div class="hello">
-  <SawAscii />
+  <DotMatrix />
   <h2>{hello}</h2>
 </div>
 

@@ -1,10 +1,11 @@
-// The new chat's little ASCII workshop: hand-drawn pieces, each a few lines of
-// monospace that loop at about 10 frames a second (components/SawAscii.svelte draws
-// them). Every frame of a piece has the same lines and width, so nothing jumps.
+// The new chat's little workshop: hand-drawn pieces, each a few lines of monospace
+// that loop at about 10 frames a second. Every frame of a piece has the same lines
+// and width, so nothing jumps. components/DotMatrix.svelte samples them onto a dot
+// grid for the empty chat, so the art reads as an LED display rather than text.
 
 export interface AsciiPiece {
   id: string;
-  /** What it shows, for the sheet (design/new-chat/ascii-sheet-dark.png). */
+  /** What it shows, for the sheet (design/new-chat/pieces-sheet-dark.png). */
   name: string;
   frames: string[];
 }
