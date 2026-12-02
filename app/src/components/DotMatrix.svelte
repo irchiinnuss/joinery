@@ -4,19 +4,19 @@
   import { PIECES, pickPiece, rememberPiece } from "./asciiPieces";
 
   /** The new chat's dot-matrix workshop: the hand-drawn pieces (lib: asciiPieces.ts) are
-   *  sampled onto a grid of small dots and stepped like an LED display at about 10
-   *  frames a second. The unlit dots of the panel stay faintly visible, so the grid
-   *  reads even where nothing is drawn. One piece at random per new chat, never the
-   *  last one shown; a click moves on to the next. Still (its first frame) with reduced
-   *  motion, paused while the window is hidden, and hidden from assistive tech:
-   *  decoration only. */
+   *  sampled onto a grid of dots and stepped at about 10 frames a second. Only the lit
+   *  dots are drawn — no unlit grid, no glow — so the panel disappears and the piece
+   *  reads as pixels turned on. One piece at random per new chat, never the last one
+   *  shown; a click moves on to the next. Still (its first frame) with reduced motion,
+   *  paused while the window is hidden, and hidden from assistive tech: decoration
+   *  only. */
 
   /** Dots across and down one character cell of the source art. */
   const DX = 3;
   const DY = 6;
   /** Distance between dot centres, and the lit dot's radius, in CSS pixels. */
   const P = 3;
-  const R = 0.8;
+  const R = 1.05;
   /** About 10 frames a second. */
   const STEP = 100;
 
@@ -108,19 +108,8 @@
     ctx.clearRect(0, 0, w, h);
     const color = getComputedStyle(element).color;
 
-    // The panel: every dot faintly, then the lit ones a little brighter, with a glow.
+    // Only the lit dots: the rest of the grid is off.
     ctx.fillStyle = color;
-    ctx.globalAlpha = 0.1;
-    for (let gy = 0; gy < mask.rows; gy++) {
-      for (let gx = 0; gx < mask.cols; gx++) {
-        ctx.beginPath();
-        ctx.arc((gx + 0.5) * P, (gy + 0.5) * P, 0.62, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
-    ctx.globalAlpha = 1;
-    ctx.shadowColor = color;
-    ctx.shadowBlur = 4;
     for (let gy = 0; gy < mask.rows; gy++) {
       for (let gx = 0; gx < mask.cols; gx++) {
         if (!mask.bits[gy * mask.cols + gx]) continue;
@@ -129,7 +118,6 @@
         ctx.fill();
       }
     }
-    ctx.shadowBlur = 0;
   }
 
   function next() {
@@ -186,5 +174,5 @@
 <canvas bind:this={canvas} class="saw" aria-hidden="true" data-piece={PIECES[piece].id} data-frame={frame} title="Another one" onclick={next}></canvas>
 
 <style>
-  .saw { display: block; color: var(--text-3); cursor: pointer; user-select: none; }
+  .saw { display: block; color: var(--text-2); cursor: pointer; user-select: none; }
 </style>
