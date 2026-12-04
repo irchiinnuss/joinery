@@ -239,6 +239,7 @@ pub fn clone_file(source: &Path, target: &Path) -> io::Result<bool> {
 }
 
 /// `shutil.copystat`: permissions and access/modification times.
+#[allow(deprecated)]
 pub fn copystat(source: &Path, target: &Path) -> io::Result<()> {
     let meta = fs::metadata(source)?;
     fs::set_permissions(target, meta.permissions())?;
@@ -263,6 +264,7 @@ pub fn copy_file(source: &Path, target: &Path) -> io::Result<()> {
 }
 
 /// `place_file(source, target)`: a copy put at `target` in one step, dated now.
+#[allow(deprecated)]
 pub fn place_file(source: &Path, target: &Path) -> io::Result<()> {
     let parent = target.parent().unwrap_or(Path::new("."));
     fs::create_dir_all(parent)?;

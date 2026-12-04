@@ -310,7 +310,7 @@ pub fn level_f32(samples: &[f32]) -> f32 {
 
 /// Little-endian 16-bit PCM bytes.
 pub fn level_i16(bytes: &[u8]) -> f32 {
-    let samples: Vec<f32> = bytes.chunks_exact(2).map(|c| f32::from(i16::from_le_bytes([c[0], c[1]])) / 32768.0).collect();
+    let samples: Vec<f32> = bytes.as_chunks::<2>().0.iter().map(|c| f32::from(i16::from_le_bytes(*c)) / 32768.0).collect();
     level_f32(&samples)
 }
 
