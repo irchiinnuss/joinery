@@ -2,56 +2,93 @@
 
 **Made in the Joinery, not generated.**
 
-![The Joinery editor in its dark theme. The level of the third-person starting point is open in the 3D view, with the crate selected and its move and rotate handles showing. The scene tree is below it, above tabs for Files, Inspector, Output, Review, Timeline, Share and Mixer, and an icon rail on the left switches between Godot, the asset list and Blender. On the right, the Journeyman sidebar shows a plan card for adding translations, listing the files and settings it would add, with Cancel and Apply. Below the card, the message box holds the selected crate as a chip and a typed request to make the crate look older.](docs/images/joinery-editor.jpg)
+![Joinery 1.0 desktop app in dark theme showing the Scene Viewer beside Chat: the Yard Day 3D level is open with the Grill selected and its transform handles visible, the node tree on the left, and the Journeyman conversation on the right with scene and node chips in the message box.](docs/images/joinery-app-scene.png)
 
-*A new third-person game in Joinery: the plan for adding translations waits for
-Apply, and a request about the selected crate is typed but not sent yet.*
+*Joinery 1.0: the Scene Viewer open beside Journeyman chat, with the selected Grill attached as context and ready to edit or move by hand.*
 
-Joinery is a game editor built on Godot 4.7. You select something in your game,
-say in the sidebar (Journeyman) what should change, and the work is done in the
-program that owns it: Blender for models, Krita or GIMP for images, Surge XT or
-SuperCollider for sound. You see the result before and after, then accept or
-discard it.
+Joinery is a native desktop app and Godot 4.7 game-making environment. You pick
+something in your game—a node in a scene, a 3D model, a material, a sound, or
+lines of code—and tell **Journeyman** what should change. The work is done in
+the real creative program that owns it: Blender for 3D models, Krita or GIMP
+for 2D art, Material Maker for materials, Surge XT or SuperCollider for sound.
+You review every change before and after, then accept or discard it.
 
 Joinery does not use image, 3D, music or voice generators. Every asset is made
 in a real tool, kept as an editable source file, and has a recipe that rebuilds
-it. Games made with Joinery are plain Godot projects and open in stock Godot.
+it. Games made with Joinery are plain Godot projects (`project.godot` beside a
+lightweight `project.joinery` pointer) and open directly in stock Godot.
 
-From 1.0.0 Joinery opens as a desktop app for chat, review and assets, with the
-Godot editor in its own window beside it. What changed in this version, and what
-is still missing: [1.0.0 release notes](docs/releases/1.0.0.md). Earlier:
+**[Download Joinery 1.0.0](https://github.com/irchiinnuss/joinery/releases/tag/v1.0.0)**
+(macOS Apple Silicon & Linux x86\_64) ·
+[1.0.0 release notes](docs/releases/1.0.0.md)
+
+<details>
+<summary>Earlier release notes</summary>
+
 [0.6.0](docs/releases/0.6.0.md), [0.6.1](docs/releases/0.6.1.md),
 [0.6.2](docs/releases/0.6.2.md), [0.7.0](docs/releases/0.7.0.md),
 [0.7.1](docs/releases/0.7.1.md), [0.7.2](docs/releases/0.7.2.md),
 [0.7.3](docs/releases/0.7.3.md), [0.7.4](docs/releases/0.7.4.md),
 [0.8.0](docs/releases/0.8.0.md), [0.8.1](docs/releases/0.8.1.md),
-[0.8.2](docs/releases/0.8.2.md), [0.8.3](docs/releases/0.8.3.md) and
-[0.8.4](docs/releases/0.8.4.md) (0.8.x was tagged but never published).
+[0.8.2](docs/releases/0.8.2.md), [0.8.3](docs/releases/0.8.3.md),
+[0.8.4](docs/releases/0.8.4.md)
+
+</details>
+
+## What's in Joinery 1.0
+
+- **Native desktop app.** Built with Tauri, Rust and Svelte 5: fast startup,
+  native file dialogs, multi-chat sidebar, and a focused workspace across
+  **Chat**, **Review**, **Assets**, **Files**, **Timeline**, **Whiteboard**,
+  **Team** and **Export**.
+- **Scene Viewer beside Chat.** Open any `.tscn` (3D, 2D or UI) right beside
+  your conversation—or inline inside **Files** with a **Scene / Source** toggle.
+  Fly with first-person **WASD + Q/E** (`Shift` for 3× speed) and mouse look,
+  pick nodes with one click, move/rotate/scale with a 3D rotation ball and
+  global `⌘Z` / `Ctrl+Z` undo, collapse Chat for a full-width viewport, press
+  **double-Shift** to quick-switch scenes, or click **Open in Godot** to jump
+  straight to that scene in your Godot editor.
+- **Before / After Review.** Every change arrives with previews, checks against
+  your art bible, and one-click **Accept** or **Discard**—including an in-scene
+  **Before** overlay when a change touches the open scene.
+- **3D & Media Previews.** Inspect `.glb`/`.gltf` models with orbit camera,
+  transparent wireframe, and a full animation scrubber; inspect textures by
+  individual RGBA channel; audition audio with waveforms; and pick specific
+  objects or materials directly into chat.
+- **Project Manager & Wizard.** Connect your coding agent, browse recent
+  projects with icons, git branches and inline tool/plugin details, or start a
+  new game from seven playable blueprints.
+
+![Reviewing a pending scene change in Joinery 1.0 with a picture-in-picture Before view and Discard / Accept controls overlaid on the 3D scene.](docs/images/joinery-app-review-scene.png)
+
+*Reviewing a proposed change right over the 3D scene with a live **Before** picture-in-picture and **Discard / Accept** controls.*
 
 ## How a change works
 
-1. You select an object, material or sound and write what you want, for
-   example "make the hammer handle longer".
-2. Journeyman opens the owning program in an offline container and edits the
+1. Pick an object in the **Scene Viewer**, a part of a 3D model, a sound, or
+   lines of code, and write what you want—for example *"move the grill next to
+   the back door"* or *"make the hammer handle longer"*.
+2. Journeyman runs the owning program in an offline container and edits the
    source file there.
 3. The change is checked against your game's art bible (palette, triangle
-   budgets, loudness) and shown in the Review panel with a preview.
-4. Accept keeps it and can be reverted later. Discard restores every file, even
-   when more than one tool was involved.
+   budgets, loudness) and shown in **Review** with before/after previews.
+4. **Accept** keeps the change on the **Timeline** so it can be reverted later.
+   **Discard** restores every file, even when multiple tools were involved.
+
+![The Review view in Joinery 1.0 showing pending changes waiting for Accept or Discard alongside the Change, Files and Tools inspector.](docs/images/joinery-app-review.png)
 
 No art or audio work starts until the game's art bible is approved. The bible
-the New project wizard drafts from your own answers counts as approved, so art
-and audio work can start right away. If the bible changes later, approve it
-again with one click in `/art`. Journeyman cannot approve the bible or its own
-changes.
+drafted by the **New project** wizard from your answers counts as approved, so
+work can start right away. If the bible changes later, approve it again in
+`/art`. Journeyman cannot approve the bible or its own changes.
 
 ## Play and test
 
-Open **Joinery → Play & Test** to record a playthrough or tune 2D platformer
-controls. Capture a moment from the pause menu or with **F8** to attach gameplay
-evidence to a Journeyman draft. Save a recorded playthrough as a replay test
-through Review, or use **Play preview** to try a proposed change before
-accepting it. [Gameplay walkthrough](docs/getting-started.md#5-play-it)
+Click **Play** in the top bar (or open **Play scene…** to run a specific scene)
+to play your game right from the app. Capture a moment with **F8** to attach
+gameplay evidence to a Journeyman draft, record a playthrough as a replay test,
+or use **Play preview** to try a proposed change before accepting it.
+[Gameplay walkthrough](docs/getting-started.md#5-play-it)
 
 ## Tools
 
@@ -60,30 +97,33 @@ accepting it. [Gameplay walkthrough](docs/getting-started.md#5-play-it)
 | 3D models | Blender 5.2 (MPFB2 humans, Rigify) |
 | Materials | Material Maker 1.8, Blender shader nodes |
 | 2D, UI and pixel art | Krita 5.2, GIMP 3.0, Inkscape 1.4 |
-| Sound | Surge XT 1.3, SuperCollider 3.13, Audacity 3.7 (your own recordings: noise reduction, spectral edits, labels, mixdowns); sound edits (trim, fade, loudness, loops) |
+| Sound | Surge XT 1.3, SuperCollider 3.13, Audacity 3.7 (noise reduction, spectral edits, labels, mixdowns); sound edits (trim, fade, loudness, loops) |
 | Music | MIDI rendered through FluidSynth and Surge XT |
-| The game | Godot scenes, scripts and settings |
+| The game | Godot 4.7 scenes, scripts and settings |
 
 Aseprite, REAPER and MuseScore were removed as built-in tools in 0.2
 ([why, and what to use instead](docs/adr/0025-tool-removals.md)); Audacity came
-back in its own offline worker ([ADR 0082](docs/adr/0082-audacity-worker.md)). You can add
-them, or any other program, to a project as your own custom tool. The
+back in its own offline worker ([ADR 0082](docs/adr/0082-audacity-worker.md)).
+You can add any other program to a project as a custom tool. The
 [support matrix](docs/support-matrix.md) lists what each tool can do.
 
 ## Agents
 
-Joinery works with Claude Code, Codex, Gemini CLI or opencode, through your own
-subscription or API key. Each agent signs in with its own login; API keys are
-kept in a private file outside your projects. The same rules and checks apply
-whichever agent you use.
+Joinery works with **Claude Code**, **Codex**, **Gemini CLI**,
+**Antigravity CLI**, or **opencode**, using your own subscription or API key.
+Each agent signs in with its own login; API keys are stored in your OS keychain
+(with a private 0600 file fallback outside your projects). The same rules and
+checks apply whichever agent you use.
+
+![Joinery 1.0 start screen with an animated dot-matrix showcase and New project / Open existing project actions.](docs/images/joinery-app-start.png)
 
 ## Quick start
 
-You need uv, Docker, Git and an agent CLI that is signed in (or an API key).
-SuperCollider requires Node.js. Share can also use Node.js 22 or later with
-Chromium to smoke-test Web builds. The Godot tools are built into an offline
-worker image. The first setup downloads several GB of tool images; after that
-the tools run with networking off.
+Download a release from
+[GitHub Releases](https://github.com/irchiinnuss/joinery/releases/tag/v1.0.0),
+or run from a source checkout. You need `uv`, Docker, Git and a signed-in agent
+CLI (or API key). SuperCollider requires Node.js. The first setup downloads the
+offline tool images; after that, the creative tools run with networking off.
 
 ```sh
 uv sync --frozen
@@ -94,33 +134,22 @@ uv run joinery launch --project ~/games/my-game
 ```
 
 `--blueprint` starts from a small playable game. `joinery blueprints` lists the
-seven starting points (blank, first-person 3D, third-person 3D, 2D platformer,
-top-down arena, memory cards, VR room) and `joinery features` what a game can
-add: controller support, save and load, online play, Steam, translations,
-accessibility, VR (OpenXR, for the 3D starting points; the game still plays on
-the desktop without a headset), dialogue, enemy behaviour trees, camera rigs and
-heightmap terrain (3D). Leave
-`--blueprint` out for an empty project. The **New project** wizard in the
-Project Manager asks the same questions.
+seven starting points (`blank`, `first-person-3d`, `third-person-3d`,
+`platformer-2d`, `top-down-arena`, `memory-cards`, `vr-room`) and
+`joinery features` what a game can add (controller support, save/load, online
+play, Steam, translations, accessibility, VR, dialogue, enemy behaviour trees,
+camera rigs, heightmap terrain). Leave `--blueprint` out for an empty project.
+The **New project** wizard in the app asks the same questions.
 
 New to Joinery? [Your first project](docs/getting-started.md) walks through one
-small game from start to a shared build. A short tour also opens on a new
-project's first open (`/tour` shows it again).
+small game from start to a shared build.
 
-In the editor:
+From a source checkout, build the patched Godot editor and desktop app:
 
-- Type `/art` to read the art bible drafted for your game, and to finish or
-  approve it again after it changes, and
-  `/brief` to read the game brief.
-- Ask Journeyman for a change, then press **Accept** or **Discard** in the
-  Review panel.
-- Type `/` for every command. `/feature add translations` shows what would
-  change and does nothing until you press **Apply**.
-- Open **Share** in the bottom bar to build the game for the web and desktops,
-  make screenshots, a trailer and a cover, and publish to itch.io yourself.
-
-From a source checkout, build the patched editor first:
-`uv run --frozen python release/build_editor.py --jobs 4`.
+```sh
+uv run --frozen python release/build_editor.py --jobs 4
+cd app && npm ci && ./scripts/bundle-macos.sh   # or: npm run build:app
+```
 
 ## Commands
 
@@ -133,12 +162,12 @@ From a source checkout, build the patched editor first:
 | `joinery bootstrap --project P` | Install the pinned tool servers and offline workers |
 | `joinery status --project P`, `joinery doctor` | What each tool can do right now |
 | `joinery connect status\|verify --agent ID` | Is the agent signed in, and does it answer |
-| `joinery brief --project P`, `joinery bible --project P [--upgrade]` | Write the game brief and art bible; update a 0.1 bible |
+| `joinery brief --project P`, `joinery bible --project P [--upgrade]` | Write the game brief and art bible |
 | `joinery parts MODEL --project P` | List a model's objects, materials and texture maps |
 | `joinery transactions list\|accept\|reject\|revert --project P` | Decide, undo or recover changes |
 | `joinery history usage\|compact --project P` | Space kept for reverting changes, and freeing it |
 | `joinery rebuild --project P` | Rebuild every asset from its recipe and compare |
-| `joinery launch [--project P] [--editor]` | Open the Joinery app, or with `--editor` the Godot editor first |
+| `joinery launch [--project P] [--editor]` | Open the Joinery desktop app, or with `--editor` the Godot editor |
 
 The [editor guide](docs/editor-guide.md) has every option.
 
@@ -146,7 +175,7 @@ The [editor guide](docs/editor-guide.md) has every option.
 
 - [Your first project](docs/getting-started.md): a walkthrough from a starting
   point to a shared build
-- [Editor guide](docs/editor-guide.md): the editor, sidebar commands and CLI
+- [Editor guide](docs/editor-guide.md): the app, Scene Viewer, commands and CLI
 - [Support matrix](docs/support-matrix.md): platforms, tools and agents
 - [Testing guide](docs/testing.md): how each part is checked
 - [Implementation map](docs/implementation-map.md): what is done and its limits
