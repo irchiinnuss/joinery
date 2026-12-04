@@ -123,6 +123,23 @@ class Trail(_Msg):
     #: The project file the line names (res://), for a link that opens it; "" for a
     #: file outside the project or none. ``file`` stays the name the line shows.
     path: str = ""
+    #: The text an edit writes, as a unified diff (capped, ``bridge.trail.edit_diff``),
+    #: on its running line only: the app's Whiteboard streams it as code being
+    #: written. "" for any other call; readers that don't know it ignore it.
+    diff: str = ""
+    #: What the call makes, for the app's Whiteboard (a tile of its own), on its
+    #: running line: "code" for an edit or a write, an app's id ("blender",
+    #: "krita", "material-maker", "surge-xt", "supercollider", "godot", ...) for a
+    #: call that works in that tool, "helper" for a subagent. "" for a call that
+    #: only looks (reads, searches, plans, commands): a step of the request.
+    work: str = ""
+    #: The agent's own plan when the call writes one (Claude's TodoWrite, Codex's
+    #: update_plan, Gemini's write_todos): each item's ``text`` and ``state``
+    #: ("" to do, "started", "done", "skipped"), on its running line only.
+    todos: tuple[dict[str, str], ...] = ()
+    #: The helper (subagent) call this line is part of: that call's ``id``; "" for
+    #: the agent's own work. The app groups a helper's lines under it.
+    parent: str = ""
 
 
 class AssetProgress(_Msg):
@@ -192,6 +209,24 @@ class Models(_Msg):
     models: list[ModelChoice]
 
 
+class SlashCommand(_Msg):
+    """One of the agent's own slash commands or skills ("review", "pdf")."""
+
+    name: str
+    description: str = ""
+    #: What its argument is, when it takes one ("<file>").
+    hint: str = ""
+
+
+class AgentCommands(_Msg):
+    """The slash commands and skills the agent itself offers, as it reports them
+    (Claude Code's init event, an ACP agent's available commands). The app lists
+    them in its slash menu and sends a chosen one as text the agent understands."""
+
+    kind: Literal["agent_commands"] = "agent_commands"
+    commands: list[SlashCommand]
+
+
 class Usage(_Msg):
     """Token use as the provider reports it; 0 means not reported.
 
@@ -234,6 +269,7 @@ AgentEvent = (
     | EditorAction
     | Execution
     | Models
+    | AgentCommands
     | Usage
     | Done
 )

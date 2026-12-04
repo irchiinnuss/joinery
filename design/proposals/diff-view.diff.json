@@ -1,0 +1,82 @@
+{
+  "tokens": {
+    "colors": {
+      "added": [
+        "diff-added",
+        "diff-added-word",
+        "diff-removed",
+        "diff-removed-word",
+        "diff-added-dark",
+        "diff-added-word-dark",
+        "diff-removed-dark",
+        "diff-removed-word-dark"
+      ],
+      "removed": [],
+      "modified": []
+    },
+    "typography": {
+      "added": [],
+      "removed": [],
+      "modified": []
+    },
+    "rounded": {
+      "added": [],
+      "removed": [],
+      "modified": []
+    },
+    "spacing": {
+      "added": [],
+      "removed": [],
+      "modified": []
+    },
+    "components": {
+      "added": [
+        "inspector-file-row",
+        "file-glyph-added",
+        "file-glyph-changed",
+        "file-glyph-deleted",
+        "diff-sheet",
+        "diff-file-row",
+        "diff-file-row-selected",
+        "diff-line",
+        "diff-line-added",
+        "diff-line-removed",
+        "diff-word-added",
+        "diff-word-removed",
+        "diff-fold",
+        "inspector-file-row-dark",
+        "file-glyph-added-dark",
+        "file-glyph-changed-dark",
+        "file-glyph-deleted-dark",
+        "diff-sheet-dark",
+        "diff-file-row-dark",
+        "diff-file-row-selected-dark",
+        "diff-line-dark",
+        "diff-line-added-dark",
+        "diff-line-removed-dark",
+        "diff-word-added-dark",
+        "diff-word-removed-dark",
+        "diff-fold-dark"
+      ],
+      "removed": [],
+      "modified": []
+    }
+  },
+  "findings": {
+    "before": {
+      "errors": 0,
+      "warnings": 0,
+      "infos": 1
+    },
+    "after": {
+      "errors": 0,
+      "warnings": 0,
+      "infos": 1
+    },
+    "delta": {
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "regression": false
+}

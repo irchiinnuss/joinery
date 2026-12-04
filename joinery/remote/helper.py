@@ -31,6 +31,10 @@ from joinery.remote.paths import HOME_ENV, known, project_id, remote_home
 IDLE_MINUTES = 15.0
 #: How long a new host may take to connect its agent and open its channel.
 START_SECONDS = 90.0
+#: After a host the helper started ended by itself (an editor took the project over),
+#: how long the helper leaves the project to that editor before starting another.
+YIELD_SECONDS = 20.0
+TAKEN_OVER = "Joinery on your Mac is opening this project. Try again in a moment."
 LOG = "helper.log"
 
 
@@ -60,12 +64,16 @@ class HeadlessLauncher:
         idle_minutes: float = IDLE_MINUTES,
         command: Command = chat_command,
         start_seconds: float = START_SECONDS,
+        yield_seconds: float = YIELD_SECONDS,
     ) -> None:
         self.home = home
         self.idle_minutes = idle_minutes
         self.command = command
         self.start_seconds = start_seconds
+        self.yield_seconds = yield_seconds
         self.children: dict[str, Child] = {}
+        #: When each project's host last ended by itself (monotonic).
+        self.yielded: dict[str, float] = {}
         self._starting: dict[str, asyncio.Task[Host | None]] = {}
 
     # --- HostLauncher -----------------------------------------------------------------
@@ -75,9 +83,21 @@ class HeadlessLauncher:
         running = self._running(identifier)
         if running is not None:
             return running
+        self._reap(identifier)
+        if time.monotonic() - self.yielded.get(identifier, -1e9) < self.yield_seconds:
+            # Its host let go a moment ago: an editor is taking the project's lease.
+            # Starting another now would race that editor for it.
+            raise ValueError(TAKEN_OVER)
         if identifier not in self._starting or self._starting[identifier].done():
             self._starting[identifier] = asyncio.create_task(self._start(project))
         return await asyncio.shield(self._starting[identifier])
+
+    def _reap(self, identifier: str) -> None:
+        """Note a host that ended by itself (handed over to an editor, or failed)."""
+        child = self.children.get(identifier)
+        if child is not None and child.process.returncode is not None:
+            self.children.pop(identifier, None)
+            self.yielded[identifier] = time.monotonic()
 
     def _running(self, identifier: str) -> Host | None:
         return next((h for h in discover(self.home) if h.id == identifier), None)
@@ -154,7 +174,7 @@ class HeadlessLauncher:
         a host has had nothing running, nothing waiting and no phone watching)."""
         for identifier, child in list(self.children.items()):
             if child.process.returncode is not None:
-                self.children.pop(identifier, None)
+                self._reap(identifier)
             elif idle(identifier) >= self.idle_minutes * 60:
                 await self._stop(identifier)
 

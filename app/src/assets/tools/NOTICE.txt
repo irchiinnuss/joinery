@@ -1,0 +1,80 @@
+Tool icons
+
+Each icon identifies the tool it belongs to; the names and logos are the trademarks of
+their owners and are used only to refer to those tools. scripts/extract-tool-icons.py
+bundles them, and the artwork is never changed: a PNG is the source file byte for byte,
+and an SVG is the source file without its editor leftovers only (XML comments, <metadata>,
+<sodipodi:namedview>, sodipodi:/inkscape: attributes; a viewBox is added when the root has
+only a width and height). The script renders each cleaned SVG beside its original and
+refuses to write one that draws differently.
+
+Seven icons are copied out of the files the tool itself installs inside Joinery's local
+worker images (sandbox/*.Dockerfile), with no network access; their licences are as stated
+by the copyright files inside the same images (quoted below), and those licence texts ship
+in the tools' own packages. Two (Godot, SuperCollider) are the official icons from the
+projects' own source repositories, at a pinned tag and SHA-256, because the images hold no
+good copy. sources.json records the image and path or the URL, and the hashes, of each.
+
+blender.svg
+  Source:    joinery-blender-worker:/opt/blender/blender.svg (official Blender 5.2 Linux build)
+  Copyright: Blender Foundation (/opt/blender/copyright.txt: "Copyright (C) 2023 Blender Foundation")
+  Licence:   GNU GPL v2 or later (/opt/blender/copyright.txt; text in /opt/blender/license/)
+  Note:      The Blender logo is also a trademark of the Blender Foundation; no trademark
+             guidelines are in the image. It is used here only to refer to Blender.
+
+krita.svg
+  Source:    joinery-creative-worker:/usr/share/icons/hicolor/scalable/apps/krita.svgz (package krita-data 1:5.2.9+dfsg-1+deb13u1, decompressed)
+  Copyright: the Krita developers (/usr/share/doc/krita-data/copyright, "Files: *")
+  Licence:   GPL-and-LGPL (GNU GPL / LGPL), as /usr/share/doc/krita-data/copyright gives for "Files: *"
+
+gimp.svg
+  Source:    joinery-creative-worker:/usr/share/icons/hicolor/scalable/apps/gimp.svg (package gimp-data 3.0.4-3+deb13u11)
+  Copyright: the GIMP authors; icon artwork by Ell, Jakub Steiner, tigert.com and other unspecified
+             authors (/usr/share/doc/gimp-data/copyright)
+  Licence:   /usr/share/doc/gimp-data/copyright lists the icon artwork ("desktop/*/*.png, icons/*/*/*.svg")
+             as "GPL-3+ and CC-BY-SA-3.0 and CC-BY-SA-4.0 and CC0-1.0", and everything else
+             ("Files: *") as "GPL-3+ and GPL-2+ and LGPL-3+ and MIT and Expat and BSD-2-clause".
+             Attribution: Wilber, the GIMP mascot, by the GIMP authors.
+
+inkscape.svg
+  Source:    joinery-creative-worker:/usr/share/icons/hicolor/scalable/apps/org.inkscape.Inkscape.svg (package inkscape 1.4-6)
+  Copyright: the Inkscape authors (/usr/share/doc/inkscape/copyright, "Files: *")
+  Licence:   "GPL and public-domain" (GNU GPL; some portions public domain), per /usr/share/doc/inkscape/copyright
+
+audacity.svg
+  Source:    joinery-audacity-worker:/usr/share/icons/hicolor/scalable/apps/audacity.svg (package audacity-data, audacity 3.7.3+dfsg-1)
+  Copyright: 1999-2024 Audacity Team and others (/usr/share/doc/audacity/copyright, "Files: *")
+  Licence:   CC-BY-3.0 or GPL-2+, per /usr/share/doc/audacity/copyright for "Files: *".
+             Attribution: Audacity logo, Audacity Team.
+
+supercollider.png
+  Source:    https://raw.githubusercontent.com/supercollider/supercollider/Version-3.13.0/icons/sc_cube_128x128.png
+             (the SuperCollider repository, tag Version-3.13.0, the version in the worker image; 128 px.
+             The package in the image installs this cube at 48 px only.)
+  SHA-256:   6a8354fe5d9e3a13ee9435e2779cd63c9ffbfac09bbae5451344da3dd7941cd8
+  Copyright: James McCartney and the SuperCollider developers
+  Licence:   GNU GPL v3 (the repository's COPYING and README: "SuperCollider is free software
+             available under Version 3 the GNU General Public License")
+
+surge-xt.svg
+  Source:    joinery-creative-worker:/usr/share/icons/scalable/apps/surge-xt.svg (package surge-xt 1.3.4, from the Surge Synth Team)
+  Copyright: Surge Synth Team (package maintainer "surgeteam"); the package's copyright file names no other holder
+  Licence:   GNU GPL v3 (/usr/share/surge-xt/doc/copyright is the GPL v3 text)
+
+material-maker.png
+  Source:    joinery-creative-worker:/opt/material-maker/doc/_static/icon.png (the app icon in the manual
+             that ships with the Material Maker release, 256 px)
+  Copyright: 2018-present Rodolphe Suescun and contributors (footer of /opt/material-maker/doc/index.html
+             and the About dialog inside /opt/material-maker/material_maker.x86_64)
+  Licence:   MIT (the licence text shown in the About dialog embedded in /opt/material-maker/material_maker.x86_64:
+             "Copyright (c) 2018-present Rodolphe Suescun and contributors. Permission is hereby granted,
+             free of charge, ..."). The image has no separate LICENSE file.
+
+godot.svg
+  Source:    https://raw.githubusercontent.com/godotengine/godot/4.6-stable/icon.svg
+             (the Godot repository, tag 4.6-stable: the engine's icon, the same artwork the
+             official binary embeds as a 128 px PNG)
+  SHA-256:   1443ae974842b81765d5b50e6a729ebbf41eba2e9e515ab0919f2ea5c8b8f475 (as downloaded; the bundled file adds only a viewBox)
+  Copyright: 2017 Andrea Calabró
+  Licence:   CC BY 4.0 International (LOGO_LICENSE.txt in the same repository).
+             Attribution: Godot Engine logo by Andrea Calabró, CC BY 4.0.

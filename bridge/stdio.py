@@ -422,6 +422,8 @@ async def _serve(
     gateway.tests_report = emit
     # An asset as it is made in its tool: live frames on the trail (ADR 0096).
     gateway.asset_progress = emit
+    # "Lock it?" before Journeyman first edits a binary (ADR 0100 §8).
+    gateway.team_event = emit
     controller = TurnController(gateway, emit, agent_id)
     session_start = time.time()
 
@@ -1666,6 +1668,10 @@ async def _serve(
                         if playtester is not None:
                             playtester.user_request(str(data.get("text", "")))
                         active = asyncio.create_task(turn(data))
+                elif data.get("kind") == "handover_stop":
+                    # "Stop it now", sent as the hand-over finished: the phone's
+                    # request it meant has ended, so there is nothing left to stop.
+                    pass
                 else:
                     raise ValueError("Unknown chat message.")
             except (TypeError, ValueError, OSError, RuntimeError, TimeoutError) as exc:

@@ -102,7 +102,9 @@ def test_the_page_loads_nothing_from_elsewhere() -> None:
     for path in (ROOT / "joinery/remote/static").rglob("*"):
         if path.suffix in {".html", ".js", ".css", ".webmanifest"}:
             text = path.read_text(encoding="utf-8")
-            assert not re.search(r"https?://", text), path
+            # XML namespaces name no server: the DOM asks for them by these strings.
+            named = re.sub(r"http://www\.w3\.org/(?:2000/svg|1999/xhtml)", "", text)
+            assert not re.search(r"https?://", named), path
 
 
 def git(where: Path, *args: str) -> None:

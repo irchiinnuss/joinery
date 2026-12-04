@@ -247,7 +247,7 @@ class Variants:
             raise ValueError("Say what to try, for example: /variants 3 a wooden door.")
         if not MIN_WAYS <= count <= MAX_WAYS:
             raise ValueError(f"Try {MIN_WAYS} to {MAX_WAYS} ways at once.")
-        if self.crew.limit <= 1:
+        if self.crew.limit == 1:
             raise ValueError(
                 "Parallel tasks are off for this project ([agents] parallel = 1 in "
                 "joinery.toml), so Joinery can't try several ways at once."

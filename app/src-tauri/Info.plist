@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Merged into Joinery.app's Info.plist by the Tauri bundler, and embedded in dev
+     builds. macOS shows these when voice input first asks (src/voice.rs). -->
+<plist version="1.0">
+<dict>
+  <key>NSMicrophoneUsageDescription</key>
+  <string>Joinery listens only while you hold or click the mic in the message box, to type what you say. The sound stays on this Mac and is never sent anywhere.</string>
+  <key>NSSpeechRecognitionUsageDescription</key>
+  <string>Joinery turns what you say into text in the message box. Recognition runs on this Mac only; your voice is never sent to Apple or anyone else.</string>
+</dict>
+</plist>

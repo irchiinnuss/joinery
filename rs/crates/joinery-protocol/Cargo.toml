@@ -1,0 +1,25 @@
+[package]
+name = "joinery-protocol"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "The chat host's line protocol: typed messages and newline-delimited JSON framing."
+
+[features]
+default = []
+# An async frame reader over any tokio AsyncRead.
+async = ["dep:tokio"]
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio = { version = "1", features = ["io-util"], optional = true }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["io-util", "rt", "macros"] }
+criterion = { version = "0.8.2", default-features = false }
+
+[[bench]]
+name = "decode"
+harness = false

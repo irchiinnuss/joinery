@@ -1,0 +1,9 @@
+{
+ "enabled": true,
+ "model": "",
+ "rounds": 2,
+ "review": "always",
+ "light_model": {
+  "*": "haiku"
+ }
+}

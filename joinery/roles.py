@@ -120,6 +120,9 @@ TIDY_REMOVE = "tidy_remove"
 RERECORD_REPLAY = "rerecord_replay"
 #: Save a design document the user pasted, staged for their review: the lead's alone.
 SAVE_DESIGN_DOC = "save_design_doc"
+#: What a merge left open, and Journeyman's picks for it (ADR 0100 §11): the lead's.
+TEAM_CONFLICTS = "team_conflicts"
+TEAM_SETTLE = "team_settle"
 ROLE_ONLY = frozenset({REVIEW_REPORT, DIAGNOSIS_REPORT, REPRODUCE, DESIGN_REPORT})
 #: A request's to-do, shown to the user before the work (ADR 0060): the lead's alone.
 PROPOSE_TODO = "propose_todo"
@@ -127,7 +130,15 @@ PROPOSE_TODO = "propose_todo"
 TODO_STEP = "todo_step"
 #: Only the lead starts more agents (parallel tasks and variants) or shows a to-do.
 LEAD_ONLY = frozenset(
-    {"start_task", "start_variants", PROPOSE_TODO, TODO_STEP, SAVE_DESIGN_DOC}
+    {
+        "start_task",
+        "start_variants",
+        PROPOSE_TODO,
+        TODO_STEP,
+        SAVE_DESIGN_DOC,
+        TEAM_CONFLICTS,
+        TEAM_SETTLE,
+    }
 )
 
 
@@ -284,6 +295,8 @@ REGISTRY_TOOLS: tuple[str, ...] = (
     "compare_tuning",
     RERECORD_REPLAY,
     SAVE_DESIGN_DOC,
+    TEAM_CONFLICTS,
+    TEAM_SETTLE,
     "report_review",
     "report_design",
     "report_diagnosis",

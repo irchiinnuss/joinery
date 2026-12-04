@@ -1,7 +1,7 @@
 // A small Chrome DevTools Protocol client (node only, no package): launch headless Chrome,
 // emulate a phone, evaluate in the page, tap, type, take screenshots.
 import { spawn } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -26,7 +26,9 @@ export const DEVICES = {
 export class Browser {
   constructor(chrome) {
     this.chrome = chrome;
-    this.port = 9300 + Math.floor(Math.random() * 600);
+    // Chrome picks a free port and writes it in the profile: two suites at once never
+    // share a browser (a port picked here could be one another Chrome holds).
+    this.port = 0;
     this.profile = mkdtempSync(join(tmpdir(), "joinery-ui-chrome-"));
     this.next = 0;
     this.waiting = new Map();
@@ -36,7 +38,9 @@ export class Browser {
   async open() {
     this.process = spawn(this.chrome, [
       "--headless=new", `--remote-debugging-port=${this.port}`, `--user-data-dir=${this.profile}`,
-      "--no-first-run", "--no-default-browser-check", "--disable-gpu", "--hide-scrollbars",
+      "--no-first-run", "--no-default-browser-check", "--hide-scrollbars",
+      // WebGL for the 3D viewer, drawn in software: the same on every machine, no GPU.
+      "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist",
       "--disable-background-timer-throttling", "--disable-renderer-backgrounding",
       ...(process.platform === "linux" ? ["--no-sandbox"] : []),
       "about:blank",
@@ -44,6 +48,8 @@ export class Browser {
     let url = "";
     for (let i = 0; i < 300 && !url; i += 1) {
       try {
+        if (!this.port) this.port = Number(readFileSync(join(this.profile, "DevToolsActivePort"), "utf8").split("\n")[0]) || 0;
+        if (!this.port) throw new Error("no port yet");
         const list = await (await fetch(`http://127.0.0.1:${this.port}/json/list`)).json();
         url = (list.find((entry) => entry.type === "page") || {}).webSocketDebuggerUrl || "";
       } catch (error) { /* not up yet */ }
@@ -135,6 +141,14 @@ export class Browser {
     await sleep(120);
   }
 
+  // A tap at a point on the screen, whatever is there.
+  async tapAt(x, y) {
+    await this.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+    await sleep(40);
+    await this.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await sleep(120);
+  }
+
   async drag(expression, fromFraction, toFraction) {
     const box = await this.ev(`(() => { const r = (${expression}).getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; })()`);
     const y = box.y + box.h / 2;
@@ -145,6 +159,62 @@ export class Browser {
       await sleep(16);
     }
     await this.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: at(toFraction), y, button: "left", clickCount: 1 });
+  }
+
+  // A finger drag from [from] to [to] ({x, y}) over [ms], in [steps] moves; [lift] false
+  // leaves the finger down (finish with lift()).
+  // Each event carries the time it is meant to happen at, so a busy test machine can't
+  // turn a quick flick into a slow drag.
+  async swipe(from, to, { ms = 240, steps = 12, lift = true } = {}) {
+    const start = Date.now() / 1000;
+    this.touchAt = start;
+    await this.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: from.x, y: from.y }], timestamp: start });
+    for (let i = 1; i <= steps; i += 1) {
+      await sleep(ms / steps);
+      const x = from.x + ((to.x - from.x) * i) / steps;
+      const y = from.y + ((to.y - from.y) * i) / steps;
+      this.touchAt = start + (ms * i) / steps / 1000;
+      await this.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y }], timestamp: this.touchAt });
+    }
+    if (lift) await this.lift();
+  }
+
+  // Two fingers moving together: from [a0, b0] to [a1, b1] ({x, y} each). Apart or
+  // together is a pinch; the same way is a two-finger pan.
+  async twoFingers(a0, b0, a1, b1, { ms = 300, steps = 12 } = {}) {
+    const start = Date.now() / 1000;
+    const points = (k) => [
+      { id: 0, x: a0.x + (a1.x - a0.x) * k, y: a0.y + (a1.y - a0.y) * k },
+      { id: 1, x: b0.x + (b1.x - b0.x) * k, y: b0.y + (b1.y - b0.y) * k },
+    ];
+    await this.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [points(0)[0]], timestamp: start });
+    await this.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: points(0), timestamp: start + 0.004 });
+    for (let i = 1; i <= steps; i += 1) {
+      await sleep(ms / steps);
+      await this.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: points(i / steps), timestamp: start + (ms * i) / steps / 1000 });
+    }
+    await this.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [], timestamp: start + ms / 1000 + 0.4 });
+    await sleep(80);
+  }
+
+  // Two quick taps at one point. Each event carries the time it is meant to happen at,
+  // so a busy machine can't stretch a double tap into two single ones.
+  async doubleTapAt(x, y) {
+    const start = Date.now() / 1000;
+    for (let i = 0; i < 2; i += 1) {
+      await this.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }], timestamp: start + i * 0.11 });
+      await sleep(30);
+      await this.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [], timestamp: start + i * 0.11 + 0.035 });
+      await sleep(70);
+    }
+    await sleep(350);
+  }
+
+  async lift() {
+    const at = this.touchAt ? { timestamp: this.touchAt + 0.008 } : {};
+    this.touchAt = 0;
+    await this.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [], ...at });
+    await sleep(60);
   }
 
   async type(text) {

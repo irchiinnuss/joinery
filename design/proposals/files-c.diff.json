@@ -1,0 +1,102 @@
+{
+  "tokens": {
+    "colors": {
+      "added": [
+        "syntax-keyword",
+        "syntax-string",
+        "syntax-number",
+        "syntax-type",
+        "syntax-section",
+        "syntax-keyword-dark",
+        "syntax-string-dark",
+        "syntax-number-dark",
+        "syntax-type-dark",
+        "syntax-section-dark"
+      ],
+      "removed": [],
+      "modified": []
+    },
+    "typography": {
+      "added": [],
+      "removed": [],
+      "modified": []
+    },
+    "rounded": {
+      "added": [],
+      "removed": [],
+      "modified": []
+    },
+    "spacing": {
+      "added": [],
+      "removed": [],
+      "modified": []
+    },
+    "components": {
+      "added": [
+        "files-tree",
+        "files-tree-row",
+        "files-tree-row-active",
+        "files-code",
+        "files-code-gutter",
+        "files-code-picked",
+        "files-syntax-keyword",
+        "files-syntax-string",
+        "files-syntax-number",
+        "files-syntax-type",
+        "files-syntax-section",
+        "files-syntax-comment",
+        "files-symbol-kind",
+        "files-search-hit",
+        "files-search-mark",
+        "files-meta",
+        "files-pending-badge",
+        "files-pending-dot",
+        "files-bar",
+        "files-breadcrumb",
+        "files-recent-chip",
+        "files-home-search",
+        "files-tree-dark",
+        "files-tree-row-dark",
+        "files-tree-row-active-dark",
+        "files-code-dark",
+        "files-code-gutter-dark",
+        "files-code-picked-dark",
+        "files-syntax-keyword-dark",
+        "files-syntax-string-dark",
+        "files-syntax-number-dark",
+        "files-syntax-type-dark",
+        "files-syntax-section-dark",
+        "files-syntax-comment-dark",
+        "files-symbol-kind-dark",
+        "files-search-hit-dark",
+        "files-search-mark-dark",
+        "files-meta-dark",
+        "files-pending-badge-dark",
+        "files-pending-dot-dark",
+        "files-bar-dark",
+        "files-breadcrumb-dark",
+        "files-recent-chip-dark",
+        "files-home-search-dark"
+      ],
+      "removed": [],
+      "modified": []
+    }
+  },
+  "findings": {
+    "before": {
+      "errors": 0,
+      "warnings": 0,
+      "infos": 1
+    },
+    "after": {
+      "errors": 0,
+      "warnings": 0,
+      "infos": 1
+    },
+    "delta": {
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "regression": false
+}

@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scene view A: a tab in Files</title>
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="board.css">
+<script src="icons.js"></script>
+<style>
+/* A: a .tscn opens as a Files tab with a Scene | Text switch. The outline column becomes the
+   node list with the picked node's details under it. The chat docks as the right column. */
+.app { grid-template-columns: var(--spacing-sidebar-rail) minmax(0, 1fr) 360px; }
+.split { display: grid; grid-template-columns: minmax(0, 1fr) 256px; flex: 1; min-height: 0; }
+.ftabs { height: 36px; display: flex; align-items: stretch; background: var(--color-surface-sidebar); border-bottom: 1px solid var(--color-line); flex: none; }
+.ftab { display: flex; align-items: center; gap: 8px; padding: 0 12px; border-right: 1px solid var(--color-line); color: var(--color-on-surface-variant); white-space: nowrap; }
+.ftab.on { background: var(--color-surface); color: var(--color-on-surface); margin-bottom: -1px; }
+.ftabs .tools { margin-left: auto; display: flex; align-items: center; padding: 0 6px; gap: 2px; }
+.bar { height: 40px; display: flex; align-items: center; gap: 6px; padding: 0 8px 0 12px; border-bottom: 1px solid var(--color-line); flex: none; }
+.status-bar { height: 28px; display: flex; align-items: center; gap: 12px; padding: 0 12px; border-top: 1px solid var(--color-line); font-size: 12px; color: var(--color-on-surface-muted); flex: none; white-space: nowrap; }
+.side { border-left: 1px solid var(--color-divider); }
+.from { flex: none; height: 24px; display: inline-flex; align-items: center; gap: 6px; padding: 0 8px; border-radius: var(--rounded-sm); background: var(--color-surface-sunk); font-size: 12px; font-weight: 500; white-space: nowrap; }
+</style></head>
+<body><div class="app" id="app"></div>
+<script src="board.js"></script>
+<script>
+const tabs = SCREEN === "nested"
+  ? `<span class="ftab">${ico("clapperboard", "sm")}${HOME}</span><span class="ftab on">${ico("clapperboard", "sm")}${GRILL}${ico("x", "xs")}</span>`
+  : `<span class="ftab">${ico("file-code", "sm")}blockout_level.gd</span><span class="ftab on">${ico("clapperboard", "sm")}${S.file}${S.pending ? `<span class="dot"></span>` : ico("x", "xs")}</span>`;
+const from = S.from ? `<span class="from">${ico("arrow-left", "xs")}${S.from[0]} › ${S.from.at(-1)}</span><span class="vr"></span>` : "";
+const crumbs = `<span class="crumbs">${from}${S.folder.split("/").join(` ${ico("chevron-right", "xs")} `)} ${ico("chevron-right", "xs")} <b>${S.file}</b>${S.picked ? ` ${ico("chevron-right", "xs")} <span class="link">${S.picked}</span>` : ""}</span>`;
+const status = S.pending
+  ? `<span class="tag pending">Changed in a change waiting for you</span>`
+  : `<span>${S.loading ? "Opening" : S.draft ? "Draft view" : S.mode === "run" ? "Drawn by Godot with scripts running" : "Drawn by Godot as saved"}</span>`;
+document.getElementById("app").innerHTML = `
+  ${rail()}
+  <div class="col">${tabbar("Files")}<div class="split"><div class="col">
+    <div class="ftabs">${tabs}<span class="tools"><span class="ib sm" title="Show the file list">${ico("folder", "sm")}</span></span></div>
+    <div class="bar">${crumbs}<span class="sp"></span>${kindTag()}<span class="vr"></span><span class="seg"><span class="on">${ico("clapperboard", "xs")}Scene</span><span>${ico("code", "xs")}Text</span></span><span class="vr"></span><span class="ib sm" title="Add to chat">${ico("at-sign", "sm")}</span><span class="ib sm" title="Open in Godot">${ico("external-link", "sm")}</span><span class="ib sm on" title="Nodes">${ico("list-tree", "sm")}</span></div>
+    ${stage({ compare: "split", cut: 0.44 })}
+    <div class="status-bar">${status}<span class="sp"></span><span>${S.facts}</span><span>Scene</span></div>
+  </div>
+  <div class="panel side"><div class="panel-head">Nodes<span class="sp"></span><span class="ib sm">${ico("search", "sm")}</span></div>${tree({ short: true })}${details({ keep: true })}</div></div></div>
+  ${chat({ dock: true, edge: true })}`;
+</script></body></html>

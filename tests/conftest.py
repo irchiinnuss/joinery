@@ -16,6 +16,24 @@ def _no_remote_server(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture(autouse=True)
+def _own_remote_home(
+    monkeypatch: pytest.MonkeyPatch, tmp_path_factory: pytest.TempPathFactory
+) -> None:
+    """Remote's per-user state (paired devices, the projects a phone may open) is never
+    the real user's: a chat host under test would otherwise list its throwaway project
+    on the user's phone. A test that sets its own home still wins."""
+    monkeypatch.setenv("JOINERY_REMOTE_HOME", str(tmp_path_factory.mktemp("remote-home")))
+
+
+@pytest.fixture(autouse=True)
+def _no_real_keychain(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Secrets go to their private files under test, never this machine's own
+    Keychain or Secret Service (joinery.secret_store): a test of the keychain
+    path installs a fake backend itself."""
+    monkeypatch.setenv("JOINERY_SECRET_STORE", "file")
+
+
+@pytest.fixture(autouse=True)
 def _as_the_user(monkeypatch: pytest.MonkeyPatch) -> None:
     """Tests run as the user, even inside an agent's shell: a test that wants an
     agent sets its variables itself (joinery.agents.running_agent)."""

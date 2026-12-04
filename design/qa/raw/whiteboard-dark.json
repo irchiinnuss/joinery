@@ -1,0 +1,573 @@
+{
+ "820": {
+  "summary": {
+   "overflow": 6,
+   "off-window": 1,
+   "target-small": 2,
+   "off-grid": 10
+  },
+  "findings": [
+   {
+    "kind": "overflow",
+    "where": "div",
+    "detail": "content 853px in a 820px box (overflow visible)",
+    "rect": [
+     0,
+     0,
+     820,
+     700
+    ]
+   },
+   {
+    "kind": "overflow",
+    "where": "div > div.app",
+    "detail": "content 853px in a 820px box (overflow visible)",
+    "rect": [
+     0,
+     0,
+     820,
+     700
+    ]
+   },
+   {
+    "kind": "overflow",
+    "where": "div > div.app > main.centre",
+    "detail": "content 801px in a 768px box (overflow visible)",
+    "rect": [
+     52,
+     0,
+     768,
+     700
+    ]
+   },
+   {
+    "kind": "overflow",
+    "where": "div > div.app > main.centre > div.view-in",
+    "detail": "content 801px in a 768px box (overflow visible)",
+    "rect": [
+     52,
+     40,
+     768,
+     660
+    ]
+   },
+   {
+    "kind": "overflow",
+    "where": "div.app > main.centre > div.view-in > div.wb",
+    "detail": "content 801px in a 768px box (overflow visible)",
+    "rect": [
+     52,
+     40,
+     768,
+     660
+    ]
+   },
+   {
+    "kind": "overflow",
+    "where": "main.centre > div.view-in > div.wb > header.wb-head",
+    "detail": "content 801px in a 768px box (overflow visible)",
+    "rect": [
+     52,
+     40,
+     768,
+     44
+    ]
+   },
+   {
+    "kind": "off-window",
+    "where": "div.wb > header.wb-head > div.seg > button",
+    "detail": "control at x 809–852 y 49–75 in a 820×700 window",
+    "rect": [
+     809,
+     49,
+     44,
+     26
+    ]
+   },
+   {
+    "kind": "target-small",
+    "where": "div > div.app > div.slot.side > div.pane-handle.side[aria-label=\"Resize sidebar\"]",
+    "detail": "6×700px \"Resize sidebar\"",
+    "rect": [
+     49,
+     0,
+     6,
+     700
+    ]
+   },
+   {
+    "kind": "target-small",
+    "where": "main.centre > nav.segnav > div.play-split > button.play-more[aria-label=\"Play scene…\"]",
+    "detail": "20×28px \"Play scene…\"",
+    "rect": [
+     688,
+     6,
+     20,
+     28
+    ]
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.app > div.slot.side > aside.side.rail > button.newchat[aria-label=\"New chat\"]",
+    "detail": "paddingLeft 9px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side.rail > div.threads > button.thread[aria-label=\"can you completely remake raccon with pr\"]",
+    "detail": "paddingLeft 11px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side.rail > div.threads > button.thread[aria-label=\"ok now be creative take a look into enem\"]",
+    "detail": "paddingLeft 11px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side.rail > div.threads > button.thread[aria-label=\"please redesign player models give them \"]",
+    "detail": "paddingLeft 11px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side.rail > div.threads > button.thread[aria-label=\"remove that sound when howering over stu\"]",
+    "detail": "paddingLeft 11px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side.rail > div.threads > button.thread[aria-label=\"hello, opencode · 1d ago · 4 turns\"]",
+    "detail": "paddingLeft 11px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side.rail > div.threads > button.thread[aria-label=\"also terrain can be bumpy I mean lawn ca\"]",
+    "detail": "paddingLeft 11px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side.rail > div.threads > button.thread[aria-label=\"can you improve surface of this hedge it\"]",
+    "detail": "paddingLeft 11px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side.rail > div.threads > button.thread[aria-label=\"smoking cigarettes boosts movement for s\"]",
+    "detail": "paddingLeft 11px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side.rail > div.threads > button.thread[aria-label=\"Build the backyard blockout for M0.1 fro\"]",
+    "detail": "paddingLeft 11px"
+   }
+  ]
+ },
+ "1024": {
+  "summary": {
+   "target-small": 2,
+   "off-grid": 2
+  },
+  "findings": [
+   {
+    "kind": "target-small",
+    "where": "div > div.app > div.slot.side > div.pane-handle.side[aria-label=\"Resize sidebar\"]",
+    "detail": "6×768px \"Resize sidebar\"",
+    "rect": [
+     205,
+     0,
+     6,
+     768
+    ]
+   },
+   {
+    "kind": "target-small",
+    "where": "main.centre > nav.segnav > div.play-split > button.play-more[aria-label=\"Play scene…\"]",
+    "detail": "20×28px \"Play scene…\"",
+    "rect": [
+     841,
+     6,
+     20,
+     28
+    ]
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.app > div.slot.side > aside.side > button.newchat",
+    "detail": "paddingLeft 9px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side > div.threads > button.thread",
+    "detail": "paddingLeft 11px"
+   }
+  ]
+ },
+ "1280": {
+  "summary": {
+   "target-small": 2,
+   "off-grid": 2
+  },
+  "findings": [
+   {
+    "kind": "target-small",
+    "where": "div > div.app > div.slot.side > div.pane-handle.side[aria-label=\"Resize sidebar\"]",
+    "detail": "6×900px \"Resize sidebar\"",
+    "rect": [
+     221,
+     0,
+     6,
+     900
+    ]
+   },
+   {
+    "kind": "target-small",
+    "where": "main.centre > nav.segnav > div.play-split > button.play-more[aria-label=\"Play scene…\"]",
+    "detail": "20×28px \"Play scene…\"",
+    "rect": [
+     1097,
+     6,
+     20,
+     28
+    ]
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.app > div.slot.side > aside.side > button.newchat",
+    "detail": "paddingLeft 9px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side > div.threads > button.thread",
+    "detail": "paddingLeft 11px"
+   }
+  ]
+ },
+ "1440": {
+  "summary": {
+   "target-small": 2,
+   "off-grid": 2
+  },
+  "findings": [
+   {
+    "kind": "target-small",
+    "where": "div > div.app > div.slot.side > div.pane-handle.side[aria-label=\"Resize sidebar\"]",
+    "detail": "6×900px \"Resize sidebar\"",
+    "rect": [
+     221,
+     0,
+     6,
+     900
+    ]
+   },
+   {
+    "kind": "target-small",
+    "where": "main.centre > nav.segnav > div.play-split > button.play-more[aria-label=\"Play scene…\"]",
+    "detail": "20×28px \"Play scene…\"",
+    "rect": [
+     1257,
+     6,
+     20,
+     28
+    ]
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.app > div.slot.side > aside.side > button.newchat",
+    "detail": "paddingLeft 9px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side > div.threads > button.thread",
+    "detail": "paddingLeft 11px"
+   }
+  ]
+ },
+ "1920": {
+  "summary": {
+   "target-small": 2,
+   "off-grid": 2
+  },
+  "findings": [
+   {
+    "kind": "target-small",
+    "where": "div > div.app > div.slot.side > div.pane-handle.side[aria-label=\"Resize sidebar\"]",
+    "detail": "6×900px \"Resize sidebar\"",
+    "rect": [
+     245,
+     0,
+     6,
+     900
+    ]
+   },
+   {
+    "kind": "target-small",
+    "where": "main.centre > nav.segnav > div.play-split > button.play-more[aria-label=\"Play scene…\"]",
+    "detail": "20×28px \"Play scene…\"",
+    "rect": [
+     1737,
+     6,
+     20,
+     28
+    ]
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.app > div.slot.side > aside.side > button.newchat",
+    "detail": "paddingLeft 9px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side > div.threads > button.thread",
+    "detail": "paddingLeft 11px"
+   }
+  ]
+ },
+ "inventory": {
+  "fontSizes": {
+   "13px": {
+    "n": 28,
+    "eg": [
+     "span.ws-name.lbl \"Yard Day\"",
+     "span.lbl \"New chat\"",
+     "span.lbl \"Add-ons\"",
+     "span.tt.lbl \"can you completely remak\""
+    ]
+   },
+   "12px": {
+    "n": 40,
+    "eg": [
+     "span.lbl \"Chats\"",
+     "span.tl.lbl \"Claude Code · 21h ago · \"",
+     "span.tl.lbl \"opencode · 1d ago · 3 tu\"",
+     "span.tl.lbl \"opencode · 1d ago · 3 tu\""
+    ]
+   },
+   "9px": {
+    "n": 5,
+    "eg": [
+     "span.tool-glyph.md \"G\"",
+     "span.tool-glyph.md \"B\"",
+     "span.tool-glyph.md \"GD\"",
+     "span.tool-glyph.md \"K\""
+    ]
+   },
+   "14px": {
+    "n": 1,
+    "eg": [
+     "h2. \"Whiteboard\""
+    ]
+   },
+   "0px": {
+    "n": 5,
+    "eg": [
+     "span.tool-glyph.sm \"B\"",
+     "span.tool-glyph.sm \"K\"",
+     "span.tool-glyph.sm \"B\"",
+     "span.tool-glyph.sm \"GD\""
+    ]
+   },
+   "11px": {
+    "n": 3,
+    "eg": [
+     "span.live-tag \"Live\"",
+     "span.live-tag \"Live\"",
+     "span.live-tag \"Live\""
+    ]
+   }
+  },
+  "weights": {
+   "400": {
+    "n": 26,
+    "eg": [
+     "span.tl.lbl \"Claude Code · 21h ago · \"",
+     "span.tl.lbl \"opencode · 1d ago · 3 tu\"",
+     "span.tl.lbl \"opencode · 1d ago · 3 tu\"",
+     "span.tl.lbl \"opencode · 1d ago · 1 tu\""
+    ]
+   },
+   "500": {
+    "n": 46,
+    "eg": [
+     "span.ws-name.lbl \"Yard Day\"",
+     "span.lbl \"New chat\"",
+     "span.lbl \"Add-ons\"",
+     "span.lbl \"Chats\""
+    ]
+   },
+   "600": {
+    "n": 10,
+    "eg": [
+     "span.tool-glyph.md \"G\"",
+     "span.tool-glyph.md \"B\"",
+     "span.tool-glyph.md \"GD\"",
+     "span.tool-glyph.md \"K\""
+    ]
+   }
+  },
+  "buttonHeights": {
+   "26": {
+    "n": 5,
+    "eg": [
+     "button. \"All\"",
+     "button. \"Live\"",
+     "button. \"Waiting\"",
+     "button. \"Chat\""
+    ]
+   },
+   "28": {
+    "n": 10,
+    "eg": [
+     "button.ws \"Yard Day\"",
+     "button.agent \"Claude Code\"",
+     "button. \"Chat\"",
+     "button. \"Review2\""
+    ]
+   },
+   "32": {
+    "n": 2,
+    "eg": [
+     "button.newchat \"New chat\"",
+     "button.sidebar-addons-row \"Add-ons\""
+    ]
+   },
+   "50": {
+    "n": 9,
+    "eg": [
+     "button.thread \"can you completely remak\"",
+     "button.thread \"ok now be creative take \"",
+     "button.thread \"please redesign player m\"",
+     "button.thread \"remove that sound when h\""
+    ]
+   }
+  },
+  "buttonRadii": {
+   "6px": {
+    "n": 10,
+    "eg": [
+     "button.ws \"Yard Day\"",
+     "button.agent \"Claude Code\"",
+     "button. \"Chat\"",
+     "button. \"Review2\""
+    ]
+   },
+   "8px": {
+    "n": 11,
+    "eg": [
+     "button.newchat \"New chat\"",
+     "button.sidebar-addons-row \"Add-ons\"",
+     "button.thread \"can you completely remak\"",
+     "button.thread \"ok now be creative take \""
+    ]
+   },
+   "0px": {
+    "n": 5,
+    "eg": [
+     "button. \"All\"",
+     "button. \"Live\"",
+     "button. \"Waiting\"",
+     "button. \"Chat\""
+    ]
+   }
+  },
+  "icons": {
+   "20x20 sw1px": {
+    "n": 1,
+    "eg": [
+     "button.ws \"Yard Day\""
+    ]
+   },
+   "12x12 sw1.5px": {
+    "n": 1,
+    "eg": [
+     "button.ws \"Yard Day\""
+    ]
+   },
+   "16x16 sw1.5px": {
+    "n": 11,
+    "eg": [
+     "button.icon-btn.pt",
+     "button.newchat \"New chat\"",
+     "button.sidebar-addons-row \"Add-ons\"",
+     "button.icon-btn"
+    ]
+   },
+   "14x14 sw1.5px": {
+    "n": 3,
+    "eg": [
+     "button.play-main \"Play\"",
+     "button.play-more",
+     "button.srch \"Search\""
+    ]
+   }
+  },
+  "durations": {
+   "200ms": {
+    "n": 28,
+    "eg": [
+     "aside.side \"Yard Day   New chat Add-\"",
+     "span.ws-name.lbl \"Yard Day\"",
+     "svg.lucide.lucide-chevron-down",
+     "span.lbl \"New chat\""
+    ]
+   },
+   "120ms": {
+    "n": 125,
+    "eg": [
+     "button.ws \"Yard Day\"",
+     "button.ws \"Yard Day\"",
+     "button.icon-btn.pt",
+     "button.icon-btn.pt"
+    ]
+   },
+   "160ms": {
+    "n": 3,
+    "eg": [
+     "span.dot.off",
+     "span.dot.off",
+     "div.view-in \"Whiteboard 3 being made \""
+    ]
+   },
+   "700ms": {
+    "n": 2,
+    "eg": [
+     "article.tile \"B hedge.glb  Done · wait\"",
+     "article.tile \"K pool_shell_tile_albedo\""
+    ]
+   },
+   "900ms": {
+    "n": 3,
+    "eg": [
+     "span.pulse",
+     "span.pulse",
+     "span.pulse"
+    ]
+   },
+   "1600ms": {
+    "n": 7,
+    "eg": [
+     "i.",
+     "path.spin",
+     "i.",
+     "path.spin"
+    ]
+   },
+   "600ms": {
+    "n": 3,
+    "eg": [
+     "i.",
+     "i.",
+     "i."
+    ]
+   }
+  },
+  "headers": {
+   "44": {
+    "n": 1,
+    "eg": [
+     "header.wb-head \"Whiteboard 3 being made \""
+    ]
+   }
+  },
+  "caps": [],
+  "italics": [],
+  "tracking": []
+ },
+ "focus": [],
+ "console": []
+}

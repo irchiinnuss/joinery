@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>New chat ideas: three layouts</title>
+<style>
+:root { --bg:#fafafa; --raised:#fff; --line:#eaeaeb; --text:#1b1c22; --t3:#62646e; color-scheme: light dark; }
+@media (prefers-color-scheme: dark) { :root { --bg:#101010; --raised:#171717; --line:#2a2a2a; --text:#e8e9ed; --t3:#868893; } }
+body { margin:0; background:var(--bg); color:var(--text); font:14px/1.5 -apple-system, BlinkMacSystemFont, "Inter", system-ui, sans-serif; }
+main { max-width:1500px; margin:0 auto; padding:32px 24px 64px; }
+h1 { font-size:22px; margin:0 0 4px; } h2 { font-size:16px; margin:40px 0 12px; }
+.t3 { color:var(--t3); } code { font-size:12px; } a { color:inherit; }
+.cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:12px; margin-top:20px; }
+article { background:var(--raised); border:1px solid var(--line); border-radius:10px; padding:14px 16px; } article h3 { font-size:14px; margin:0 0 6px; } article p { margin:4px 0; font-size:13px; }
+.three { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; align-items:start; }
+figure { margin:0; } figure img { display:block; max-width:100%; height:auto; border:1px solid var(--line); border-radius:8px; }
+figcaption { text-align:center; font-size:12px; color:var(--t3); margin-top:6px; }
+ol { font-size:13px; padding-left:20px; }
+@media (max-width:700px) { .three { grid-template-columns:1fr; } }
+</style></head>
+<body><main>
+<h1>New chat ideas: three layouts</h1>
+<p class="t3">A new chat no longer shows an icon, “A new chat” and a paragraph. It offers short, verb-first requests, each with the glyph of the tool that would do the work. Clicking one writes it in the message box and focuses it; nothing is sent. “More ideas” shows the next ones and reads the project again. Screenshots: the Playwright harness with yard-day's real brief, sound pass and discarded changes (<code>BOARD=1 npx playwright test newchatboard</code>). Click a picture for the full window.</p>
+<h2>Chosen: C, inline, with a greeting and a small dot-matrix piece</h2>
+<p class="t3">One line of four ideas right above the composer; a short greeting in the middle under a small dot-matrix piece (a hand saw, a dovetail, a lathe…), the hand-drawn frames sampled onto a grid of dots with only the lit dots drawn — no backlight grid, no glow — and stepped at about 10 frames a second (still with reduced motion). Proposal: <a href="../proposals/new-chat-c.DESIGN.md"><code>design/proposals/new-chat-c.DESIGN.md</code></a>. A and B below were not picked.</p>
+<div class="three" style="grid-template-columns:repeat(2,minmax(0,1fr))"><figure><a href="chosen-dark.png"><img src="chosen-dark.png" alt="Chosen new chat, dark"></a><figcaption>Dark</figcaption></figure><figure><a href="chosen-light.png"><img src="chosen-light.png" alt="Chosen new chat, light"></a><figcaption>Light</figcaption></figure></div>
+<p class="t3">Where the ideas come from, in order:</p>
+<ol class="t3">
+<li>The chat host's <code>suggestions</code> event (bridge/stdio.py <code>game_suggestions</code>, the offers the editor sidebar shows: godot_addon/joinery/sidebar_suggestions.gd).</li>
+<li>The brief and its open features: <code>joinery brief --json</code> and <code>joinery brief --status --json</code>.</li>
+<li>Recent discarded or not-as-asked changes (“Try again: …”, “Fix: …”).</li>
+<li>Assets the game is missing: <code>joinery sound-pass --json</code>.</li>
+<li>When those run short, the sidebar's starting requests (sidebar_start.gd).</li>
+</ol>
+<div class="cards"><article><h3>A · List</h3><p>Five quiet rows under the composer, each a tool glyph and a short request, then “More ideas”. No borders; a row lights on hover.</p><p class="t3">Calmest; the composer stays the focus, and the ideas read in full. Pushes the composer up a little.</p><p class="t3">Try it: <code>JOINERY_IDEAS_DESIGN=a</code> or ⌘K “New chat ideas A”. Proposal: <a href="../proposals/new-chat-a.DESIGN.md"><code>design/proposals/new-chat-a.DESIGN.md</code></a></p></article><article><h3>B · Grid</h3><p>A 2×3 grid of compact bordered chips, centred in the empty space above the composer, with “More ideas” under it.</p><p class="t3">Most visible and scannable; six ideas at once. Fills the empty chat, so it reads like a start screen.</p><p class="t3">Try it: <code>JOINERY_IDEAS_DESIGN=b</code> or ⌘K “New chat ideas B”. Proposal: <a href="../proposals/new-chat-b.DESIGN.md"><code>design/proposals/new-chat-b.DESIGN.md</code></a></p></article><article><h3>C · Inline</h3><p>One line of four round chips right above the composer, with “More ideas” at its end. The line never wraps.</p><p class="t3">Lightest and closest to where you type; long ideas are cut short (the full request shows on hover).</p><p class="t3">Try it: <code>JOINERY_IDEAS_DESIGN=c</code> or ⌘K “New chat ideas C”. Proposal: <a href="../proposals/new-chat-c.DESIGN.md"><code>design/proposals/new-chat-c.DESIGN.md</code></a></p></article></div>
+<h2>Dark theme</h2><div class="three"><figure><a href="shots/a-dark.png"><img src="shots/a-dark-main.png" alt="Layout A, dark"></a><figcaption>A · List · dark</figcaption></figure><figure><a href="shots/b-dark.png"><img src="shots/b-dark-main.png" alt="Layout B, dark"></a><figcaption>B · Grid · dark</figcaption></figure><figure><a href="shots/c-dark.png"><img src="shots/c-dark-main.png" alt="Layout C, dark"></a><figcaption>C · Inline · dark</figcaption></figure></div>
+<h2>Light theme</h2><div class="three"><figure><a href="shots/a-light.png"><img src="shots/a-light-main.png" alt="Layout A, light"></a><figcaption>A · List · light</figcaption></figure><figure><a href="shots/b-light.png"><img src="shots/b-light-main.png" alt="Layout B, light"></a><figcaption>B · Grid · light</figcaption></figure><figure><a href="shots/c-light.png"><img src="shots/c-light-main.png" alt="Layout C, light"></a><figcaption>C · Inline · light</figcaption></figure></div>
+</main></body></html>

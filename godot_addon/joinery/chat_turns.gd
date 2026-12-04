@@ -65,7 +65,10 @@ func can_start(view: Control, queued := false) -> bool:
 	var queue: Variant = view.get("queue")
 	if not queued and queue is Object and int(queue.call("size_queued")) > 0:
 		return false
+	# 0 is no limit ([agents] parallel unset); 1 is one chat at a time.
 	var limit := int(bridge.get("parallel"))
+	if limit == 0:
+		return true
 	var tasks: Variant = dock.get("_tasks")
 	var working := int(tasks.call("agents_count")) if tasks is Object else working_count()
 	return limit > 1 and working + (1 if bool(dock.get("_busy")) else 0) < limit

@@ -1,0 +1,169 @@
+{
+ "820": {
+  "summary": {
+   "target-small": 1,
+   "target-small-spaced": 2,
+   "off-grid": 2
+  },
+  "findings": [
+   {
+    "kind": "target-small",
+    "where": "div > div.start > div.empty > button.link",
+    "detail": "140×19px \"Open existing project…\"",
+    "rect": [
+     340,
+     363,
+     140,
+     19
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "div.wizard > div.body > div.folder > button.link[aria-label=\"Change the folder\"]",
+    "detail": "59×19px \"Change the folder\"",
+    "rect": [
+     281,
+     173,
+     59,
+     19
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "div.scrim > div.wizard > div.body > button.disclose",
+    "detail": "79×19px \"Advanced\"",
+    "rect": [
+     75,
+     785,
+     79,
+     19
+    ]
+   },
+   {
+    "kind": "off-grid",
+    "where": "div > div.start > div.empty",
+    "detail": "marginTop 158.078px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div > div.start > div.empty",
+    "detail": "marginBottom 158.078px"
+   }
+  ]
+ },
+ "1024": {
+  "summary": {
+   "target-small": 1,
+   "target-small-spaced": 2,
+   "off-grid": 2
+  },
+  "findings": [
+   {
+    "kind": "target-small",
+    "where": "div > div.start > div.empty > button.link",
+    "detail": "140×19px \"Open existing project…\"",
+    "rect": [
+     442,
+     397,
+     140,
+     19
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "div.wizard > div.body > div.folder > button.link[aria-label=\"Change the folder\"]",
+    "detail": "59×19px \"Change the folder\"",
+    "rect": [
+     383,
+     176,
+     59,
+     19
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "div.scrim > div.wizard > div.body > button.disclose",
+    "detail": "79×19px \"Advanced\"",
+    "rect": [
+     177,
+     789,
+     79,
+     19
+    ]
+   },
+   {
+    "kind": "off-grid",
+    "where": "div > div.start > div.empty",
+    "detail": "marginTop 192.078px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div > div.start > div.empty",
+    "detail": "marginBottom 192.078px"
+   }
+  ]
+ },
+ "1280": {
+  "summary": {},
+  "findings": []
+ },
+ "1440": {
+  "summary": {
+   "target-small-spaced": 1,
+   "off-grid": 2
+  },
+  "findings": [
+   {
+    "kind": "target-small-spaced",
+    "where": "div > div.start > div.column > button.link.apilink",
+    "detail": "92×19px \"Use an API key\"",
+    "rect": [
+     480,
+     582,
+     92,
+     19
+    ]
+   },
+   {
+    "kind": "off-grid",
+    "where": "div > div.start > div.column",
+    "detail": "marginTop 191.391px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div > div.start > div.column",
+    "detail": "marginBottom 191.375px"
+   }
+  ]
+ },
+ "1920": {
+  "summary": {
+   "target-small-spaced": 1,
+   "off-grid": 2
+  },
+  "findings": [
+   {
+    "kind": "target-small-spaced",
+    "where": "div > div.start > div.empty > button.link",
+    "detail": "140×19px \"Open existing project…\"",
+    "rect": [
+     890,
+     463,
+     140,
+     19
+    ]
+   },
+   {
+    "kind": "off-grid",
+    "where": "div > div.start > div.empty",
+    "detail": "marginTop 258.078px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div > div.start > div.empty",
+    "detail": "marginBottom 258.078px"
+   }
+  ]
+ },
+ "console": []
+}

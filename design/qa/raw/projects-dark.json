@@ -1,0 +1,126 @@
+{
+ "820": {
+  "summary": {},
+  "findings": []
+ },
+ "1024": {
+  "summary": {},
+  "findings": []
+ },
+ "1280": {
+  "summary": {},
+  "findings": []
+ },
+ "1440": {
+  "summary": {},
+  "findings": []
+ },
+ "1920": {
+  "summary": {},
+  "findings": []
+ },
+ "inventory": {
+  "fontSizes": {
+   "13px": {
+    "n": 7,
+    "eg": [
+     "button.chip-agent \"Claude Code\"",
+     "button.btn \"New project\"",
+     "button.btn \"Open existing project…\"",
+     "button.btn.primary \"Open\""
+    ]
+   },
+   "11.5px": {
+    "n": 3,
+    "eg": [
+     "span.path.mono \"/home/dev/yard-day\"",
+     "span.path.mono \"/home/dev/lantern\"",
+     "span.path.mono \"/home/dev/a-very-long-pr\""
+    ]
+   },
+   "12px": {
+    "n": 3,
+    "eg": [
+     "span.when.t3 \"1d ago\"",
+     "span.when.t3 \"1d ago\"",
+     "span.when.t3 \"1d ago\""
+    ]
+   }
+  },
+  "weights": {
+   "400": {
+    "n": 6,
+    "eg": [
+     "span.path.mono \"/home/dev/yard-day\"",
+     "span.when.t3 \"1d ago\"",
+     "span.path.mono \"/home/dev/lantern\"",
+     "span.when.t3 \"1d ago\""
+    ]
+   },
+   "500": {
+    "n": 7,
+    "eg": [
+     "button.chip-agent \"Claude Code\"",
+     "button.btn \"New project\"",
+     "button.btn \"Open existing project…\"",
+     "button.btn.primary \"Open\""
+    ]
+   }
+  },
+  "buttonHeights": {
+   "28": {
+    "n": 4,
+    "eg": [
+     "button.chip-agent \"Claude Code\"",
+     "button.btn \"New project\"",
+     "button.btn \"Open existing project…\"",
+     "button.btn.primary \"Open\""
+    ]
+   }
+  },
+  "buttonRadii": {
+   "6px": {
+    "n": 4,
+    "eg": [
+     "button.chip-agent \"Claude Code\"",
+     "button.btn \"New project\"",
+     "button.btn \"Open existing project…\"",
+     "button.btn.primary \"Open\""
+    ]
+   }
+  },
+  "icons": {
+   "16x16 sw1.5px": {
+    "n": 1,
+    "eg": [
+     "button.icon-btn"
+    ]
+   },
+   "14x14 sw1.5px": {
+    "n": 3,
+    "eg": [
+     "button.chip-agent \"Claude Code\"",
+     "button.btn \"New project\"",
+     "button.btn \"Open existing project…\""
+    ]
+   }
+  },
+  "durations": {
+   "120ms": {
+    "n": 19,
+    "eg": [
+     "button.icon-btn",
+     "button.icon-btn",
+     "button.icon-btn",
+     "button.chip-agent \"Claude Code\""
+    ]
+   }
+  },
+  "headers": {},
+  "caps": [],
+  "italics": [],
+  "tracking": []
+ },
+ "focus": [],
+ "console": []
+}

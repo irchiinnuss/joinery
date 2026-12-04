@@ -125,6 +125,22 @@ def test_the_stop_message_names_the_users_own_command(
     assert "Agents never approve" in err
 
 
+@pytest.mark.parametrize("agent_id", ["claude", "codex", "gemini", "opencode"])
+def test_a_wired_agent_is_told_the_users_own_command_too(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    agent_id: str,
+) -> None:
+    # Renaming tools for the agent must keep the stop's target, or the agent is told
+    # the stop has no way on.
+    monkeypatch.setenv("CLAUDE_PROJECT_DIR", str(tmp_path))
+    monkeypatch.setattr("sys.stdin", io.StringIO(json.dumps(_fetch(tmp_path, "https://api.elevenlabs.io/v1"))))
+    hook.main(agent_id)
+    said = "".join(capsys.readouterr())
+    assert "joinery approve generation elevenlabs.io --by <name>" in said
+
+
 def test_released_never_lets_a_deny_or_asset_stop_through(tmp_path: Path) -> None:
     generative_approval.approve(tmp_path, "meshy.ai", "Ada")
     deny = Verdict(Severity.DENY, "not enabled", "meshy.ai")

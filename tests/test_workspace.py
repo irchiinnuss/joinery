@@ -8,10 +8,12 @@ from pathlib import Path
 
 import pytest
 
-from joinery import desktop
+from joinery import desktop, distribution
 from joinery.recipe import load_recipe, record
 from joinery.workspace import index, open_asset, watch_stamp
 from tests.test_recipe import FakeRunner
+
+REAL_MAC_APP = desktop.mac_app
 
 
 @pytest.fixture(autouse=True)
@@ -31,6 +33,9 @@ def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     )
     (tmp_path / "joinery.lock").write_text("version = 1\n")
     monkeypatch.setattr(desktop.shutil, "which", lambda name: f"/apps/{name}")
+    # Programs come from PATH here, not from apps this machine has installed.
+    monkeypatch.setattr(desktop, "mac_app", lambda tool, spec: None)
+    monkeypatch.setattr(distribution, "stock_godot", lambda: None)
     return tmp_path
 
 
@@ -151,13 +156,22 @@ def test_launch_uses_argv_and_leaves_all_files_unchanged(
     (project / rel).write_bytes(b"source")
     calls: list[list[str]] = []
 
-    def spawn(argv: list[str], **kwargs: object) -> None:
+    class Started:
+        """A program that started and is still running."""
+
+        @staticmethod
+        def poll() -> None:
+            return None
+
+    def spawn(argv: list[str], **kwargs: object) -> Started:
         assert "shell" not in kwargs
         assert kwargs["start_new_session"] is True
         calls.append(argv)
+        return Started()
 
     monkeypatch.setattr(subprocess, "Popen", spawn)
     before = {p: p.read_bytes() for p in project.rglob("*") if p.is_file()}
+    monkeypatch.setattr(desktop, "STARTUP_WATCH", 0.1)
     open_asset(project, rel, "krita")
     assert calls == [["/apps/krita", str(project / rel)]]
     assert all(p.read_bytes() == content for p, content in before.items())
@@ -167,6 +181,21 @@ def test_launch_uses_argv_and_leaves_all_files_unchanged(
 def test_outside_project_paths_refused(project: Path, relative: str) -> None:
     with pytest.raises(ValueError, match="outside"):
         desktop.project_file(project, relative)
+
+
+def test_godot_paths_name_the_project_file(project: Path) -> None:
+    # res://art/x.kra is art/x.kra, never a folder literally named "res:".
+    (project / "art/painting.kra").write_bytes(b"source")
+    assert desktop.project_file(project, "res://art/painting.kra") == (
+        project.resolve() / "art/painting.kra"
+    )
+    assert open_asset(project, "res://art/painting.kra", "krita", dry_run=True) == [
+        "/apps/krita",
+        str(project.resolve() / "art/painting.kra"),
+    ]
+    for bad in ("user://save.kra", "uid://c8x1", "res:/art/painting.kra"):
+        with pytest.raises(ValueError):
+            desktop.project_file(project, bad)
 
 
 def test_symlink_cannot_escape_project(
@@ -192,6 +221,9 @@ def test_mac_app_bundle_discovery(
 ) -> None:
     monkeypatch.setattr(desktop.sys, "platform", "darwin")
     monkeypatch.setattr(desktop.shutil, "which", lambda _: None)
+    # The real lookup, with LaunchServices knowing no bundle id: found by name.
+    monkeypatch.setattr(desktop, "mac_app", REAL_MAC_APP)
+    monkeypatch.setattr(desktop, "BUNDLE_IDS", {})
     app = Path("/Applications") / "krita.app"
     monkeypatch.setattr(Path, "is_dir", lambda p: p == app)
     assert desktop.launcher("krita", {}) == [

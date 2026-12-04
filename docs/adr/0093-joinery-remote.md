@@ -117,6 +117,12 @@ cover two of the four agents.
      path is resolved from the host's own `file_preview` or `review_media` items, inside
      `.joinery/transactions/<transaction>/`, with no symlink anywhere along it, and only for
      images and audio. The host and the server both check it.
+   - A project's assets are listed read-only (`watch` is enough) from the same workspace
+     index the desktop shows, and each one's picture, sound or waveform is served only by an
+     opaque key (`assets/<key>/<picture|sound|waveform>`), never by a path the device sends.
+     The file is one the index names for that item (the file itself, its recipe's renders,
+     its parts, or the copy a waiting change keeps), inside the project, with no symlink
+     along it, and only an image or WAV/OGG (`joinery.remote.assets`).
    - There is no file browser, no shell and no settings endpoint.
 8. **Editor-only.** Art bible and brief approval, auto-accept and every other setting,
    pairing, tool setup, and anything that answers the editor (`editor_result`, `mixer_save`,
@@ -199,6 +205,10 @@ All routes are on the server:
   `POST /api/projects/{id}/changes/{tx}/open` returns it too and marks it opened; only that
   POST (with the Origin and header checks) lets Accept through.
 - `GET /api/projects/{id}/media/{tx}/{index}/{before|after}` returns the picture or sound.
+- `GET /api/projects/{id}/assets` returns `{assets: [{key, path, name, folder, kind, tool,
+  origin, recorded, pending, parts, changed, picture, sound}]}`, newest first (at most 300).
+  `GET /api/projects/{id}/assets/{key}/picture|sound` returns the file and `…/waveform`
+  returns `{peaks, seconds}` for a WAV.
 
 ## The phone page
 
@@ -209,6 +219,11 @@ and its CSP has no `unsafe-inline`.
 - It uses the sidebar's palette and is laid out for phones (360–430 px), in dark and light.
 - Screens: pairing, projects (open, and closed ones the helper can open), the live chat and
   saved chats, and settings (notifications).
+- The chat is the main screen. A swipe from the left (or the Chats button) brings out the
+  chats drawer: the project switcher, New chat, search, each chat's agent and an unread dot
+  kept on the phone. A swipe the other way (or the Assets button) brings out the project's
+  assets, newest first, with a full-screen preview and "Ask about this", which names the
+  asset at the end of the next message (a device still sends text only).
 - The chat shows:
   - the steps and replies;
   - the change card with facts, the checks line, reviewer notes worst first, a before and
@@ -323,6 +338,53 @@ Serve guide (https://tailscale.com/kb/1312/serve, "Identity headers"):
 - The connection to the server comes from loopback either way, so a local process can send
   any of these headers itself; they say who a tailnet request is from, never that it is
   allowed.
+
+## Amendment: chats are chats, on every client
+
+The first phone page showed "the chat open at the editor" plus saved chats beside it, and
+the desktop app never answered the host's `remote_action`. A message sent from the phone
+with the app open was therefore handed to an app that ignored it (the phone heard "The
+editor hasn't answered yet"), and with no app open it landed in whatever chat the helper's
+host happened to have, a new one after every restart. What changed:
+
+- **One model for all clients.** A project has chats; each has its saved record and, while
+  a host runs, what it has done since that host started. The phone builds that per chat
+  from the events: the main turn's belong to the chat the host names (`chat`, `request`), a
+  chat running beside it carries `task_id` and `chat_id` (`task` with `origin: "chat"`).
+  The chat on screen is its record followed by its live turns, the turns both hold shown
+  once. The phone always names the chat it sends to (`chat_id`, `""` for a new one).
+- **The desktop app carries out what a phone asks**, as the Godot sidebar did: it answers
+  `remote_action` through its own send, Stop, Go and decide paths and replies `remote_ack`
+  (`app/src/lib/remote.svelte.ts`). The chat appears in its sidebar marked as from the
+  phone, and the transcript says "Sent from …". It shows the `handover` offer ("Stop it
+  now" sends `handover_stop`) and follows `.joinery/chats` for chats another host writes.
+- **Who owns the host.** One host per project (the lease). With the app open on the
+  project its host serves the phone through its channel. With no host, the helper starts
+  one when a phone opens the project or sends. When the app opens, the helper's host lets
+  go (as before); the helper then leaves that project alone for 20 s
+  (`YIELD_SECONDS`), so a phone reconnecting can't start a second host that races the
+  app's for the lease. The phone, told `gone`, asks the server what is there and attaches
+  to the new host; it never starts one in that moment.
+- **Reading needs no host.** `chats`, `chats/{id}`, `assets` and the asset files are read
+  from the project's folder for any project on the list (a host's, or one the known list
+  holds), under the same device and per-project checks. Only `events` and `actions` need
+  the host. A closed project opens on the phone at once; its host starts beside that.
+- **The list holds only real projects.** A known entry counts only while its folder holds
+  `project.godot`, and in the user's own Remote home never when it sits under a system
+  temporary folder (a test run's project). `POST /api/projects/{id}/forget` (scope chat,
+  closed projects only, audited) is the page's "Remove from this list"; the project itself
+  is untouched.
+- **Models by key.** `assets/{key}/model/{name}` serves the item's `.glb`/`.gltf`, and for
+  a `.gltf` only the buffers and pictures that file itself names, beside or under it:
+  `name` is compared with that closed set, never joined to a folder as sent, and the file
+  is reached through no link. `assets/{key}` adds what the desktop's preview shows (source,
+  tool, recipe, origin and the Generative mark, the changes that touched it, its parts).
+  The viewer is three.js at the app's pinned version, built into one file of this page
+  (`joinery/remote/vendor/`); the CSP gains only `connect-src 'self' blob:` (a model's
+  embedded textures).
+- **The screen's edges are the system's.** The drawer and the assets panel open from a
+  drag that starts inside the chat (or their buttons), never within 20 px of either edge:
+  that swipe is iOS's back and forward.
 
 ## Not verified
 

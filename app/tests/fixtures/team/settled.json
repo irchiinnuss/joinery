@@ -1,0 +1,545 @@
+{
+ "state": "waiting",
+ "sync": "ahead",
+ "branch": "main",
+ "base": "main",
+ "upstream": "origin/main",
+ "ahead": 2,
+ "behind": 0,
+ "me": {
+  "name": "Dev Rowe",
+  "email": "dev@example.com"
+ },
+ "unpushed_files": [
+  "art/beehive.png"
+ ],
+ "branches": [
+  {
+   "name": "main",
+   "tip": "a677704279c145778924f52f17d3ad7c724a55d5",
+   "author": "Mira Sato",
+   "email": "mira@example.com",
+   "time": 1796042400,
+   "base": "main",
+   "mine": false,
+   "ahead": 0,
+   "behind": 0,
+   "changes": [],
+   "files": [],
+   "overlaps": []
+  },
+  {
+   "name": "mira/beehive-remake",
+   "tip": "98aa72bf15820fd6ca47f4a51e6414b6d60a530d",
+   "author": "Mira Sato",
+   "email": "mira@example.com",
+   "time": 1796041800,
+   "base": "main",
+   "mine": false,
+   "ahead": 3,
+   "behind": 1,
+   "changes": [
+    {
+     "commit": "98aa72bf15820fd6ca47f4a51e6414b6d60a530d",
+     "title": "Beehive remake",
+     "author": "Mira Sato",
+     "email": "mira@example.com",
+     "time": 1796041800,
+     "joinery": true,
+     "change": ""
+    },
+    {
+     "commit": "418597db78eef55dfeb265f0b9da1de26dc2d6c3",
+     "title": "Hex cells on the beehive",
+     "author": "Mira Sato",
+     "email": "mira@example.com",
+     "time": 1796038800,
+     "joinery": true,
+     "change": ""
+    },
+    {
+     "commit": "17d62942adefc47b17060cd4b3579fc5df50c79f",
+     "title": "Honey drip texture",
+     "author": "Mira Sato",
+     "email": "mira@example.com",
+     "time": 1796035200,
+     "joinery": true,
+     "change": ""
+    }
+   ],
+   "files": [
+    "art/drip.kra",
+    "art/hex.blend",
+    "game/hive.tscn"
+   ],
+   "overlaps": []
+  },
+  {
+   "name": "theo/gate-swing",
+   "tip": "a9ac5be9d2b48dd0349913de62b1b0e349ed70d2",
+   "author": "Theo Brandt",
+   "email": "theo@example.com",
+   "time": 1796040900,
+   "base": "main",
+   "mine": false,
+   "ahead": 1,
+   "behind": 1,
+   "changes": [
+    {
+     "commit": "a9ac5be9d2b48dd0349913de62b1b0e349ed70d2",
+     "title": "Fence gate swings both ways",
+     "author": "Theo Brandt",
+     "email": "theo@example.com",
+     "time": 1796040900,
+     "joinery": true,
+     "change": ""
+    }
+   ],
+   "files": [
+    "game/gate/fence.gd"
+   ],
+   "overlaps": []
+  },
+  {
+   "name": "sam/bee-buzz",
+   "tip": "74fd58ab7ce057aee50a4e901e164bbb1c5168be",
+   "author": "Sam Okafor",
+   "email": "sam@example.com",
+   "time": 1795871040,
+   "base": "main",
+   "mine": false,
+   "ahead": 0,
+   "behind": 3,
+   "changes": [],
+   "files": [],
+   "overlaps": []
+  }
+ ],
+ "people": [
+  {
+   "name": "Mira Sato",
+   "email": "mira@example.com",
+   "me": false,
+   "last": 1796042400,
+   "branches": [
+    "main",
+    "mira/beehive-remake"
+   ]
+  },
+  {
+   "name": "Theo Brandt",
+   "email": "theo@example.com",
+   "me": false,
+   "last": 1796040900,
+   "branches": [
+    "theo/gate-swing"
+   ]
+  },
+  {
+   "name": "Sam Okafor",
+   "email": "sam@example.com",
+   "me": false,
+   "last": 1795871040,
+   "branches": [
+    "sam/bee-buzz"
+   ]
+  }
+ ],
+ "graph": [
+  {
+   "commit": "c4a625c665dc6533a63d1a9f46add0400b178469",
+   "parents": [
+    "e093471d7a260478ba3944ea361d8071fd489691",
+    "a677704279c145778924f52f17d3ad7c724a55d5"
+   ],
+   "title": "Bring in Mira's changes",
+   "author": "Dev Rowe",
+   "email": "dev@example.com",
+   "time": 1796043780,
+   "refs": [
+    "main"
+   ],
+   "files": [],
+   "more_files": 0,
+   "tools": [],
+   "change": "",
+   "joinery": false,
+   "where": "local",
+   "branch": ""
+  },
+  {
+   "commit": "a677704279c145778924f52f17d3ad7c724a55d5",
+   "parents": [
+    "0db358560431a34864380321be5522cf18905f02"
+   ],
+   "title": "Hex cells on the beehive",
+   "author": "Mira Sato",
+   "email": "mira@example.com",
+   "time": 1796042400,
+   "refs": [
+    "origin/main"
+   ],
+   "files": [
+    "art/beehive.png"
+   ],
+   "more_files": 0,
+   "tools": [
+    "blender"
+   ],
+   "change": "",
+   "joinery": true,
+   "where": "base",
+   "branch": ""
+  },
+  {
+   "commit": "e093471d7a260478ba3944ea361d8071fd489691",
+   "parents": [
+    "0db358560431a34864380321be5522cf18905f02"
+   ],
+   "title": "Warmer beehive wood",
+   "author": "Dev Rowe",
+   "email": "dev@example.com",
+   "time": 1796041840,
+   "refs": [],
+   "files": [
+    "art/beehive.png"
+   ],
+   "more_files": 0,
+   "tools": [
+    "blender"
+   ],
+   "change": "",
+   "joinery": true,
+   "where": "local",
+   "branch": ""
+  },
+  {
+   "commit": "98aa72bf15820fd6ca47f4a51e6414b6d60a530d",
+   "parents": [
+    "418597db78eef55dfeb265f0b9da1de26dc2d6c3"
+   ],
+   "title": "Beehive remake",
+   "author": "Mira Sato",
+   "email": "mira@example.com",
+   "time": 1796041800,
+   "refs": [
+    "origin/mira/beehive-remake"
+   ],
+   "files": [
+    "game/hive.tscn"
+   ],
+   "more_files": 0,
+   "tools": [
+    "blender",
+    "krita",
+    "godot"
+   ],
+   "change": "",
+   "joinery": true,
+   "where": "branch",
+   "branch": "mira/beehive-remake"
+  },
+  {
+   "commit": "a9ac5be9d2b48dd0349913de62b1b0e349ed70d2",
+   "parents": [
+    "0db358560431a34864380321be5522cf18905f02"
+   ],
+   "title": "Fence gate swings both ways",
+   "author": "Theo Brandt",
+   "email": "theo@example.com",
+   "time": 1796040900,
+   "refs": [
+    "origin/theo/gate-swing"
+   ],
+   "files": [
+    "game/gate/fence.gd"
+   ],
+   "more_files": 0,
+   "tools": [
+    "godot"
+   ],
+   "change": "",
+   "joinery": true,
+   "where": "branch",
+   "branch": "theo/gate-swing"
+  },
+  {
+   "commit": "418597db78eef55dfeb265f0b9da1de26dc2d6c3",
+   "parents": [
+    "17d62942adefc47b17060cd4b3579fc5df50c79f"
+   ],
+   "title": "Hex cells on the beehive",
+   "author": "Mira Sato",
+   "email": "mira@example.com",
+   "time": 1796038800,
+   "refs": [],
+   "files": [
+    "art/hex.blend"
+   ],
+   "more_files": 0,
+   "tools": [
+    "blender"
+   ],
+   "change": "",
+   "joinery": true,
+   "where": "branch",
+   "branch": "mira/beehive-remake"
+  },
+  {
+   "commit": "17d62942adefc47b17060cd4b3579fc5df50c79f",
+   "parents": [
+    "0db358560431a34864380321be5522cf18905f02"
+   ],
+   "title": "Honey drip texture",
+   "author": "Mira Sato",
+   "email": "mira@example.com",
+   "time": 1796035200,
+   "refs": [],
+   "files": [
+    "art/drip.kra"
+   ],
+   "more_files": 0,
+   "tools": [
+    "krita"
+   ],
+   "change": "",
+   "joinery": true,
+   "where": "branch",
+   "branch": "mira/beehive-remake"
+  },
+  {
+   "commit": "0db358560431a34864380321be5522cf18905f02",
+   "parents": [
+    "bc2f3ed61d7e60a1ba87e5e0c00c7c87bc8d5a94",
+    "74fd58ab7ce057aee50a4e901e164bbb1c5168be"
+   ],
+   "title": "Bee buzz loops at dusk",
+   "author": "Sam Okafor",
+   "email": "sam@example.com",
+   "time": 1795957440,
+   "refs": [],
+   "files": [],
+   "more_files": 0,
+   "tools": [],
+   "change": "",
+   "joinery": false,
+   "where": "base",
+   "branch": ""
+  },
+  {
+   "commit": "bc2f3ed61d7e60a1ba87e5e0c00c7c87bc8d5a94",
+   "parents": [
+    "900e87e49b0582c4b1ce98521df0351e47a29d95"
+   ],
+   "title": "Loop the buzz",
+   "author": "Sam Okafor",
+   "email": "sam@example.com",
+   "time": 1795956840,
+   "refs": [],
+   "files": [
+    "audio/loop.scd"
+   ],
+   "more_files": 0,
+   "tools": [
+    "supercollider",
+    "audio"
+   ],
+   "change": "",
+   "joinery": true,
+   "where": "base",
+   "branch": ""
+  },
+  {
+   "commit": "74fd58ab7ce057aee50a4e901e164bbb1c5168be",
+   "parents": [
+    "900e87e49b0582c4b1ce98521df0351e47a29d95"
+   ],
+   "title": "Buzz pitch follows the sun",
+   "author": "Sam Okafor",
+   "email": "sam@example.com",
+   "time": 1795871040,
+   "refs": [
+    "origin/sam/bee-buzz"
+   ],
+   "files": [
+    "audio/buzz.scd"
+   ],
+   "more_files": 0,
+   "tools": [
+    "supercollider"
+   ],
+   "change": "",
+   "joinery": true,
+   "where": "base",
+   "branch": ""
+  },
+  {
+   "commit": "900e87e49b0582c4b1ce98521df0351e47a29d95",
+   "parents": [
+    "10c10081d67deed157027fd3e305e4788ba9b347"
+   ],
+   "title": "Add a hinge to the fence gate",
+   "author": "Theo Brandt",
+   "email": "theo@example.com",
+   "time": 1795867440,
+   "refs": [],
+   "files": [
+    "game/gate.tscn",
+    "game/gate/fence.gd"
+   ],
+   "more_files": 0,
+   "tools": [
+    "godot"
+   ],
+   "change": "",
+   "joinery": true,
+   "where": "base",
+   "branch": ""
+  },
+  {
+   "commit": "10c10081d67deed157027fd3e305e4788ba9b347",
+   "parents": [
+    "e6902689e4647e362ca74a1d71e15931665cb5a1"
+   ],
+   "title": "Yard fence textures from wood planks",
+   "author": "Dev Rowe",
+   "email": "dev@example.com",
+   "time": 1795784640,
+   "refs": [],
+   "files": [
+    "art/fence.ptex"
+   ],
+   "more_files": 0,
+   "tools": [
+    "material-maker"
+   ],
+   "change": "",
+   "joinery": true,
+   "where": "base",
+   "branch": ""
+  },
+  {
+   "commit": "e6902689e4647e362ca74a1d71e15931665cb5a1",
+   "parents": [],
+   "title": "Start Yard Day",
+   "author": "Dev Rowe",
+   "email": "dev@example.com",
+   "time": 1795698240,
+   "refs": [],
+   "files": [
+    "project.godot"
+   ],
+   "more_files": 0,
+   "tools": [],
+   "change": "",
+   "joinery": false,
+   "where": "base",
+   "branch": ""
+  }
+ ],
+ "settle": {
+  "id": "70cc37d06dd14fef8d1b3d9f37d8ac82",
+  "state": "offered",
+  "summary": "Settle Mira's changes with yours",
+  "theirs": "Mira Sato",
+  "settle_tx": "0d473700da04425687eeaa5a0baa73f5",
+  "message": "",
+  "picks": [
+   {
+    "path": "art/beehive.png",
+    "outcome": "keep-theirs",
+    "reason": "Mira's hex cells are the newer idea; your warmer wood can be replayed on them."
+   }
+  ],
+  "checks": [],
+  "files": [
+   {
+    "path": "art/beehive.png",
+    "kind": "binary",
+    "agent": true
+   }
+  ],
+  "agent_files": 1
+ },
+ "remote": "git@example.org:studio/yard-day.git",
+ "last_fetch": 1796043720,
+ "fetch_error": "",
+ "last_pull": {
+  "from": "e093471d7a260478ba3944ea361d8071fd489691",
+  "to": "c4a625c665dc6533a63d1a9f46add0400b178469",
+  "time": 1796043780,
+  "authors": [
+   "Mira Sato"
+  ]
+ },
+ "conflicts": [
+  {
+   "id": "70cc37d06dd14fef8d1b3d9f37d8ac82",
+   "summary": "Mira's beehive.png or yours",
+   "team": {
+    "kind": "conflict",
+    "theirs": "Mira Sato",
+    "commit": "a677704279c145778924f52f17d3ad7c724a55d5",
+    "files": [
+     {
+      "path": "art/beehive.png",
+      "kind": "binary",
+      "mine_size": 82,
+      "theirs_size": 101,
+      "mine_picture": "/home/dev/yard-day/.joinery/team/pictures/70cc37d06dd14fef8d1b3d9f37d8ac82/mine/team-mine-beehive.png",
+      "theirs_picture": "/home/dev/yard-day/.joinery/team/pictures/70cc37d06dd14fef8d1b3d9f37d8ac82/theirs/team-theirs-beehive.png"
+     }
+    ]
+   }
+  },
+  {
+   "id": "0d473700da04425687eeaa5a0baa73f5",
+   "summary": "Settle Mira's changes with yours",
+   "team": {
+    "kind": "settle",
+    "conflict": "70cc37d06dd14fef8d1b3d9f37d8ac82",
+    "theirs": "Mira Sato",
+    "commit": "a677704279c145778924f52f17d3ad7c724a55d5",
+    "files": [
+     {
+      "path": "art/beehive.png",
+      "kind": "binary",
+      "outcome": "keep-theirs",
+      "reason": "Mira's hex cells are the newer idea; your warmer wood can be replayed on them.",
+      "mine_picture": "/home/dev/yard-day/.joinery/team/pictures/70cc37d06dd14fef8d1b3d9f37d8ac82/mine/team-mine-beehive.png",
+      "theirs_picture": "/home/dev/yard-day/.joinery/team/pictures/70cc37d06dd14fef8d1b3d9f37d8ac82/theirs/team-theirs-beehive.png",
+      "result_picture": "/home/dev/yard-day/.joinery/team/pictures/70cc37d06dd14fef8d1b3d9f37d8ac82/result/team-result-beehive.png"
+     }
+    ],
+    "checks": [],
+    "kept_for_you": []
+   }
+  }
+ ],
+ "claims": [],
+ "reviews": [],
+ "settings": {
+  "branch_per_chat": false,
+  "lock_binaries": "ask"
+ },
+ "local_branches": [
+  "main"
+ ],
+ "locking": true,
+ "locks": [
+  {
+   "id": "2",
+   "path": "art/beehive.blend",
+   "owner": "mira",
+   "locked_at": "2026-11-30T10:42:00Z",
+   "mine": false
+  },
+  {
+   "id": "3",
+   "path": "art/gate.kra",
+   "owner": "theo",
+   "locked_at": "2026-11-30T09:10:00Z",
+   "mine": false
+  }
+ ]
+}

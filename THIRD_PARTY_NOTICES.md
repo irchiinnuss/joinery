@@ -13,6 +13,7 @@ release, and where each licence text lives.
 | Inter typeface (Regular, Bold) | `godot_addon/joinery/fonts/` | SIL Open Font License 1.1, © 2016 The Inter Project Authors | [LICENSE.Inter.txt](godot_addon/joinery/fonts/LICENSE.Inter.txt) |
 | Application logos: Godot, Krita, GIMP, Inkscape, Material Maker, Surge XT, SuperCollider | `godot_addon/joinery/icons/apps/` | CC BY 4.0, CC BY-SA 3.0 US / 4.0, MIT or GPL-3.0, per logo; names and logos are trademarks of their owners | [licenses/tool-logos.md](licenses/tool-logos.md), [NOTICE.txt](godot_addon/joinery/icons/apps/NOTICE.txt), `sources.json` |
 | Claude mark (from Material Icon Theme 5.40.0) | `godot_addon/joinery/icons/providers/claude.svg` | MIT, © 2025 Material Extensions; the mark is a trademark of Anthropic | [material-icon-theme-LICENSE.txt](godot_addon/joinery/icons/providers/material-icon-theme-LICENSE.txt) |
+| three.js 0.187.0 with its GLTFLoader and OrbitControls add-ons (the phone page's 3D viewer, one minified file) | `joinery/remote/static/vendor/three-viewer.min.js`, built by `joinery/remote/vendor/build.sh` | MIT, © 2010-2026 Three.js Authors | [licenses/THREE-LICENSE.txt](licenses/THREE-LICENSE.txt) |
 | Codex and Gemini marks | `godot_addon/joinery/icons/providers/` | Trademarks of OpenAI and Google, used only to name the agent | [NOTICE.txt](godot_addon/joinery/icons/providers/NOTICE.txt), `sources.json` |
 
 Everything else in `godot_addon/joinery/icons/` (the `ui/` and `tools/` glyphs,

@@ -1,0 +1,755 @@
+{
+ "820": {
+  "summary": {
+   "target-small": 2,
+   "target-small-spaced": 1,
+   "off-grid": 16
+  },
+  "findings": [
+   {
+    "kind": "target-small",
+    "where": "div > div.app > div.slot.side > div.pane-handle.side[aria-label=\"Resize sidebar\"]",
+    "detail": "6×700px \"Resize sidebar\"",
+    "rect": [
+     49,
+     0,
+     6,
+     700
+    ]
+   },
+   {
+    "kind": "target-small",
+    "where": "main.centre > nav.segnav > div.play-split > button.play-more[aria-label=\"Play scene…\"]",
+    "detail": "20×28px \"Play scene…\"",
+    "rect": [
+     688,
+     6,
+     20,
+     28
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "form.composer > div.ctx-row > span.ctx.sel > button.rm[aria-label=\"Remove Cigarette needs lighting, 10 puff\"]",
+    "detail": "16×16px \"Remove Cigarette needs lighting, 10 puff\"",
+    "rect": [
+     348,
+     572,
+     16,
+     16
+    ]
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.app > div.slot.side > aside.side.rail > button.newchat[aria-label=\"New chat\"]",
+    "detail": "paddingLeft 9px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side.rail > div.threads > button.thread[aria-label=\"can you completely remake raccon with pr\"]",
+    "detail": "paddingLeft 11px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side.rail > div.threads > button.thread[aria-label=\"ok now be creative take a look into enem\"]",
+    "detail": "paddingLeft 11px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side.rail > div.threads > button.thread[aria-label=\"please redesign player models give them \"]",
+    "detail": "paddingLeft 11px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side.rail > div.threads > button.thread[aria-label=\"remove that sound when howering over stu\"]",
+    "detail": "paddingLeft 11px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side.rail > div.threads > button.thread[aria-label=\"hello, opencode · 1d ago · 4 turns\"]",
+    "detail": "paddingLeft 11px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side.rail > div.threads > button.thread[aria-label=\"also terrain can be bumpy I mean lawn ca\"]",
+    "detail": "paddingLeft 11px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side.rail > div.threads > button.thread[aria-label=\"can you improve surface of this hedge it\"]",
+    "detail": "paddingLeft 11px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side.rail > div.threads > button.thread[aria-label=\"smoking cigarettes boosts movement for s\"]",
+    "detail": "paddingLeft 11px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side.rail > div.threads > button.thread[aria-label=\"Build the backyard blockout for M0.1 fro\"]",
+    "detail": "paddingLeft 11px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.ccard.scribe > div.ccard-b > div.ccard-t > svg.st.pending[aria-label=\"Waiting for you\"]",
+    "detail": "marginTop 3px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "section.turn > div.reply > div.prose > p",
+    "detail": "marginBottom 8.4px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.reply > div.prose > p > code",
+    "detail": "paddingTop 1px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.reply > div.prose > p > code",
+    "detail": "paddingBottom 1px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "section.turn > div.reply > div.prose > ul",
+    "detail": "paddingLeft 18.2px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "section.turn > div.reply > div.prose > ul",
+    "detail": "marginBottom 8.4px"
+   }
+  ]
+ },
+ "1024": {
+  "summary": {
+   "target-small": 2,
+   "target-small-spaced": 1,
+   "off-grid": 8
+  },
+  "findings": [
+   {
+    "kind": "target-small",
+    "where": "div > div.app > div.slot.side > div.pane-handle.side[aria-label=\"Resize sidebar\"]",
+    "detail": "6×768px \"Resize sidebar\"",
+    "rect": [
+     205,
+     0,
+     6,
+     768
+    ]
+   },
+   {
+    "kind": "target-small",
+    "where": "main.centre > nav.segnav > div.play-split > button.play-more[aria-label=\"Play scene…\"]",
+    "detail": "20×28px \"Play scene…\"",
+    "rect": [
+     841,
+     6,
+     20,
+     28
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "form.composer > div.ctx-row > span.ctx.sel > button.rm[aria-label=\"Remove Cigarette needs lighting, 10 puff\"]",
+    "detail": "16×16px \"Remove Cigarette needs lighting, 10 puff\"",
+    "rect": [
+     528,
+     640,
+     16,
+     16
+    ]
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.app > div.slot.side > aside.side > button.newchat",
+    "detail": "paddingLeft 9px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side > div.threads > button.thread",
+    "detail": "paddingLeft 11px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.ccard.scribe > div.ccard-b > div.ccard-t > svg.st.pending[aria-label=\"Waiting for you\"]",
+    "detail": "marginTop 3px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "section.turn > div.reply > div.prose > p",
+    "detail": "marginBottom 8.4px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.reply > div.prose > p > code",
+    "detail": "paddingTop 1px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.reply > div.prose > p > code",
+    "detail": "paddingBottom 1px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "section.turn > div.reply > div.prose > ul",
+    "detail": "paddingLeft 18.2px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "section.turn > div.reply > div.prose > ul",
+    "detail": "marginBottom 8.4px"
+   }
+  ]
+ },
+ "1280": {
+  "summary": {
+   "target-small": 2,
+   "target-small-spaced": 2,
+   "off-grid": 8
+  },
+  "findings": [
+   {
+    "kind": "target-small",
+    "where": "div > div.app > div.slot.side > div.pane-handle.side[aria-label=\"Resize sidebar\"]",
+    "detail": "6×900px \"Resize sidebar\"",
+    "rect": [
+     221,
+     0,
+     6,
+     900
+    ]
+   },
+   {
+    "kind": "target-small",
+    "where": "main.centre > nav.segnav > div.play-split > button.play-more[aria-label=\"Play scene…\"]",
+    "detail": "20×28px \"Play scene…\"",
+    "rect": [
+     788,
+     6,
+     20,
+     28
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "form.composer > div.ctx-row > span.ctx.sel > button.rm[aria-label=\"Remove Cigarette needs lighting, 10 puff\"]",
+    "detail": "16×16px \"Remove Cigarette needs lighting, 10 puff\"",
+    "rect": [
+     520,
+     772,
+     16,
+     16
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "div > div.app > div.slot.right > div.pane-handle.right[aria-label=\"Resize right pane\"]",
+    "detail": "6×900px \"Resize right pane\"",
+    "rect": [
+     917,
+     0,
+     6,
+     900
+    ]
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.app > div.slot.side > aside.side > button.newchat",
+    "detail": "paddingLeft 9px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side > div.threads > button.thread",
+    "detail": "paddingLeft 11px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.ccard.scribe > div.ccard-b > div.ccard-t > svg.st.pending[aria-label=\"Waiting for you\"]",
+    "detail": "marginTop 3px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "section.turn > div.reply > div.prose > p",
+    "detail": "marginBottom 8.4px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.reply > div.prose > p > code",
+    "detail": "paddingTop 1px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.reply > div.prose > p > code",
+    "detail": "paddingBottom 1px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "section.turn > div.reply > div.prose > ul",
+    "detail": "paddingLeft 18.2px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "section.turn > div.reply > div.prose > ul",
+    "detail": "marginBottom 8.4px"
+   }
+  ]
+ },
+ "1440": {
+  "summary": {
+   "target-small": 2,
+   "target-small-spaced": 2,
+   "off-grid": 8
+  },
+  "findings": [
+   {
+    "kind": "target-small",
+    "where": "div > div.app > div.slot.side > div.pane-handle.side[aria-label=\"Resize sidebar\"]",
+    "detail": "6×900px \"Resize sidebar\"",
+    "rect": [
+     221,
+     0,
+     6,
+     900
+    ]
+   },
+   {
+    "kind": "target-small",
+    "where": "main.centre > nav.segnav > div.play-split > button.play-more[aria-label=\"Play scene…\"]",
+    "detail": "20×28px \"Play scene…\"",
+    "rect": [
+     897,
+     6,
+     20,
+     28
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "form.composer > div.ctx-row > span.ctx.sel > button.rm[aria-label=\"Remove Cigarette needs lighting, 10 puff\"]",
+    "detail": "16×16px \"Remove Cigarette needs lighting, 10 puff\"",
+    "rect": [
+     564,
+     772,
+     16,
+     16
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "div > div.app > div.slot.right > div.pane-handle.right[aria-label=\"Resize right pane\"]",
+    "detail": "6×900px \"Resize right pane\"",
+    "rect": [
+     1077,
+     0,
+     6,
+     900
+    ]
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.app > div.slot.side > aside.side > button.newchat",
+    "detail": "paddingLeft 9px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side > div.threads > button.thread",
+    "detail": "paddingLeft 11px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.ccard.scribe > div.ccard-b > div.ccard-t > svg.st.pending[aria-label=\"Waiting for you\"]",
+    "detail": "marginTop 3px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "section.turn > div.reply > div.prose > p",
+    "detail": "marginBottom 8.4px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.reply > div.prose > p > code",
+    "detail": "paddingTop 1px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.reply > div.prose > p > code",
+    "detail": "paddingBottom 1px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "section.turn > div.reply > div.prose > ul",
+    "detail": "paddingLeft 18.2px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "section.turn > div.reply > div.prose > ul",
+    "detail": "marginBottom 8.4px"
+   }
+  ]
+ },
+ "1920": {
+  "summary": {
+   "target-small": 2,
+   "target-small-spaced": 2,
+   "off-grid": 8
+  },
+  "findings": [
+   {
+    "kind": "target-small",
+    "where": "div > div.app > div.slot.side > div.pane-handle.side[aria-label=\"Resize sidebar\"]",
+    "detail": "6×900px \"Resize sidebar\"",
+    "rect": [
+     245,
+     0,
+     6,
+     900
+    ]
+   },
+   {
+    "kind": "target-small",
+    "where": "main.centre > nav.segnav > div.play-split > button.play-more[aria-label=\"Play scene…\"]",
+    "detail": "20×28px \"Play scene…\"",
+    "rect": [
+     1345,
+     6,
+     20,
+     28
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "form.composer > div.ctx-row > span.ctx.sel > button.rm[aria-label=\"Remove Cigarette needs lighting, 10 puff\"]",
+    "detail": "16×16px \"Remove Cigarette needs lighting, 10 puff\"",
+    "rect": [
+     800,
+     772,
+     16,
+     16
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "div > div.app > div.slot.right > div.pane-handle.right[aria-label=\"Resize right pane\"]",
+    "detail": "6×900px \"Resize right pane\"",
+    "rect": [
+     1525,
+     0,
+     6,
+     900
+    ]
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.app > div.slot.side > aside.side > button.newchat",
+    "detail": "paddingLeft 9px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side > div.threads > button.thread",
+    "detail": "paddingLeft 11px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.ccard.scribe > div.ccard-b > div.ccard-t > svg.st.pending[aria-label=\"Waiting for you\"]",
+    "detail": "marginTop 3px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "section.turn > div.reply > div.prose > p",
+    "detail": "marginBottom 8.4px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.reply > div.prose > p > code",
+    "detail": "paddingTop 1px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.reply > div.prose > p > code",
+    "detail": "paddingBottom 1px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "section.turn > div.reply > div.prose > ul",
+    "detail": "paddingLeft 18.2px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "section.turn > div.reply > div.prose > ul",
+    "detail": "marginBottom 8.4px"
+   }
+  ]
+ },
+ "inventory": {
+  "fontSizes": {
+   "13px": {
+    "n": 49,
+    "eg": [
+     "span.ws-name.lbl \"Yard Day\"",
+     "span.lbl \"New chat\"",
+     "span.lbl \"Add-ons\"",
+     "span.tt.lbl \"can you completely remak\""
+    ]
+   },
+   "12px": {
+    "n": 28,
+    "eg": [
+     "span.lbl \"Chats\"",
+     "span.tl.lbl \"Claude Code · 21h ago · \"",
+     "span.tl.lbl \"opencode · 1d ago · 3 tu\"",
+     "span.tl.lbl \"opencode · 1d ago · 3 tu\""
+    ]
+   },
+   "9px": {
+    "n": 10,
+    "eg": [
+     "span.tool-glyph.md \"G\"",
+     "span.tool-glyph.md \"J\"",
+     "span.tool-glyph.md \"G\"",
+     "span.tool-glyph.md \"J\""
+    ]
+   },
+   "14px": {
+    "n": 21,
+    "eg": [
+     "h1. \"smoking cigarettes boost\"",
+     "p. \"The models look right: a\"",
+     "p. \"Good: the old green, red\"",
+     "span. \"Cigarette needs lighting\""
+    ]
+   },
+   "11.5px": {
+    "n": 18,
+    "eg": [
+     "span.op \"Checking the change\"",
+     "span.op \"Running scene tests: 3 o\"",
+     "span.op \"20 checks passed\"",
+     "span.op \"Reading more of a result\""
+    ]
+   },
+   "12.32px": {
+    "n": 4,
+    "eg": [
+     "code. \"test_hangout_effects\"",
+     "code. \"game/hangout/hand_item.g\"",
+     "code. \"buzz.gd\"",
+     "code. \"art/props/cigarette.glb\""
+    ]
+   },
+   "15px": {
+    "n": 1,
+    "eg": [
+     "h2. \"Cigarette needs lighting\""
+    ]
+   }
+  },
+  "weights": {
+   "400": {
+    "n": 66,
+    "eg": [
+     "span.tl.lbl \"Claude Code · 21h ago · \"",
+     "span.tl.lbl \"opencode · 1d ago · 3 tu\"",
+     "span.tl.lbl \"opencode · 1d ago · 3 tu\"",
+     "span.tl.lbl \"opencode · 1d ago · 1 tu\""
+    ]
+   },
+   "500": {
+    "n": 47,
+    "eg": [
+     "span.ws-name.lbl \"Yard Day\"",
+     "span.lbl \"New chat\"",
+     "span.lbl \"Add-ons\"",
+     "span.lbl \"Chats\""
+    ]
+   },
+   "600": {
+    "n": 10,
+    "eg": [
+     "span.tool-glyph.md \"G\"",
+     "span.tool-glyph.md \"J\"",
+     "span.tool-glyph.md \"G\"",
+     "span.tool-glyph.md \"J\""
+    ]
+   },
+   "700": {
+    "n": 8,
+    "eg": [
+     "b. \"Cigarette\"",
+     "b. \"Lighting:\"",
+     "b. \"Puffs:\"",
+     "b. \"Speed boost:\""
+    ]
+   }
+  },
+  "buttonHeights": {
+   "24": {
+    "n": 9,
+    "eg": [
+     "button.btn.primary \"Accept\"",
+     "button.btn.sm \"Discard\"",
+     "button.ctx-add \"Context\"",
+     "button.chip.swatch \"cigarette_filter_paper_a\""
+    ]
+   },
+   "26": {
+    "n": 2,
+    "eg": [
+     "button.picker \"AuBGK Tools: auto\"",
+     "button.picker \"Automatic\""
+    ]
+   },
+   "28": {
+    "n": 10,
+    "eg": [
+     "button.ws \"Yard Day\"",
+     "button.agent \"Claude Code\"",
+     "button. \"Chat\"",
+     "button. \"Review1\""
+    ]
+   },
+   "32": {
+    "n": 4,
+    "eg": [
+     "button.newchat \"New chat\"",
+     "button.sidebar-addons-row \"Add-ons\"",
+     "button.btn.primary \"Accept\"",
+     "button.btn \"Discard\""
+    ]
+   },
+   "34": {
+    "n": 8,
+    "eg": [
+     "button.steps-head \"J Journeyman · Checking \"",
+     "button.steps-head \"G Godot · Running scene \"",
+     "button.steps-head \"J Journeyman · Reading m\"",
+     "button.steps-head \"G Godot · Running scene \""
+    ]
+   },
+   "50": {
+    "n": 9,
+    "eg": [
+     "button.thread \"can you completely remak\"",
+     "button.thread \"ok now be creative take \"",
+     "button.thread \"please redesign player m\"",
+     "button.thread \"remove that sound when h\""
+    ]
+   },
+   "130": {
+    "n": 1,
+    "eg": [
+     "div.ccard.scribe \"Cigarette needs lighting\""
+    ]
+   }
+  },
+  "buttonRadii": {
+   "6px": {
+    "n": 23,
+    "eg": [
+     "button.ws \"Yard Day\"",
+     "button.agent \"Claude Code\"",
+     "button. \"Chat\"",
+     "button. \"Review1\""
+    ]
+   },
+   "8px": {
+    "n": 11,
+    "eg": [
+     "button.newchat \"New chat\"",
+     "button.sidebar-addons-row \"Add-ons\"",
+     "button.thread \"can you completely remak\"",
+     "button.thread \"ok now be creative take \""
+    ]
+   },
+   "0px": {
+    "n": 8,
+    "eg": [
+     "button.steps-head \"J Journeyman · Checking \"",
+     "button.steps-head \"G Godot · Running scene \"",
+     "button.steps-head \"J Journeyman · Reading m\"",
+     "button.steps-head \"G Godot · Running scene \""
+    ]
+   },
+   "12px": {
+    "n": 1,
+    "eg": [
+     "div.ccard.scribe \"Cigarette needs lighting\""
+    ]
+   }
+  },
+  "icons": {
+   "20x20 sw1px": {
+    "n": 1,
+    "eg": [
+     "button.ws \"Yard Day\""
+    ]
+   },
+   "12x12 sw1.5px": {
+    "n": 1,
+    "eg": [
+     "button.ws \"Yard Day\""
+    ]
+   },
+   "16x16 sw1.5px": {
+    "n": 9,
+    "eg": [
+     "button.icon-btn.pt",
+     "button.newchat \"New chat\"",
+     "button.sidebar-addons-row \"Add-ons\"",
+     "button.icon-btn"
+    ]
+   },
+   "14x14 sw1.5px": {
+    "n": 15,
+    "eg": [
+     "button.play-main \"Play\"",
+     "button.play-more",
+     "button.srch \"Search\"",
+     "button.steps-head \"J Journeyman · Checking \""
+    ]
+   },
+   "14x14 sw1px": {
+    "n": 1,
+    "eg": [
+     "div.ccard.scribe \"Cigarette needs lighting\""
+    ]
+   }
+  },
+  "durations": {
+   "200ms": {
+    "n": 42,
+    "eg": [
+     "aside.side \"Yard Day   New chat Add-\"",
+     "span.ws-name.lbl \"Yard Day\"",
+     "svg.lucide.lucide-chevron-down",
+     "span.lbl \"New chat\""
+    ]
+   },
+   "120ms": {
+    "n": 116,
+    "eg": [
+     "button.ws \"Yard Day\"",
+     "button.ws \"Yard Day\"",
+     "button.icon-btn.pt",
+     "button.icon-btn.pt"
+    ]
+   },
+   "160ms": {
+    "n": 8,
+    "eg": [
+     "span.dot.off",
+     "span.dot.off",
+     "div.view-in \"smoking cigarettes boost\"",
+     "svg.lucide.lucide-chevron-right"
+    ]
+   }
+  },
+  "headers": {},
+  "caps": [],
+  "italics": [],
+  "tracking": []
+ },
+ "focus": [],
+ "console": []
+}

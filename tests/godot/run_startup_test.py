@@ -109,6 +109,7 @@ def isolated_environment(directory: Path, root: Path, capture: Path) -> dict[str
         (directory / "home" / name).mkdir(exist_ok=True)
     environment.update(
         JOINERY_HOME=str(root),
+        JOINERY_SECRET_STORE="file",
         JOINERY_SETUP_CHECK_DIR=str(directory / "project"),
         JOINERY_CONNECTIONS_FILE=str(directory / "connections.json"),
         JOINERY_TEST_MCP_COMMAND=str(

@@ -1,0 +1,67 @@
+{
+  "tokens": {
+    "colors": {
+      "added": [],
+      "removed": [],
+      "modified": []
+    },
+    "typography": {
+      "added": [],
+      "removed": [],
+      "modified": []
+    },
+    "rounded": {
+      "added": [],
+      "removed": [],
+      "modified": []
+    },
+    "spacing": {
+      "added": [],
+      "removed": [],
+      "modified": []
+    },
+    "components": {
+      "added": [
+        "sidebar-addons-row",
+        "sidebar-addons-row-active",
+        "addon-row",
+        "addon-row-selected",
+        "addon-row-detail",
+        "generative-label",
+        "addon-sends",
+        "addon-permission-row",
+        "command-row",
+        "import-thumb",
+        "sidebar-addons-row-dark",
+        "sidebar-addons-row-active-dark",
+        "addon-row-dark",
+        "addon-row-selected-dark",
+        "addon-row-detail-dark",
+        "generative-label-dark",
+        "addon-sends-dark",
+        "addon-permission-row-dark",
+        "command-row-dark",
+        "import-thumb-dark"
+      ],
+      "removed": [],
+      "modified": []
+    }
+  },
+  "findings": {
+    "before": {
+      "errors": 0,
+      "warnings": 0,
+      "infos": 1
+    },
+    "after": {
+      "errors": 0,
+      "warnings": 0,
+      "infos": 1
+    },
+    "delta": {
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "regression": false
+}

@@ -1,0 +1,573 @@
+{
+ "820": {
+  "summary": {
+   "target-small": 2,
+   "target-small-spaced": 5,
+   "off-grid": 12
+  },
+  "findings": [
+   {
+    "kind": "target-small",
+    "where": "div > div.app > div.slot.side > div.pane-handle.side[aria-label=\"Resize sidebar\"]",
+    "detail": "6×700px \"Resize sidebar\"",
+    "rect": [
+     49,
+     0,
+     6,
+     700
+    ]
+   },
+   {
+    "kind": "target-small",
+    "where": "main.centre > nav.segnav > div.play-split > button.play-more[aria-label=\"Play scene…\"]",
+    "detail": "20×28px \"Play scene…\"",
+    "rect": [
+     688,
+     6,
+     20,
+     28
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "div.files.no-outline > aside.left > div.kinds > button.chip",
+    "detail": "30×22px \"All\"",
+    "rect": [
+     60,
+     80,
+     30,
+     22
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "div.files.no-outline > aside.left > div.kinds > button.chip",
+    "detail": "46×22px \"Code\"",
+    "rect": [
+     94,
+     80,
+     46,
+     22
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "div.files.no-outline > aside.left > div.kinds > button.chip",
+    "detail": "33×22px \"Art\"",
+    "rect": [
+     144,
+     80,
+     33,
+     22
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "div.files.no-outline > aside.left > div.kinds > button.chip",
+    "detail": "48×22px \"Audio\"",
+    "rect": [
+     181,
+     80,
+     48,
+     22
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "div.files.no-outline > aside.left > div.kinds > button.chip",
+    "detail": "61×22px \"Recipes\"",
+    "rect": [
+     233,
+     80,
+     61,
+     22
+    ]
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.app > div.slot.side > aside.side.rail > button.newchat[aria-label=\"New chat\"]",
+    "detail": "paddingLeft 9px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side.rail > div.threads > button.thread[aria-label=\"can you completely remake raccon with pr\"]",
+    "detail": "paddingLeft 11px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side.rail > div.threads > button.thread[aria-label=\"ok now be creative take a look into enem\"]",
+    "detail": "paddingLeft 11px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side.rail > div.threads > button.thread[aria-label=\"please redesign player models give them \"]",
+    "detail": "paddingLeft 11px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side.rail > div.threads > button.thread[aria-label=\"remove that sound when howering over stu\"]",
+    "detail": "paddingLeft 11px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side.rail > div.threads > button.thread[aria-label=\"hello, opencode · 1d ago · 4 turns\"]",
+    "detail": "paddingLeft 11px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side.rail > div.threads > button.thread[aria-label=\"also terrain can be bumpy I mean lawn ca\"]",
+    "detail": "paddingLeft 11px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side.rail > div.threads > button.thread[aria-label=\"can you improve surface of this hedge it\"]",
+    "detail": "paddingLeft 11px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side.rail > div.threads > button.thread[aria-label=\"smoking cigarettes boosts movement for s\"]",
+    "detail": "paddingLeft 11px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side.rail > div.threads > button.thread[aria-label=\"Build the backyard blockout for M0.1 fro\"]",
+    "detail": "paddingLeft 11px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.files.no-outline > aside.left > div.kinds > button.chip",
+    "detail": "paddingRight 7px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.files.no-outline > aside.left > div.kinds > button.chip",
+    "detail": "paddingLeft 7px"
+   }
+  ]
+ },
+ "1024": {
+  "summary": {
+   "target-small": 2,
+   "target-small-spaced": 5,
+   "off-grid": 4
+  },
+  "findings": [
+   {
+    "kind": "target-small",
+    "where": "div > div.app > div.slot.side > div.pane-handle.side[aria-label=\"Resize sidebar\"]",
+    "detail": "6×768px \"Resize sidebar\"",
+    "rect": [
+     205,
+     0,
+     6,
+     768
+    ]
+   },
+   {
+    "kind": "target-small",
+    "where": "main.centre > nav.segnav > div.play-split > button.play-more[aria-label=\"Play scene…\"]",
+    "detail": "20×28px \"Play scene…\"",
+    "rect": [
+     841,
+     6,
+     20,
+     28
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "div.files.no-outline > aside.left > div.kinds > button.chip",
+    "detail": "30×22px \"All\"",
+    "rect": [
+     216,
+     80,
+     30,
+     22
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "div.files.no-outline > aside.left > div.kinds > button.chip",
+    "detail": "46×22px \"Code\"",
+    "rect": [
+     250,
+     80,
+     46,
+     22
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "div.files.no-outline > aside.left > div.kinds > button.chip",
+    "detail": "33×22px \"Art\"",
+    "rect": [
+     300,
+     80,
+     33,
+     22
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "div.files.no-outline > aside.left > div.kinds > button.chip",
+    "detail": "48×22px \"Audio\"",
+    "rect": [
+     337,
+     80,
+     48,
+     22
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "div.files.no-outline > aside.left > div.kinds > button.chip",
+    "detail": "61×22px \"Recipes\"",
+    "rect": [
+     389,
+     80,
+     61,
+     22
+    ]
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.app > div.slot.side > aside.side > button.newchat",
+    "detail": "paddingLeft 9px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side > div.threads > button.thread",
+    "detail": "paddingLeft 11px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.files.no-outline > aside.left > div.kinds > button.chip",
+    "detail": "paddingRight 7px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.files.no-outline > aside.left > div.kinds > button.chip",
+    "detail": "paddingLeft 7px"
+   }
+  ]
+ },
+ "1280": {
+  "summary": {
+   "target-small": 2,
+   "target-small-spaced": 5,
+   "off-grid": 4
+  },
+  "findings": [
+   {
+    "kind": "target-small",
+    "where": "div > div.app > div.slot.side > div.pane-handle.side[aria-label=\"Resize sidebar\"]",
+    "detail": "6×900px \"Resize sidebar\"",
+    "rect": [
+     221,
+     0,
+     6,
+     900
+    ]
+   },
+   {
+    "kind": "target-small",
+    "where": "main.centre > nav.segnav > div.play-split > button.play-more[aria-label=\"Play scene…\"]",
+    "detail": "20×28px \"Play scene…\"",
+    "rect": [
+     1097,
+     6,
+     20,
+     28
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "div.files.no-outline > aside.left > div.kinds > button.chip",
+    "detail": "30×22px \"All\"",
+    "rect": [
+     232,
+     80,
+     30,
+     22
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "div.files.no-outline > aside.left > div.kinds > button.chip",
+    "detail": "46×22px \"Code\"",
+    "rect": [
+     266,
+     80,
+     46,
+     22
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "div.files.no-outline > aside.left > div.kinds > button.chip",
+    "detail": "33×22px \"Art\"",
+    "rect": [
+     316,
+     80,
+     33,
+     22
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "div.files.no-outline > aside.left > div.kinds > button.chip",
+    "detail": "48×22px \"Audio\"",
+    "rect": [
+     353,
+     80,
+     48,
+     22
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "div.files.no-outline > aside.left > div.kinds > button.chip",
+    "detail": "61×22px \"Recipes\"",
+    "rect": [
+     405,
+     80,
+     61,
+     22
+    ]
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.app > div.slot.side > aside.side > button.newchat",
+    "detail": "paddingLeft 9px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side > div.threads > button.thread",
+    "detail": "paddingLeft 11px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.files.no-outline > aside.left > div.kinds > button.chip",
+    "detail": "paddingRight 7px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.files.no-outline > aside.left > div.kinds > button.chip",
+    "detail": "paddingLeft 7px"
+   }
+  ]
+ },
+ "1440": {
+  "summary": {
+   "target-small": 2,
+   "target-small-spaced": 5,
+   "off-grid": 4
+  },
+  "findings": [
+   {
+    "kind": "target-small",
+    "where": "div > div.app > div.slot.side > div.pane-handle.side[aria-label=\"Resize sidebar\"]",
+    "detail": "6×900px \"Resize sidebar\"",
+    "rect": [
+     221,
+     0,
+     6,
+     900
+    ]
+   },
+   {
+    "kind": "target-small",
+    "where": "main.centre > nav.segnav > div.play-split > button.play-more[aria-label=\"Play scene…\"]",
+    "detail": "20×28px \"Play scene…\"",
+    "rect": [
+     1257,
+     6,
+     20,
+     28
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "div.files.no-outline > aside.left > div.kinds > button.chip",
+    "detail": "30×22px \"All\"",
+    "rect": [
+     232,
+     80,
+     30,
+     22
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "div.files.no-outline > aside.left > div.kinds > button.chip",
+    "detail": "46×22px \"Code\"",
+    "rect": [
+     266,
+     80,
+     46,
+     22
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "div.files.no-outline > aside.left > div.kinds > button.chip",
+    "detail": "33×22px \"Art\"",
+    "rect": [
+     316,
+     80,
+     33,
+     22
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "div.files.no-outline > aside.left > div.kinds > button.chip",
+    "detail": "48×22px \"Audio\"",
+    "rect": [
+     353,
+     80,
+     48,
+     22
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "div.files.no-outline > aside.left > div.kinds > button.chip",
+    "detail": "61×22px \"Recipes\"",
+    "rect": [
+     405,
+     80,
+     61,
+     22
+    ]
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.app > div.slot.side > aside.side > button.newchat",
+    "detail": "paddingLeft 9px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side > div.threads > button.thread",
+    "detail": "paddingLeft 11px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.files.no-outline > aside.left > div.kinds > button.chip",
+    "detail": "paddingRight 7px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.files.no-outline > aside.left > div.kinds > button.chip",
+    "detail": "paddingLeft 7px"
+   }
+  ]
+ },
+ "1920": {
+  "summary": {
+   "target-small": 2,
+   "target-small-spaced": 5,
+   "off-grid": 4
+  },
+  "findings": [
+   {
+    "kind": "target-small",
+    "where": "div > div.app > div.slot.side > div.pane-handle.side[aria-label=\"Resize sidebar\"]",
+    "detail": "6×900px \"Resize sidebar\"",
+    "rect": [
+     245,
+     0,
+     6,
+     900
+    ]
+   },
+   {
+    "kind": "target-small",
+    "where": "main.centre > nav.segnav > div.play-split > button.play-more[aria-label=\"Play scene…\"]",
+    "detail": "20×28px \"Play scene…\"",
+    "rect": [
+     1737,
+     6,
+     20,
+     28
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "div.files.no-outline > aside.left > div.kinds > button.chip",
+    "detail": "30×22px \"All\"",
+    "rect": [
+     256,
+     80,
+     30,
+     22
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "div.files.no-outline > aside.left > div.kinds > button.chip",
+    "detail": "46×22px \"Code\"",
+    "rect": [
+     290,
+     80,
+     46,
+     22
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "div.files.no-outline > aside.left > div.kinds > button.chip",
+    "detail": "33×22px \"Art\"",
+    "rect": [
+     340,
+     80,
+     33,
+     22
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "div.files.no-outline > aside.left > div.kinds > button.chip",
+    "detail": "48×22px \"Audio\"",
+    "rect": [
+     377,
+     80,
+     48,
+     22
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "div.files.no-outline > aside.left > div.kinds > button.chip",
+    "detail": "61×22px \"Recipes\"",
+    "rect": [
+     429,
+     80,
+     61,
+     22
+    ]
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.app > div.slot.side > aside.side > button.newchat",
+    "detail": "paddingLeft 9px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side > div.threads > button.thread",
+    "detail": "paddingLeft 11px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.files.no-outline > aside.left > div.kinds > button.chip",
+    "detail": "paddingRight 7px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.files.no-outline > aside.left > div.kinds > button.chip",
+    "detail": "paddingLeft 7px"
+   }
+  ]
+ },
+ "console": []
+}

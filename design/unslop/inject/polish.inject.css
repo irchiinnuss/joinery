@@ -1,0 +1,105 @@
+/* unslop-polish: exported tokens */
+:root {
+  --color-primary: #1b1c22;
+  --color-primary-hover: #34353d;
+  --color-on-primary: #ffffff;
+  --color-primary-soft: #eeefef;
+  --color-surface: #fafafa;
+  --color-surface-sidebar: #f3f3f3;
+  --color-surface-raised: #ffffff;
+  --color-surface-sunk: #ececec;
+  --color-surface-hover: #f4f4f5;
+  --color-surface-sidebar-hover: #e9e9e9;
+  --color-surface-selected: #e2e2e3;
+  --color-surface-selected-raised: #ededee;
+  --color-line: #eaeaeb;
+  --color-line-strong: #dbdcdd;
+  --color-divider: #d5d5d7;
+  --color-on-surface: #1b1c22;
+  --color-on-surface-variant: #50525d;
+  --color-on-surface-muted: #62646e;
+  --color-status-pending: #b7791f;
+  --color-status-pending-text: #905f18;
+  --color-status-pending-soft: #f1e9de;
+  --color-status-making: #50525d;
+  --color-status-accepted: #2f9e5b;
+  --color-status-accepted-text: #27824b;
+  --color-status-discarded: #8a8c96;
+  --color-status-failed: #d14b4b;
+  --color-status-failed-text: #c24444;
+  --color-viewport: #1d1f24;
+  --color-primary-dark: #ededed;
+  --color-primary-hover-dark: #ffffff;
+  --color-on-primary-dark: #111111;
+  --color-primary-soft-dark: #2c2c2c;
+  --color-surface-dark: #101010;
+  --color-surface-sidebar-dark: #0b0b0b;
+  --color-surface-raised-dark: #171717;
+  --color-surface-sunk-dark: #080808;
+  --color-surface-hover-dark: #212121;
+  --color-surface-sidebar-hover-dark: #161616;
+  --color-surface-selected-dark: #1d1d1d;
+  --color-surface-selected-raised-dark: #282828;
+  --color-line-dark: #2a2a2a;
+  --color-line-strong-dark: #373737;
+  --color-divider-dark: #404040;
+  --color-on-surface-dark: #e8e9ed;
+  --color-on-surface-variant-dark: #a9abb5;
+  --color-on-surface-muted-dark: #868893;
+  --color-status-pending-dark: #e0a43a;
+  --color-status-pending-text-dark: #e0a43a;
+  --color-status-pending-soft-dark: #2b2315;
+  --color-status-making-dark: #c9c9c9;
+  --color-status-accepted-dark: #4cc27c;
+  --color-status-accepted-text-dark: #4cc27c;
+  --color-status-discarded-dark: #7f818a;
+  --color-status-failed-dark: #ef6b6b;
+  --color-status-failed-text-dark: #ef6b6b;
+  --color-viewport-dark: #161616;
+  --color-overlay: #16181c;
+  --color-on-overlay: #ffffff;
+  --color-on-viewport: #dfe1e6;
+  --color-tool-godot: #3e7aa7;
+  --color-tool-blender: #b3610a;
+  --color-tool-krita: #327bb8;
+  --color-tool-material-maker: #8a5cd1;
+  --color-tool-supercollider: #3a8361;
+  --color-tool-surge: #d04738;
+  --color-tool-code: #5f6370;
+  --color-tool-audio: #2f63b8;
+  --color-on-tool: #ffffff;
+  --color-avatar-user: #39836b;
+  --color-avatar-journeyman: #5b5d67;
+  --spacing-1: 4px;
+  --spacing-2: 8px;
+  --spacing-3: 12px;
+  --spacing-4: 16px;
+  --spacing-6: 24px;
+  --spacing-8: 32px;
+  --spacing-control-sm: 24px;
+  --spacing-control-md: 28px;
+  --spacing-control-lg: 32px;
+  --spacing-row: 32px;
+  --spacing-header: 44px;
+  --spacing-tabbar: 40px;
+  --spacing-sidebar: 224px;
+  --spacing-inspector: 360px;
+  --spacing-reading: 720px;
+  --rounded-xs: 4px;
+  --rounded-sm: 6px;
+  --rounded-md: 8px;
+  --rounded-lg: 10px;
+  --rounded-xl: 12px;
+  --rounded-2xl: 14px;
+  --rounded-full: 9999px;
+}
+
+
+
+/* type: approximation of the proposal's typography (the alpha export carries no type variables) */
+.ccard-t, .bar h1, .feed-intro h2, aside h2, .empty h4, .vp-empty h4, .agroup, .sec, .head h2, .ws-name,
+.card-head .nm, .vp-pill .t, .menu-label, .segnav .n, .cname, h1, h2, h3, .wordmark { font-weight: 500 !important; letter-spacing: 0 !important; }
+.ccard-t { font-size: 14px !important; }
+.tool-glyph { font-weight: 600 !important; letter-spacing: 0 !important; }
+.sketch { color: transparent !important; letter-spacing: 0 !important; }
+.acard:hover .thumb img { transform: none !important; }

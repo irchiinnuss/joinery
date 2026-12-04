@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scene view C: beside the conversation</title>
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="board.css">
+<script src="icons.js"></script>
+<style>
+/* C: the scene belongs to the chat. Opening a scene from a conversation splits the Chat view:
+   the scene takes the left, the conversation keeps the right with its full composer. Each chat
+   remembers its open scenes. The node list is a drawer; the picked node is one line under the scene. */
+.app { grid-template-columns: var(--spacing-sidebar) minmax(0, 1fr) 432px; }
+.head { height: 44px; display: flex; align-items: center; gap: 6px; padding: 0 8px; background: var(--color-surface-sidebar); border-bottom: 1px solid var(--color-divider); flex: none; }
+.pill { height: 28px; display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; border-radius: var(--rounded-sm); font-weight: 500; color: var(--color-on-surface-variant); white-space: nowrap; }
+.pill.on { background: var(--color-surface-selected); color: var(--color-on-surface); }
+.body { display: flex; flex: 1; min-height: 0; }
+.drawer { width: 208px; border-right: 1px solid var(--color-divider); }
+.line { height: 36px; display: flex; align-items: center; gap: 8px; padding: 0 8px 0 12px; border-top: 1px solid var(--color-line); font-size: 12px; white-space: nowrap; overflow: hidden; flex: none; background: var(--color-surface-sidebar); }
+.line .muted { margin-left: 6px; }
+.scene { border-right: 1px solid var(--color-divider); }
+</style></head>
+<body><div class="app" id="app"></div>
+<script src="board.js"></script>
+<script>
+const pills = S.from
+  ? `<span class="pill">${ico("clapperboard", "sm")}${HOME}</span>${ico("chevron-right", "xs")}<span class="pill on">${ico("clapperboard", "sm")}${GRILL}${ico("x", "xs")}</span>`
+  : `<span class="pill on">${ico("clapperboard", "sm")}${S.file}${S.pending ? `<span class="dot"></span>` : ico("x", "xs")}</span>`;
+const drawerOpen = SCREEN !== "ui" && SCREEN !== "object";
+document.getElementById("app").innerHTML = `
+  ${sidebar()}
+  <div class="col scene">${tabbar("Chat")}
+    <div class="head"><span class="ib ${drawerOpen ? "on" : ""}" title="Nodes">${ico("list-tree")}</span>${pills}<span class="ib" title="Open another scene">${ico("plus")}</span><span class="sp"></span>${kindTag()}<span class="vr"></span><span class="ib" title="Open in Godot">${ico("external-link")}</span><span class="ib" title="Close the scene">${ico("panel-left")}</span></div>
+    <div class="body">${drawerOpen ? `<div class="panel drawer">${tree({ short: true })}</div>` : ""}${stage({ compare: "inset" })}</div>
+    <div class="line">${detailsLine()}<span class="sp"></span>${S.picked && DETAILS[`${SCREEN}:${S.picked}`] ? `${(SCREEN === "level" || SCREEN === "edit") ? `<span class="btn sm">${ico("external-link", "xs")}Open scene</span>` : ""}<span class="btn sm">${ico("at-sign", "xs")}Add to chat</span>` : `<span class="muted">${S.facts}</span>`}</div>
+  </div>
+  ${chat({ edge: true })}`;
+</script></body></html>

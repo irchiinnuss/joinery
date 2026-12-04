@@ -1,6 +1,6 @@
 [project]
 name = "joinery"
-version = "0.8.4"
+version = "1.0.0"
 description = "Godot-based engine directed through real creative tools. Creation, not generation."
 license = "AGPL-3.0-or-later"
 license-files = ["LICENSE"]
@@ -37,7 +37,7 @@ dev = [
 
 [tool.ruff]
 target-version = "py312"
-extend-exclude = ["godot_patches/godot-src"]
+extend-exclude = ["godot_patches/godot-src", "design"]
 
 [tool.mypy]
 strict = true

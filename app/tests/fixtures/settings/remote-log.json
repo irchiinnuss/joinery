@@ -1,0 +1,69 @@
+{
+ "entries": [
+  {
+   "action": "remote_on",
+   "result": "ok",
+   "ts": 1795956414.792416
+  },
+  {
+   "action": "remote_on",
+   "result": "ok",
+   "ts": 1795956430.606417
+  },
+  {
+   "action": "tailnet_origin",
+   "origin": "https://dev-mac.tail0000.ts.net",
+   "result": "ok",
+   "ts": 1795956559.452136
+  },
+  {
+   "action": "tailscale_serve",
+   "origin": "https://dev-mac.tail0000.ts.net",
+   "result": "ok",
+   "ts": 1795956559.452571
+  },
+  {
+   "action": "helper_on",
+   "result": "ok",
+   "ts": 1795956566.0933042
+  },
+  {
+   "action": "pair_code",
+   "pairing_id": "p_0ab98a065a7a",
+   "result": "ok",
+   "ts": 1795956672.83886
+  },
+  {
+   "action": "pair",
+   "name": "Pocket",
+   "peer": "phone@example.com",
+   "result": "ok",
+   "step": "asked",
+   "ts": 1795956694.5517461
+  },
+  {
+   "action": "pair",
+   "device_id": "d_570de8de567b",
+   "name": "Pocket",
+   "result": "ok",
+   "step": "answer",
+   "ts": 1795956707.454359
+  },
+  {
+   "action": "prompt",
+   "device_id": "d_570de8de567b",
+   "device_name": "Pocket",
+   "project": "/home/dev/yard-day",
+   "result": "ok",
+   "ts": 1795959097.668757
+  },
+  {
+   "action": "prompt",
+   "device_id": "d_570de8de567b",
+   "device_name": "Pocket",
+   "project": "/home/dev/yard-day",
+   "result": "ok",
+   "ts": 1795959229.5537221
+  }
+ ]
+}

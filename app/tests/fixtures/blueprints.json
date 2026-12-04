@@ -1,0 +1,5248 @@
+{
+ "blueprints": [
+  {
+   "id": "blank",
+   "name": "Blank",
+   "pitch": "An empty, lit level with a main menu, pause and settings already working. Build anything from here.",
+   "version": 1,
+   "dimension": "2d",
+   "icon": "Node2D",
+   "default_features": [],
+   "bible_preset": "none",
+   "suggested_tools": [
+    "godot"
+   ],
+   "main_scene": "res://core/main.tscn",
+   "hooks": {
+    "level_scene": "res://game/level.tscn",
+    "player_scene": "",
+    "spawnable_scenes": [],
+    "animations": []
+   },
+   "brief": {
+    "genre": [],
+    "camera": "A fixed 2D camera framing the whole level. Change it once the game has a player.",
+    "core_loop": "Not decided yet. The starting point gives you menus, pause and settings; the loop is yours to design.",
+    "progression": "Not decided yet.",
+    "verbs": []
+   },
+   "input": {
+    "pause": {
+     "keys": [
+      "Escape",
+      "P"
+     ],
+     "mouse": [],
+     "pad": [
+      "Start"
+     ]
+    },
+    "report_bug": {
+     "keys": [
+      "F8"
+     ],
+     "mouse": [],
+     "pad": []
+    }
+   },
+   "capture": "/home/dev/joinery-rs/blueprints/blank/capture.png",
+   "features_supported": [
+    "accessibility",
+    "behaviour",
+    "camera",
+    "controller",
+    "dialogue",
+    "online-play",
+    "save-load",
+    "steam",
+    "translations"
+   ],
+   "questions": {
+    "intro": "A few choices to start the brief of an empty project.",
+    "questions": [
+     {
+      "key": "kind",
+      "ask": "What kind of game is it?",
+      "label": "Genre",
+      "section": "Genre and references",
+      "default": "action",
+      "choices": [
+       {
+        "id": "action",
+        "label": "Action",
+        "brief": "Action: the player's reactions and skill matter most."
+       },
+       {
+        "id": "puzzle",
+        "label": "Puzzle",
+        "brief": "Puzzle: working things out matters most."
+       },
+       {
+        "id": "story",
+        "label": "Story",
+        "brief": "Story: what happens and to whom matters most."
+       },
+       {
+        "id": "toy",
+        "label": "Toy or sandbox",
+        "brief": "Toy or sandbox: playing around matters most; no set goal."
+       }
+      ]
+     },
+     {
+      "key": "focus",
+      "ask": "What does the player do over and over?",
+      "label": "Most of the time",
+      "section": "Core loop",
+      "default": "move",
+      "choices": [
+       {
+        "id": "move",
+        "label": "Move and dodge",
+        "brief": "Moving around and getting out of the way of danger."
+       },
+       {
+        "id": "choose",
+        "label": "Make choices",
+        "brief": "Choosing between options and seeing what follows."
+       },
+       {
+        "id": "arrange",
+        "label": "Arrange things",
+        "brief": "Placing, sorting and arranging things."
+       }
+      ]
+     },
+     {
+      "key": "challenge",
+      "ask": "What makes it hard?",
+      "label": "What makes it hard",
+      "section": "Win, lose, progression",
+      "default": "skill",
+      "choices": [
+       {
+        "id": "skill",
+        "label": "Skill",
+        "brief": "Timing and control."
+       },
+       {
+        "id": "thinking",
+        "label": "Thinking",
+        "brief": "Working out the right answer."
+       },
+       {
+        "id": "none",
+        "label": "Nothing",
+        "brief": "Nothing: it is about the experience, not winning."
+       }
+      ]
+     },
+     {
+      "key": "feel",
+      "ask": "How should it feel?",
+      "label": "Feel",
+      "section": "Player fantasy",
+      "default": "relaxed",
+      "choices": [
+       {
+        "id": "relaxed",
+        "label": "Relaxed",
+        "brief": "Relaxed and unhurried."
+       },
+       {
+        "id": "exciting",
+        "label": "Exciting",
+        "brief": "Exciting, with moments of pressure."
+       },
+       {
+        "id": "thoughtful",
+        "label": "Thoughtful",
+        "brief": "Thoughtful, with time to consider each step."
+       }
+      ]
+     },
+     {
+      "key": "session",
+      "ask": "How long is one sitting?",
+      "label": "One sitting",
+      "section": "Session length",
+      "default": "short",
+      "choices": [
+       {
+        "id": "short",
+        "label": "A few minutes",
+        "brief": "A few minutes at a time."
+       },
+       {
+        "id": "medium",
+        "label": "About half an hour",
+        "brief": "About half an hour."
+       },
+       {
+        "id": "long",
+        "label": "A long evening",
+        "brief": "A long evening."
+       }
+      ]
+     }
+    ]
+   },
+   "files": 29,
+   "features": [
+    {
+     "id": "accessibility",
+     "name": "Accessibility",
+     "summary": "Text size, high contrast, colour-blind filter, subtitles, reduced motion and flashes, hold or toggle, game speed.",
+     "caption": "Text size, contrast, subtitles, motion",
+     "default": false,
+     "available": true,
+     "reason": "",
+     "requires": [],
+     "conflicts": [],
+     "external": [],
+     "adds": {
+      "files": [
+       "features/accessibility/access_page.gd",
+       "features/accessibility/access_page.gd.uid",
+       "features/accessibility/accessibility.gd",
+       "features/accessibility/accessibility.gd.uid",
+       "features/accessibility/colour_filter.gdshader",
+       "features/accessibility/colour_filter.gdshader.uid",
+       "features/accessibility/subtitles.gd",
+       "features/accessibility/subtitles.gd.uid",
+       "tests/features/accessibility/accessibility_checks.gd",
+       "tests/features/accessibility/accessibility_checks.gd.uid",
+       "tests/features/accessibility/accessibility_test.gd",
+       "tests/features/accessibility/accessibility_test.gd.uid"
+      ],
+      "settings": [
+       "autoload/Accessibility",
+       "autoload/Subtitles"
+      ],
+      "features": []
+     }
+    },
+    {
+     "id": "behaviour",
+     "name": "Enemy behaviour",
+     "summary": "Behaviour trees for enemies in 2D and 3D: patrol, chase, flee, attack and wander, written as short text the agent edits.",
+     "caption": "Enemy behaviour trees in plain text",
+     "default": false,
+     "available": true,
+     "reason": "",
+     "requires": [],
+     "conflicts": [],
+     "external": [],
+     "adds": {
+      "files": [
+       "features/behaviour/GUIDE.md",
+       "features/behaviour/behaviour_agent.gd",
+       "features/behaviour/behaviour_agent.gd.uid",
+       "features/behaviour/behaviour_tree.gd",
+       "features/behaviour/behaviour_tree.gd.uid",
+       "features/behaviour/bt_nodes.gd",
+       "features/behaviour/bt_nodes.gd.uid",
+       "features/behaviour/trees/chaser.tres",
+       "features/behaviour/trees/coward.tres",
+       "features/behaviour/trees/guard.tres",
+       "features/behaviour/trees/wanderer.tres",
+       "tests/features/behaviour/behaviour_checks.gd",
+       "tests/features/behaviour/behaviour_checks.gd.uid",
+       "tests/features/behaviour/behaviour_test.gd",
+       "tests/features/behaviour/behaviour_test.gd.uid",
+       "tests/features/behaviour/fake_body.gd",
+       "tests/features/behaviour/fake_body.gd.uid"
+      ],
+      "settings": [],
+      "features": []
+     }
+    },
+    {
+     "id": "camera",
+     "name": "Camera rig",
+     "summary": "Cameras that follow with a dead zone and smoothing, look ahead, frame groups and shake within the player's screen shake setting, in 2D and 3D.",
+     "caption": "Follow, look ahead, shake",
+     "default": false,
+     "available": true,
+     "reason": "",
+     "requires": [],
+     "conflicts": [],
+     "external": [],
+     "adds": {
+      "files": [
+       "features/camera/GUIDE.md",
+       "features/camera/camera_rig_2d.gd",
+       "features/camera/camera_rig_2d.gd.uid",
+       "features/camera/camera_rig_3d.gd",
+       "features/camera/camera_rig_3d.gd.uid",
+       "features/camera/cameras.gd",
+       "features/camera/cameras.gd.uid",
+       "tests/features/camera/camera_checks.gd",
+       "tests/features/camera/camera_checks.gd.uid",
+       "tests/features/camera/camera_test.gd",
+       "tests/features/camera/camera_test.gd.uid"
+      ],
+      "settings": [
+       "autoload/Cameras"
+      ],
+      "features": []
+     }
+    },
+    {
+     "id": "controller",
+     "name": "Controller support",
+     "summary": "Play with a gamepad: button prompts, rumble and a Controls page to rebind keys and buttons.",
+     "caption": "Gamepad play, prompts, rebinding",
+     "default": false,
+     "available": true,
+     "reason": "",
+     "requires": [],
+     "conflicts": [],
+     "external": [],
+     "adds": {
+      "files": [
+       "features/controller/bindings.gd",
+       "features/controller/bindings.gd.uid",
+       "features/controller/controller.gd",
+       "features/controller/controller.gd.uid",
+       "features/controller/controls_page.gd",
+       "features/controller/controls_page.gd.uid",
+       "tests/features/controller/controller_checks.gd",
+       "tests/features/controller/controller_checks.gd.uid",
+       "tests/features/controller/controller_test.gd",
+       "tests/features/controller/controller_test.gd.uid"
+      ],
+      "settings": [
+       "autoload/Controller"
+      ],
+      "features": []
+     }
+    },
+    {
+     "id": "dialogue",
+     "name": "Dialogue",
+     "summary": "Conversations in plain-text files: speakers, choices, conditions and variables, in a dialogue box that follows the accessibility settings.",
+     "caption": "Conversations with choices",
+     "default": false,
+     "available": true,
+     "reason": "",
+     "requires": [],
+     "conflicts": [],
+     "external": [],
+     "adds": {
+      "files": [
+       "features/dialogue/GUIDE.md",
+       "features/dialogue/dialogue.gd",
+       "features/dialogue/dialogue.gd.uid",
+       "features/dialogue/dialogue_box.gd",
+       "features/dialogue/dialogue_box.gd.uid",
+       "features/dialogue/dialogue_file.gd",
+       "features/dialogue/dialogue_file.gd.uid",
+       "features/dialogue/dialogue_loader.gd",
+       "features/dialogue/dialogue_loader.gd.uid",
+       "features/dialogue/dialogue_parser.gd",
+       "features/dialogue/dialogue_parser.gd.uid",
+       "features/dialogue/dialogue_runner.gd",
+       "features/dialogue/dialogue_runner.gd.uid",
+       "tests/features/dialogue/dialogue_checks.gd",
+       "tests/features/dialogue/dialogue_checks.gd.uid",
+       "tests/features/dialogue/dialogue_test.gd",
+       "tests/features/dialogue/dialogue_test.gd.uid",
+       "tests/features/dialogue/guard.dlg"
+      ],
+      "settings": [
+       "autoload/Dialogue"
+      ],
+      "features": []
+     }
+    },
+    {
+     "id": "online-play",
+     "name": "Online play",
+     "summary": "Host or join a game over LAN or the internet.",
+     "caption": "Host or join over LAN or the internet",
+     "default": false,
+     "available": true,
+     "reason": "",
+     "requires": [],
+     "conflicts": [],
+     "external": [],
+     "adds": {
+      "files": [
+       "features/online-play/enet_transport.gd",
+       "features/online-play/enet_transport.gd.uid",
+       "features/online-play/lan_discovery.gd",
+       "features/online-play/lan_discovery.gd.uid",
+       "features/online-play/lobby.gd",
+       "features/online-play/lobby.gd.uid",
+       "features/online-play/net.gd",
+       "features/online-play/net.gd.uid",
+       "features/online-play/net_adapter.gd",
+       "features/online-play/net_adapter.gd.uid",
+       "features/online-play/net_replication.gd",
+       "features/online-play/net_replication.gd.uid",
+       "features/online-play/net_session.gd",
+       "features/online-play/net_session.gd.uid",
+       "features/online-play/net_transport.gd",
+       "features/online-play/net_transport.gd.uid",
+       "features/online-play/ui/lobby_page.gd",
+       "features/online-play/ui/lobby_page.gd.uid",
+       "tests/features/online-play/blueprint_check.gd",
+       "tests/features/online-play/blueprint_check.gd.uid",
+       "tests/features/online-play/lobby_test.gd",
+       "tests/features/online-play/lobby_test.gd.uid",
+       "tests/features/online-play/net_probe.gd",
+       "tests/features/online-play/net_probe.gd.uid",
+       "tests/features/online-play/pair_check.gd",
+       "tests/features/online-play/pair_check.gd.uid",
+       "tests/features/online-play/pair_test.gd",
+       "tests/features/online-play/pair_test.gd.uid"
+      ],
+      "settings": [
+       "autoload/Lobby",
+       "autoload/Net",
+       "online/default_port",
+       "online/lan_broadcast",
+       "online/lan_port",
+       "online/max_clients",
+       "online/protocol_version",
+       "online/snapshot_exclude",
+       "online/spawn_parents",
+       "online/spawnable_scenes"
+      ],
+      "features": []
+     }
+    },
+    {
+     "id": "save-load",
+     "name": "Save and load",
+     "summary": "Three save slots and an autosave at checkpoints, with Continue, Save and Load in the menus.",
+     "caption": "Save slots and an autosave",
+     "default": false,
+     "available": true,
+     "reason": "",
+     "requires": [],
+     "conflicts": [],
+     "external": [],
+     "adds": {
+      "files": [
+       "features/save-load/save_adapter.gd",
+       "features/save-load/save_adapter.gd.uid",
+       "features/save-load/save_game.gd",
+       "features/save-load/save_game.gd.uid",
+       "features/save-load/slots_page.gd",
+       "features/save-load/slots_page.gd.uid",
+       "tests/features/save-load/client_session.gd",
+       "tests/features/save-load/client_session.gd.uid",
+       "tests/features/save-load/online_checks.gd",
+       "tests/features/save-load/online_checks.gd.uid",
+       "tests/features/save-load/online_test.gd",
+       "tests/features/save-load/online_test.gd.uid",
+       "tests/features/save-load/save_load_checks.gd",
+       "tests/features/save-load/save_load_checks.gd.uid",
+       "tests/features/save-load/save_load_test.gd",
+       "tests/features/save-load/save_load_test.gd.uid"
+      ],
+      "settings": [
+       "autoload/SaveGame",
+       "save/autosave_min_interval",
+       "save/autosave_on_checkpoint",
+       "save/data_version",
+       "save/directory"
+      ],
+      "features": []
+     }
+    },
+    {
+     "id": "steam",
+     "name": "Steam",
+     "summary": "Achievements, stats and friend lobbies on Steam, through GodotSteam.",
+     "caption": "Achievements, stats, lobbies",
+     "default": false,
+     "available": true,
+     "reason": "",
+     "requires": [],
+     "conflicts": [],
+     "external": [
+      {
+       "name": "GodotSteam GDExtension",
+       "source": "https://codeberg.org/godotsteam/godotsteam (release v4.23-gde, MIT)",
+       "version": "4.23",
+       "install": "downloaded by Joinery, pinned and hash-checked",
+       "required": false,
+       "licence": "MIT"
+      }
+     ],
+     "adds": {
+      "files": [
+       "features/steam/steam_service.gd",
+       "features/steam/steam_service.gd.uid",
+       "features/steam/steam_transport.gd",
+       "features/steam/steam_transport.gd.uid",
+       "tests/features/steam/extension_check.gd",
+       "tests/features/steam/extension_check.gd.uid",
+       "tests/features/steam/fake_steam.gd",
+       "tests/features/steam/fake_steam.gd.uid",
+       "tests/features/steam/steam_test.gd",
+       "tests/features/steam/steam_test.gd.uid"
+      ],
+      "settings": [
+       "autoload/SteamService",
+       "steam/achievement_on_complete",
+       "steam/app_id",
+       "steam/connect",
+       "steam/embed_callbacks"
+      ],
+      "features": []
+     }
+    },
+    {
+     "id": "terrain",
+     "name": "Terrain",
+     "summary": "Heightmap ground for 3D games: chunked meshes with LODs and collision, up to four painted layers, and seeded scatter of your own models.",
+     "caption": "Heightmap ground with painted layers",
+     "default": false,
+     "available": false,
+     "reason": "Terrain does not work with the Blank blueprint. Terrain is 3D ground: start from a 3D blueprint (third-person, first-person or VR).",
+     "requires": [],
+     "conflicts": [],
+     "external": [
+      {
+       "name": "Terrain3D",
+       "source": "https://github.com/TokisanGames/Terrain3D (MIT, a C++ GDExtension)",
+       "version": "TBD, pending user approval",
+       "install": "separate, user-approved step; pinned in policy/terrain_alternatives.toml, refused while its hash is empty",
+       "required": false,
+       "licence": "MIT"
+      },
+      {
+       "name": "ProtonScatter",
+       "source": "https://github.com/HungryProton/scatter (MIT, a GDScript addon)",
+       "version": "TBD, pending user approval",
+       "install": "separate, user-approved step; pinned in policy/terrain_alternatives.toml, refused while its hash is empty",
+       "required": false,
+       "licence": "MIT"
+      },
+      {
+       "name": "Spatial Gardener",
+       "source": "https://github.com/dreadpon/godot_spatial_gardener (MIT, a GDScript addon)",
+       "version": "TBD, pending user approval",
+       "install": "separate, user-approved step; pinned in policy/terrain_alternatives.toml, refused while its hash is empty",
+       "required": false,
+       "licence": "MIT"
+      }
+     ],
+     "adds": {
+      "files": [],
+      "settings": [],
+      "features": []
+     }
+    },
+    {
+     "id": "translations",
+     "name": "Translations",
+     "summary": "Play in more than one language: a Language page, translation files and a check for text that runs long.",
+     "caption": "More than one language",
+     "default": false,
+     "available": true,
+     "reason": "",
+     "requires": [],
+     "conflicts": [],
+     "external": [],
+     "adds": {
+      "files": [
+       "features/translations/language.gd",
+       "features/translations/language.gd.uid",
+       "features/translations/language_page.gd",
+       "features/translations/language_page.gd.uid",
+       "features/translations/tools/extract_pot.gd",
+       "features/translations/tools/extract_pot.gd.uid",
+       "features/translations/tools/msgid_scanner.gd",
+       "features/translations/tools/msgid_scanner.gd.uid",
+       "features/translations/tools/po_file.gd",
+       "features/translations/tools/po_file.gd.uid",
+       "locale/en.po",
+       "locale/messages.pot",
+       "tests/features/translations/translations_checks.gd",
+       "tests/features/translations/translations_checks.gd.uid",
+       "tests/features/translations/translations_test.gd",
+       "tests/features/translations/translations_test.gd.uid"
+      ],
+      "settings": [
+       "autoload/Language",
+       "internationalization/locale/fallback",
+       "internationalization/locale/translations",
+       "internationalization/locale/translations_pot_files",
+       "internationalization/pseudolocalization/expansion_ratio"
+      ],
+      "features": []
+     }
+    },
+    {
+     "id": "vr",
+     "name": "VR",
+     "summary": "Play in a VR headset through OpenXR: hands, smooth move, snap turn, teleport and comfort settings, with a desktop fallback.",
+     "caption": "Play in a VR headset",
+     "default": false,
+     "available": false,
+     "reason": "VR does not work with the Blank blueprint. VR needs a 3D starting point: First-person 3D, Third-person 3D or VR room.",
+     "requires": [],
+     "conflicts": [],
+     "external": [],
+     "adds": {
+      "files": [],
+      "settings": [],
+      "features": []
+     }
+    }
+   ]
+  },
+  {
+   "id": "first-person-3d",
+   "name": "First-person 3D",
+   "pitch": "Look around, find and use three switches to open the exit door, then walk out.",
+   "version": 1,
+   "dimension": "3d",
+   "icon": "Camera3D",
+   "default_features": [
+    "controller",
+    "save-load"
+   ],
+   "bible_preset": "stylised-pbr-3d",
+   "suggested_tools": [
+    "godot",
+    "blender",
+    "material-maker",
+    "krita",
+    "supercollider"
+   ],
+   "main_scene": "res://core/main.tscn",
+   "hooks": {
+    "level_scene": "res://game/level.tscn",
+    "player_scene": "res://game/player/player.tscn",
+    "spawnable_scenes": [],
+    "animations": [
+     "idle",
+     "walk",
+     "run",
+     "jump_start",
+     "jump_air",
+     "jump_land"
+    ]
+   },
+   "brief": {
+    "genre": [
+     "first-person",
+     "exploration",
+     "puzzle"
+    ],
+    "camera": "First person at eye height (1.6 m), mouse or right-stick look, pitch clamped to 85 degrees up and down.",
+    "core_loop": "30 s: look around a room and walk to the next switch. 5 min: find and use all three switches, one of them up on a ledge, to open the exit door. Session: reach the exit faster.",
+    "progression": "Win: walk through the open exit door into the exit zone. Lose: none. The door stays shut until all three switches are on.",
+    "verbs": [
+     [
+      "Look",
+      "mouse / look_left / look_right / look_up / look_down",
+      "The view turns; the crosshair shows what you aim at"
+     ],
+     [
+      "Walk",
+      "move_forward / move_back / move_left / move_right",
+      "Steady steps; sprint to go faster"
+     ],
+     [
+      "Jump",
+      "jump",
+      "A short hop up onto the ledge"
+     ],
+     [
+      "Use",
+      "interact",
+      "The switch lights up green; the hint under the crosshair shows what you can use"
+     ]
+    ]
+   },
+   "input": {
+    "pause": {
+     "keys": [
+      "Escape",
+      "P"
+     ],
+     "mouse": [],
+     "pad": [
+      "Start"
+     ]
+    },
+    "report_bug": {
+     "keys": [
+      "F8"
+     ],
+     "mouse": [],
+     "pad": []
+    },
+    "move_forward": {
+     "keys": [
+      "W",
+      "Up"
+     ],
+     "mouse": [],
+     "pad": [
+      "Left stick up",
+      "D-pad up"
+     ]
+    },
+    "move_back": {
+     "keys": [
+      "S",
+      "Down"
+     ],
+     "mouse": [],
+     "pad": [
+      "Left stick down",
+      "D-pad down"
+     ]
+    },
+    "move_left": {
+     "keys": [
+      "A",
+      "Left"
+     ],
+     "mouse": [],
+     "pad": [
+      "Left stick left",
+      "D-pad left"
+     ]
+    },
+    "move_right": {
+     "keys": [
+      "D",
+      "Right"
+     ],
+     "mouse": [],
+     "pad": [
+      "Left stick right",
+      "D-pad right"
+     ]
+    },
+    "look_left": {
+     "keys": [
+      "J"
+     ],
+     "mouse": [],
+     "pad": [
+      "Right stick left"
+     ]
+    },
+    "look_right": {
+     "keys": [
+      "L"
+     ],
+     "mouse": [],
+     "pad": [
+      "Right stick right"
+     ]
+    },
+    "look_up": {
+     "keys": [
+      "I"
+     ],
+     "mouse": [],
+     "pad": [
+      "Right stick up"
+     ]
+    },
+    "look_down": {
+     "keys": [
+      "K"
+     ],
+     "mouse": [],
+     "pad": [
+      "Right stick down"
+     ]
+    },
+    "jump": {
+     "keys": [
+      "Space"
+     ],
+     "mouse": [],
+     "pad": [
+      "A"
+     ]
+    },
+    "sprint": {
+     "keys": [
+      "Shift"
+     ],
+     "mouse": [],
+     "pad": [
+      "Left stick click"
+     ]
+    },
+    "interact": {
+     "keys": [
+      "E",
+      "F"
+     ],
+     "mouse": [
+      "left"
+     ],
+     "pad": [
+      "X"
+     ]
+    }
+   },
+   "capture": "/home/dev/joinery-rs/blueprints/first-person-3d/capture.png",
+   "features_supported": [
+    "accessibility",
+    "behaviour",
+    "camera",
+    "controller",
+    "dialogue",
+    "online-play",
+    "save-load",
+    "steam",
+    "terrain",
+    "translations",
+    "vr"
+   ],
+   "questions": {
+    "intro": "A few choices about how your first-person game plays.",
+    "questions": [
+     {
+      "key": "focus",
+      "ask": "What fills most of the time?",
+      "label": "Most of the time",
+      "section": "Core loop",
+      "default": "puzzles",
+      "choices": [
+       {
+        "id": "explore",
+        "label": "Exploring",
+        "brief": "Looking around and finding the way on."
+       },
+       {
+        "id": "puzzles",
+        "label": "Solving puzzles",
+        "brief": "Working out switches, doors and how the rooms connect."
+       },
+       {
+        "id": "story",
+        "label": "Uncovering a story",
+        "brief": "Finding notes and places that tell what happened here."
+       }
+      ]
+     },
+     {
+      "key": "challenge",
+      "ask": "What makes it hard?",
+      "label": "What makes it hard",
+      "section": "Win, lose, progression",
+      "default": "thinking",
+      "choices": [
+       {
+        "id": "thinking",
+        "label": "Only thinking",
+        "brief": "Nothing can hurt the player; the challenge is working things out."
+       },
+       {
+        "id": "clock",
+        "label": "A clock",
+        "brief": "A timer: reach the exit before it runs out."
+       },
+       {
+        "id": "hazards",
+        "label": "Hazards",
+        "brief": "Drops and traps send the player back to the last checkpoint."
+       }
+      ]
+     },
+     {
+      "key": "feel",
+      "ask": "How should it feel?",
+      "label": "Feel",
+      "section": "Player fantasy",
+      "default": "calm",
+      "choices": [
+       {
+        "id": "calm",
+        "label": "Calm and curious",
+        "brief": "Quiet rooms and time to look at everything."
+       },
+       {
+        "id": "tense",
+        "label": "Tense",
+        "brief": "Something is wrong here and the player wants to get out."
+       },
+       {
+        "id": "playful",
+        "label": "Playful",
+        "brief": "Things react when the player pokes at them."
+       }
+      ]
+     },
+     {
+      "key": "session",
+      "ask": "How long is one sitting?",
+      "label": "One sitting",
+      "section": "Session length",
+      "default": "short",
+      "choices": [
+       {
+        "id": "short",
+        "label": "About 10 minutes",
+        "brief": "About 10 minutes: one area per sitting."
+       },
+       {
+        "id": "medium",
+        "label": "20 to 40 minutes",
+        "brief": "20 to 40 minutes: a few areas per sitting."
+       },
+       {
+        "id": "long",
+        "label": "An hour or more",
+        "brief": "An hour or more in one large, connected place."
+       }
+      ]
+     },
+     {
+      "key": "reward",
+      "ask": "What does finishing an area give?",
+      "label": "Finishing an area",
+      "section": "Win, lose, progression",
+      "default": "next",
+      "choices": [
+       {
+        "id": "next",
+        "label": "The next area",
+        "brief": "The next area opens."
+       },
+       {
+        "id": "collectible",
+        "label": "A collectible",
+        "brief": "A collectible, counted on the main menu."
+       },
+       {
+        "id": "ability",
+        "label": "A new ability",
+        "brief": "A new ability that opens doors in places already visited."
+       }
+      ]
+     }
+    ]
+   },
+   "files": 39,
+   "features": [
+    {
+     "id": "accessibility",
+     "name": "Accessibility",
+     "summary": "Text size, high contrast, colour-blind filter, subtitles, reduced motion and flashes, hold or toggle, game speed.",
+     "caption": "Text size, contrast, subtitles, motion",
+     "default": false,
+     "available": true,
+     "reason": "",
+     "requires": [],
+     "conflicts": [],
+     "external": [],
+     "adds": {
+      "files": [
+       "features/accessibility/access_page.gd",
+       "features/accessibility/access_page.gd.uid",
+       "features/accessibility/accessibility.gd",
+       "features/accessibility/accessibility.gd.uid",
+       "features/accessibility/colour_filter.gdshader",
+       "features/accessibility/colour_filter.gdshader.uid",
+       "features/accessibility/subtitles.gd",
+       "features/accessibility/subtitles.gd.uid",
+       "tests/features/accessibility/accessibility_checks.gd",
+       "tests/features/accessibility/accessibility_checks.gd.uid",
+       "tests/features/accessibility/accessibility_test.gd",
+       "tests/features/accessibility/accessibility_test.gd.uid"
+      ],
+      "settings": [
+       "autoload/Accessibility",
+       "autoload/Subtitles"
+      ],
+      "features": []
+     }
+    },
+    {
+     "id": "behaviour",
+     "name": "Enemy behaviour",
+     "summary": "Behaviour trees for enemies in 2D and 3D: patrol, chase, flee, attack and wander, written as short text the agent edits.",
+     "caption": "Enemy behaviour trees in plain text",
+     "default": false,
+     "available": true,
+     "reason": "",
+     "requires": [],
+     "conflicts": [],
+     "external": [],
+     "adds": {
+      "files": [
+       "features/behaviour/GUIDE.md",
+       "features/behaviour/behaviour_agent.gd",
+       "features/behaviour/behaviour_agent.gd.uid",
+       "features/behaviour/behaviour_tree.gd",
+       "features/behaviour/behaviour_tree.gd.uid",
+       "features/behaviour/bt_nodes.gd",
+       "features/behaviour/bt_nodes.gd.uid",
+       "features/behaviour/trees/chaser.tres",
+       "features/behaviour/trees/coward.tres",
+       "features/behaviour/trees/guard.tres",
+       "features/behaviour/trees/wanderer.tres",
+       "tests/features/behaviour/behaviour_checks.gd",
+       "tests/features/behaviour/behaviour_checks.gd.uid",
+       "tests/features/behaviour/behaviour_test.gd",
+       "tests/features/behaviour/behaviour_test.gd.uid",
+       "tests/features/behaviour/fake_body.gd",
+       "tests/features/behaviour/fake_body.gd.uid"
+      ],
+      "settings": [],
+      "features": []
+     }
+    },
+    {
+     "id": "camera",
+     "name": "Camera rig",
+     "summary": "Cameras that follow with a dead zone and smoothing, look ahead, frame groups and shake within the player's screen shake setting, in 2D and 3D.",
+     "caption": "Follow, look ahead, shake",
+     "default": false,
+     "available": true,
+     "reason": "",
+     "requires": [],
+     "conflicts": [],
+     "external": [],
+     "adds": {
+      "files": [
+       "features/camera/GUIDE.md",
+       "features/camera/camera_rig_2d.gd",
+       "features/camera/camera_rig_2d.gd.uid",
+       "features/camera/camera_rig_3d.gd",
+       "features/camera/camera_rig_3d.gd.uid",
+       "features/camera/cameras.gd",
+       "features/camera/cameras.gd.uid",
+       "tests/features/camera/camera_checks.gd",
+       "tests/features/camera/camera_checks.gd.uid",
+       "tests/features/camera/camera_test.gd",
+       "tests/features/camera/camera_test.gd.uid"
+      ],
+      "settings": [
+       "autoload/Cameras"
+      ],
+      "features": []
+     }
+    },
+    {
+     "id": "controller",
+     "name": "Controller support",
+     "summary": "Play with a gamepad: button prompts, rumble and a Controls page to rebind keys and buttons.",
+     "caption": "Gamepad play, prompts, rebinding",
+     "default": true,
+     "available": true,
+     "reason": "",
+     "requires": [],
+     "conflicts": [],
+     "external": [],
+     "adds": {
+      "files": [
+       "features/controller/bindings.gd",
+       "features/controller/bindings.gd.uid",
+       "features/controller/controller.gd",
+       "features/controller/controller.gd.uid",
+       "features/controller/controls_page.gd",
+       "features/controller/controls_page.gd.uid",
+       "tests/features/controller/controller_checks.gd",
+       "tests/features/controller/controller_checks.gd.uid",
+       "tests/features/controller/controller_test.gd",
+       "tests/features/controller/controller_test.gd.uid"
+      ],
+      "settings": [
+       "autoload/Controller"
+      ],
+      "features": []
+     }
+    },
+    {
+     "id": "dialogue",
+     "name": "Dialogue",
+     "summary": "Conversations in plain-text files: speakers, choices, conditions and variables, in a dialogue box that follows the accessibility settings.",
+     "caption": "Conversations with choices",
+     "default": false,
+     "available": true,
+     "reason": "",
+     "requires": [],
+     "conflicts": [],
+     "external": [],
+     "adds": {
+      "files": [
+       "features/dialogue/GUIDE.md",
+       "features/dialogue/dialogue.gd",
+       "features/dialogue/dialogue.gd.uid",
+       "features/dialogue/dialogue_box.gd",
+       "features/dialogue/dialogue_box.gd.uid",
+       "features/dialogue/dialogue_file.gd",
+       "features/dialogue/dialogue_file.gd.uid",
+       "features/dialogue/dialogue_loader.gd",
+       "features/dialogue/dialogue_loader.gd.uid",
+       "features/dialogue/dialogue_parser.gd",
+       "features/dialogue/dialogue_parser.gd.uid",
+       "features/dialogue/dialogue_runner.gd",
+       "features/dialogue/dialogue_runner.gd.uid",
+       "tests/features/dialogue/dialogue_checks.gd",
+       "tests/features/dialogue/dialogue_checks.gd.uid",
+       "tests/features/dialogue/dialogue_test.gd",
+       "tests/features/dialogue/dialogue_test.gd.uid",
+       "tests/features/dialogue/guard.dlg"
+      ],
+      "settings": [
+       "autoload/Dialogue"
+      ],
+      "features": []
+     }
+    },
+    {
+     "id": "online-play",
+     "name": "Online play",
+     "summary": "Host or join a game over LAN or the internet.",
+     "caption": "Host or join over LAN or the internet",
+     "default": false,
+     "available": true,
+     "reason": "",
+     "requires": [],
+     "conflicts": [],
+     "external": [],
+     "adds": {
+      "files": [
+       "features/online-play/adapter.gd",
+       "features/online-play/adapter.gd.uid",
+       "features/online-play/enet_transport.gd",
+       "features/online-play/enet_transport.gd.uid",
+       "features/online-play/lan_discovery.gd",
+       "features/online-play/lan_discovery.gd.uid",
+       "features/online-play/lobby.gd",
+       "features/online-play/lobby.gd.uid",
+       "features/online-play/net.gd",
+       "features/online-play/net.gd.uid",
+       "features/online-play/net_adapter.gd",
+       "features/online-play/net_adapter.gd.uid",
+       "features/online-play/net_replication.gd",
+       "features/online-play/net_replication.gd.uid",
+       "features/online-play/net_session.gd",
+       "features/online-play/net_session.gd.uid",
+       "features/online-play/net_transport.gd",
+       "features/online-play/net_transport.gd.uid",
+       "features/online-play/ui/lobby_page.gd",
+       "features/online-play/ui/lobby_page.gd.uid",
+       "tests/features/online-play/blueprint_check.gd",
+       "tests/features/online-play/blueprint_check.gd.uid",
+       "tests/features/online-play/lobby_test.gd",
+       "tests/features/online-play/lobby_test.gd.uid",
+       "tests/features/online-play/net_probe.gd",
+       "tests/features/online-play/net_probe.gd.uid",
+       "tests/features/online-play/pair_check.gd",
+       "tests/features/online-play/pair_check.gd.uid",
+       "tests/features/online-play/pair_test.gd",
+       "tests/features/online-play/pair_test.gd.uid"
+      ],
+      "settings": [
+       "autoload/Lobby",
+       "autoload/Net",
+       "online/default_port",
+       "online/lan_broadcast",
+       "online/lan_port",
+       "online/max_clients",
+       "online/protocol_version",
+       "online/snapshot_exclude",
+       "online/spawn_parents",
+       "online/spawnable_scenes"
+      ],
+      "features": []
+     }
+    },
+    {
+     "id": "save-load",
+     "name": "Save and load",
+     "summary": "Three save slots and an autosave at checkpoints, with Continue, Save and Load in the menus.",
+     "caption": "Save slots and an autosave",
+     "default": true,
+     "available": true,
+     "reason": "",
+     "requires": [],
+     "conflicts": [],
+     "external": [],
+     "adds": {
+      "files": [
+       "features/save-load/blueprint_adapter.gd",
+       "features/save-load/blueprint_adapter.gd.uid",
+       "features/save-load/save_adapter.gd",
+       "features/save-load/save_adapter.gd.uid",
+       "features/save-load/save_game.gd",
+       "features/save-load/save_game.gd.uid",
+       "features/save-load/slots_page.gd",
+       "features/save-load/slots_page.gd.uid",
+       "tests/features/save-load/client_session.gd",
+       "tests/features/save-load/client_session.gd.uid",
+       "tests/features/save-load/online_checks.gd",
+       "tests/features/save-load/online_checks.gd.uid",
+       "tests/features/save-load/online_test.gd",
+       "tests/features/save-load/online_test.gd.uid",
+       "tests/features/save-load/save_load_checks.gd",
+       "tests/features/save-load/save_load_checks.gd.uid",
+       "tests/features/save-load/save_load_test.gd",
+       "tests/features/save-load/save_load_test.gd.uid",
+       "tests/features/save-load/steps.gd",
+       "tests/features/save-load/steps.gd.uid"
+      ],
+      "settings": [
+       "autoload/SaveGame",
+       "save/autosave_min_interval",
+       "save/autosave_on_checkpoint",
+       "save/data_version",
+       "save/directory"
+      ],
+      "features": []
+     }
+    },
+    {
+     "id": "steam",
+     "name": "Steam",
+     "summary": "Achievements, stats and friend lobbies on Steam, through GodotSteam.",
+     "caption": "Achievements, stats, lobbies",
+     "default": false,
+     "available": true,
+     "reason": "",
+     "requires": [],
+     "conflicts": [],
+     "external": [
+      {
+       "name": "GodotSteam GDExtension",
+       "source": "https://codeberg.org/godotsteam/godotsteam (release v4.23-gde, MIT)",
+       "version": "4.23",
+       "install": "downloaded by Joinery, pinned and hash-checked",
+       "required": false,
+       "licence": "MIT"
+      }
+     ],
+     "adds": {
+      "files": [
+       "features/steam/steam_service.gd",
+       "features/steam/steam_service.gd.uid",
+       "features/steam/steam_transport.gd",
+       "features/steam/steam_transport.gd.uid",
+       "tests/features/steam/extension_check.gd",
+       "tests/features/steam/extension_check.gd.uid",
+       "tests/features/steam/fake_steam.gd",
+       "tests/features/steam/fake_steam.gd.uid",
+       "tests/features/steam/steam_test.gd",
+       "tests/features/steam/steam_test.gd.uid"
+      ],
+      "settings": [
+       "autoload/SteamService",
+       "steam/achievement_on_complete",
+       "steam/app_id",
+       "steam/connect",
+       "steam/embed_callbacks"
+      ],
+      "features": []
+     }
+    },
+    {
+     "id": "terrain",
+     "name": "Terrain",
+     "summary": "Heightmap ground for 3D games: chunked meshes with LODs and collision, up to four painted layers, and seeded scatter of your own models.",
+     "caption": "Heightmap ground with painted layers",
+     "default": false,
+     "available": true,
+     "reason": "",
+     "requires": [],
+     "conflicts": [],
+     "external": [
+      {
+       "name": "Terrain3D",
+       "source": "https://github.com/TokisanGames/Terrain3D (MIT, a C++ GDExtension)",
+       "version": "TBD, pending user approval",
+       "install": "separate, user-approved step; pinned in policy/terrain_alternatives.toml, refused while its hash is empty",
+       "required": false,
+       "licence": "MIT"
+      },
+      {
+       "name": "ProtonScatter",
+       "source": "https://github.com/HungryProton/scatter (MIT, a GDScript addon)",
+       "version": "TBD, pending user approval",
+       "install": "separate, user-approved step; pinned in policy/terrain_alternatives.toml, refused while its hash is empty",
+       "required": false,
+       "licence": "MIT"
+      },
+      {
+       "name": "Spatial Gardener",
+       "source": "https://github.com/dreadpon/godot_spatial_gardener (MIT, a GDScript addon)",
+       "version": "TBD, pending user approval",
+       "install": "separate, user-approved step; pinned in policy/terrain_alternatives.toml, refused while its hash is empty",
+       "required": false,
+       "licence": "MIT"
+      }
+     ],
+     "adds": {
+      "files": [
+       "features/terrain/GUIDE.md",
+       "features/terrain/terrain.gd",
+       "features/terrain/terrain.gd.uid",
+       "features/terrain/terrain.gdshader",
+       "features/terrain/terrain.gdshader.uid",
+       "features/terrain/terrain_bake.gd",
+       "features/terrain/terrain_bake.gd.uid",
+       "features/terrain/terrain_layer.gd",
+       "features/terrain/terrain_layer.gd.uid",
+       "features/terrain/terrain_map.gd",
+       "features/terrain/terrain_map.gd.uid",
+       "features/terrain/terrain_ops.gd",
+       "features/terrain/terrain_ops.gd.uid",
+       "features/terrain/terrain_png.gd",
+       "features/terrain/terrain_png.gd.uid",
+       "features/terrain/terrain_scatter.gd",
+       "features/terrain/terrain_scatter.gd.uid",
+       "tests/features/terrain/terrain_checks.gd",
+       "tests/features/terrain/terrain_checks.gd.uid",
+       "tests/features/terrain/terrain_test.gd",
+       "tests/features/terrain/terrain_test.gd.uid"
+      ],
+      "settings": [],
+      "features": []
+     }
+    },
+    {
+     "id": "translations",
+     "name": "Translations",
+     "summary": "Play in more than one language: a Language page, translation files and a check for text that runs long.",
+     "caption": "More than one language",
+     "default": false,
+     "available": true,
+     "reason": "",
+     "requires": [],
+     "conflicts": [],
+     "external": [],
+     "adds": {
+      "files": [
+       "features/translations/language.gd",
+       "features/translations/language.gd.uid",
+       "features/translations/language_page.gd",
+       "features/translations/language_page.gd.uid",
+       "features/translations/tools/extract_pot.gd",
+       "features/translations/tools/extract_pot.gd.uid",
+       "features/translations/tools/msgid_scanner.gd",
+       "features/translations/tools/msgid_scanner.gd.uid",
+       "features/translations/tools/po_file.gd",
+       "features/translations/tools/po_file.gd.uid",
+       "locale/en.po",
+       "locale/messages.pot",
+       "tests/features/translations/translations_checks.gd",
+       "tests/features/translations/translations_checks.gd.uid",
+       "tests/features/translations/translations_test.gd",
+       "tests/features/translations/translations_test.gd.uid"
+      ],
+      "settings": [
+       "autoload/Language",
+       "internationalization/locale/fallback",
+       "internationalization/locale/translations",
+       "internationalization/locale/translations_pot_files",
+       "internationalization/pseudolocalization/expansion_ratio"
+      ],
+      "features": []
+     }
+    },
+    {
+     "id": "vr",
+     "name": "VR",
+     "summary": "Play in a VR headset through OpenXR: hands, smooth move, snap turn, teleport and comfort settings, with a desktop fallback.",
+     "caption": "Play in a VR headset",
+     "default": false,
+     "available": true,
+     "reason": "",
+     "requires": [],
+     "conflicts": [],
+     "external": [],
+     "adds": {
+      "files": [
+       "features/vr/comfort.gd",
+       "features/vr/comfort.gd.uid",
+       "features/vr/comfort_page.gd",
+       "features/vr/comfort_page.gd.uid",
+       "features/vr/menu_panel.gd",
+       "features/vr/menu_panel.gd.uid",
+       "features/vr/openxr_action_map.tres",
+       "features/vr/vignette.gdshader",
+       "features/vr/vignette.gdshader.uid",
+       "features/vr/vr.gd",
+       "features/vr/vr.gd.uid",
+       "features/vr/xr_hand.gd",
+       "features/vr/xr_hand.gd.uid",
+       "features/vr/xr_rig.gd",
+       "features/vr/xr_rig.gd.uid",
+       "features/vr/xr_rig.tscn",
+       "tests/features/vr/fake_pickable.gd",
+       "tests/features/vr/fake_pickable.gd.uid",
+       "tests/features/vr/vr_checks.gd",
+       "tests/features/vr/vr_checks.gd.uid",
+       "tests/features/vr/vr_test.gd",
+       "tests/features/vr/vr_test.gd.uid"
+      ],
+      "settings": [
+       "autoload/VR",
+       "xr/openxr/default_action_map",
+       "xr/openxr/enabled",
+       "xr/openxr/startup_alert",
+       "xr/shaders/enabled"
+      ],
+      "features": []
+     }
+    }
+   ]
+  },
+  {
+   "id": "platformer-2d",
+   "name": "2D platformer",
+   "pitch": "Run, jump and collect coins across a short side-scrolling level, dodge the spikes and reach the flag.",
+   "version": 1,
+   "dimension": "2d",
+   "icon": "CharacterBody2D",
+   "default_features": [
+    "controller",
+    "save-load"
+   ],
+   "bible_preset": "pixel-2d",
+   "suggested_tools": [
+    "godot",
+    "krita",
+    "gimp",
+    "surge-xt"
+   ],
+   "main_scene": "res://core/main.tscn",
+   "hooks": {
+    "level_scene": "res://game/level.tscn",
+    "player_scene": "res://game/player/player.tscn",
+    "spawnable_scenes": [],
+    "animations": []
+   },
+   "brief": {
+    "genre": [
+     "platformer"
+    ],
+    "camera": "Side view at a 320 × 180 base resolution, scaled ×4. The camera follows the player with a little look-ahead in the running direction and stays inside the level.",
+    "core_loop": "30 s: run and jump between platforms, over pits and past spikes. 5 min: collect the level's eight coins and reach the flag. Session: beat the level faster, with fewer falls.",
+    "progression": "Win: touch the flag. Lose: none; spikes and pits send you back to the last checkpoint and count a fall.",
+    "verbs": [
+     [
+      "Run",
+      "move_left / move_right",
+      "Quick start and stop; the body leans into the run"
+     ],
+     [
+      "Jump",
+      "jump",
+      "Tap for a hop, hold for a full jump; squash and stretch, dust on take-off and landing"
+     ],
+     [
+      "Drop through",
+      "move_down + jump",
+      "Falls through thin one-way platforms"
+     ],
+     [
+      "Retry",
+      "restart",
+      "Back to the last checkpoint"
+     ]
+    ]
+   },
+   "input": {
+    "pause": {
+     "keys": [
+      "Escape",
+      "P"
+     ],
+     "mouse": [],
+     "pad": [
+      "Start"
+     ]
+    },
+    "report_bug": {
+     "keys": [
+      "F8"
+     ],
+     "mouse": [],
+     "pad": []
+    },
+    "move_left": {
+     "keys": [
+      "A",
+      "Left"
+     ],
+     "mouse": [],
+     "pad": [
+      "Left stick left",
+      "D-pad left"
+     ]
+    },
+    "move_right": {
+     "keys": [
+      "D",
+      "Right"
+     ],
+     "mouse": [],
+     "pad": [
+      "Left stick right",
+      "D-pad right"
+     ]
+    },
+    "move_down": {
+     "keys": [
+      "S",
+      "Down"
+     ],
+     "mouse": [],
+     "pad": [
+      "Left stick down",
+      "D-pad down"
+     ]
+    },
+    "jump": {
+     "keys": [
+      "Space",
+      "W",
+      "Up"
+     ],
+     "mouse": [],
+     "pad": [
+      "A"
+     ]
+    },
+    "restart": {
+     "keys": [
+      "R"
+     ],
+     "mouse": [],
+     "pad": [
+      "Back"
+     ]
+    }
+   },
+   "capture": "/home/dev/joinery-rs/blueprints/platformer-2d/capture.png",
+   "features_supported": [
+    "accessibility",
+    "behaviour",
+    "camera",
+    "controller",
+    "dialogue",
+    "online-play",
+    "save-load",
+    "steam",
+    "translations"
+   ],
+   "questions": {
+    "intro": "A few choices about how your platformer plays.",
+    "questions": [
+     {
+      "key": "focus",
+      "ask": "What fills most of the time?",
+      "label": "Most of the time",
+      "section": "Core loop",
+      "default": "precision",
+      "choices": [
+       {
+        "id": "precision",
+        "label": "Precise jumps",
+        "brief": "Making precise jumps over pits and spikes."
+       },
+       {
+        "id": "exploring",
+        "label": "Exploring",
+        "brief": "Exploring levels for hidden coins and side paths."
+       },
+       {
+        "id": "speed",
+        "label": "Going fast",
+        "brief": "Keeping speed up and finding the quickest line."
+       }
+      ]
+     },
+     {
+      "key": "challenge",
+      "ask": "What happens after a fall?",
+      "label": "A fall",
+      "section": "Win, lose, progression",
+      "default": "checkpoint",
+      "choices": [
+       {
+        "id": "checkpoint",
+        "label": "Back to a checkpoint",
+        "brief": "The player goes back to the last checkpoint."
+       },
+       {
+        "id": "restart",
+        "label": "Restart the level",
+        "brief": "The level starts over."
+       },
+       {
+        "id": "lives",
+        "label": "Lose a life",
+        "brief": "The player loses a life; with none left the level starts over."
+       }
+      ]
+     },
+     {
+      "key": "feel",
+      "ask": "How should the jump feel?",
+      "label": "Jump feel",
+      "section": "Player fantasy",
+      "default": "snappy",
+      "choices": [
+       {
+        "id": "snappy",
+        "label": "Snappy",
+        "brief": "Snappy: quick to start, quick to stop, a little forgiving at ledges."
+       },
+       {
+        "id": "floaty",
+        "label": "Floaty",
+        "brief": "Floaty: long hang time and lots of air control."
+       },
+       {
+        "id": "heavy",
+        "label": "Heavy",
+        "brief": "Heavy: momentum matters and every jump is a commitment."
+       }
+      ]
+     },
+     {
+      "key": "session",
+      "ask": "How long is one level?",
+      "label": "One level",
+      "section": "Session length",
+      "default": "short",
+      "choices": [
+       {
+        "id": "short",
+        "label": "1 to 3 minutes",
+        "brief": "A level takes 1 to 3 minutes."
+       },
+       {
+        "id": "medium",
+        "label": "5 to 10 minutes",
+        "brief": "A level takes 5 to 10 minutes."
+       },
+       {
+        "id": "world",
+        "label": "One big world",
+        "brief": "One connected world, played in sittings of about 30 minutes."
+       }
+      ]
+     },
+     {
+      "key": "goal",
+      "ask": "What is the goal of a level?",
+      "label": "Level goal",
+      "section": "Win, lose, progression",
+      "default": "flag",
+      "choices": [
+       {
+        "id": "flag",
+        "label": "Reach the end",
+        "brief": "Reach the flag at the end."
+       },
+       {
+        "id": "collect",
+        "label": "Collect everything",
+        "brief": "Collect every coin to open the exit."
+       },
+       {
+        "id": "time",
+        "label": "Beat the clock",
+        "brief": "Reach the end before the timer runs out."
+       }
+      ]
+     }
+    ]
+   },
+   "files": 44,
+   "features": [
+    {
+     "id": "accessibility",
+     "name": "Accessibility",
+     "summary": "Text size, high contrast, colour-blind filter, subtitles, reduced motion and flashes, hold or toggle, game speed.",
+     "caption": "Text size, contrast, subtitles, motion",
+     "default": false,
+     "available": true,
+     "reason": "",
+     "requires": [],
+     "conflicts": [],
+     "external": [],
+     "adds": {
+      "files": [
+       "features/accessibility/access_page.gd",
+       "features/accessibility/access_page.gd.uid",
+       "features/accessibility/accessibility.gd",
+       "features/accessibility/accessibility.gd.uid",
+       "features/accessibility/colour_filter.gdshader",
+       "features/accessibility/colour_filter.gdshader.uid",
+       "features/accessibility/subtitles.gd",
+       "features/accessibility/subtitles.gd.uid",
+       "tests/features/accessibility/accessibility_checks.gd",
+       "tests/features/accessibility/accessibility_checks.gd.uid",
+       "tests/features/accessibility/accessibility_test.gd",
+       "tests/features/accessibility/accessibility_test.gd.uid"
+      ],
+      "settings": [
+       "autoload/Accessibility",
+       "autoload/Subtitles"
+      ],
+      "features": []
+     }
+    },
+    {
+     "id": "behaviour",
+     "name": "Enemy behaviour",
+     "summary": "Behaviour trees for enemies in 2D and 3D: patrol, chase, flee, attack and wander, written as short text the agent edits.",
+     "caption": "Enemy behaviour trees in plain text",
+     "default": false,
+     "available": true,
+     "reason": "",
+     "requires": [],
+     "conflicts": [],
+     "external": [],
+     "adds": {
+      "files": [
+       "features/behaviour/GUIDE.md",
+       "features/behaviour/behaviour_agent.gd",
+       "features/behaviour/behaviour_agent.gd.uid",
+       "features/behaviour/behaviour_tree.gd",
+       "features/behaviour/behaviour_tree.gd.uid",
+       "features/behaviour/bt_nodes.gd",
+       "features/behaviour/bt_nodes.gd.uid",
+       "features/behaviour/trees/chaser.tres",
+       "features/behaviour/trees/coward.tres",
+       "features/behaviour/trees/guard.tres",
+       "features/behaviour/trees/wanderer.tres",
+       "tests/features/behaviour/behaviour_checks.gd",
+       "tests/features/behaviour/behaviour_checks.gd.uid",
+       "tests/features/behaviour/behaviour_test.gd",
+       "tests/features/behaviour/behaviour_test.gd.uid",
+       "tests/features/behaviour/fake_body.gd",
+       "tests/features/behaviour/fake_body.gd.uid"
+      ],
+      "settings": [],
+      "features": []
+     }
+    },
+    {
+     "id": "camera",
+     "name": "Camera rig",
+     "summary": "Cameras that follow with a dead zone and smoothing, look ahead, frame groups and shake within the player's screen shake setting, in 2D and 3D.",
+     "caption": "Follow, look ahead, shake",
+     "default": false,
+     "available": true,
+     "reason": "",
+     "requires": [],
+     "conflicts": [],
+     "external": [],
+     "adds": {
+      "files": [
+       "features/camera/GUIDE.md",
+       "features/camera/camera_rig_2d.gd",
+       "features/camera/camera_rig_2d.gd.uid",
+       "features/camera/camera_rig_3d.gd",
+       "features/camera/camera_rig_3d.gd.uid",
+       "features/camera/cameras.gd",
+       "features/camera/cameras.gd.uid",
+       "tests/features/camera/camera_checks.gd",
+       "tests/features/camera/camera_checks.gd.uid",
+       "tests/features/camera/camera_test.gd",
+       "tests/features/camera/camera_test.gd.uid"
+      ],
+      "settings": [
+       "autoload/Cameras"
+      ],
+      "features": []
+     }
+    },
+    {
+     "id": "controller",
+     "name": "Controller support",
+     "summary": "Play with a gamepad: button prompts, rumble and a Controls page to rebind keys and buttons.",
+     "caption": "Gamepad play, prompts, rebinding",
+     "default": true,
+     "available": true,
+     "reason": "",
+     "requires": [],
+     "conflicts": [],
+     "external": [],
+     "adds": {
+      "files": [
+       "features/controller/bindings.gd",
+       "features/controller/bindings.gd.uid",
+       "features/controller/controller.gd",
+       "features/controller/controller.gd.uid",
+       "features/controller/controls_page.gd",
+       "features/controller/controls_page.gd.uid",
+       "tests/features/controller/controller_checks.gd",
+       "tests/features/controller/controller_checks.gd.uid",
+       "tests/features/controller/controller_test.gd",
+       "tests/features/controller/controller_test.gd.uid"
+      ],
+      "settings": [
+       "autoload/Controller"
+      ],
+      "features": []
+     }
+    },
+    {
+     "id": "dialogue",
+     "name": "Dialogue",
+     "summary": "Conversations in plain-text files: speakers, choices, conditions and variables, in a dialogue box that follows the accessibility settings.",
+     "caption": "Conversations with choices",
+     "default": false,
+     "available": true,
+     "reason": "",
+     "requires": [],
+     "conflicts": [],
+     "external": [],
+     "adds": {
+      "files": [
+       "features/dialogue/GUIDE.md",
+       "features/dialogue/dialogue.gd",
+       "features/dialogue/dialogue.gd.uid",
+       "features/dialogue/dialogue_box.gd",
+       "features/dialogue/dialogue_box.gd.uid",
+       "features/dialogue/dialogue_file.gd",
+       "features/dialogue/dialogue_file.gd.uid",
+       "features/dialogue/dialogue_loader.gd",
+       "features/dialogue/dialogue_loader.gd.uid",
+       "features/dialogue/dialogue_parser.gd",
+       "features/dialogue/dialogue_parser.gd.uid",
+       "features/dialogue/dialogue_runner.gd",
+       "features/dialogue/dialogue_runner.gd.uid",
+       "tests/features/dialogue/dialogue_checks.gd",
+       "tests/features/dialogue/dialogue_checks.gd.uid",
+       "tests/features/dialogue/dialogue_test.gd",
+       "tests/features/dialogue/dialogue_test.gd.uid",
+       "tests/features/dialogue/guard.dlg"
+      ],
+      "settings": [
+       "autoload/Dialogue"
+      ],
+      "features": []
+     }
+    },
+    {
+     "id": "online-play",
+     "name": "Online play",
+     "summary": "Host or join a game over LAN or the internet.",
+     "caption": "Host or join over LAN or the internet",
+     "default": false,
+     "available": true,
+     "reason": "",
+     "requires": [],
+     "conflicts": [],
+     "external": [],
+     "adds": {
+      "files": [
+       "features/online-play/adapter.gd",
+       "features/online-play/adapter.gd.uid",
+       "features/online-play/enet_transport.gd",
+       "features/online-play/enet_transport.gd.uid",
+       "features/online-play/lan_discovery.gd",
+       "features/online-play/lan_discovery.gd.uid",
+       "features/online-play/lobby.gd",
+       "features/online-play/lobby.gd.uid",
+       "features/online-play/net.gd",
+       "features/online-play/net.gd.uid",
+       "features/online-play/net_adapter.gd",
+       "features/online-play/net_adapter.gd.uid",
+       "features/online-play/net_replication.gd",
+       "features/online-play/net_replication.gd.uid",
+       "features/online-play/net_session.gd",
+       "features/online-play/net_session.gd.uid",
+       "features/online-play/net_transport.gd",
+       "features/online-play/net_transport.gd.uid",
+       "features/online-play/ui/lobby_page.gd",
+       "features/online-play/ui/lobby_page.gd.uid",
+       "tests/features/online-play/blueprint_check.gd",
+       "tests/features/online-play/blueprint_check.gd.uid",
+       "tests/features/online-play/lobby_test.gd",
+       "tests/features/online-play/lobby_test.gd.uid",
+       "tests/features/online-play/net_probe.gd",
+       "tests/features/online-play/net_probe.gd.uid",
+       "tests/features/online-play/pair_check.gd",
+       "tests/features/online-play/pair_check.gd.uid",
+       "tests/features/online-play/pair_test.gd",
+       "tests/features/online-play/pair_test.gd.uid"
+      ],
+      "settings": [
+       "autoload/Lobby",
+       "autoload/Net",
+       "online/default_port",
+       "online/lan_broadcast",
+       "online/lan_port",
+       "online/max_clients",
+       "online/protocol_version",
+       "online/snapshot_exclude",
+       "online/spawn_parents",
+       "online/spawnable_scenes"
+      ],
+      "features": []
+     }
+    },
+    {
+     "id": "save-load",
+     "name": "Save and load",
+     "summary": "Three save slots and an autosave at checkpoints, with Continue, Save and Load in the menus.",
+     "caption": "Save slots and an autosave",
+     "default": true,
+     "available": true,
+     "reason": "",
+     "requires": [],
+     "conflicts": [],
+     "external": [],
+     "adds": {
+      "files": [
+       "features/save-load/blueprint_adapter.gd",
+       "features/save-load/blueprint_adapter.gd.uid",
+       "features/save-load/save_adapter.gd",
+       "features/save-load/save_adapter.gd.uid",
+       "features/save-load/save_game.gd",
+       "features/save-load/save_game.gd.uid",
+       "features/save-load/slots_page.gd",
+       "features/save-load/slots_page.gd.uid",
+       "tests/features/save-load/client_session.gd",
+       "tests/features/save-load/client_session.gd.uid",
+       "tests/features/save-load/online_checks.gd",
+       "tests/features/save-load/online_checks.gd.uid",
+       "tests/features/save-load/online_test.gd",
+       "tests/features/save-load/online_test.gd.uid",
+       "tests/features/save-load/save_load_checks.gd",
+       "tests/features/save-load/save_load_checks.gd.uid",
+       "tests/features/save-load/save_load_test.gd",
+       "tests/features/save-load/save_load_test.gd.uid",
+       "tests/features/save-load/steps.gd",
+       "tests/features/save-load/steps.gd.uid"
+      ],
+      "settings": [
+       "autoload/SaveGame",
+       "save/autosave_min_interval",
+       "save/autosave_on_checkpoint",
+       "save/data_version",
+       "save/directory"
+      ],
+      "features": []
+     }
+    },
+    {
+     "id": "steam",
+     "name": "Steam",
+     "summary": "Achievements, stats and friend lobbies on Steam, through GodotSteam.",
+     "caption": "Achievements, stats, lobbies",
+     "default": false,
+     "available": true,
+     "reason": "",
+     "requires": [],
+     "conflicts": [],
+     "external": [
+      {
+       "name": "GodotSteam GDExtension",
+       "source": "https://codeberg.org/godotsteam/godotsteam (release v4.23-gde, MIT)",
+       "version": "4.23",
+       "install": "downloaded by Joinery, pinned and hash-checked",
+       "required": false,
+       "licence": "MIT"
+      }
+     ],
+     "adds": {
+      "files": [
+       "features/steam/steam_service.gd",
+       "features/steam/steam_service.gd.uid",
+       "features/steam/steam_transport.gd",
+       "features/steam/steam_transport.gd.uid",
+       "tests/features/steam/extension_check.gd",
+       "tests/features/steam/extension_check.gd.uid",
+       "tests/features/steam/fake_steam.gd",
+       "tests/features/steam/fake_steam.gd.uid",
+       "tests/features/steam/steam_test.gd",
+       "tests/features/steam/steam_test.gd.uid"
+      ],
+      "settings": [
+       "autoload/SteamService",
+       "steam/achievement_on_complete",
+       "steam/app_id",
+       "steam/connect",
+       "steam/embed_callbacks"
+      ],
+      "features": []
+     }
+    },
+    {
+     "id": "terrain",
+     "name": "Terrain",
+     "summary": "Heightmap ground for 3D games: chunked meshes with LODs and collision, up to four painted layers, and seeded scatter of your own models.",
+     "caption": "Heightmap ground with painted layers",
+     "default": false,
+     "available": false,
+     "reason": "Terrain does not work with the 2D platformer blueprint. Terrain is 3D ground: start from a 3D blueprint (third-person, first-person or VR).",
+     "requires": [],
+     "conflicts": [],
+     "external": [
+      {
+       "name": "Terrain3D",
+       "source": "https://github.com/TokisanGames/Terrain3D (MIT, a C++ GDExtension)",
+       "version": "TBD, pending user approval",
+       "install": "separate, user-approved step; pinned in policy/terrain_alternatives.toml, refused while its hash is empty",
+       "required": false,
+       "licence": "MIT"
+      },
+      {
+       "name": "ProtonScatter",
+       "source": "https://github.com/HungryProton/scatter (MIT, a GDScript addon)",
+       "version": "TBD, pending user approval",
+       "install": "separate, user-approved step; pinned in policy/terrain_alternatives.toml, refused while its hash is empty",
+       "required": false,
+       "licence": "MIT"
+      },
+      {
+       "name": "Spatial Gardener",
+       "source": "https://github.com/dreadpon/godot_spatial_gardener (MIT, a GDScript addon)",
+       "version": "TBD, pending user approval",
+       "install": "separate, user-approved step; pinned in policy/terrain_alternatives.toml, refused while its hash is empty",
+       "required": false,
+       "licence": "MIT"
+      }
+     ],
+     "adds": {
+      "files": [],
+      "settings": [],
+      "features": []
+     }
+    },
+    {
+     "id": "translations",
+     "name": "Translations",
+     "summary": "Play in more than one language: a Language page, translation files and a check for text that runs long.",
+     "caption": "More than one language",
+     "default": false,
+     "available": true,
+     "reason": "",
+     "requires": [],
+     "conflicts": [],
+     "external": [],
+     "adds": {
+      "files": [
+       "features/translations/language.gd",
+       "features/translations/language.gd.uid",
+       "features/translations/language_page.gd",
+       "features/translations/language_page.gd.uid",
+       "features/translations/tools/extract_pot.gd",
+       "features/translations/tools/extract_pot.gd.uid",
+       "features/translations/tools/msgid_scanner.gd",
+       "features/translations/tools/msgid_scanner.gd.uid",
+       "features/translations/tools/po_file.gd",
+       "features/translations/tools/po_file.gd.uid",
+       "locale/en.po",
+       "locale/messages.pot",
+       "tests/features/translations/translations_checks.gd",
+       "tests/features/translations/translations_checks.gd.uid",
+       "tests/features/translations/translations_test.gd",
+       "tests/features/translations/translations_test.gd.uid"
+      ],
+      "settings": [
+       "autoload/Language",
+       "internationalization/locale/fallback",
+       "internationalization/locale/translations",
+       "internationalization/locale/translations_pot_files",
+       "internationalization/pseudolocalization/expansion_ratio"
+      ],
+      "features": []
+     }
+    },
+    {
+     "id": "vr",
+     "name": "VR",
+     "summary": "Play in a VR headset through OpenXR: hands, smooth move, snap turn, teleport and comfort settings, with a desktop fallback.",
+     "caption": "Play in a VR headset",
+     "default": false,
+     "available": false,
+     "reason": "VR does not work with the 2D platformer blueprint. VR needs a 3D starting point: First-person 3D, Third-person 3D or VR room.",
+     "requires": [],
+     "conflicts": [],
+     "external": [],
+     "adds": {
+      "files": [],
+      "settings": [],
+      "features": []
+     }
+    }
+   ]
+  },
+  {
+   "id": "puzzle-cards",
+   "name": "Memory cards",
+   "pitch": "Flip cards two at a time and find every matching pair in as few moves as you can.",
+   "version": 1,
+   "dimension": "ui",
+   "icon": "GridContainer",
+   "default_features": [
+    "controller",
+    "save-load",
+    "translations"
+   ],
+   "bible_preset": "cards-ui",
+   "suggested_tools": [
+    "godot",
+    "krita",
+    "supercollider"
+   ],
+   "main_scene": "res://core/main.tscn",
+   "hooks": {
+    "level_scene": "res://game/level.tscn",
+    "player_scene": "",
+    "spawnable_scenes": [],
+    "animations": []
+   },
+   "brief": {
+    "genre": [
+     "puzzle",
+     "cards",
+     "memory"
+    ],
+    "camera": "No camera: a fixed, full-screen table with 16 cards in a 4 by 4 grid. Moves, pairs, score and stars run along the top edge; whose turn it is shows there too in a two-player game.",
+    "core_loop": "30 s: flip two cards, remember what they showed, match a pair. 5 min: clear all 8 pairs before the 30-move limit runs out. Session: clear the board in fewer moves for three stars, keep a matching streak going for bonus points, or play a friend on the same screen.",
+    "progression": "Win: match every pair; 1 to 3 stars by the moves used, plus 100 points a pair and 50 more for each match in a row. Lose: run out of moves with pairs left (single player only). Two players: a match keeps your turn, a miss passes it, most pairs wins.",
+    "verbs": [
+     [
+      "Choose",
+      "ui_left / ui_right / ui_up / ui_down, or point with the mouse",
+      "A bright ring moves to the card"
+     ],
+     [
+      "Flip",
+      "ui_accept, or click",
+      "The card turns over to show its symbol; a match fades out, a miss turns back after a short pause"
+     ],
+     [
+      "Restart",
+      "restart",
+      "A fresh shuffle (the same deal when a seed is set)"
+     ]
+    ]
+   },
+   "input": {
+    "pause": {
+     "keys": [
+      "Escape",
+      "P"
+     ],
+     "mouse": [],
+     "pad": [
+      "Start"
+     ]
+    },
+    "report_bug": {
+     "keys": [
+      "F8"
+     ],
+     "mouse": [],
+     "pad": []
+    },
+    "restart": {
+     "keys": [
+      "R"
+     ],
+     "mouse": [],
+     "pad": [
+      "Back"
+     ]
+    }
+   },
+   "capture": "/home/dev/joinery-rs/blueprints/puzzle-cards/capture.png",
+   "features_supported": [
+    "accessibility",
+    "behaviour",
+    "camera",
+    "controller",
+    "dialogue",
+    "online-play",
+    "save-load",
+    "steam",
+    "translations"
+   ],
+   "questions": {
+    "intro": "A few choices about how your card game plays.",
+    "questions": [
+     {
+      "key": "focus",
+      "ask": "What is the player doing most?",
+      "label": "Most of the time",
+      "section": "Core loop",
+      "default": "memory",
+      "choices": [
+       {
+        "id": "memory",
+        "label": "Remembering cards",
+        "brief": "Remembering where cards are and matching them."
+       },
+       {
+        "id": "planning",
+        "label": "Planning moves",
+        "brief": "Planning a few moves ahead with the cards in hand."
+       },
+       {
+        "id": "speed",
+        "label": "Quick reactions",
+        "brief": "Spotting matches quickly before the time runs out."
+       }
+      ]
+     },
+     {
+      "key": "challenge",
+      "ask": "What limits the player?",
+      "label": "The limit",
+      "section": "Win, lose, progression",
+      "default": "moves",
+      "choices": [
+       {
+        "id": "moves",
+        "label": "A move limit",
+        "brief": "A limited number of moves per board."
+       },
+       {
+        "id": "time",
+        "label": "A timer",
+        "brief": "A timer per board."
+       },
+       {
+        "id": "none",
+        "label": "Nothing",
+        "brief": "No limit; stars reward fewer moves."
+       }
+      ]
+     },
+     {
+      "key": "feel",
+      "ask": "How should it feel?",
+      "label": "Feel",
+      "section": "Player fantasy",
+      "default": "relaxed",
+      "choices": [
+       {
+        "id": "relaxed",
+        "label": "Relaxed",
+        "brief": "Relaxed: a quiet table and no pressure."
+       },
+       {
+        "id": "clever",
+        "label": "Clever",
+        "brief": "Clever: the player feels sharp when a plan works."
+       },
+       {
+        "id": "lively",
+        "label": "Lively",
+        "brief": "Lively: quick rounds and cheerful reactions to every match."
+       }
+      ]
+     },
+     {
+      "key": "session",
+      "ask": "How long is one sitting?",
+      "label": "One sitting",
+      "section": "Session length",
+      "default": "short",
+      "choices": [
+       {
+        "id": "short",
+        "label": "A board or two",
+        "brief": "A board or two: about 5 minutes."
+       },
+       {
+        "id": "medium",
+        "label": "About 20 minutes",
+        "brief": "About 20 minutes of boards in a row."
+       },
+       {
+        "id": "long",
+        "label": "A long run",
+        "brief": "A long run of boards that get harder."
+       }
+      ]
+     },
+     {
+      "key": "players",
+      "ask": "Who plays?",
+      "label": "Players",
+      "section": "Win, lose, progression",
+      "default": "solo",
+      "choices": [
+       {
+        "id": "solo",
+        "label": "One player",
+        "brief": "One player against the board."
+       },
+       {
+        "id": "hotseat",
+        "label": "Two on one screen",
+        "brief": "Two players take turns on one screen."
+       },
+       {
+        "id": "both",
+        "label": "Both",
+        "brief": "One player alone, or two taking turns on one screen."
+       }
+      ]
+     }
+    ]
+   },
+   "files": 38,
+   "features": [
+    {
+     "id": "accessibility",
+     "name": "Accessibility",
+     "summary": "Text size, high contrast, colour-blind filter, subtitles, reduced motion and flashes, hold or toggle, game speed.",
+     "caption": "Text size, contrast, subtitles, motion",
+     "default": false,
+     "available": true,
+     "reason": "",
+     "requires": [],
+     "conflicts": [],
+     "external": [],
+     "adds": {
+      "files": [
+       "features/accessibility/access_page.gd",
+       "features/accessibility/access_page.gd.uid",
+       "features/accessibility/accessibility.gd",
+       "features/accessibility/accessibility.gd.uid",
+       "features/accessibility/colour_filter.gdshader",
+       "features/accessibility/colour_filter.gdshader.uid",
+       "features/accessibility/subtitles.gd",
+       "features/accessibility/subtitles.gd.uid",
+       "tests/features/accessibility/accessibility_checks.gd",
+       "tests/features/accessibility/accessibility_checks.gd.uid",
+       "tests/features/accessibility/accessibility_test.gd",
+       "tests/features/accessibility/accessibility_test.gd.uid"
+      ],
+      "settings": [
+       "autoload/Accessibility",
+       "autoload/Subtitles"
+      ],
+      "features": []
+     }
+    },
+    {
+     "id": "behaviour",
+     "name": "Enemy behaviour",
+     "summary": "Behaviour trees for enemies in 2D and 3D: patrol, chase, flee, attack and wander, written as short text the agent edits.",
+     "caption": "Enemy behaviour trees in plain text",
+     "default": false,
+     "available": true,
+     "reason": "",
+     "requires": [],
+     "conflicts": [],
+     "external": [],
+     "adds": {
+      "files": [
+       "features/behaviour/GUIDE.md",
+       "features/behaviour/behaviour_agent.gd",
+       "features/behaviour/behaviour_agent.gd.uid",
+       "features/behaviour/behaviour_tree.gd",
+       "features/behaviour/behaviour_tree.gd.uid",
+       "features/behaviour/bt_nodes.gd",
+       "features/behaviour/bt_nodes.gd.uid",
+       "features/behaviour/trees/chaser.tres",
+       "features/behaviour/trees/coward.tres",
+       "features/behaviour/trees/guard.tres",
+       "features/behaviour/trees/wanderer.tres",
+       "tests/features/behaviour/behaviour_checks.gd",
+       "tests/features/behaviour/behaviour_checks.gd.uid",
+       "tests/features/behaviour/behaviour_test.gd",
+       "tests/features/behaviour/behaviour_test.gd.uid",
+       "tests/features/behaviour/fake_body.gd",
+       "tests/features/behaviour/fake_body.gd.uid"
+      ],
+      "settings": [],
+      "features": []
+     }
+    },
+    {
+     "id": "camera",
+     "name": "Camera rig",
+     "summary": "Cameras that follow with a dead zone and smoothing, look ahead, frame groups and shake within the player's screen shake setting, in 2D and 3D.",
+     "caption": "Follow, look ahead, shake",
+     "default": false,
+     "available": true,
+     "reason": "",
+     "requires": [],
+     "conflicts": [],
+     "external": [],
+     "adds": {
+      "files": [
+       "features/camera/GUIDE.md",
+       "features/camera/camera_rig_2d.gd",
+       "features/camera/camera_rig_2d.gd.uid",
+       "features/camera/camera_rig_3d.gd",
+       "features/camera/camera_rig_3d.gd.uid",
+       "features/camera/cameras.gd",
+       "features/camera/cameras.gd.uid",
+       "tests/features/camera/camera_checks.gd",
+       "tests/features/camera/camera_checks.gd.uid",
+       "tests/features/camera/camera_test.gd",
+       "tests/features/camera/camera_test.gd.uid"
+      ],
+      "settings": [
+       "autoload/Cameras"
+      ],
+      "features": []
+     }
+    },
+    {
+     "id": "controller",
+     "name": "Controller support",
+     "summary": "Play with a gamepad: button prompts, rumble and a Controls page to rebind keys and buttons.",
+     "caption": "Gamepad play, prompts, rebinding",
+     "default": true,
+     "available": true,
+     "reason": "",
+     "requires": [],
+     "conflicts": [],
+     "external": [],
+     "adds": {
+      "files": [
+       "features/controller/bindings.gd",
+       "features/controller/bindings.gd.uid",
+       "features/controller/controller.gd",
+       "features/controller/controller.gd.uid",
+       "features/controller/controls_page.gd",
+       "features/controller/controls_page.gd.uid",
+       "tests/features/controller/controller_checks.gd",
+       "tests/features/controller/controller_checks.gd.uid",
+       "tests/features/controller/controller_test.gd",
+       "tests/features/controller/controller_test.gd.uid"
+      ],
+      "settings": [
+       "autoload/Controller"
+      ],
+      "features": []
+     }
+    },
+    {
+     "id": "dialogue",
+     "name": "Dialogue",
+     "summary": "Conversations in plain-text files: speakers, choices, conditions and variables, in a dialogue box that follows the accessibility settings.",
+     "caption": "Conversations with choices",
+     "default": false,
+     "available": true,
+     "reason": "",
+     "requires": [],
+     "conflicts": [],
+     "external": [],
+     "adds": {
+      "files": [
+       "features/dialogue/GUIDE.md",
+       "features/dialogue/dialogue.gd",
+       "features/dialogue/dialogue.gd.uid",
+       "features/dialogue/dialogue_box.gd",
+       "features/dialogue/dialogue_box.gd.uid",
+       "features/dialogue/dialogue_file.gd",
+       "features/dialogue/dialogue_file.gd.uid",
+       "features/dialogue/dialogue_loader.gd",
+       "features/dialogue/dialogue_loader.gd.uid",
+       "features/dialogue/dialogue_parser.gd",
+       "features/dialogue/dialogue_parser.gd.uid",
+       "features/dialogue/dialogue_runner.gd",
+       "features/dialogue/dialogue_runner.gd.uid",
+       "tests/features/dialogue/dialogue_checks.gd",
+       "tests/features/dialogue/dialogue_checks.gd.uid",
+       "tests/features/dialogue/dialogue_test.gd",
+       "tests/features/dialogue/dialogue_test.gd.uid",
+       "tests/features/dialogue/guard.dlg"
+      ],
+      "settings": [
+       "autoload/Dialogue"
+      ],
+      "features": []
+     }
+    },
+    {
+     "id": "online-play",
+     "name": "Online play",
+     "summary": "Host or join a game over LAN or the internet.",
+     "caption": "Host or join over LAN or the internet",
+     "default": false,
+     "available": true,
+     "reason": "",
+     "requires": [],
+     "conflicts": [],
+     "external": [],
+     "adds": {
+      "files": [
+       "features/online-play/adapter.gd",
+       "features/online-play/adapter.gd.uid",
+       "features/online-play/enet_transport.gd",
+       "features/online-play/enet_transport.gd.uid",
+       "features/online-play/lan_discovery.gd",
+       "features/online-play/lan_discovery.gd.uid",
+       "features/online-play/lobby.gd",
+       "features/online-play/lobby.gd.uid",
+       "features/online-play/net.gd",
+       "features/online-play/net.gd.uid",
+       "features/online-play/net_adapter.gd",
+       "features/online-play/net_adapter.gd.uid",
+       "features/online-play/net_replication.gd",
+       "features/online-play/net_replication.gd.uid",
+       "features/online-play/net_session.gd",
+       "features/online-play/net_session.gd.uid",
+       "features/online-play/net_transport.gd",
+       "features/online-play/net_transport.gd.uid",
+       "features/online-play/ui/lobby_page.gd",
+       "features/online-play/ui/lobby_page.gd.uid",
+       "tests/features/online-play/blueprint_check.gd",
+       "tests/features/online-play/blueprint_check.gd.uid",
+       "tests/features/online-play/lobby_test.gd",
+       "tests/features/online-play/lobby_test.gd.uid",
+       "tests/features/online-play/net_probe.gd",
+       "tests/features/online-play/net_probe.gd.uid",
+       "tests/features/online-play/pair_check.gd",
+       "tests/features/online-play/pair_check.gd.uid",
+       "tests/features/online-play/pair_test.gd",
+       "tests/features/online-play/pair_test.gd.uid"
+      ],
+      "settings": [
+       "autoload/Lobby",
+       "autoload/Net",
+       "online/default_port",
+       "online/lan_broadcast",
+       "online/lan_port",
+       "online/max_clients",
+       "online/protocol_version",
+       "online/snapshot_exclude",
+       "online/spawn_parents",
+       "online/spawnable_scenes"
+      ],
+      "features": []
+     }
+    },
+    {
+     "id": "save-load",
+     "name": "Save and load",
+     "summary": "Three save slots and an autosave at checkpoints, with Continue, Save and Load in the menus.",
+     "caption": "Save slots and an autosave",
+     "default": true,
+     "available": true,
+     "reason": "",
+     "requires": [],
+     "conflicts": [],
+     "external": [],
+     "adds": {
+      "files": [
+       "features/save-load/blueprint_adapter.gd",
+       "features/save-load/blueprint_adapter.gd.uid",
+       "features/save-load/save_adapter.gd",
+       "features/save-load/save_adapter.gd.uid",
+       "features/save-load/save_game.gd",
+       "features/save-load/save_game.gd.uid",
+       "features/save-load/slots_page.gd",
+       "features/save-load/slots_page.gd.uid",
+       "tests/features/save-load/client_session.gd",
+       "tests/features/save-load/client_session.gd.uid",
+       "tests/features/save-load/online_checks.gd",
+       "tests/features/save-load/online_checks.gd.uid",
+       "tests/features/save-load/online_test.gd",
+       "tests/features/save-load/online_test.gd.uid",
+       "tests/features/save-load/save_load_checks.gd",
+       "tests/features/save-load/save_load_checks.gd.uid",
+       "tests/features/save-load/save_load_test.gd",
+       "tests/features/save-load/save_load_test.gd.uid",
+       "tests/features/save-load/steps.gd",
+       "tests/features/save-load/steps.gd.uid"
+      ],
+      "settings": [
+       "autoload/SaveGame",
+       "save/autosave_min_interval",
+       "save/autosave_on_checkpoint",
+       "save/data_version",
+       "save/directory"
+      ],
+      "features": []
+     }
+    },
+    {
+     "id": "steam",
+     "name": "Steam",
+     "summary": "Achievements, stats and friend lobbies on Steam, through GodotSteam.",
+     "caption": "Achievements, stats, lobbies",
+     "default": false,
+     "available": true,
+     "reason": "",
+     "requires": [],
+     "conflicts": [],
+     "external": [
+      {
+       "name": "GodotSteam GDExtension",
+       "source": "https://codeberg.org/godotsteam/godotsteam (release v4.23-gde, MIT)",
+       "version": "4.23",
+       "install": "downloaded by Joinery, pinned and hash-checked",
+       "required": false,
+       "licence": "MIT"
+      }
+     ],
+     "adds": {
+      "files": [
+       "features/steam/steam_service.gd",
+       "features/steam/steam_service.gd.uid",
+       "features/steam/steam_transport.gd",
+       "features/steam/steam_transport.gd.uid",
+       "tests/features/steam/extension_check.gd",
+       "tests/features/steam/extension_check.gd.uid",
+       "tests/features/steam/fake_steam.gd",
+       "tests/features/steam/fake_steam.gd.uid",
+       "tests/features/steam/steam_test.gd",
+       "tests/features/steam/steam_test.gd.uid"
+      ],
+      "settings": [
+       "autoload/SteamService",
+       "steam/achievement_on_complete",
+       "steam/app_id",
+       "steam/connect",
+       "steam/embed_callbacks"
+      ],
+      "features": []
+     }
+    },
+    {
+     "id": "terrain",
+     "name": "Terrain",
+     "summary": "Heightmap ground for 3D games: chunked meshes with LODs and collision, up to four painted layers, and seeded scatter of your own models.",
+     "caption": "Heightmap ground with painted layers",
+     "default": false,
+     "available": false,
+     "reason": "Terrain does not work with the Memory cards blueprint. Terrain is 3D ground: start from a 3D blueprint (third-person, first-person or VR).",
+     "requires": [],
+     "conflicts": [],
+     "external": [
+      {
+       "name": "Terrain3D",
+       "source": "https://github.com/TokisanGames/Terrain3D (MIT, a C++ GDExtension)",
+       "version": "TBD, pending user approval",
+       "install": "separate, user-approved step; pinned in policy/terrain_alternatives.toml, refused while its hash is empty",
+       "required": false,
+       "licence": "MIT"
+      },
+      {
+       "name": "ProtonScatter",
+       "source": "https://github.com/HungryProton/scatter (MIT, a GDScript addon)",
+       "version": "TBD, pending user approval",
+       "install": "separate, user-approved step; pinned in policy/terrain_alternatives.toml, refused while its hash is empty",
+       "required": false,
+       "licence": "MIT"
+      },
+      {
+       "name": "Spatial Gardener",
+       "source": "https://github.com/dreadpon/godot_spatial_gardener (MIT, a GDScript addon)",
+       "version": "TBD, pending user approval",
+       "install": "separate, user-approved step; pinned in policy/terrain_alternatives.toml, refused while its hash is empty",
+       "required": false,
+       "licence": "MIT"
+      }
+     ],
+     "adds": {
+      "files": [],
+      "settings": [],
+      "features": []
+     }
+    },
+    {
+     "id": "translations",
+     "name": "Translations",
+     "summary": "Play in more than one language: a Language page, translation files and a check for text that runs long.",
+     "caption": "More than one language",
+     "default": true,
+     "available": true,
+     "reason": "",
+     "requires": [],
+     "conflicts": [],
+     "external": [],
+     "adds": {
+      "files": [
+       "features/translations/language.gd",
+       "features/translations/language.gd.uid",
+       "features/translations/language_page.gd",
+       "features/translations/language_page.gd.uid",
+       "features/translations/tools/extract_pot.gd",
+       "features/translations/tools/extract_pot.gd.uid",
+       "features/translations/tools/msgid_scanner.gd",
+       "features/translations/tools/msgid_scanner.gd.uid",
+       "features/translations/tools/po_file.gd",
+       "features/translations/tools/po_file.gd.uid",
+       "locale/en.po",
+       "locale/messages.pot",
+       "tests/features/translations/translations_checks.gd",
+       "tests/features/translations/translations_checks.gd.uid",
+       "tests/features/translations/translations_test.gd",
+       "tests/features/translations/translations_test.gd.uid"
+      ],
+      "settings": [
+       "autoload/Language",
+       "internationalization/locale/fallback",
+       "internationalization/locale/translations",
+       "internationalization/locale/translations_pot_files",
+       "internationalization/pseudolocalization/expansion_ratio"
+      ],
+      "features": []
+     }
+    },
+    {
+     "id": "vr",
+     "name": "VR",
+     "summary": "Play in a VR headset through OpenXR: hands, smooth move, snap turn, teleport and comfort settings, with a desktop fallback.",
+     "caption": "Play in a VR headset",
+     "default": false,
+     "available": false,
+     "reason": "VR does not work with the Memory cards blueprint. VR needs a 3D starting point: First-person 3D, Third-person 3D or VR room.",
+     "requires": [],
+     "conflicts": [],
+     "external": [],
+     "adds": {
+      "files": [],
+      "settings": [],
+      "features": []
+     }
+    }
+   ]
+  },
+  {
+   "id": "third-person-3d",
+   "name": "3D third-person adventure",
+   "pitch": "Run, jump and climb around an arena with an orbit camera, carry a crate to open a gate, pull a lever, and collect five coins.",
+   "version": 1,
+   "dimension": "3d",
+   "icon": "CharacterBody3D",
+   "default_features": [
+    "controller",
+    "save-load"
+   ],
+   "bible_preset": "lowpoly-3d",
+   "suggested_tools": [
+    "godot",
+    "blender",
+    "material-maker",
+    "krita",
+    "surge-xt"
+   ],
+   "main_scene": "res://core/main.tscn",
+   "hooks": {
+    "level_scene": "res://game/level.tscn",
+    "player_scene": "res://game/player/player.tscn",
+    "spawnable_scenes": [],
+    "animations": [
+     "idle",
+     "walk",
+     "run",
+     "jump_start",
+     "jump_air",
+     "jump_land"
+    ]
+   },
+   "brief": {
+    "genre": [
+     "3d platformer",
+     "adventure"
+    ],
+    "camera": "Third person. An orbit camera on a spring arm sits about 5 m behind and above the player; mouse or right stick orbits it, and it pulls in when a wall is in the way.",
+    "core_loop": "30 s: run, jump and line up the camera to reach the next platform. 5 min: find the five coins, using the crate and the lever to open the way. Session: clear the arena faster.",
+    "progression": "Win: collect all five coins. Lose: none; falling off the arena sends you back to the last checkpoint.",
+    "verbs": [
+     [
+      "Run",
+      "move_forward / move_back / move_left / move_right",
+      "Body turns to face the way you run"
+     ],
+     [
+      "Sprint",
+      "sprint",
+      "Faster run, longer jumps"
+     ],
+     [
+      "Jump",
+      "jump",
+      "Hold for a higher jump, tap for a short hop"
+     ],
+     [
+      "Look",
+      "look_left / look_right / look_up / look_down, mouse",
+      "Camera orbits the player"
+     ],
+     [
+      "Interact",
+      "interact",
+      "Pick up and put down the crate, pull the lever"
+     ]
+    ]
+   },
+   "input": {
+    "pause": {
+     "keys": [
+      "Escape",
+      "P"
+     ],
+     "mouse": [],
+     "pad": [
+      "Start"
+     ]
+    },
+    "report_bug": {
+     "keys": [
+      "F8"
+     ],
+     "mouse": [],
+     "pad": []
+    },
+    "move_forward": {
+     "keys": [
+      "W",
+      "Up"
+     ],
+     "mouse": [],
+     "pad": [
+      "Left stick up",
+      "D-pad up"
+     ]
+    },
+    "move_back": {
+     "keys": [
+      "S",
+      "Down"
+     ],
+     "mouse": [],
+     "pad": [
+      "Left stick down",
+      "D-pad down"
+     ]
+    },
+    "move_left": {
+     "keys": [
+      "A",
+      "Left"
+     ],
+     "mouse": [],
+     "pad": [
+      "Left stick left",
+      "D-pad left"
+     ]
+    },
+    "move_right": {
+     "keys": [
+      "D",
+      "Right"
+     ],
+     "mouse": [],
+     "pad": [
+      "Left stick right",
+      "D-pad right"
+     ]
+    },
+    "look_left": {
+     "keys": [
+      "J"
+     ],
+     "mouse": [],
+     "pad": [
+      "Right stick left"
+     ]
+    },
+    "look_right": {
+     "keys": [
+      "L"
+     ],
+     "mouse": [],
+     "pad": [
+      "Right stick right"
+     ]
+    },
+    "look_up": {
+     "keys": [
+      "I"
+     ],
+     "mouse": [],
+     "pad": [
+      "Right stick up"
+     ]
+    },
+    "look_down": {
+     "keys": [
+      "K"
+     ],
+     "mouse": [],
+     "pad": [
+      "Right stick down"
+     ]
+    },
+    "jump": {
+     "keys": [
+      "Space"
+     ],
+     "mouse": [],
+     "pad": [
+      "A"
+     ]
+    },
+    "sprint": {
+     "keys": [
+      "Shift"
+     ],
+     "mouse": [],
+     "pad": [
+      "Left stick click"
+     ]
+    },
+    "interact": {
+     "keys": [
+      "E",
+      "F"
+     ],
+     "mouse": [],
+     "pad": [
+      "X"
+     ]
+    }
+   },
+   "capture": "/home/dev/joinery-rs/blueprints/third-person-3d/capture.png",
+   "features_supported": [
+    "accessibility",
+    "behaviour",
+    "camera",
+    "controller",
+    "dialogue",
+    "online-play",
+    "save-load",
+    "steam",
+    "terrain",
+    "translations",
+    "vr"
+   ],
+   "questions": {
+    "intro": "A few choices about how your third-person game plays.",
+    "questions": [
+     {
+      "key": "focus",
+      "ask": "What fills most of the time?",
+      "label": "Most of the time",
+      "section": "Core loop",
+      "default": "platforming",
+      "choices": [
+       {
+        "id": "platforming",
+        "label": "Running and jumping",
+        "brief": "Running, jumping and lining up the next landing."
+       },
+       {
+        "id": "exploring",
+        "label": "Exploring",
+        "brief": "Looking for hidden ways up and things to collect."
+       },
+       {
+        "id": "fighting",
+        "label": "Fighting",
+        "brief": "Fighting enemies that block the way."
+       }
+      ]
+     },
+     {
+      "key": "challenge",
+      "ask": "What makes it hard?",
+      "label": "What makes it hard",
+      "section": "Win, lose, progression",
+      "default": "jumps",
+      "choices": [
+       {
+        "id": "jumps",
+        "label": "Tricky jumps",
+        "brief": "Tricky jumps; a fall returns the player to the last checkpoint."
+       },
+       {
+        "id": "enemies",
+        "label": "Enemies",
+        "brief": "Enemies that take health; at zero the player restarts the area."
+       },
+       {
+        "id": "finding",
+        "label": "Finding the way",
+        "brief": "Finding the way; nothing can hurt the player."
+       }
+      ]
+     },
+     {
+      "key": "feel",
+      "ask": "How should moving feel?",
+      "label": "Feel",
+      "section": "Player fantasy",
+      "default": "nimble",
+      "choices": [
+       {
+        "id": "nimble",
+        "label": "Light and nimble",
+        "brief": "Light and nimble: quick turns and a floaty jump."
+       },
+       {
+        "id": "weighty",
+        "label": "Heavy and grounded",
+        "brief": "Heavy and grounded: momentum and a short, firm jump."
+       },
+       {
+        "id": "relaxed",
+        "label": "Relaxed",
+        "brief": "Relaxed: forgiving landings and no rush."
+       }
+      ]
+     },
+     {
+      "key": "session",
+      "ask": "How long is one sitting?",
+      "label": "One sitting",
+      "section": "Session length",
+      "default": "short",
+      "choices": [
+       {
+        "id": "short",
+        "label": "About 15 minutes",
+        "brief": "About 15 minutes: one area per sitting."
+       },
+       {
+        "id": "medium",
+        "label": "30 to 60 minutes",
+        "brief": "30 to 60 minutes: a few areas per sitting."
+       },
+       {
+        "id": "long",
+        "label": "Longer evenings",
+        "brief": "Longer evenings in a world the player returns to."
+       }
+      ]
+     },
+     {
+      "key": "camera",
+      "ask": "Who controls the camera?",
+      "label": "Camera control",
+      "section": "Camera",
+      "default": "player",
+      "choices": [
+       {
+        "id": "player",
+        "label": "The player",
+        "brief": "The player orbits the camera freely."
+       },
+       {
+        "id": "guided",
+        "label": "Guided",
+        "brief": "The camera follows set angles per area; the player can nudge it."
+       },
+       {
+        "id": "fixed",
+        "label": "Fixed angles",
+        "brief": "Fixed angles per room, chosen by the level."
+       }
+      ]
+     }
+    ]
+   },
+   "files": 48,
+   "features": [
+    {
+     "id": "accessibility",
+     "name": "Accessibility",
+     "summary": "Text size, high contrast, colour-blind filter, subtitles, reduced motion and flashes, hold or toggle, game speed.",
+     "caption": "Text size, contrast, subtitles, motion",
+     "default": false,
+     "available": true,
+     "reason": "",
+     "requires": [],
+     "conflicts": [],
+     "external": [],
+     "adds": {
+      "files": [
+       "features/accessibility/access_page.gd",
+       "features/accessibility/access_page.gd.uid",
+       "features/accessibility/accessibility.gd",
+       "features/accessibility/accessibility.gd.uid",
+       "features/accessibility/colour_filter.gdshader",
+       "features/accessibility/colour_filter.gdshader.uid",
+       "features/accessibility/subtitles.gd",
+       "features/accessibility/subtitles.gd.uid",
+       "tests/features/accessibility/accessibility_checks.gd",
+       "tests/features/accessibility/accessibility_checks.gd.uid",
+       "tests/features/accessibility/accessibility_test.gd",
+       "tests/features/accessibility/accessibility_test.gd.uid"
+      ],
+      "settings": [
+       "autoload/Accessibility",
+       "autoload/Subtitles"
+      ],
+      "features": []
+     }
+    },
+    {
+     "id": "behaviour",
+     "name": "Enemy behaviour",
+     "summary": "Behaviour trees for enemies in 2D and 3D: patrol, chase, flee, attack and wander, written as short text the agent edits.",
+     "caption": "Enemy behaviour trees in plain text",
+     "default": false,
+     "available": true,
+     "reason": "",
+     "requires": [],
+     "conflicts": [],
+     "external": [],
+     "adds": {
+      "files": [
+       "features/behaviour/GUIDE.md",
+       "features/behaviour/behaviour_agent.gd",
+       "features/behaviour/behaviour_agent.gd.uid",
+       "features/behaviour/behaviour_tree.gd",
+       "features/behaviour/behaviour_tree.gd.uid",
+       "features/behaviour/bt_nodes.gd",
+       "features/behaviour/bt_nodes.gd.uid",
+       "features/behaviour/trees/chaser.tres",
+       "features/behaviour/trees/coward.tres",
+       "features/behaviour/trees/guard.tres",
+       "features/behaviour/trees/wanderer.tres",
+       "tests/features/behaviour/behaviour_checks.gd",
+       "tests/features/behaviour/behaviour_checks.gd.uid",
+       "tests/features/behaviour/behaviour_test.gd",
+       "tests/features/behaviour/behaviour_test.gd.uid",
+       "tests/features/behaviour/fake_body.gd",
+       "tests/features/behaviour/fake_body.gd.uid"
+      ],
+      "settings": [],
+      "features": []
+     }
+    },
+    {
+     "id": "camera",
+     "name": "Camera rig",
+     "summary": "Cameras that follow with a dead zone and smoothing, look ahead, frame groups and shake within the player's screen shake setting, in 2D and 3D.",
+     "caption": "Follow, look ahead, shake",
+     "default": false,
+     "available": true,
+     "reason": "",
+     "requires": [],
+     "conflicts": [],
+     "external": [],
+     "adds": {
+      "files": [
+       "features/camera/GUIDE.md",
+       "features/camera/camera_rig_2d.gd",
+       "features/camera/camera_rig_2d.gd.uid",
+       "features/camera/camera_rig_3d.gd",
+       "features/camera/camera_rig_3d.gd.uid",
+       "features/camera/cameras.gd",
+       "features/camera/cameras.gd.uid",
+       "tests/features/camera/camera_checks.gd",
+       "tests/features/camera/camera_checks.gd.uid",
+       "tests/features/camera/camera_test.gd",
+       "tests/features/camera/camera_test.gd.uid"
+      ],
+      "settings": [
+       "autoload/Cameras"
+      ],
+      "features": []
+     }
+    },
+    {
+     "id": "controller",
+     "name": "Controller support",
+     "summary": "Play with a gamepad: button prompts, rumble and a Controls page to rebind keys and buttons.",
+     "caption": "Gamepad play, prompts, rebinding",
+     "default": true,
+     "available": true,
+     "reason": "",
+     "requires": [],
+     "conflicts": [],
+     "external": [],
+     "adds": {
+      "files": [
+       "features/controller/bindings.gd",
+       "features/controller/bindings.gd.uid",
+       "features/controller/controller.gd",
+       "features/controller/controller.gd.uid",
+       "features/controller/controls_page.gd",
+       "features/controller/controls_page.gd.uid",
+       "tests/features/controller/controller_checks.gd",
+       "tests/features/controller/controller_checks.gd.uid",
+       "tests/features/controller/controller_test.gd",
+       "tests/features/controller/controller_test.gd.uid"
+      ],
+      "settings": [
+       "autoload/Controller"
+      ],
+      "features": []
+     }
+    },
+    {
+     "id": "dialogue",
+     "name": "Dialogue",
+     "summary": "Conversations in plain-text files: speakers, choices, conditions and variables, in a dialogue box that follows the accessibility settings.",
+     "caption": "Conversations with choices",
+     "default": false,
+     "available": true,
+     "reason": "",
+     "requires": [],
+     "conflicts": [],
+     "external": [],
+     "adds": {
+      "files": [
+       "features/dialogue/GUIDE.md",
+       "features/dialogue/dialogue.gd",
+       "features/dialogue/dialogue.gd.uid",
+       "features/dialogue/dialogue_box.gd",
+       "features/dialogue/dialogue_box.gd.uid",
+       "features/dialogue/dialogue_file.gd",
+       "features/dialogue/dialogue_file.gd.uid",
+       "features/dialogue/dialogue_loader.gd",
+       "features/dialogue/dialogue_loader.gd.uid",
+       "features/dialogue/dialogue_parser.gd",
+       "features/dialogue/dialogue_parser.gd.uid",
+       "features/dialogue/dialogue_runner.gd",
+       "features/dialogue/dialogue_runner.gd.uid",
+       "tests/features/dialogue/dialogue_checks.gd",
+       "tests/features/dialogue/dialogue_checks.gd.uid",
+       "tests/features/dialogue/dialogue_test.gd",
+       "tests/features/dialogue/dialogue_test.gd.uid",
+       "tests/features/dialogue/guard.dlg"
+      ],
+      "settings": [
+       "autoload/Dialogue"
+      ],
+      "features": []
+     }
+    },
+    {
+     "id": "online-play",
+     "name": "Online play",
+     "summary": "Host or join a game over LAN or the internet.",
+     "caption": "Host or join over LAN or the internet",
+     "default": false,
+     "available": true,
+     "reason": "",
+     "requires": [],
+     "conflicts": [],
+     "external": [],
+     "adds": {
+      "files": [
+       "features/online-play/adapter.gd",
+       "features/online-play/adapter.gd.uid",
+       "features/online-play/enet_transport.gd",
+       "features/online-play/enet_transport.gd.uid",
+       "features/online-play/lan_discovery.gd",
+       "features/online-play/lan_discovery.gd.uid",
+       "features/online-play/lobby.gd",
+       "features/online-play/lobby.gd.uid",
+       "features/online-play/net.gd",
+       "features/online-play/net.gd.uid",
+       "features/online-play/net_adapter.gd",
+       "features/online-play/net_adapter.gd.uid",
+       "features/online-play/net_replication.gd",
+       "features/online-play/net_replication.gd.uid",
+       "features/online-play/net_session.gd",
+       "features/online-play/net_session.gd.uid",
+       "features/online-play/net_transport.gd",
+       "features/online-play/net_transport.gd.uid",
+       "features/online-play/ui/lobby_page.gd",
+       "features/online-play/ui/lobby_page.gd.uid",
+       "tests/features/online-play/blueprint_check.gd",
+       "tests/features/online-play/blueprint_check.gd.uid",
+       "tests/features/online-play/lobby_test.gd",
+       "tests/features/online-play/lobby_test.gd.uid",
+       "tests/features/online-play/net_probe.gd",
+       "tests/features/online-play/net_probe.gd.uid",
+       "tests/features/online-play/pair_check.gd",
+       "tests/features/online-play/pair_check.gd.uid",
+       "tests/features/online-play/pair_test.gd",
+       "tests/features/online-play/pair_test.gd.uid"
+      ],
+      "settings": [
+       "autoload/Lobby",
+       "autoload/Net",
+       "online/default_port",
+       "online/lan_broadcast",
+       "online/lan_port",
+       "online/max_clients",
+       "online/protocol_version",
+       "online/snapshot_exclude",
+       "online/spawn_parents",
+       "online/spawnable_scenes"
+      ],
+      "features": []
+     }
+    },
+    {
+     "id": "save-load",
+     "name": "Save and load",
+     "summary": "Three save slots and an autosave at checkpoints, with Continue, Save and Load in the menus.",
+     "caption": "Save slots and an autosave",
+     "default": true,
+     "available": true,
+     "reason": "",
+     "requires": [],
+     "conflicts": [],
+     "external": [],
+     "adds": {
+      "files": [
+       "features/save-load/blueprint_adapter.gd",
+       "features/save-load/blueprint_adapter.gd.uid",
+       "features/save-load/save_adapter.gd",
+       "features/save-load/save_adapter.gd.uid",
+       "features/save-load/save_game.gd",
+       "features/save-load/save_game.gd.uid",
+       "features/save-load/slots_page.gd",
+       "features/save-load/slots_page.gd.uid",
+       "tests/features/save-load/client_session.gd",
+       "tests/features/save-load/client_session.gd.uid",
+       "tests/features/save-load/online_checks.gd",
+       "tests/features/save-load/online_checks.gd.uid",
+       "tests/features/save-load/online_test.gd",
+       "tests/features/save-load/online_test.gd.uid",
+       "tests/features/save-load/save_load_checks.gd",
+       "tests/features/save-load/save_load_checks.gd.uid",
+       "tests/features/save-load/save_load_test.gd",
+       "tests/features/save-load/save_load_test.gd.uid",
+       "tests/features/save-load/steps.gd",
+       "tests/features/save-load/steps.gd.uid"
+      ],
+      "settings": [
+       "autoload/SaveGame",
+       "save/autosave_min_interval",
+       "save/autosave_on_checkpoint",
+       "save/data_version",
+       "save/directory"
+      ],
+      "features": []
+     }
+    },
+    {
+     "id": "steam",
+     "name": "Steam",
+     "summary": "Achievements, stats and friend lobbies on Steam, through GodotSteam.",
+     "caption": "Achievements, stats, lobbies",
+     "default": false,
+     "available": true,
+     "reason": "",
+     "requires": [],
+     "conflicts": [],
+     "external": [
+      {
+       "name": "GodotSteam GDExtension",
+       "source": "https://codeberg.org/godotsteam/godotsteam (release v4.23-gde, MIT)",
+       "version": "4.23",
+       "install": "downloaded by Joinery, pinned and hash-checked",
+       "required": false,
+       "licence": "MIT"
+      }
+     ],
+     "adds": {
+      "files": [
+       "features/steam/steam_service.gd",
+       "features/steam/steam_service.gd.uid",
+       "features/steam/steam_transport.gd",
+       "features/steam/steam_transport.gd.uid",
+       "tests/features/steam/extension_check.gd",
+       "tests/features/steam/extension_check.gd.uid",
+       "tests/features/steam/fake_steam.gd",
+       "tests/features/steam/fake_steam.gd.uid",
+       "tests/features/steam/steam_test.gd",
+       "tests/features/steam/steam_test.gd.uid"
+      ],
+      "settings": [
+       "autoload/SteamService",
+       "steam/achievement_on_complete",
+       "steam/app_id",
+       "steam/connect",
+       "steam/embed_callbacks"
+      ],
+      "features": []
+     }
+    },
+    {
+     "id": "terrain",
+     "name": "Terrain",
+     "summary": "Heightmap ground for 3D games: chunked meshes with LODs and collision, up to four painted layers, and seeded scatter of your own models.",
+     "caption": "Heightmap ground with painted layers",
+     "default": false,
+     "available": true,
+     "reason": "",
+     "requires": [],
+     "conflicts": [],
+     "external": [
+      {
+       "name": "Terrain3D",
+       "source": "https://github.com/TokisanGames/Terrain3D (MIT, a C++ GDExtension)",
+       "version": "TBD, pending user approval",
+       "install": "separate, user-approved step; pinned in policy/terrain_alternatives.toml, refused while its hash is empty",
+       "required": false,
+       "licence": "MIT"
+      },
+      {
+       "name": "ProtonScatter",
+       "source": "https://github.com/HungryProton/scatter (MIT, a GDScript addon)",
+       "version": "TBD, pending user approval",
+       "install": "separate, user-approved step; pinned in policy/terrain_alternatives.toml, refused while its hash is empty",
+       "required": false,
+       "licence": "MIT"
+      },
+      {
+       "name": "Spatial Gardener",
+       "source": "https://github.com/dreadpon/godot_spatial_gardener (MIT, a GDScript addon)",
+       "version": "TBD, pending user approval",
+       "install": "separate, user-approved step; pinned in policy/terrain_alternatives.toml, refused while its hash is empty",
+       "required": false,
+       "licence": "MIT"
+      }
+     ],
+     "adds": {
+      "files": [
+       "features/terrain/GUIDE.md",
+       "features/terrain/terrain.gd",
+       "features/terrain/terrain.gd.uid",
+       "features/terrain/terrain.gdshader",
+       "features/terrain/terrain.gdshader.uid",
+       "features/terrain/terrain_bake.gd",
+       "features/terrain/terrain_bake.gd.uid",
+       "features/terrain/terrain_layer.gd",
+       "features/terrain/terrain_layer.gd.uid",
+       "features/terrain/terrain_map.gd",
+       "features/terrain/terrain_map.gd.uid",
+       "features/terrain/terrain_ops.gd",
+       "features/terrain/terrain_ops.gd.uid",
+       "features/terrain/terrain_png.gd",
+       "features/terrain/terrain_png.gd.uid",
+       "features/terrain/terrain_scatter.gd",
+       "features/terrain/terrain_scatter.gd.uid",
+       "tests/features/terrain/terrain_checks.gd",
+       "tests/features/terrain/terrain_checks.gd.uid",
+       "tests/features/terrain/terrain_test.gd",
+       "tests/features/terrain/terrain_test.gd.uid"
+      ],
+      "settings": [],
+      "features": []
+     }
+    },
+    {
+     "id": "translations",
+     "name": "Translations",
+     "summary": "Play in more than one language: a Language page, translation files and a check for text that runs long.",
+     "caption": "More than one language",
+     "default": false,
+     "available": true,
+     "reason": "",
+     "requires": [],
+     "conflicts": [],
+     "external": [],
+     "adds": {
+      "files": [
+       "features/translations/language.gd",
+       "features/translations/language.gd.uid",
+       "features/translations/language_page.gd",
+       "features/translations/language_page.gd.uid",
+       "features/translations/tools/extract_pot.gd",
+       "features/translations/tools/extract_pot.gd.uid",
+       "features/translations/tools/msgid_scanner.gd",
+       "features/translations/tools/msgid_scanner.gd.uid",
+       "features/translations/tools/po_file.gd",
+       "features/translations/tools/po_file.gd.uid",
+       "locale/en.po",
+       "locale/messages.pot",
+       "tests/features/translations/translations_checks.gd",
+       "tests/features/translations/translations_checks.gd.uid",
+       "tests/features/translations/translations_test.gd",
+       "tests/features/translations/translations_test.gd.uid"
+      ],
+      "settings": [
+       "autoload/Language",
+       "internationalization/locale/fallback",
+       "internationalization/locale/translations",
+       "internationalization/locale/translations_pot_files",
+       "internationalization/pseudolocalization/expansion_ratio"
+      ],
+      "features": []
+     }
+    },
+    {
+     "id": "vr",
+     "name": "VR",
+     "summary": "Play in a VR headset through OpenXR: hands, smooth move, snap turn, teleport and comfort settings, with a desktop fallback.",
+     "caption": "Play in a VR headset",
+     "default": false,
+     "available": true,
+     "reason": "",
+     "requires": [],
+     "conflicts": [],
+     "external": [],
+     "adds": {
+      "files": [
+       "features/vr/comfort.gd",
+       "features/vr/comfort.gd.uid",
+       "features/vr/comfort_page.gd",
+       "features/vr/comfort_page.gd.uid",
+       "features/vr/menu_panel.gd",
+       "features/vr/menu_panel.gd.uid",
+       "features/vr/openxr_action_map.tres",
+       "features/vr/vignette.gdshader",
+       "features/vr/vignette.gdshader.uid",
+       "features/vr/vr.gd",
+       "features/vr/vr.gd.uid",
+       "features/vr/xr_hand.gd",
+       "features/vr/xr_hand.gd.uid",
+       "features/vr/xr_rig.gd",
+       "features/vr/xr_rig.gd.uid",
+       "features/vr/xr_rig.tscn",
+       "tests/features/vr/fake_pickable.gd",
+       "tests/features/vr/fake_pickable.gd.uid",
+       "tests/features/vr/vr_checks.gd",
+       "tests/features/vr/vr_checks.gd.uid",
+       "tests/features/vr/vr_test.gd",
+       "tests/features/vr/vr_test.gd.uid"
+      ],
+      "settings": [
+       "autoload/VR",
+       "xr/openxr/default_action_map",
+       "xr/openxr/enabled",
+       "xr/openxr/startup_alert",
+       "xr/shaders/enabled"
+      ],
+      "features": []
+     }
+    }
+   ]
+  },
+  {
+   "id": "top-down",
+   "name": "Top-down arena",
+   "pitch": "Move in eight directions, swing and dash through three waves of chasing enemies, and grab gems for score before your health runs out.",
+   "version": 1,
+   "dimension": "2d",
+   "icon": "CharacterBody2D",
+   "default_features": [
+    "controller",
+    "save-load"
+   ],
+   "bible_preset": "flat-2d",
+   "suggested_tools": [
+    "godot",
+    "krita",
+    "inkscape",
+    "surge-xt"
+   ],
+   "main_scene": "res://core/main.tscn",
+   "hooks": {
+    "level_scene": "res://game/level.tscn",
+    "player_scene": "res://game/player/player.tscn",
+    "spawnable_scenes": [
+     "res://game/enemies/chaser.tscn"
+    ],
+    "animations": []
+   },
+   "brief": {
+    "genre": [
+     "top-down action",
+     "arena"
+    ],
+    "camera": "Straight overhead. The camera follows the player with a little smoothing, stops at the arena walls, and shakes briefly when the player is hit (scaled by the screen shake setting).",
+    "core_loop": "30 s: keep moving, swing at the enemies closing in and dash out when surrounded. 5 min: clear three waves and pick up gems between fights, healing with hearts. Session: clear the arena with a higher score.",
+    "progression": "Win: clear all three waves. Lose: health reaches zero; Try again restarts the arena. Score: gems and defeated enemies.",
+    "verbs": [
+     [
+      "Move",
+      "move_left / move_right / move_up / move_down",
+      "Eight directions at one speed; the nose turns to face the way you move"
+     ],
+     [
+      "Attack",
+      "attack, left mouse button",
+      "A swipe arc in front; enemies flash and are knocked back"
+     ],
+     [
+      "Dash",
+      "dash",
+      "A quick burst you cannot be hit during, then a short cooldown on the HUD"
+     ],
+     [
+      "Collect",
+      "walk over a gem or heart",
+      "Score goes up; a heart restores one health"
+     ]
+    ]
+   },
+   "input": {
+    "pause": {
+     "keys": [
+      "Escape",
+      "P"
+     ],
+     "mouse": [],
+     "pad": [
+      "Start"
+     ]
+    },
+    "report_bug": {
+     "keys": [
+      "F8"
+     ],
+     "mouse": [],
+     "pad": []
+    },
+    "move_left": {
+     "keys": [
+      "A",
+      "Left"
+     ],
+     "mouse": [],
+     "pad": [
+      "Left stick left",
+      "D-pad left"
+     ]
+    },
+    "move_right": {
+     "keys": [
+      "D",
+      "Right"
+     ],
+     "mouse": [],
+     "pad": [
+      "Left stick right",
+      "D-pad right"
+     ]
+    },
+    "move_up": {
+     "keys": [
+      "W",
+      "Up"
+     ],
+     "mouse": [],
+     "pad": [
+      "Left stick up",
+      "D-pad up"
+     ]
+    },
+    "move_down": {
+     "keys": [
+      "S",
+      "Down"
+     ],
+     "mouse": [],
+     "pad": [
+      "Left stick down",
+      "D-pad down"
+     ]
+    },
+    "attack": {
+     "keys": [
+      "J"
+     ],
+     "mouse": [
+      "left"
+     ],
+     "pad": [
+      "Right trigger",
+      "RB"
+     ]
+    },
+    "dash": {
+     "keys": [
+      "Space",
+      "K",
+      "Shift"
+     ],
+     "mouse": [],
+     "pad": [
+      "B"
+     ]
+    }
+   },
+   "capture": "/home/dev/joinery-rs/blueprints/top-down/capture.png",
+   "features_supported": [
+    "accessibility",
+    "behaviour",
+    "camera",
+    "controller",
+    "dialogue",
+    "online-play",
+    "save-load",
+    "steam",
+    "translations"
+   ],
+   "questions": {
+    "intro": "A few choices about how your top-down game plays.",
+    "questions": [
+     {
+      "key": "focus",
+      "ask": "What fills most of the time?",
+      "label": "Most of the time",
+      "section": "Core loop",
+      "default": "fighting",
+      "choices": [
+       {
+        "id": "fighting",
+        "label": "Fighting waves",
+        "brief": "Fighting waves of enemies in one arena."
+       },
+       {
+        "id": "exploring",
+        "label": "Exploring rooms",
+        "brief": "Moving through rooms and clearing each one."
+       },
+       {
+        "id": "surviving",
+        "label": "Surviving",
+        "brief": "Staying alive as long as possible while the arena fills up."
+       }
+      ]
+     },
+     {
+      "key": "challenge",
+      "ask": "What makes it hard?",
+      "label": "What makes it hard",
+      "section": "Win, lose, progression",
+      "default": "numbers",
+      "choices": [
+       {
+        "id": "numbers",
+        "label": "Many enemies",
+        "brief": "More enemies at once in each wave."
+       },
+       {
+        "id": "patterns",
+        "label": "Enemy patterns",
+        "brief": "Fewer enemies with attacks to learn and dodge."
+       },
+       {
+        "id": "resources",
+        "label": "Scarce health",
+        "brief": "Health and pickups are scarce, so every hit counts."
+       }
+      ]
+     },
+     {
+      "key": "feel",
+      "ask": "How should a fight feel?",
+      "label": "Feel",
+      "section": "Player fantasy",
+      "default": "frantic",
+      "choices": [
+       {
+        "id": "frantic",
+        "label": "Fast and frantic",
+        "brief": "Fast and frantic: always moving, dashing out of trouble."
+       },
+       {
+        "id": "deliberate",
+        "label": "Careful",
+        "brief": "Careful: read the enemy, then strike."
+       },
+       {
+        "id": "powerful",
+        "label": "Powerful",
+        "brief": "Powerful: the player cuts through crowds."
+       }
+      ]
+     },
+     {
+      "key": "session",
+      "ask": "How long is one run?",
+      "label": "One run",
+      "section": "Session length",
+      "default": "short",
+      "choices": [
+       {
+        "id": "short",
+        "label": "5 to 10 minutes",
+        "brief": "A run lasts 5 to 10 minutes."
+       },
+       {
+        "id": "medium",
+        "label": "About 20 minutes",
+        "brief": "A run lasts about 20 minutes."
+       },
+       {
+        "id": "endless",
+        "label": "Until you fall",
+        "brief": "A run lasts until the player's health runs out."
+       }
+      ]
+     },
+     {
+      "key": "between",
+      "ask": "What carries over between runs?",
+      "label": "Between runs",
+      "section": "Win, lose, progression",
+      "default": "score",
+      "choices": [
+       {
+        "id": "score",
+        "label": "Only the high score",
+        "brief": "Only the high score carries over."
+       },
+       {
+        "id": "unlocks",
+        "label": "Unlocks",
+        "brief": "New weapons or characters unlock for later runs."
+       },
+       {
+        "id": "upgrades",
+        "label": "Upgrades",
+        "brief": "Coins buy lasting upgrades between runs."
+       }
+      ]
+     }
+    ]
+   },
+   "files": 40,
+   "features": [
+    {
+     "id": "accessibility",
+     "name": "Accessibility",
+     "summary": "Text size, high contrast, colour-blind filter, subtitles, reduced motion and flashes, hold or toggle, game speed.",
+     "caption": "Text size, contrast, subtitles, motion",
+     "default": false,
+     "available": true,
+     "reason": "",
+     "requires": [],
+     "conflicts": [],
+     "external": [],
+     "adds": {
+      "files": [
+       "features/accessibility/access_page.gd",
+       "features/accessibility/access_page.gd.uid",
+       "features/accessibility/accessibility.gd",
+       "features/accessibility/accessibility.gd.uid",
+       "features/accessibility/colour_filter.gdshader",
+       "features/accessibility/colour_filter.gdshader.uid",
+       "features/accessibility/subtitles.gd",
+       "features/accessibility/subtitles.gd.uid",
+       "tests/features/accessibility/accessibility_checks.gd",
+       "tests/features/accessibility/accessibility_checks.gd.uid",
+       "tests/features/accessibility/accessibility_test.gd",
+       "tests/features/accessibility/accessibility_test.gd.uid"
+      ],
+      "settings": [
+       "autoload/Accessibility",
+       "autoload/Subtitles"
+      ],
+      "features": []
+     }
+    },
+    {
+     "id": "behaviour",
+     "name": "Enemy behaviour",
+     "summary": "Behaviour trees for enemies in 2D and 3D: patrol, chase, flee, attack and wander, written as short text the agent edits.",
+     "caption": "Enemy behaviour trees in plain text",
+     "default": false,
+     "available": true,
+     "reason": "",
+     "requires": [],
+     "conflicts": [],
+     "external": [],
+     "adds": {
+      "files": [
+       "features/behaviour/GUIDE.md",
+       "features/behaviour/behaviour_agent.gd",
+       "features/behaviour/behaviour_agent.gd.uid",
+       "features/behaviour/behaviour_tree.gd",
+       "features/behaviour/behaviour_tree.gd.uid",
+       "features/behaviour/bt_nodes.gd",
+       "features/behaviour/bt_nodes.gd.uid",
+       "features/behaviour/trees/chaser.tres",
+       "features/behaviour/trees/coward.tres",
+       "features/behaviour/trees/guard.tres",
+       "features/behaviour/trees/wanderer.tres",
+       "tests/features/behaviour/behaviour_checks.gd",
+       "tests/features/behaviour/behaviour_checks.gd.uid",
+       "tests/features/behaviour/behaviour_test.gd",
+       "tests/features/behaviour/behaviour_test.gd.uid",
+       "tests/features/behaviour/fake_body.gd",
+       "tests/features/behaviour/fake_body.gd.uid"
+      ],
+      "settings": [],
+      "features": []
+     }
+    },
+    {
+     "id": "camera",
+     "name": "Camera rig",
+     "summary": "Cameras that follow with a dead zone and smoothing, look ahead, frame groups and shake within the player's screen shake setting, in 2D and 3D.",
+     "caption": "Follow, look ahead, shake",
+     "default": false,
+     "available": true,
+     "reason": "",
+     "requires": [],
+     "conflicts": [],
+     "external": [],
+     "adds": {
+      "files": [
+       "features/camera/GUIDE.md",
+       "features/camera/camera_rig_2d.gd",
+       "features/camera/camera_rig_2d.gd.uid",
+       "features/camera/camera_rig_3d.gd",
+       "features/camera/camera_rig_3d.gd.uid",
+       "features/camera/cameras.gd",
+       "features/camera/cameras.gd.uid",
+       "tests/features/camera/camera_checks.gd",
+       "tests/features/camera/camera_checks.gd.uid",
+       "tests/features/camera/camera_test.gd",
+       "tests/features/camera/camera_test.gd.uid"
+      ],
+      "settings": [
+       "autoload/Cameras"
+      ],
+      "features": []
+     }
+    },
+    {
+     "id": "controller",
+     "name": "Controller support",
+     "summary": "Play with a gamepad: button prompts, rumble and a Controls page to rebind keys and buttons.",
+     "caption": "Gamepad play, prompts, rebinding",
+     "default": true,
+     "available": true,
+     "reason": "",
+     "requires": [],
+     "conflicts": [],
+     "external": [],
+     "adds": {
+      "files": [
+       "features/controller/bindings.gd",
+       "features/controller/bindings.gd.uid",
+       "features/controller/controller.gd",
+       "features/controller/controller.gd.uid",
+       "features/controller/controls_page.gd",
+       "features/controller/controls_page.gd.uid",
+       "tests/features/controller/controller_checks.gd",
+       "tests/features/controller/controller_checks.gd.uid",
+       "tests/features/controller/controller_test.gd",
+       "tests/features/controller/controller_test.gd.uid"
+      ],
+      "settings": [
+       "autoload/Controller"
+      ],
+      "features": []
+     }
+    },
+    {
+     "id": "dialogue",
+     "name": "Dialogue",
+     "summary": "Conversations in plain-text files: speakers, choices, conditions and variables, in a dialogue box that follows the accessibility settings.",
+     "caption": "Conversations with choices",
+     "default": false,
+     "available": true,
+     "reason": "",
+     "requires": [],
+     "conflicts": [],
+     "external": [],
+     "adds": {
+      "files": [
+       "features/dialogue/GUIDE.md",
+       "features/dialogue/dialogue.gd",
+       "features/dialogue/dialogue.gd.uid",
+       "features/dialogue/dialogue_box.gd",
+       "features/dialogue/dialogue_box.gd.uid",
+       "features/dialogue/dialogue_file.gd",
+       "features/dialogue/dialogue_file.gd.uid",
+       "features/dialogue/dialogue_loader.gd",
+       "features/dialogue/dialogue_loader.gd.uid",
+       "features/dialogue/dialogue_parser.gd",
+       "features/dialogue/dialogue_parser.gd.uid",
+       "features/dialogue/dialogue_runner.gd",
+       "features/dialogue/dialogue_runner.gd.uid",
+       "tests/features/dialogue/dialogue_checks.gd",
+       "tests/features/dialogue/dialogue_checks.gd.uid",
+       "tests/features/dialogue/dialogue_test.gd",
+       "tests/features/dialogue/dialogue_test.gd.uid",
+       "tests/features/dialogue/guard.dlg"
+      ],
+      "settings": [
+       "autoload/Dialogue"
+      ],
+      "features": []
+     }
+    },
+    {
+     "id": "online-play",
+     "name": "Online play",
+     "summary": "Host or join a game over LAN or the internet.",
+     "caption": "Host or join over LAN or the internet",
+     "default": false,
+     "available": true,
+     "reason": "",
+     "requires": [],
+     "conflicts": [],
+     "external": [],
+     "adds": {
+      "files": [
+       "features/online-play/adapter.gd",
+       "features/online-play/adapter.gd.uid",
+       "features/online-play/enet_transport.gd",
+       "features/online-play/enet_transport.gd.uid",
+       "features/online-play/lan_discovery.gd",
+       "features/online-play/lan_discovery.gd.uid",
+       "features/online-play/lobby.gd",
+       "features/online-play/lobby.gd.uid",
+       "features/online-play/net.gd",
+       "features/online-play/net.gd.uid",
+       "features/online-play/net_adapter.gd",
+       "features/online-play/net_adapter.gd.uid",
+       "features/online-play/net_replication.gd",
+       "features/online-play/net_replication.gd.uid",
+       "features/online-play/net_session.gd",
+       "features/online-play/net_session.gd.uid",
+       "features/online-play/net_transport.gd",
+       "features/online-play/net_transport.gd.uid",
+       "features/online-play/ui/lobby_page.gd",
+       "features/online-play/ui/lobby_page.gd.uid",
+       "tests/features/online-play/blueprint_check.gd",
+       "tests/features/online-play/blueprint_check.gd.uid",
+       "tests/features/online-play/lobby_test.gd",
+       "tests/features/online-play/lobby_test.gd.uid",
+       "tests/features/online-play/net_probe.gd",
+       "tests/features/online-play/net_probe.gd.uid",
+       "tests/features/online-play/pair_check.gd",
+       "tests/features/online-play/pair_check.gd.uid",
+       "tests/features/online-play/pair_test.gd",
+       "tests/features/online-play/pair_test.gd.uid"
+      ],
+      "settings": [
+       "autoload/Lobby",
+       "autoload/Net",
+       "online/default_port",
+       "online/lan_broadcast",
+       "online/lan_port",
+       "online/max_clients",
+       "online/protocol_version",
+       "online/snapshot_exclude",
+       "online/spawn_parents",
+       "online/spawnable_scenes"
+      ],
+      "features": []
+     }
+    },
+    {
+     "id": "save-load",
+     "name": "Save and load",
+     "summary": "Three save slots and an autosave at checkpoints, with Continue, Save and Load in the menus.",
+     "caption": "Save slots and an autosave",
+     "default": true,
+     "available": true,
+     "reason": "",
+     "requires": [],
+     "conflicts": [],
+     "external": [],
+     "adds": {
+      "files": [
+       "features/save-load/blueprint_adapter.gd",
+       "features/save-load/blueprint_adapter.gd.uid",
+       "features/save-load/save_adapter.gd",
+       "features/save-load/save_adapter.gd.uid",
+       "features/save-load/save_game.gd",
+       "features/save-load/save_game.gd.uid",
+       "features/save-load/slots_page.gd",
+       "features/save-load/slots_page.gd.uid",
+       "tests/features/save-load/client_session.gd",
+       "tests/features/save-load/client_session.gd.uid",
+       "tests/features/save-load/online_checks.gd",
+       "tests/features/save-load/online_checks.gd.uid",
+       "tests/features/save-load/online_test.gd",
+       "tests/features/save-load/online_test.gd.uid",
+       "tests/features/save-load/save_load_checks.gd",
+       "tests/features/save-load/save_load_checks.gd.uid",
+       "tests/features/save-load/save_load_test.gd",
+       "tests/features/save-load/save_load_test.gd.uid",
+       "tests/features/save-load/steps.gd",
+       "tests/features/save-load/steps.gd.uid"
+      ],
+      "settings": [
+       "autoload/SaveGame",
+       "save/autosave_min_interval",
+       "save/autosave_on_checkpoint",
+       "save/data_version",
+       "save/directory"
+      ],
+      "features": []
+     }
+    },
+    {
+     "id": "steam",
+     "name": "Steam",
+     "summary": "Achievements, stats and friend lobbies on Steam, through GodotSteam.",
+     "caption": "Achievements, stats, lobbies",
+     "default": false,
+     "available": true,
+     "reason": "",
+     "requires": [],
+     "conflicts": [],
+     "external": [
+      {
+       "name": "GodotSteam GDExtension",
+       "source": "https://codeberg.org/godotsteam/godotsteam (release v4.23-gde, MIT)",
+       "version": "4.23",
+       "install": "downloaded by Joinery, pinned and hash-checked",
+       "required": false,
+       "licence": "MIT"
+      }
+     ],
+     "adds": {
+      "files": [
+       "features/steam/steam_service.gd",
+       "features/steam/steam_service.gd.uid",
+       "features/steam/steam_transport.gd",
+       "features/steam/steam_transport.gd.uid",
+       "tests/features/steam/extension_check.gd",
+       "tests/features/steam/extension_check.gd.uid",
+       "tests/features/steam/fake_steam.gd",
+       "tests/features/steam/fake_steam.gd.uid",
+       "tests/features/steam/steam_test.gd",
+       "tests/features/steam/steam_test.gd.uid"
+      ],
+      "settings": [
+       "autoload/SteamService",
+       "steam/achievement_on_complete",
+       "steam/app_id",
+       "steam/connect",
+       "steam/embed_callbacks"
+      ],
+      "features": []
+     }
+    },
+    {
+     "id": "terrain",
+     "name": "Terrain",
+     "summary": "Heightmap ground for 3D games: chunked meshes with LODs and collision, up to four painted layers, and seeded scatter of your own models.",
+     "caption": "Heightmap ground with painted layers",
+     "default": false,
+     "available": false,
+     "reason": "Terrain does not work with the Top-down arena blueprint. Terrain is 3D ground: start from a 3D blueprint (third-person, first-person or VR).",
+     "requires": [],
+     "conflicts": [],
+     "external": [
+      {
+       "name": "Terrain3D",
+       "source": "https://github.com/TokisanGames/Terrain3D (MIT, a C++ GDExtension)",
+       "version": "TBD, pending user approval",
+       "install": "separate, user-approved step; pinned in policy/terrain_alternatives.toml, refused while its hash is empty",
+       "required": false,
+       "licence": "MIT"
+      },
+      {
+       "name": "ProtonScatter",
+       "source": "https://github.com/HungryProton/scatter (MIT, a GDScript addon)",
+       "version": "TBD, pending user approval",
+       "install": "separate, user-approved step; pinned in policy/terrain_alternatives.toml, refused while its hash is empty",
+       "required": false,
+       "licence": "MIT"
+      },
+      {
+       "name": "Spatial Gardener",
+       "source": "https://github.com/dreadpon/godot_spatial_gardener (MIT, a GDScript addon)",
+       "version": "TBD, pending user approval",
+       "install": "separate, user-approved step; pinned in policy/terrain_alternatives.toml, refused while its hash is empty",
+       "required": false,
+       "licence": "MIT"
+      }
+     ],
+     "adds": {
+      "files": [],
+      "settings": [],
+      "features": []
+     }
+    },
+    {
+     "id": "translations",
+     "name": "Translations",
+     "summary": "Play in more than one language: a Language page, translation files and a check for text that runs long.",
+     "caption": "More than one language",
+     "default": false,
+     "available": true,
+     "reason": "",
+     "requires": [],
+     "conflicts": [],
+     "external": [],
+     "adds": {
+      "files": [
+       "features/translations/language.gd",
+       "features/translations/language.gd.uid",
+       "features/translations/language_page.gd",
+       "features/translations/language_page.gd.uid",
+       "features/translations/tools/extract_pot.gd",
+       "features/translations/tools/extract_pot.gd.uid",
+       "features/translations/tools/msgid_scanner.gd",
+       "features/translations/tools/msgid_scanner.gd.uid",
+       "features/translations/tools/po_file.gd",
+       "features/translations/tools/po_file.gd.uid",
+       "locale/en.po",
+       "locale/messages.pot",
+       "tests/features/translations/translations_checks.gd",
+       "tests/features/translations/translations_checks.gd.uid",
+       "tests/features/translations/translations_test.gd",
+       "tests/features/translations/translations_test.gd.uid"
+      ],
+      "settings": [
+       "autoload/Language",
+       "internationalization/locale/fallback",
+       "internationalization/locale/translations",
+       "internationalization/locale/translations_pot_files",
+       "internationalization/pseudolocalization/expansion_ratio"
+      ],
+      "features": []
+     }
+    },
+    {
+     "id": "vr",
+     "name": "VR",
+     "summary": "Play in a VR headset through OpenXR: hands, smooth move, snap turn, teleport and comfort settings, with a desktop fallback.",
+     "caption": "Play in a VR headset",
+     "default": false,
+     "available": false,
+     "reason": "VR does not work with the Top-down arena blueprint. VR needs a 3D starting point: First-person 3D, Third-person 3D or VR room.",
+     "requires": [],
+     "conflicts": [],
+     "external": [],
+     "adds": {
+      "files": [],
+      "settings": [],
+      "features": []
+     }
+    }
+   ]
+  },
+  {
+   "id": "vr-room",
+   "name": "VR room",
+   "pitch": "A small room for VR: walk or teleport, press the button to open the glass case, and put the cube on the table.",
+   "version": 1,
+   "dimension": "3d",
+   "icon": "XROrigin3D",
+   "default_features": [
+    "vr",
+    "controller",
+    "save-load"
+   ],
+   "bible_preset": "vr-3d",
+   "suggested_tools": [
+    "godot",
+    "blender",
+    "material-maker",
+    "krita",
+    "surge-xt"
+   ],
+   "main_scene": "res://core/main.tscn",
+   "hooks": {
+    "level_scene": "res://game/level.tscn",
+    "player_scene": "res://game/player/player.tscn",
+    "spawnable_scenes": [],
+    "animations": []
+   },
+   "brief": {
+    "genre": [
+     "vr",
+     "room-scale",
+     "puzzle"
+    ],
+    "camera": "First person at the player's own eye height in a headset (1.6 m on the desktop). No camera motion the player did not make: turning snaps 30 or 45 degrees, and a vignette darkens the edges while moving.",
+    "core_loop": "30 s: look around, walk or teleport to something and pick it up. 5 min: press the button to open the glass case, take the cube and set it down on the table. Session: try the other objects, throw them, and get the cube there faster.",
+    "progression": "Win: the cube rests on the table. Lose: none; a dropped object stays where it falls and can be picked up again.",
+    "verbs": [
+     [
+      "Look",
+      "head (headset) / mouse / look_left / look_right / look_up / look_down",
+      "The view follows the head; nothing moves the camera on its own"
+     ],
+     [
+      "Walk",
+      "move stick (headset) / move_forward / move_back / move_left / move_right",
+      "Steady walking speed set on the VR comfort page"
+     ],
+     [
+      "Turn",
+      "turn stick left or right (headset)",
+      "Snaps 30 or 45 degrees with a short vignette"
+     ],
+     [
+      "Teleport",
+      "turn stick forward, then let go (headset)",
+      "An arc shows where you land; blue on floor, red where you cannot"
+     ],
+     [
+      "Grab",
+      "grip (headset) / interact (desktop)",
+      "The object follows the hand; let go to drop or throw it"
+     ],
+     [
+      "Press",
+      "trigger on the pointer (headset) / interact (desktop)",
+      "The button sinks and the glass case lifts away"
+     ]
+    ]
+   },
+   "input": {
+    "pause": {
+     "keys": [
+      "Escape",
+      "P"
+     ],
+     "mouse": [],
+     "pad": [
+      "Start"
+     ]
+    },
+    "report_bug": {
+     "keys": [
+      "F8"
+     ],
+     "mouse": [],
+     "pad": []
+    },
+    "move_forward": {
+     "keys": [
+      "W",
+      "Up"
+     ],
+     "mouse": [],
+     "pad": [
+      "Left stick up",
+      "D-pad up"
+     ]
+    },
+    "move_back": {
+     "keys": [
+      "S",
+      "Down"
+     ],
+     "mouse": [],
+     "pad": [
+      "Left stick down",
+      "D-pad down"
+     ]
+    },
+    "move_left": {
+     "keys": [
+      "A",
+      "Left"
+     ],
+     "mouse": [],
+     "pad": [
+      "Left stick left",
+      "D-pad left"
+     ]
+    },
+    "move_right": {
+     "keys": [
+      "D",
+      "Right"
+     ],
+     "mouse": [],
+     "pad": [
+      "Left stick right",
+      "D-pad right"
+     ]
+    },
+    "look_left": {
+     "keys": [
+      "J"
+     ],
+     "mouse": [],
+     "pad": [
+      "Right stick left"
+     ]
+    },
+    "look_right": {
+     "keys": [
+      "L"
+     ],
+     "mouse": [],
+     "pad": [
+      "Right stick right"
+     ]
+    },
+    "look_up": {
+     "keys": [
+      "I"
+     ],
+     "mouse": [],
+     "pad": [
+      "Right stick up"
+     ]
+    },
+    "look_down": {
+     "keys": [
+      "K"
+     ],
+     "mouse": [],
+     "pad": [
+      "Right stick down"
+     ]
+    },
+    "interact": {
+     "keys": [
+      "E",
+      "F"
+     ],
+     "mouse": [
+      "left"
+     ],
+     "pad": [
+      "X"
+     ]
+    }
+   },
+   "capture": "/home/dev/joinery-rs/blueprints/vr-room/capture.png",
+   "features_supported": [
+    "accessibility",
+    "behaviour",
+    "camera",
+    "controller",
+    "dialogue",
+    "online-play",
+    "save-load",
+    "steam",
+    "terrain",
+    "translations",
+    "vr"
+   ],
+   "questions": {
+    "intro": "A few choices about how your VR room plays.",
+    "questions": [
+     {
+      "key": "focus",
+      "ask": "What do hands do most?",
+      "label": "Most of the time",
+      "section": "Core loop",
+      "default": "puzzles",
+      "choices": [
+       {
+        "id": "puzzles",
+        "label": "Solve puzzles",
+        "brief": "Picking things up and fitting them together to open the way."
+       },
+       {
+        "id": "build",
+        "label": "Build things",
+        "brief": "Stacking and building with the objects in the room."
+       },
+       {
+        "id": "play",
+        "label": "Play with objects",
+        "brief": "Throwing, catching and playing with objects for fun."
+       }
+      ]
+     },
+     {
+      "key": "challenge",
+      "ask": "What makes it hard?",
+      "label": "What makes it hard",
+      "section": "Win, lose, progression",
+      "default": "thinking",
+      "choices": [
+       {
+        "id": "thinking",
+        "label": "Only thinking",
+        "brief": "Working out what goes where; there is no fail state."
+       },
+       {
+        "id": "dexterity",
+        "label": "Steady hands",
+        "brief": "Careful placing and aiming."
+       },
+       {
+        "id": "clock",
+        "label": "A clock",
+        "brief": "Finishing before the timer runs out."
+       }
+      ]
+     },
+     {
+      "key": "feel",
+      "ask": "How should the room feel?",
+      "label": "Feel",
+      "section": "Player fantasy",
+      "default": "cosy",
+      "choices": [
+       {
+        "id": "cosy",
+        "label": "Cosy",
+        "brief": "Cosy: a warm room to tinker in."
+       },
+       {
+        "id": "mysterious",
+        "label": "Mysterious",
+        "brief": "Mysterious: the room hides how it works."
+       },
+       {
+        "id": "silly",
+        "label": "Silly",
+        "brief": "Silly: objects react in surprising ways."
+       }
+      ]
+     },
+     {
+      "key": "session",
+      "ask": "How long is one sitting?",
+      "label": "One sitting",
+      "section": "Session length",
+      "default": "short",
+      "choices": [
+       {
+        "id": "short",
+        "label": "5 to 10 minutes",
+        "brief": "5 to 10 minutes, so the headset stays comfortable."
+       },
+       {
+        "id": "medium",
+        "label": "About 20 minutes",
+        "brief": "About 20 minutes, with a natural break halfway."
+       },
+       {
+        "id": "rooms",
+        "label": "One room each time",
+        "brief": "One room per sitting, however long it takes."
+       }
+      ]
+     },
+     {
+      "key": "moving",
+      "ask": "How does the player get around?",
+      "label": "Moving",
+      "section": "Camera",
+      "default": "both",
+      "choices": [
+       {
+        "id": "both",
+        "label": "Walk or teleport",
+        "brief": "Walk with the stick or teleport, picked in comfort settings."
+       },
+       {
+        "id": "teleport",
+        "label": "Teleport only",
+        "brief": "Teleport only, for the most comfort."
+       },
+       {
+        "id": "roomscale",
+        "label": "Their own feet",
+        "brief": "Room-scale only: everything is within reach of the play space."
+       }
+      ]
+     }
+    ]
+   },
+   "files": 35,
+   "features": [
+    {
+     "id": "accessibility",
+     "name": "Accessibility",
+     "summary": "Text size, high contrast, colour-blind filter, subtitles, reduced motion and flashes, hold or toggle, game speed.",
+     "caption": "Text size, contrast, subtitles, motion",
+     "default": false,
+     "available": true,
+     "reason": "",
+     "requires": [],
+     "conflicts": [],
+     "external": [],
+     "adds": {
+      "files": [
+       "features/accessibility/access_page.gd",
+       "features/accessibility/access_page.gd.uid",
+       "features/accessibility/accessibility.gd",
+       "features/accessibility/accessibility.gd.uid",
+       "features/accessibility/colour_filter.gdshader",
+       "features/accessibility/colour_filter.gdshader.uid",
+       "features/accessibility/subtitles.gd",
+       "features/accessibility/subtitles.gd.uid",
+       "tests/features/accessibility/accessibility_checks.gd",
+       "tests/features/accessibility/accessibility_checks.gd.uid",
+       "tests/features/accessibility/accessibility_test.gd",
+       "tests/features/accessibility/accessibility_test.gd.uid"
+      ],
+      "settings": [
+       "autoload/Accessibility",
+       "autoload/Subtitles"
+      ],
+      "features": []
+     }
+    },
+    {
+     "id": "behaviour",
+     "name": "Enemy behaviour",
+     "summary": "Behaviour trees for enemies in 2D and 3D: patrol, chase, flee, attack and wander, written as short text the agent edits.",
+     "caption": "Enemy behaviour trees in plain text",
+     "default": false,
+     "available": true,
+     "reason": "",
+     "requires": [],
+     "conflicts": [],
+     "external": [],
+     "adds": {
+      "files": [
+       "features/behaviour/GUIDE.md",
+       "features/behaviour/behaviour_agent.gd",
+       "features/behaviour/behaviour_agent.gd.uid",
+       "features/behaviour/behaviour_tree.gd",
+       "features/behaviour/behaviour_tree.gd.uid",
+       "features/behaviour/bt_nodes.gd",
+       "features/behaviour/bt_nodes.gd.uid",
+       "features/behaviour/trees/chaser.tres",
+       "features/behaviour/trees/coward.tres",
+       "features/behaviour/trees/guard.tres",
+       "features/behaviour/trees/wanderer.tres",
+       "tests/features/behaviour/behaviour_checks.gd",
+       "tests/features/behaviour/behaviour_checks.gd.uid",
+       "tests/features/behaviour/behaviour_test.gd",
+       "tests/features/behaviour/behaviour_test.gd.uid",
+       "tests/features/behaviour/fake_body.gd",
+       "tests/features/behaviour/fake_body.gd.uid"
+      ],
+      "settings": [],
+      "features": []
+     }
+    },
+    {
+     "id": "camera",
+     "name": "Camera rig",
+     "summary": "Cameras that follow with a dead zone and smoothing, look ahead, frame groups and shake within the player's screen shake setting, in 2D and 3D.",
+     "caption": "Follow, look ahead, shake",
+     "default": false,
+     "available": true,
+     "reason": "",
+     "requires": [],
+     "conflicts": [],
+     "external": [],
+     "adds": {
+      "files": [
+       "features/camera/GUIDE.md",
+       "features/camera/camera_rig_2d.gd",
+       "features/camera/camera_rig_2d.gd.uid",
+       "features/camera/camera_rig_3d.gd",
+       "features/camera/camera_rig_3d.gd.uid",
+       "features/camera/cameras.gd",
+       "features/camera/cameras.gd.uid",
+       "tests/features/camera/camera_checks.gd",
+       "tests/features/camera/camera_checks.gd.uid",
+       "tests/features/camera/camera_test.gd",
+       "tests/features/camera/camera_test.gd.uid"
+      ],
+      "settings": [
+       "autoload/Cameras"
+      ],
+      "features": []
+     }
+    },
+    {
+     "id": "controller",
+     "name": "Controller support",
+     "summary": "Play with a gamepad: button prompts, rumble and a Controls page to rebind keys and buttons.",
+     "caption": "Gamepad play, prompts, rebinding",
+     "default": true,
+     "available": true,
+     "reason": "",
+     "requires": [],
+     "conflicts": [],
+     "external": [],
+     "adds": {
+      "files": [
+       "features/controller/bindings.gd",
+       "features/controller/bindings.gd.uid",
+       "features/controller/controller.gd",
+       "features/controller/controller.gd.uid",
+       "features/controller/controls_page.gd",
+       "features/controller/controls_page.gd.uid",
+       "tests/features/controller/controller_checks.gd",
+       "tests/features/controller/controller_checks.gd.uid",
+       "tests/features/controller/controller_test.gd",
+       "tests/features/controller/controller_test.gd.uid"
+      ],
+      "settings": [
+       "autoload/Controller"
+      ],
+      "features": []
+     }
+    },
+    {
+     "id": "dialogue",
+     "name": "Dialogue",
+     "summary": "Conversations in plain-text files: speakers, choices, conditions and variables, in a dialogue box that follows the accessibility settings.",
+     "caption": "Conversations with choices",
+     "default": false,
+     "available": true,
+     "reason": "",
+     "requires": [],
+     "conflicts": [],
+     "external": [],
+     "adds": {
+      "files": [
+       "features/dialogue/GUIDE.md",
+       "features/dialogue/dialogue.gd",
+       "features/dialogue/dialogue.gd.uid",
+       "features/dialogue/dialogue_box.gd",
+       "features/dialogue/dialogue_box.gd.uid",
+       "features/dialogue/dialogue_file.gd",
+       "features/dialogue/dialogue_file.gd.uid",
+       "features/dialogue/dialogue_loader.gd",
+       "features/dialogue/dialogue_loader.gd.uid",
+       "features/dialogue/dialogue_parser.gd",
+       "features/dialogue/dialogue_parser.gd.uid",
+       "features/dialogue/dialogue_runner.gd",
+       "features/dialogue/dialogue_runner.gd.uid",
+       "tests/features/dialogue/dialogue_checks.gd",
+       "tests/features/dialogue/dialogue_checks.gd.uid",
+       "tests/features/dialogue/dialogue_test.gd",
+       "tests/features/dialogue/dialogue_test.gd.uid",
+       "tests/features/dialogue/guard.dlg"
+      ],
+      "settings": [
+       "autoload/Dialogue"
+      ],
+      "features": []
+     }
+    },
+    {
+     "id": "online-play",
+     "name": "Online play",
+     "summary": "Host or join a game over LAN or the internet.",
+     "caption": "Host or join over LAN or the internet",
+     "default": false,
+     "available": true,
+     "reason": "",
+     "requires": [],
+     "conflicts": [],
+     "external": [],
+     "adds": {
+      "files": [
+       "features/online-play/adapter.gd",
+       "features/online-play/adapter.gd.uid",
+       "features/online-play/enet_transport.gd",
+       "features/online-play/enet_transport.gd.uid",
+       "features/online-play/lan_discovery.gd",
+       "features/online-play/lan_discovery.gd.uid",
+       "features/online-play/lobby.gd",
+       "features/online-play/lobby.gd.uid",
+       "features/online-play/net.gd",
+       "features/online-play/net.gd.uid",
+       "features/online-play/net_adapter.gd",
+       "features/online-play/net_adapter.gd.uid",
+       "features/online-play/net_replication.gd",
+       "features/online-play/net_replication.gd.uid",
+       "features/online-play/net_session.gd",
+       "features/online-play/net_session.gd.uid",
+       "features/online-play/net_transport.gd",
+       "features/online-play/net_transport.gd.uid",
+       "features/online-play/ui/lobby_page.gd",
+       "features/online-play/ui/lobby_page.gd.uid",
+       "tests/features/online-play/blueprint_check.gd",
+       "tests/features/online-play/blueprint_check.gd.uid",
+       "tests/features/online-play/lobby_test.gd",
+       "tests/features/online-play/lobby_test.gd.uid",
+       "tests/features/online-play/net_probe.gd",
+       "tests/features/online-play/net_probe.gd.uid",
+       "tests/features/online-play/pair_check.gd",
+       "tests/features/online-play/pair_check.gd.uid",
+       "tests/features/online-play/pair_test.gd",
+       "tests/features/online-play/pair_test.gd.uid"
+      ],
+      "settings": [
+       "autoload/Lobby",
+       "autoload/Net",
+       "online/default_port",
+       "online/lan_broadcast",
+       "online/lan_port",
+       "online/max_clients",
+       "online/protocol_version",
+       "online/snapshot_exclude",
+       "online/spawn_parents",
+       "online/spawnable_scenes"
+      ],
+      "features": []
+     }
+    },
+    {
+     "id": "save-load",
+     "name": "Save and load",
+     "summary": "Three save slots and an autosave at checkpoints, with Continue, Save and Load in the menus.",
+     "caption": "Save slots and an autosave",
+     "default": true,
+     "available": true,
+     "reason": "",
+     "requires": [],
+     "conflicts": [],
+     "external": [],
+     "adds": {
+      "files": [
+       "features/save-load/blueprint_adapter.gd",
+       "features/save-load/blueprint_adapter.gd.uid",
+       "features/save-load/save_adapter.gd",
+       "features/save-load/save_adapter.gd.uid",
+       "features/save-load/save_game.gd",
+       "features/save-load/save_game.gd.uid",
+       "features/save-load/slots_page.gd",
+       "features/save-load/slots_page.gd.uid",
+       "tests/features/save-load/client_session.gd",
+       "tests/features/save-load/client_session.gd.uid",
+       "tests/features/save-load/online_checks.gd",
+       "tests/features/save-load/online_checks.gd.uid",
+       "tests/features/save-load/online_test.gd",
+       "tests/features/save-load/online_test.gd.uid",
+       "tests/features/save-load/save_load_checks.gd",
+       "tests/features/save-load/save_load_checks.gd.uid",
+       "tests/features/save-load/save_load_test.gd",
+       "tests/features/save-load/save_load_test.gd.uid",
+       "tests/features/save-load/steps.gd",
+       "tests/features/save-load/steps.gd.uid"
+      ],
+      "settings": [
+       "autoload/SaveGame",
+       "save/autosave_min_interval",
+       "save/autosave_on_checkpoint",
+       "save/data_version",
+       "save/directory"
+      ],
+      "features": []
+     }
+    },
+    {
+     "id": "steam",
+     "name": "Steam",
+     "summary": "Achievements, stats and friend lobbies on Steam, through GodotSteam.",
+     "caption": "Achievements, stats, lobbies",
+     "default": false,
+     "available": true,
+     "reason": "",
+     "requires": [],
+     "conflicts": [],
+     "external": [
+      {
+       "name": "GodotSteam GDExtension",
+       "source": "https://codeberg.org/godotsteam/godotsteam (release v4.23-gde, MIT)",
+       "version": "4.23",
+       "install": "downloaded by Joinery, pinned and hash-checked",
+       "required": false,
+       "licence": "MIT"
+      }
+     ],
+     "adds": {
+      "files": [
+       "features/steam/steam_service.gd",
+       "features/steam/steam_service.gd.uid",
+       "features/steam/steam_transport.gd",
+       "features/steam/steam_transport.gd.uid",
+       "tests/features/steam/extension_check.gd",
+       "tests/features/steam/extension_check.gd.uid",
+       "tests/features/steam/fake_steam.gd",
+       "tests/features/steam/fake_steam.gd.uid",
+       "tests/features/steam/steam_test.gd",
+       "tests/features/steam/steam_test.gd.uid"
+      ],
+      "settings": [
+       "autoload/SteamService",
+       "steam/achievement_on_complete",
+       "steam/app_id",
+       "steam/connect",
+       "steam/embed_callbacks"
+      ],
+      "features": []
+     }
+    },
+    {
+     "id": "terrain",
+     "name": "Terrain",
+     "summary": "Heightmap ground for 3D games: chunked meshes with LODs and collision, up to four painted layers, and seeded scatter of your own models.",
+     "caption": "Heightmap ground with painted layers",
+     "default": false,
+     "available": true,
+     "reason": "",
+     "requires": [],
+     "conflicts": [],
+     "external": [
+      {
+       "name": "Terrain3D",
+       "source": "https://github.com/TokisanGames/Terrain3D (MIT, a C++ GDExtension)",
+       "version": "TBD, pending user approval",
+       "install": "separate, user-approved step; pinned in policy/terrain_alternatives.toml, refused while its hash is empty",
+       "required": false,
+       "licence": "MIT"
+      },
+      {
+       "name": "ProtonScatter",
+       "source": "https://github.com/HungryProton/scatter (MIT, a GDScript addon)",
+       "version": "TBD, pending user approval",
+       "install": "separate, user-approved step; pinned in policy/terrain_alternatives.toml, refused while its hash is empty",
+       "required": false,
+       "licence": "MIT"
+      },
+      {
+       "name": "Spatial Gardener",
+       "source": "https://github.com/dreadpon/godot_spatial_gardener (MIT, a GDScript addon)",
+       "version": "TBD, pending user approval",
+       "install": "separate, user-approved step; pinned in policy/terrain_alternatives.toml, refused while its hash is empty",
+       "required": false,
+       "licence": "MIT"
+      }
+     ],
+     "adds": {
+      "files": [
+       "features/terrain/GUIDE.md",
+       "features/terrain/terrain.gd",
+       "features/terrain/terrain.gd.uid",
+       "features/terrain/terrain.gdshader",
+       "features/terrain/terrain.gdshader.uid",
+       "features/terrain/terrain_bake.gd",
+       "features/terrain/terrain_bake.gd.uid",
+       "features/terrain/terrain_layer.gd",
+       "features/terrain/terrain_layer.gd.uid",
+       "features/terrain/terrain_map.gd",
+       "features/terrain/terrain_map.gd.uid",
+       "features/terrain/terrain_ops.gd",
+       "features/terrain/terrain_ops.gd.uid",
+       "features/terrain/terrain_png.gd",
+       "features/terrain/terrain_png.gd.uid",
+       "features/terrain/terrain_scatter.gd",
+       "features/terrain/terrain_scatter.gd.uid",
+       "tests/features/terrain/terrain_checks.gd",
+       "tests/features/terrain/terrain_checks.gd.uid",
+       "tests/features/terrain/terrain_test.gd",
+       "tests/features/terrain/terrain_test.gd.uid"
+      ],
+      "settings": [],
+      "features": []
+     }
+    },
+    {
+     "id": "translations",
+     "name": "Translations",
+     "summary": "Play in more than one language: a Language page, translation files and a check for text that runs long.",
+     "caption": "More than one language",
+     "default": false,
+     "available": true,
+     "reason": "",
+     "requires": [],
+     "conflicts": [],
+     "external": [],
+     "adds": {
+      "files": [
+       "features/translations/language.gd",
+       "features/translations/language.gd.uid",
+       "features/translations/language_page.gd",
+       "features/translations/language_page.gd.uid",
+       "features/translations/tools/extract_pot.gd",
+       "features/translations/tools/extract_pot.gd.uid",
+       "features/translations/tools/msgid_scanner.gd",
+       "features/translations/tools/msgid_scanner.gd.uid",
+       "features/translations/tools/po_file.gd",
+       "features/translations/tools/po_file.gd.uid",
+       "locale/en.po",
+       "locale/messages.pot",
+       "tests/features/translations/translations_checks.gd",
+       "tests/features/translations/translations_checks.gd.uid",
+       "tests/features/translations/translations_test.gd",
+       "tests/features/translations/translations_test.gd.uid"
+      ],
+      "settings": [
+       "autoload/Language",
+       "internationalization/locale/fallback",
+       "internationalization/locale/translations",
+       "internationalization/locale/translations_pot_files",
+       "internationalization/pseudolocalization/expansion_ratio"
+      ],
+      "features": []
+     }
+    },
+    {
+     "id": "vr",
+     "name": "VR",
+     "summary": "Play in a VR headset through OpenXR: hands, smooth move, snap turn, teleport and comfort settings, with a desktop fallback.",
+     "caption": "Play in a VR headset",
+     "default": true,
+     "available": true,
+     "reason": "",
+     "requires": [],
+     "conflicts": [],
+     "external": [],
+     "adds": {
+      "files": [
+       "features/vr/comfort.gd",
+       "features/vr/comfort.gd.uid",
+       "features/vr/comfort_page.gd",
+       "features/vr/comfort_page.gd.uid",
+       "features/vr/menu_panel.gd",
+       "features/vr/menu_panel.gd.uid",
+       "features/vr/openxr_action_map.tres",
+       "features/vr/vignette.gdshader",
+       "features/vr/vignette.gdshader.uid",
+       "features/vr/vr.gd",
+       "features/vr/vr.gd.uid",
+       "features/vr/xr_hand.gd",
+       "features/vr/xr_hand.gd.uid",
+       "features/vr/xr_rig.gd",
+       "features/vr/xr_rig.gd.uid",
+       "features/vr/xr_rig.tscn",
+       "tests/features/vr/fake_pickable.gd",
+       "tests/features/vr/fake_pickable.gd.uid",
+       "tests/features/vr/vr_checks.gd",
+       "tests/features/vr/vr_checks.gd.uid",
+       "tests/features/vr/vr_test.gd",
+       "tests/features/vr/vr_test.gd.uid"
+      ],
+      "settings": [
+       "autoload/VR",
+       "xr/openxr/default_action_map",
+       "xr/openxr/enabled",
+       "xr/openxr/startup_alert",
+       "xr/shaders/enabled"
+      ],
+      "features": []
+     }
+    }
+   ]
+  }
+ ],
+ "features": [
+  {
+   "id": "accessibility",
+   "name": "Accessibility",
+   "summary": "Text size, high contrast, colour-blind filter, subtitles, reduced motion and flashes, hold or toggle, game speed.",
+   "caption": "Text size, contrast, subtitles, motion",
+   "version": 1,
+   "requires": [],
+   "conflicts": [],
+   "enhances": [
+    "controller"
+   ],
+   "blueprints": [
+    "*"
+   ],
+   "unsupported": "",
+   "external": []
+  },
+  {
+   "id": "behaviour",
+   "name": "Enemy behaviour",
+   "summary": "Behaviour trees for enemies in 2D and 3D: patrol, chase, flee, attack and wander, written as short text the agent edits.",
+   "caption": "Enemy behaviour trees in plain text",
+   "version": 1,
+   "requires": [],
+   "conflicts": [],
+   "enhances": [],
+   "blueprints": [
+    "*"
+   ],
+   "unsupported": "",
+   "external": []
+  },
+  {
+   "id": "camera",
+   "name": "Camera rig",
+   "summary": "Cameras that follow with a dead zone and smoothing, look ahead, frame groups and shake within the player's screen shake setting, in 2D and 3D.",
+   "caption": "Follow, look ahead, shake",
+   "version": 1,
+   "requires": [],
+   "conflicts": [],
+   "enhances": [
+    "accessibility"
+   ],
+   "blueprints": [
+    "*"
+   ],
+   "unsupported": "",
+   "external": []
+  },
+  {
+   "id": "controller",
+   "name": "Controller support",
+   "summary": "Play with a gamepad: button prompts, rumble and a Controls page to rebind keys and buttons.",
+   "caption": "Gamepad play, prompts, rebinding",
+   "version": 1,
+   "requires": [],
+   "conflicts": [],
+   "enhances": [],
+   "blueprints": [
+    "*"
+   ],
+   "unsupported": "",
+   "external": []
+  },
+  {
+   "id": "dialogue",
+   "name": "Dialogue",
+   "summary": "Conversations in plain-text files: speakers, choices, conditions and variables, in a dialogue box that follows the accessibility settings.",
+   "caption": "Conversations with choices",
+   "version": 1,
+   "requires": [],
+   "conflicts": [],
+   "enhances": [
+    "accessibility",
+    "translations"
+   ],
+   "blueprints": [
+    "*"
+   ],
+   "unsupported": "",
+   "external": []
+  },
+  {
+   "id": "online-play",
+   "name": "Online play",
+   "summary": "Host or join a game over LAN or the internet.",
+   "caption": "Host or join over LAN or the internet",
+   "version": 1,
+   "requires": [],
+   "conflicts": [],
+   "enhances": [],
+   "blueprints": [
+    "*"
+   ],
+   "unsupported": "",
+   "external": []
+  },
+  {
+   "id": "save-load",
+   "name": "Save and load",
+   "summary": "Three save slots and an autosave at checkpoints, with Continue, Save and Load in the menus.",
+   "caption": "Save slots and an autosave",
+   "version": 1,
+   "requires": [],
+   "conflicts": [],
+   "enhances": [
+    "online-play"
+   ],
+   "blueprints": [
+    "*"
+   ],
+   "unsupported": "",
+   "external": []
+  },
+  {
+   "id": "steam",
+   "name": "Steam",
+   "summary": "Achievements, stats and friend lobbies on Steam, through GodotSteam.",
+   "caption": "Achievements, stats, lobbies",
+   "version": 1,
+   "requires": [],
+   "conflicts": [],
+   "enhances": [
+    "online-play"
+   ],
+   "blueprints": [
+    "*"
+   ],
+   "unsupported": "",
+   "external": [
+    {
+     "name": "GodotSteam GDExtension",
+     "source": "https://codeberg.org/godotsteam/godotsteam (release v4.23-gde, MIT)",
+     "version": "4.23",
+     "install": "downloaded by Joinery, pinned and hash-checked",
+     "required": false,
+     "licence": "MIT"
+    }
+   ]
+  },
+  {
+   "id": "terrain",
+   "name": "Terrain",
+   "summary": "Heightmap ground for 3D games: chunked meshes with LODs and collision, up to four painted layers, and seeded scatter of your own models.",
+   "caption": "Heightmap ground with painted layers",
+   "version": 1,
+   "requires": [],
+   "conflicts": [],
+   "enhances": [],
+   "blueprints": [
+    "third-person-3d",
+    "first-person-3d",
+    "vr-room"
+   ],
+   "unsupported": "Terrain is 3D ground: start from a 3D blueprint (third-person, first-person or VR).",
+   "external": [
+    {
+     "name": "Terrain3D",
+     "source": "https://github.com/TokisanGames/Terrain3D (MIT, a C++ GDExtension)",
+     "version": "TBD, pending user approval",
+     "install": "separate, user-approved step; pinned in policy/terrain_alternatives.toml, refused while its hash is empty",
+     "required": false,
+     "licence": "MIT"
+    },
+    {
+     "name": "ProtonScatter",
+     "source": "https://github.com/HungryProton/scatter (MIT, a GDScript addon)",
+     "version": "TBD, pending user approval",
+     "install": "separate, user-approved step; pinned in policy/terrain_alternatives.toml, refused while its hash is empty",
+     "required": false,
+     "licence": "MIT"
+    },
+    {
+     "name": "Spatial Gardener",
+     "source": "https://github.com/dreadpon/godot_spatial_gardener (MIT, a GDScript addon)",
+     "version": "TBD, pending user approval",
+     "install": "separate, user-approved step; pinned in policy/terrain_alternatives.toml, refused while its hash is empty",
+     "required": false,
+     "licence": "MIT"
+    }
+   ]
+  },
+  {
+   "id": "translations",
+   "name": "Translations",
+   "summary": "Play in more than one language: a Language page, translation files and a check for text that runs long.",
+   "caption": "More than one language",
+   "version": 1,
+   "requires": [],
+   "conflicts": [],
+   "enhances": [],
+   "blueprints": [
+    "*"
+   ],
+   "unsupported": "",
+   "external": []
+  },
+  {
+   "id": "vr",
+   "name": "VR",
+   "summary": "Play in a VR headset through OpenXR: hands, smooth move, snap turn, teleport and comfort settings, with a desktop fallback.",
+   "caption": "Play in a VR headset",
+   "version": 1,
+   "requires": [],
+   "conflicts": [],
+   "enhances": [
+    "controller",
+    "save-load"
+   ],
+   "blueprints": [
+    "first-person-3d",
+    "third-person-3d",
+    "vr-room"
+   ],
+   "unsupported": "VR needs a 3D starting point: First-person 3D, Third-person 3D or VR room.",
+   "external": []
+  }
+ ],
+ "presets": [
+  {
+   "id": "none",
+   "name": "None"
+  },
+  {
+   "id": "cards-ui",
+   "name": "Cards and UI"
+  },
+  {
+   "id": "flat-2d",
+   "name": "Flat 2D"
+  },
+  {
+   "id": "lowpoly-3d",
+   "name": "Low-poly 3D"
+  },
+  {
+   "id": "pixel-2d",
+   "name": "Pixel 2D"
+  },
+  {
+   "id": "stylised-pbr-3d",
+   "name": "Stylised PBR 3D"
+  },
+  {
+   "id": "vr-3d",
+   "name": "VR 3D"
+  }
+ ]
+}

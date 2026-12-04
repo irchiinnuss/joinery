@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "example": true,
+  "id": "example.ambientcg-textures",
+  "name": "ambientCG textures",
+  "version": "0.1.0",
+  "author": { "name": "Example contributor" },
+  "homepage": "https://ambientcg.com",
+  "licence": "MIT",
+  "kind": "library",
+  "summary": "EXAMPLE ONLY. Browse CC0 PBR textures and HDRIs and import the ones you choose.",
+  "description": "Documentation example of a library add-on. You search the library inside the Add-ons hub and press Import on the items you want. Joinery downloads them for you, records each file as your own import with its page, licence and credit, and never lets an agent search or download from the library: installing it adds the library to this project's asset-site stop.",
+  "icon": "icon.svg",
+  "permissions": {
+    "network": { "hosts": ["ambientcg.com"] },
+    "mcp": false,
+    "writes": ["art/imports/ambientcg/**"],
+    "generative": false,
+    "imports_assets": true
+  },
+  "library": {
+    "licences": ["CC0-1.0"],
+    "attribution": "never",
+    "kinds": ["texture", "material", "hdri"]
+  },
+  "entry": {
+    "type": "library",
+    "api": {
+      "base_url": "https://ambientcg.com",
+      "search": "/api/v2/full_json",
+      "item": "/api/v2/full_json",
+      "adapter": "ambientcg"
+    }
+  },
+  "outputs": { "origin": "human-import", "domains": ["materials"] }
+}

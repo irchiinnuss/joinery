@@ -116,9 +116,24 @@ def released(project: Path, verdict: Verdict | None) -> bool:
     )
 
 
-def _known(target: str) -> bool:
+def _addon_known(project: Path, target: str) -> bool:
+    """A target an installed generative add-on's stop names: one of its declared
+    hosts, or ``server/tool`` for a tool it declares as generating (ADR 0097)."""
+    from joinery import addons
+
+    if target in {_canon(host) for host in addons.generative_hosts(project)}:
+        return True
+    server, sep, tool = target.partition("/")
+    return bool(sep and tool) and tool in {
+        name.lower() for name in addons.generative_tools(project, server)
+    }
+
+
+def _known(target: str, project: Path | None = None) -> bool:
     """Whether a stop in this project could have named this target (a typo must
     not record an approval that never releases anything)."""
+    if project is not None and _addon_known(owner(project), target):
+        return True
     denylist = load_denylist()
     if target in denylist.hosts or target in denylist.packages:
         return True
@@ -152,7 +167,7 @@ def approve(project: Path, target: str, approved_by: str) -> dict[str, str]:
             "or a server/tool."
         )
     canon = _canon(target)
-    if not _known(canon):
+    if not _known(canon, project):
         raise ValueError(
             f"{target!r} is not something this project's policy stops. Approve "
             "the target the stop named: a blocked generative host (meshy.ai), a "

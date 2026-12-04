@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "example": true,
+  "id": "example.generative-3d",
+  "name": "Example 3D generator",
+  "version": "0.1.0",
+  "author": { "name": "Example contributor" },
+  "homepage": "https://example.invalid/generative-3d",
+  "licence": "Apache-2.0",
+  "kind": "generative",
+  "summary": "EXAMPLE ONLY. Text and image to 3D through a made-up paid cloud service. Generative.",
+  "description": "Documentation example of a generative add-on, for a service that does not exist. Installing it lets Journeyman use the service to generate in this project without asking each time, while it stays installed and turned on; turning it off or removing it ends that at once. Everything it makes is recorded as made with your custom tool, never as tool-created. Package name and hash are placeholders.",
+  "icon": "icon.svg",
+  "permissions": {
+    "network": { "hosts": ["api.example-3d.invalid"] },
+    "mcp": true,
+    "writes": ["art/generated/example-3d/**"],
+    "generative": true,
+    "imports_assets": false
+  },
+  "generative": {
+    "sends": "Your text prompt and, when you give one, a reference image.",
+    "to": "Example 3D Inc. (a made-up commercial service).",
+    "cost": { "model": "credits", "note": "Paid credits per generation, on your own account with the service." },
+    "retention": "Read the service's own terms before installing.",
+    "tools": ["text_to_3d", "image_to_3d", "retexture"]
+  },
+  "entry": {
+    "type": "mcp",
+    "server": "example-3d",
+    "command": "uvx",
+    "args": ["example-3d-mcp==0.1.0"],
+    "package": {
+      "registry": "pypi",
+      "name": "example-3d-mcp",
+      "version": "0.1.0",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+    }
+  },
+  "config": [
+    {
+      "key": "api_key",
+      "label": "API key",
+      "kind": "secret",
+      "required": true,
+      "env": "EXAMPLE_3D_API_KEY",
+      "help": "Stored privately on this computer, outside the project. Never written to joinery.toml."
+    },
+    {
+      "key": "style",
+      "label": "Default style",
+      "kind": "choice",
+      "choices": ["realistic", "sculpture", "low-poly"],
+      "default": "low-poly"
+    }
+  ],
+  "outputs": { "origin": "custom-tool", "domains": ["3d"] }
+}

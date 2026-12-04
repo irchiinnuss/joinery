@@ -1,0 +1,120 @@
+/* unslop-workshop: exported tokens */
+:root {
+  --color-primary: #1f1d1a;
+  --color-primary-hover: #38352f;
+  --color-on-primary: #ffffff;
+  --color-primary-soft: #efede9;
+  --color-surface: #faf9f7;
+  --color-surface-sidebar: #f3f2ef;
+  --color-surface-raised: #ffffff;
+  --color-surface-sunk: #ecebe7;
+  --color-surface-hover: #f4f3f0;
+  --color-surface-sidebar-hover: #e9e7e3;
+  --color-surface-selected: #e3e1dc;
+  --color-surface-selected-raised: #edebe7;
+  --color-line: #ebe9e5;
+  --color-line-strong: #dcdad5;
+  --color-divider: #d6d4cf;
+  --color-on-surface: #1f1d1a;
+  --color-on-surface-variant: #53504a;
+  --color-on-surface-muted: #64605a;
+  --color-status-pending: #b07d36;
+  --color-status-pending-text: #8a5f22;
+  --color-status-pending-soft: #f3ebdf;
+  --color-accent: #8a5f22;
+  --color-status-making: #50525d;
+  --color-status-accepted: #2f9e5b;
+  --color-status-accepted-text: #27824b;
+  --color-status-discarded: #8c8880;
+  --color-status-failed: #d14b4b;
+  --color-status-failed-text: #c24444;
+  --color-viewport: #1d1f24;
+  --color-primary-dark: #efebe4;
+  --color-primary-hover-dark: #ffffff;
+  --color-on-primary-dark: #12110f;
+  --color-primary-soft-dark: #2d2b28;
+  --color-surface-dark: #121110;
+  --color-surface-sidebar-dark: #0d0c0b;
+  --color-surface-raised-dark: #181715;
+  --color-surface-sunk-dark: #090908;
+  --color-surface-hover-dark: #22211e;
+  --color-surface-sidebar-hover-dark: #171614;
+  --color-surface-selected-dark: #1f1d1b;
+  --color-surface-selected-raised-dark: #2a2826;
+  --color-line-dark: #2b2927;
+  --color-line-strong-dark: #383633;
+  --color-divider-dark: #423f3b;
+  --color-on-surface-dark: #ece9e3;
+  --color-on-surface-variant-dark: #ada89f;
+  --color-on-surface-muted-dark: #8b867d;
+  --color-status-pending-dark: #e6b66b;
+  --color-status-pending-text-dark: #e6b66b;
+  --color-status-pending-soft-dark: #2a2318;
+  --color-accent-dark: #e6b66b;
+  --color-status-making-dark: #cbc7c0;
+  --color-status-accepted-dark: #4cc27c;
+  --color-status-accepted-text-dark: #4cc27c;
+  --color-status-discarded-dark: #827d75;
+  --color-status-failed-dark: #ef6b6b;
+  --color-status-failed-text-dark: #ef6b6b;
+  --color-viewport-dark: #161616;
+  --color-overlay: #16181c;
+  --color-on-overlay: #ffffff;
+  --color-on-viewport: #dfe1e6;
+  --color-tool-godot: #3e7aa7;
+  --color-tool-blender: #b3610a;
+  --color-tool-krita: #327bb8;
+  --color-tool-material-maker: #8a5cd1;
+  --color-tool-supercollider: #3a8361;
+  --color-tool-surge: #d04738;
+  --color-tool-code: #5f6370;
+  --color-tool-audio: #2f63b8;
+  --color-on-tool: #ffffff;
+  --color-avatar-user: #39836b;
+  --color-avatar-journeyman: #5d5a54;
+  --spacing-1: 4px;
+  --spacing-2: 8px;
+  --spacing-3: 12px;
+  --spacing-4: 16px;
+  --spacing-6: 24px;
+  --spacing-8: 32px;
+  --spacing-control-sm: 24px;
+  --spacing-control-md: 28px;
+  --spacing-control-lg: 32px;
+  --spacing-row: 32px;
+  --spacing-header: 44px;
+  --spacing-tabbar: 40px;
+  --spacing-sidebar: 224px;
+  --spacing-inspector: 360px;
+  --spacing-reading: 720px;
+  --rounded-xs: 4px;
+  --rounded-sm: 6px;
+  --rounded-md: 8px;
+  --rounded-lg: 10px;
+  --rounded-xl: 12px;
+  --rounded-2xl: 14px;
+  --rounded-full: 9999px;
+}
+
+
+
+/* type: approximation of the proposal's typography (the alpha export carries no type variables) */
+.ccard-t, .bar h1, .feed-intro h2, aside h2, .empty h4, .vp-empty h4, .agroup, .sec, .head h2, .ws-name,
+.card-head .nm, .vp-pill .t, .menu-label, .segnav .n, .cname, h1, h2, h3, .wordmark { font-weight: 500 !important; letter-spacing: 0 !important; }
+.ccard-t { font-size: 14px !important; }
+.tool-glyph { font-weight: 600 !important; letter-spacing: 0 !important; }
+.sketch { color: transparent !important; letter-spacing: 0 !important; }
+.acard:hover .thumb img { transform: none !important; }
+
+/* wiring: where the proposal points the accent */
+:root[data-theme="dark"] { --color-accent: var(--color-accent-dark); }
+:focus-visible { outline-color: var(--color-accent) !important; }
+.ink { background: var(--color-accent) !important; }
+.dots i.on { background: var(--color-accent) !important; }
+
+/* signature: the scribe line on the change being decided, no ring */
+.ccard[aria-pressed="true"], .rcard[aria-pressed="true"], .rrow[aria-pressed="true"] { position: relative; }
+.ccard[aria-pressed="true"], .rcard[aria-pressed="true"] { border-color: var(--line-strong) !important; box-shadow: var(--shadow-sm) !important; }
+.ccard[aria-pressed="true"]::after, .rcard[aria-pressed="true"]::after, .rrow[aria-pressed="true"]::after {
+  content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 2px; background: var(--color-accent); z-index: 3; pointer-events: none; }
+.acard[aria-pressed="true"], .part[aria-pressed="true"], .card[aria-checked="true"], .card[aria-selected="true"] { border-color: var(--color-accent) !important; box-shadow: 0 0 0 1px var(--color-accent) !important; }

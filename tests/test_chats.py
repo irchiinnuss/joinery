@@ -472,6 +472,38 @@ def test_a_skipped_call_is_kept_as_a_quiet_step(tmp_path: Path) -> None:
     ] * 2
 
 
+def test_words_around_a_step_are_messages_of_their_own(tmp_path: Path) -> None:
+    from bridge.chat_record import ChatRecorder
+
+    record = ChatRecorder(tmp_path, "opencode")
+    record.begin({"text": "Make the lawn bumpy"}, ())
+    # An agent that never says where a message starts (new_message only once).
+    record.observe(
+        {"kind": "message_delta", "text": "Reading the ", "new_message": True}
+    )
+    record.observe({"kind": "message_delta", "text": "docs in parallel."})
+    record.observe(
+        {"kind": "trail", "id": "a", "text": "Reading notes.md", "state": "running"}
+    )
+    record.observe(
+        {"kind": "trail", "id": "a", "text": "Reading notes.md", "state": "done"}
+    )
+    record.observe({"kind": "message_delta", "text": "I have the tool catalog."})
+    # One that does: each block is its own message even with no step between.
+    record.observe(
+        {"kind": "message_delta", "text": "Now the lawn.", "new_message": True}
+    )
+    record.observe({"kind": "done", "ok": True})
+    _meta, entries = chats.read(tmp_path, record.chat_id)
+    shown = [(e["type"], e["text"]) for e in entries if e["type"] in {"agent", "step"}]
+    assert shown == [
+        ("agent", "Reading the docs in parallel."),
+        ("step", "Reading notes.md"),
+        ("agent", "I have the tool catalog."),
+        ("agent", "Now the lawn."),
+    ]
+
+
 def test_a_refused_call_is_kept_so_a_reopened_chat_says_it(tmp_path: Path) -> None:
     from bridge.chat_record import ChatRecorder
 

@@ -298,6 +298,7 @@ class ChatRecorder:
                     "text": str(event.get("text", "")),
                     "skipped": True,
                 }
+                self._flush()
                 self._save(lambda: chats.append(self.project, self.chat_id, skipped))
                 return
             if kind == "trail" and state != "running":
@@ -306,6 +307,10 @@ class ChatRecorder:
                 return
             text = str(event.get("summary" if kind == "tests" else "text", "")).strip()
             if text and text not in self._steps:
+                # The words before a step are a message of their own, saved before
+                # it: a reopened chat reads in the order the turn was shown, and
+                # the words after the step are never glued to these.
+                self._flush()
                 self._steps.append(text)
                 self._save(
                     lambda: chats.append(

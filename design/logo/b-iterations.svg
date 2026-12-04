@@ -1,0 +1,117 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1600" height="1438" viewBox="0 0 1600 1438"><defs><filter id="grey"><feColorMatrix type="saturate" values="0"/></filter></defs><rect width="1600" height="1438" fill="#f7f7f4"/><text x="60" y="78" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="40" font-weight="700" fill="#161616">Logo concepts</text><text x="60" y="116" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="20" fill="#6b6b6b">Concepts for review — pick a direction (or tell me what you like in each).</text><rect x="60" y="150" width="474.667" height="600" rx="18" fill="#fff" stroke="#e4e4e0" stroke-width="1"/><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="90" y="190" width="414.667" height="300" preserveAspectRatio="xMidYMid meet">
+  <title>Joinery</title>
+  <!-- B1 Fewer parts: two solid selection corners (t 40) and a slender butterfly key (15-degree flanks) on the open diagonal. -->
+  <path d="M36 36L128 36L128 76L76 76L76 128L36 128Z"/>
+  <path d="M220 220L128 220L128 180L180 180L180 128L220 128Z"/>
+  <path d="M75.67 143.56L118.71 118.71L143.56 75.67L180.33 112.44L137.29 137.29L112.44 180.33Z"/>
+</svg>
+</g><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="90" y="516" width="64" height="64" preserveAspectRatio="xMidYMid meet">
+  <title>Joinery</title>
+  <!-- B1 Fewer parts: two solid selection corners (t 40) and a slender butterfly key (15-degree flanks) on the open diagonal. -->
+  <path d="M36 36L128 36L128 76L76 76L76 128L36 128Z"/>
+  <path d="M220 220L128 220L128 180L180 180L180 128L220 128Z"/>
+  <path d="M75.67 143.56L118.71 118.71L143.56 75.67L180.33 112.44L137.29 137.29L112.44 180.33Z"/>
+</svg>
+</g><text x="122" y="600" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">64px</text><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="180" y="548" width="32" height="32" preserveAspectRatio="xMidYMid meet">
+  <title>Joinery</title>
+  <!-- B1 Fewer parts: two solid selection corners (t 40) and a slender butterfly key (15-degree flanks) on the open diagonal. -->
+  <path d="M36 36L128 36L128 76L76 76L76 128L36 128Z"/>
+  <path d="M220 220L128 220L128 180L180 180L180 128L220 128Z"/>
+  <path d="M75.67 143.56L118.71 118.71L143.56 75.67L180.33 112.44L137.29 137.29L112.44 180.33Z"/>
+</svg>
+</g><text x="196" y="600" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">32px</text><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="238" y="564" width="16" height="16" preserveAspectRatio="xMidYMid meet">
+  <title>Joinery</title>
+  <!-- B1 Fewer parts: two solid selection corners (t 40) and a slender butterfly key (15-degree flanks) on the open diagonal. -->
+  <path d="M36 36L128 36L128 76L76 76L76 128L36 128Z"/>
+  <path d="M220 220L128 220L128 180L180 180L180 128L220 128Z"/>
+  <path d="M75.67 143.56L118.71 118.71L143.56 75.67L180.33 112.44L137.29 137.29L112.44 180.33Z"/>
+</svg>
+</g><text x="246" y="600" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">16px</text><text x="90.0" y="636" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="26" font-weight="700" fill="#161616">A · B1 Fewer parts</text><text x="90.0" y="670" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="19" fill="#555">Two solid corners and one butterfly key:</text><text x="90.0" y="696" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="19" fill="#555">three parts.</text><rect x="562.667" y="150" width="474.667" height="600" rx="18" fill="#fff" stroke="#e4e4e0" stroke-width="1"/><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="592.667" y="190" width="414.667" height="300" preserveAspectRatio="xMidYMid meet">
+  <title>Joinery</title>
+  <!-- B2 Joint key: mitred selection corners (45 degrees, 8-unit gap) and a key split into two dovetail tails meeting at a 10-unit seam. -->
+  <path d="M41.66 36L128 36L128 72L77.66 72Z"/>
+  <path d="M36 41.66L72 77.66L72 128L36 128Z"/>
+  <path d="M214.34 220L128 220L128 184L178.34 184Z"/>
+  <path d="M220 214.34L184 178.34L184 128L220 128Z"/>
+  <path d="M74.26 144.97L114.61 121.68L134.32 141.39L111.03 181.74Z"/>
+  <path d="M121.68 114.61L144.97 74.26L181.74 111.03L141.39 134.32Z"/>
+</svg>
+</g><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="592.667" y="516" width="64" height="64" preserveAspectRatio="xMidYMid meet">
+  <title>Joinery</title>
+  <!-- B2 Joint key: mitred selection corners (45 degrees, 8-unit gap) and a key split into two dovetail tails meeting at a 10-unit seam. -->
+  <path d="M41.66 36L128 36L128 72L77.66 72Z"/>
+  <path d="M36 41.66L72 77.66L72 128L36 128Z"/>
+  <path d="M214.34 220L128 220L128 184L178.34 184Z"/>
+  <path d="M220 214.34L184 178.34L184 128L220 128Z"/>
+  <path d="M74.26 144.97L114.61 121.68L134.32 141.39L111.03 181.74Z"/>
+  <path d="M121.68 114.61L144.97 74.26L181.74 111.03L141.39 134.32Z"/>
+</svg>
+</g><text x="624.667" y="600" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">64px</text><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="682.667" y="548" width="32" height="32" preserveAspectRatio="xMidYMid meet">
+  <title>Joinery</title>
+  <!-- B2 Joint key: mitred selection corners (45 degrees, 8-unit gap) and a key split into two dovetail tails meeting at a 10-unit seam. -->
+  <path d="M41.66 36L128 36L128 72L77.66 72Z"/>
+  <path d="M36 41.66L72 77.66L72 128L36 128Z"/>
+  <path d="M214.34 220L128 220L128 184L178.34 184Z"/>
+  <path d="M220 214.34L184 178.34L184 128L220 128Z"/>
+  <path d="M74.26 144.97L114.61 121.68L134.32 141.39L111.03 181.74Z"/>
+  <path d="M121.68 114.61L144.97 74.26L181.74 111.03L141.39 134.32Z"/>
+</svg>
+</g><text x="698.667" y="600" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">32px</text><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="740.667" y="564" width="16" height="16" preserveAspectRatio="xMidYMid meet">
+  <title>Joinery</title>
+  <!-- B2 Joint key: mitred selection corners (45 degrees, 8-unit gap) and a key split into two dovetail tails meeting at a 10-unit seam. -->
+  <path d="M41.66 36L128 36L128 72L77.66 72Z"/>
+  <path d="M36 41.66L72 77.66L72 128L36 128Z"/>
+  <path d="M214.34 220L128 220L128 184L178.34 184Z"/>
+  <path d="M220 214.34L184 178.34L184 128L220 128Z"/>
+  <path d="M74.26 144.97L114.61 121.68L134.32 141.39L111.03 181.74Z"/>
+  <path d="M121.68 114.61L144.97 74.26L181.74 111.03L141.39 134.32Z"/>
+</svg>
+</g><text x="748.667" y="600" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">16px</text><text x="592.6666666666667" y="636" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="26" font-weight="700" fill="#161616">B · B2 Joint key</text><text x="592.6666666666667" y="670" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="19" fill="#555">Mitred corners; the key is two dovetail</text><text x="592.6666666666667" y="696" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="19" fill="#555">tails meeting at a seam.</text><rect x="1065.33" y="150" width="474.667" height="600" rx="18" fill="#fff" stroke="#e4e4e0" stroke-width="1"/><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="1095.33" y="190" width="414.667" height="300" preserveAspectRatio="xMidYMid meet">
+  <title>Joinery</title>
+  <!-- B3 Negative space: a solid square with the butterfly key cut out (15-degree flanks) and 10-unit mitre slits cut 40 units in from the top-left and bottom-right corners. -->
+  <path fill-rule="evenodd" d="M47.07 40L216 40L216 208.93L191.25 184.18L184.18 191.25L208.93 216L40 216L40 47.07L64.75 71.82L71.82 64.75ZM64.36 146.38L116.36 116.36L146.38 64.36L191.64 109.62L139.64 139.64L109.62 191.64Z"/>
+</svg>
+</g><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="1095.33" y="516" width="64" height="64" preserveAspectRatio="xMidYMid meet">
+  <title>Joinery</title>
+  <!-- B3 Negative space: a solid square with the butterfly key cut out (15-degree flanks) and 10-unit mitre slits cut 40 units in from the top-left and bottom-right corners. -->
+  <path fill-rule="evenodd" d="M47.07 40L216 40L216 208.93L191.25 184.18L184.18 191.25L208.93 216L40 216L40 47.07L64.75 71.82L71.82 64.75ZM64.36 146.38L116.36 116.36L146.38 64.36L191.64 109.62L139.64 139.64L109.62 191.64Z"/>
+</svg>
+</g><text x="1127.33" y="600" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">64px</text><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="1185.33" y="548" width="32" height="32" preserveAspectRatio="xMidYMid meet">
+  <title>Joinery</title>
+  <!-- B3 Negative space: a solid square with the butterfly key cut out (15-degree flanks) and 10-unit mitre slits cut 40 units in from the top-left and bottom-right corners. -->
+  <path fill-rule="evenodd" d="M47.07 40L216 40L216 208.93L191.25 184.18L184.18 191.25L208.93 216L40 216L40 47.07L64.75 71.82L71.82 64.75ZM64.36 146.38L116.36 116.36L146.38 64.36L191.64 109.62L139.64 139.64L109.62 191.64Z"/>
+</svg>
+</g><text x="1201.33" y="600" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">32px</text><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="1243.33" y="564" width="16" height="16" preserveAspectRatio="xMidYMid meet">
+  <title>Joinery</title>
+  <!-- B3 Negative space: a solid square with the butterfly key cut out (15-degree flanks) and 10-unit mitre slits cut 40 units in from the top-left and bottom-right corners. -->
+  <path fill-rule="evenodd" d="M47.07 40L216 40L216 208.93L191.25 184.18L184.18 191.25L208.93 216L40 216L40 47.07L64.75 71.82L71.82 64.75ZM64.36 146.38L116.36 116.36L146.38 64.36L191.64 109.62L139.64 139.64L109.62 191.64Z"/>
+</svg>
+</g><text x="1251.33" y="600" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">16px</text><text x="1095.3333333333335" y="636" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="26" font-weight="700" fill="#161616">C · B3 Negative space</text><text x="1095.3333333333335" y="670" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="19" fill="#555">One solid square with the key cut out and</text><text x="1095.3333333333335" y="696" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="19" fill="#555">two mitre slits.</text><rect x="60" y="778" width="474.667" height="600" rx="18" fill="#fff" stroke="#e4e4e0" stroke-width="1"/><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="90" y="818" width="414.667" height="300" preserveAspectRatio="xMidYMid meet">
+  <title>Joinery</title>
+  <!-- B4 full mark: B1 drawn heavier (corner t 46, key 140 x 56) so it shares proportions with the 16-unit cut. -->
+  <path d="M32 32L128 32L128 78L78 78L78 128L32 128Z"/>
+  <path d="M224 224L128 224L128 178L178 178L178 128L224 128Z"/>
+  <path d="M70.02 143.56L116.64 116.64L143.56 70.02L185.98 112.44L139.36 139.36L112.44 185.98Z"/>
+</svg>
+</g><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="90" y="1144" width="64" height="64" preserveAspectRatio="xMidYMid meet">
+  <title>Joinery</title>
+  <!-- B4 full mark: B1 drawn heavier (corner t 46, key 140 x 56) so it shares proportions with the 16-unit cut. -->
+  <path d="M32 32L128 32L128 78L78 78L78 128L32 128Z"/>
+  <path d="M224 224L128 224L128 178L178 178L178 128L224 128Z"/>
+  <path d="M70.02 143.56L116.64 116.64L143.56 70.02L185.98 112.44L139.36 139.36L112.44 185.98Z"/>
+</svg>
+</g><text x="122" y="1228" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">64px</text><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="180" y="1176" width="32" height="32" preserveAspectRatio="xMidYMid meet">
+  <title>Joinery</title>
+  <!-- B4 full mark: B1 drawn heavier (corner t 46, key 140 x 56) so it shares proportions with the 16-unit cut. -->
+  <path d="M32 32L128 32L128 78L78 78L78 128L32 128Z"/>
+  <path d="M224 224L128 224L128 178L178 178L178 128L224 128Z"/>
+  <path d="M70.02 143.56L116.64 116.64L143.56 70.02L185.98 112.44L139.36 139.36L112.44 185.98Z"/>
+</svg>
+</g><text x="196" y="1228" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">32px</text><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="238" y="1192" width="16" height="16" preserveAspectRatio="xMidYMid meet">
+  <title>Joinery</title>
+  <!-- B4 full mark: B1 drawn heavier (corner t 46, key 140 x 56) so it shares proportions with the 16-unit cut. -->
+  <path d="M32 32L128 32L128 78L78 78L78 128L32 128Z"/>
+  <path d="M224 224L128 224L128 178L178 178L178 128L224 128Z"/>
+  <path d="M70.02 143.56L116.64 116.64L143.56 70.02L185.98 112.44L139.36 139.36L112.44 185.98Z"/>
+</svg>
+</g><text x="246" y="1228" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">16px</text><text x="90.0" y="1264" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="26" font-weight="700" fill="#161616">D · B4 Full + small cut</text><text x="90.0" y="1298" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="19" fill="#555">Heavier full mark, paired with a 16-unit</text><text x="90.0" y="1324" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="19" fill="#555">pixel cut.</text></svg>

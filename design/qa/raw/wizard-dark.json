@@ -1,0 +1,425 @@
+{
+ "820": {
+  "summary": {
+   "target-small": 1,
+   "target-small-spaced": 2,
+   "off-grid": 2
+  },
+  "findings": [
+   {
+    "kind": "target-small",
+    "where": "div > div.start > div.empty > button.link",
+    "detail": "140×19px \"Open existing project…\"",
+    "rect": [
+     340,
+     363,
+     140,
+     19
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "div.wizard > div.body > div.folder > button.link[aria-label=\"Change the folder\"]",
+    "detail": "59×19px \"Change the folder\"",
+    "rect": [
+     281,
+     173,
+     59,
+     19
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "div.scrim > div.wizard > div.body > button.disclose",
+    "detail": "79×19px \"Advanced\"",
+    "rect": [
+     75,
+     785,
+     79,
+     19
+    ]
+   },
+   {
+    "kind": "off-grid",
+    "where": "div > div.start > div.empty",
+    "detail": "marginTop 158.078px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div > div.start > div.empty",
+    "detail": "marginBottom 158.078px"
+   }
+  ]
+ },
+ "1024": {
+  "summary": {
+   "target-small": 1,
+   "target-small-spaced": 2,
+   "off-grid": 2
+  },
+  "findings": [
+   {
+    "kind": "target-small",
+    "where": "div > div.start > div.empty > button.link",
+    "detail": "140×19px \"Open existing project…\"",
+    "rect": [
+     442,
+     397,
+     140,
+     19
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "div.wizard > div.body > div.folder > button.link[aria-label=\"Change the folder\"]",
+    "detail": "59×19px \"Change the folder\"",
+    "rect": [
+     383,
+     176,
+     59,
+     19
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "div.scrim > div.wizard > div.body > button.disclose",
+    "detail": "79×19px \"Advanced\"",
+    "rect": [
+     177,
+     789,
+     79,
+     19
+    ]
+   },
+   {
+    "kind": "off-grid",
+    "where": "div > div.start > div.empty",
+    "detail": "marginTop 192.078px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div > div.start > div.empty",
+    "detail": "marginBottom 192.078px"
+   }
+  ]
+ },
+ "1280": {
+  "summary": {
+   "target-small": 1,
+   "target-small-spaced": 2,
+   "off-grid": 2
+  },
+  "findings": [
+   {
+    "kind": "target-small",
+    "where": "div > div.start > div.empty > button.link",
+    "detail": "140×19px \"Open existing project…\"",
+    "rect": [
+     570,
+     463,
+     140,
+     19
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "div.wizard > div.body > div.folder > button.link[aria-label=\"Change the folder\"]",
+    "detail": "59×19px \"Change the folder\"",
+    "rect": [
+     511,
+     208,
+     59,
+     19
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "div.scrim > div.wizard > div.body > button.disclose",
+    "detail": "79×19px \"Advanced\"",
+    "rect": [
+     305,
+     820,
+     79,
+     19
+    ]
+   },
+   {
+    "kind": "off-grid",
+    "where": "div > div.start > div.empty",
+    "detail": "marginTop 258.078px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div > div.start > div.empty",
+    "detail": "marginBottom 258.078px"
+   }
+  ]
+ },
+ "1440": {
+  "summary": {
+   "target-small": 1,
+   "target-small-spaced": 2,
+   "off-grid": 2
+  },
+  "findings": [
+   {
+    "kind": "target-small",
+    "where": "div > div.start > div.empty > button.link",
+    "detail": "140×19px \"Open existing project…\"",
+    "rect": [
+     650,
+     463,
+     140,
+     19
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "div.wizard > div.body > div.folder > button.link[aria-label=\"Change the folder\"]",
+    "detail": "59×19px \"Change the folder\"",
+    "rect": [
+     591,
+     208,
+     59,
+     19
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "div.scrim > div.wizard > div.body > button.disclose",
+    "detail": "79×19px \"Advanced\"",
+    "rect": [
+     385,
+     820,
+     79,
+     19
+    ]
+   },
+   {
+    "kind": "off-grid",
+    "where": "div > div.start > div.empty",
+    "detail": "marginTop 258.078px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div > div.start > div.empty",
+    "detail": "marginBottom 258.078px"
+   }
+  ]
+ },
+ "1920": {
+  "summary": {
+   "target-small": 1,
+   "target-small-spaced": 2,
+   "off-grid": 2
+  },
+  "findings": [
+   {
+    "kind": "target-small",
+    "where": "div > div.start > div.empty > button.link",
+    "detail": "140×19px \"Open existing project…\"",
+    "rect": [
+     890,
+     463,
+     140,
+     19
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "div.wizard > div.body > div.folder > button.link[aria-label=\"Change the folder\"]",
+    "detail": "59×19px \"Change the folder\"",
+    "rect": [
+     831,
+     208,
+     59,
+     19
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "div.scrim > div.wizard > div.body > button.disclose",
+    "detail": "79×19px \"Advanced\"",
+    "rect": [
+     625,
+     820,
+     79,
+     19
+    ]
+   },
+   {
+    "kind": "off-grid",
+    "where": "div > div.start > div.empty",
+    "detail": "marginTop 258.078px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div > div.start > div.empty",
+    "detail": "marginBottom 258.078px"
+   }
+  ]
+ },
+ "inventory": {
+  "fontSizes": {
+   "13px": {
+    "n": 17,
+    "eg": [
+     "button.chip-agent \"Claude Code\"",
+     "button.btn.primary \"New project\"",
+     "button.link \"Open existing project…\"",
+     "label.field \"Name\""
+    ]
+   },
+   "20px": {
+    "n": 1,
+    "eg": [
+     "h1. \"Make your first game\""
+    ]
+   },
+   "15px": {
+    "n": 1,
+    "eg": [
+     "h2. \"What are you making?\""
+    ]
+   },
+   "12px": {
+    "n": 1,
+    "eg": [
+     "span.count.num \"Step 1 of 3\""
+    ]
+   },
+   "11.5px": {
+    "n": 1,
+    "eg": [
+     "span.mono.path \"~/Documents/new-game\""
+    ]
+   }
+  },
+  "weights": {
+   "400": {
+    "n": 4,
+    "eg": [
+     "button.link \"Open existing project…\"",
+     "span.count.num \"Step 1 of 3\"",
+     "span.t3 \"Saved in\"",
+     "span.mono.path \"~/Documents/new-game\""
+    ]
+   },
+   "500": {
+    "n": 17,
+    "eg": [
+     "button.chip-agent \"Claude Code\"",
+     "h1. \"Make your first game\"",
+     "button.btn.primary \"New project\"",
+     "h2. \"What are you making?\""
+    ]
+   }
+  },
+  "buttonHeights": {
+   "19": {
+    "n": 3,
+    "eg": [
+     "button.link \"Open existing project…\"",
+     "button.link \"Change…\"",
+     "button.disclose \"Advanced\""
+    ]
+   },
+   "28": {
+    "n": 3,
+    "eg": [
+     "button.chip-agent \"Claude Code\"",
+     "button.btn.ghost \"Cancel\"",
+     "button.btn.primary \"Next\""
+    ]
+   },
+   "32": {
+    "n": 1,
+    "eg": [
+     "button.btn.primary \"New project\""
+    ]
+   },
+   "158": {
+    "n": 7,
+    "eg": [
+     "button.card \"Blank\"",
+     "button.card \"First-person 3D\"",
+     "button.card \"2D platformer\"",
+     "button.card \"Memory cards\""
+    ]
+   }
+  },
+  "buttonRadii": {
+   "6px": {
+    "n": 4,
+    "eg": [
+     "button.chip-agent \"Claude Code\"",
+     "button.btn.primary \"New project\"",
+     "button.btn.ghost \"Cancel\"",
+     "button.btn.primary \"Next\""
+    ]
+   },
+   "0px": {
+    "n": 3,
+    "eg": [
+     "button.link \"Open existing project…\"",
+     "button.link \"Change…\"",
+     "button.disclose \"Advanced\""
+    ]
+   },
+   "10px": {
+    "n": 7,
+    "eg": [
+     "button.card \"Blank\"",
+     "button.card \"First-person 3D\"",
+     "button.card \"2D platformer\"",
+     "button.card \"Memory cards\""
+    ]
+   }
+  },
+  "icons": {
+   "16x16 sw1.5px": {
+    "n": 1,
+    "eg": [
+     "button.icon-btn"
+    ]
+   },
+   "14x14 sw1.5px": {
+    "n": 2,
+    "eg": [
+     "button.chip-agent \"Claude Code\"",
+     "button.disclose \"Advanced\""
+    ]
+   }
+  },
+  "durations": {
+   "120ms": {
+    "n": 43,
+    "eg": [
+     "button.icon-btn",
+     "button.icon-btn",
+     "button.icon-btn",
+     "button.chip-agent \"Claude Code\""
+    ]
+   },
+   "200ms": {
+    "n": 2,
+    "eg": [
+     "div.empty \"Make your first game New\"",
+     "div.wizard \"What are you making?    \""
+    ]
+   },
+   "160ms": {
+    "n": 1,
+    "eg": [
+     "div.scrim \"What are you making?    \""
+    ]
+   }
+  },
+  "headers": {},
+  "caps": [],
+  "italics": [],
+  "tracking": []
+ },
+ "focus": [],
+ "console": []
+}

@@ -1,0 +1,17 @@
+{
+ "state": "ready",
+ "message": "This project isn't shared yet. Connect a remote: joinery team connect <remote>.",
+ "connected": false,
+ "remote": "",
+ "branch": "master",
+ "ahead": 0,
+ "behind": 0,
+ "teammates": [],
+ "conflicts": [],
+ "documents": [],
+ "me": {
+  "name": "dev",
+  "email": "dev@example.com"
+ },
+ "last_fetch": 0.0
+}

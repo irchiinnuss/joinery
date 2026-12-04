@@ -1,0 +1,266 @@
+{
+ "820": {
+  "summary": {
+   "target-small-spaced": 1,
+   "target-small": 1,
+   "off-grid": 3
+  },
+  "findings": [
+   {
+    "kind": "target-small-spaced",
+    "where": "div > div.app > div.slot.side > div.pane-handle.side[aria-label=\"Resize sidebar\"]",
+    "detail": "6×700px \"Resize sidebar\"",
+    "rect": [
+     49,
+     0,
+     6,
+     700
+    ]
+   },
+   {
+    "kind": "target-small",
+    "where": "main.centre > nav.segnav > div.play-split > button.play-more[aria-label=\"Play scene…\"]",
+    "detail": "20×28px \"Play scene…\"",
+    "rect": [
+     688,
+     6,
+     20,
+     28
+    ]
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.app > div.slot.side > aside.side.rail > button.newchat[aria-label=\"New chat\"]",
+    "detail": "paddingLeft 9px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.view-in > div.scroll > div.read.fill > div.hello",
+    "detail": "marginTop 145.578px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.view-in > div.scroll > div.read.fill > div.hello",
+    "detail": "marginBottom 145.578px"
+   }
+  ]
+ },
+ "1024": {
+  "summary": {
+   "target-small-spaced": 1,
+   "target-small": 1,
+   "off-grid": 3
+  },
+  "findings": [
+   {
+    "kind": "target-small-spaced",
+    "where": "div > div.app > div.slot.side > div.pane-handle.side[aria-label=\"Resize sidebar\"]",
+    "detail": "6×768px \"Resize sidebar\"",
+    "rect": [
+     205,
+     0,
+     6,
+     768
+    ]
+   },
+   {
+    "kind": "target-small",
+    "where": "main.centre > nav.segnav > div.play-split > button.play-more[aria-label=\"Play scene…\"]",
+    "detail": "20×28px \"Play scene…\"",
+    "rect": [
+     841,
+     6,
+     20,
+     28
+    ]
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.app > div.slot.side > aside.side > button.newchat",
+    "detail": "paddingLeft 9px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.view-in > div.scroll > div.read.fill > div.hello",
+    "detail": "marginTop 179.578px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.view-in > div.scroll > div.read.fill > div.hello",
+    "detail": "marginBottom 179.578px"
+   }
+  ]
+ },
+ "1280": {
+  "summary": {
+   "target-small-spaced": 2,
+   "target-small": 1,
+   "off-grid": 3
+  },
+  "findings": [
+   {
+    "kind": "target-small-spaced",
+    "where": "div > div.app > div.slot.side > div.pane-handle.side[aria-label=\"Resize sidebar\"]",
+    "detail": "6×900px \"Resize sidebar\"",
+    "rect": [
+     221,
+     0,
+     6,
+     900
+    ]
+   },
+   {
+    "kind": "target-small",
+    "where": "main.centre > nav.segnav > div.play-split > button.play-more[aria-label=\"Play scene…\"]",
+    "detail": "20×28px \"Play scene…\"",
+    "rect": [
+     788,
+     6,
+     20,
+     28
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "div > div.app > div.slot.right > div.pane-handle.right[aria-label=\"Resize right pane\"]",
+    "detail": "6×900px \"Resize right pane\"",
+    "rect": [
+     917,
+     0,
+     6,
+     900
+    ]
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.app > div.slot.side > aside.side > button.newchat",
+    "detail": "paddingLeft 9px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.view-in > div.scroll > div.read.fill > div.hello",
+    "detail": "marginTop 245.578px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.view-in > div.scroll > div.read.fill > div.hello",
+    "detail": "marginBottom 245.578px"
+   }
+  ]
+ },
+ "1440": {
+  "summary": {
+   "target-small-spaced": 2,
+   "target-small": 1,
+   "off-grid": 3
+  },
+  "findings": [
+   {
+    "kind": "target-small-spaced",
+    "where": "div > div.app > div.slot.side > div.pane-handle.side[aria-label=\"Resize sidebar\"]",
+    "detail": "6×900px \"Resize sidebar\"",
+    "rect": [
+     221,
+     0,
+     6,
+     900
+    ]
+   },
+   {
+    "kind": "target-small",
+    "where": "main.centre > nav.segnav > div.play-split > button.play-more[aria-label=\"Play scene…\"]",
+    "detail": "20×28px \"Play scene…\"",
+    "rect": [
+     897,
+     6,
+     20,
+     28
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "div > div.app > div.slot.right > div.pane-handle.right[aria-label=\"Resize right pane\"]",
+    "detail": "6×900px \"Resize right pane\"",
+    "rect": [
+     1077,
+     0,
+     6,
+     900
+    ]
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.app > div.slot.side > aside.side > button.newchat",
+    "detail": "paddingLeft 9px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.view-in > div.scroll > div.read.fill > div.hello",
+    "detail": "marginTop 245.578px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.view-in > div.scroll > div.read.fill > div.hello",
+    "detail": "marginBottom 245.578px"
+   }
+  ]
+ },
+ "1920": {
+  "summary": {
+   "target-small-spaced": 2,
+   "target-small": 1,
+   "off-grid": 3
+  },
+  "findings": [
+   {
+    "kind": "target-small-spaced",
+    "where": "div > div.app > div.slot.side > div.pane-handle.side[aria-label=\"Resize sidebar\"]",
+    "detail": "6×900px \"Resize sidebar\"",
+    "rect": [
+     245,
+     0,
+     6,
+     900
+    ]
+   },
+   {
+    "kind": "target-small",
+    "where": "main.centre > nav.segnav > div.play-split > button.play-more[aria-label=\"Play scene…\"]",
+    "detail": "20×28px \"Play scene…\"",
+    "rect": [
+     1345,
+     6,
+     20,
+     28
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "div > div.app > div.slot.right > div.pane-handle.right[aria-label=\"Resize right pane\"]",
+    "detail": "6×900px \"Resize right pane\"",
+    "rect": [
+     1525,
+     0,
+     6,
+     900
+    ]
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.app > div.slot.side > aside.side > button.newchat",
+    "detail": "paddingLeft 9px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.view-in > div.scroll > div.read.fill > div.hello",
+    "detail": "marginTop 245.578px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.view-in > div.scroll > div.read.fill > div.hello",
+    "detail": "marginBottom 245.578px"
+   }
+  ]
+ },
+ "console": []
+}

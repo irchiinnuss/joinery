@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scene view: three layouts</title>
+<style>
+:root { --bg:#fafafa; --raised:#fff; --line:#eaeaeb; --text:#1b1c22; --t3:#62646e; color-scheme: light dark; }
+@media (prefers-color-scheme: dark) { :root { --bg:#101010; --raised:#171717; --line:#2a2a2a; --text:#e8e9ed; --t3:#868893; } }
+body { margin:0; background:var(--bg); color:var(--text); font:14px/1.5 -apple-system, BlinkMacSystemFont, "Inter", system-ui, sans-serif; }
+main { max-width:1500px; margin:0 auto; padding:32px 24px 64px; }
+h1 { font-size:22px; margin:0 0 4px; } h2 { font-size:16px; margin:40px 0 12px; } h3 { font-size:14px; margin:24px 0 8px; }
+.t3 { color:var(--t3); } code { font-size:12px; } a { color:inherit; }
+.cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:12px; margin-top:20px; }
+article { background:var(--raised); border:1px solid var(--line); border-radius:10px; padding:14px 16px; } article h3 { font-size:14px; margin:0 0 6px; } article p { margin:4px 0; font-size:13px; }
+.three { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; align-items:start; }
+.two { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; align-items:start; }
+figure { margin:0; } figure img { display:block; max-width:100%; height:auto; border:1px solid var(--line); border-radius:8px; }
+figcaption { text-align:center; font-size:12px; color:var(--t3); margin-top:6px; }
+table { border-collapse:collapse; font-size:13px; margin-top:8px; } td, th { text-align:left; padding:5px 14px 5px 0; border-bottom:1px solid var(--line); vertical-align:top; } th { font-weight:600; }
+ul { font-size:13px; padding-left:20px; }
+@media (max-width:700px) { .three, .two { grid-template-columns:1fr; } }
+</style></head>
+<body><main>
+<h1>Scene view: three layouts</h1>
+<p class="t3">Open a <code>.tscn</code> in the app, look at it, and keep a chat beside it. The open scene and the node you pick ride into the message as context chips. A scene can be a whole level, one prop, a UI screen, or a scene placed inside another: each layout says which it is and frames it to suit. Nothing here is built; pick a layout first.</p>
+<p class="t3">Every picture inside a viewport is Yard Day drawn by Godot through the spike in <code>design/scene/spike/godot</code> (a copy of the project; the "after" of the waiting change is a hand-edited copy of <code>home_yard.tscn</code>). The draft pictures are the three.js spike. Names, node paths, sizes and counts are the project's own. Mocks: <a href="v-a.html">v-a.html</a>, <a href="v-b.html">v-b.html</a>, <a href="v-c.html">v-c.html</a> (<code>?screen=level|object|ui|nested|edit|loading|script|draft&amp;theme=dark|light</code>). Screenshots: <code>node design/scene/spike/shoot.mjs</code>. Click a picture for the full window.</p>
+
+<h2>Chosen: C, built</h2>
+<p class="t3">The scene belongs to the chat: it opens beside the conversation from the Scenes picker (a Scenes row in the sidebar under Add-ons, ⌘K "Open scene…", ⇧⌘O, the @ picker, Open scene in Files and the asset preview), never inside Files. The node list is a drawer (its button, ⇧⌘L). As saved is the default; Scripts running is a switch. A picked node moves, turns and sizes by its handles or typed numbers; each move is saved at once as your own change and ⌘Z takes it back. A change waiting on the scene shows its before in the corner and Accept / Discard over the scene. Pop out opens the scene and its chat in their own window. With stock Godot only, a draft. Proposal: <a href="../proposals/scene.DESIGN.md"><code>design/proposals/scene.DESIGN.md</code></a>.</p>
+<p class="t3">Screenshots: the app's Playwright harness with the renderer mocked (<code>BOARD=1 npx playwright test sceneboard</code>). The pictures in the viewport are yard-day's scenes as Godot drew them in the spike; the waiting change is the hand-edited copy described below; the picker's thumbnails come from the hidden Godot in the real app and show as kind icons here.</p>
+<div class="two"><figure><a href="built/level-picked-dark.png"><img src="built/level-picked-dark.png" alt="A level, the grill picked, Move handles · dark"></a><figcaption>A level, the grill picked, Move handles · dark</figcaption></figure><figure><a href="built/level-picked-light.png"><img src="built/level-picked-light.png" alt="light"></a><figcaption>light</figcaption></figure></div>
+<div class="three" style="margin-top:16px"><figure><a href="built/change-waiting-dark.png"><img src="built/change-waiting-dark.png" alt="A change waiting: before in the corner"></a><figcaption>A change waiting: before in the corner</figcaption></figure><figure><a href="built/level-turn-dark.png"><img src="built/level-turn-dark.png" alt="Turn handles and numbers"></a><figcaption>Turn handles and numbers</figcaption></figure><figure><a href="built/level-drawer-closed-dark.png"><img src="built/level-drawer-closed-dark.png" alt="Nodes folded away"></a><figcaption>Nodes folded away</figcaption></figure></div>
+<div class="three" style="margin-top:16px"><figure><a href="built/picker-dark.png"><img src="built/picker-dark.png" alt="The Scenes picker"></a><figcaption>The Scenes picker</figcaption></figure><figure><a href="built/object-nested-dark.png"><img src="built/object-nested-dark.png" alt="A placed scene opened, with the way back"></a><figcaption>A placed scene opened, with the way back</figcaption></figure><figure><a href="built/ui-dark.png"><img src="built/ui-dark.png" alt="A UI scene at its own size"></a><figcaption>A UI scene at its own size</figcaption></figure></div>
+<div class="three" style="margin-top:16px"><figure><a href="built/script-dark.png"><img src="built/script-dark.png" alt="Built by script"></a><figcaption>Built by script</figcaption></figure><figure><a href="built/draft-dark.png"><img src="built/draft-dark.png" alt="Draft view with stock Godot"></a><figcaption>Draft view with stock Godot</figcaption></figure><figure><a href="built/popped-out-dark.png"><img src="built/popped-out-dark.png" alt="Popped out: the scene and its chat"></a><figcaption>Popped out: the scene and its chat</figcaption></figure></div>
+<p class="t3">Light versions of each are beside them in <code>design/scene/built/</code>.</p>
+
+<h2>The three layouts proposed</h2>
+<div class="cards">
+<article><h3>A · A tab in Files</h3><p>A scene opens where files already open, with a Scene | Text switch. The outline column becomes the node list with the picked node under it. The chat docks as the right column and can be folded.</p><p class="t3">No new tab and nothing new to learn; a placed scene is just another file tab with a chip back. Four columns at once: the file list folds away while a scene and the chat are open, and the viewport is the narrowest of the three.</p><p class="t3">Waiting change: a before | after divider you drag.</p></article>
+<article><h3>B · A Scenes tab</h3><p>Scenes get their own tab (the eighth, after Files). A library on the left sorts every scene by kind with its picture; the scene fills the centre; the node list and the picked node float over it. A placed scene opens in place with a trail back.</p><p class="t3">The most room for the picture and the clearest answer to "what kind of scene is this". One more top tab, and floating panels cover part of the scene.</p><p class="t3">Waiting change: the after picture with "was here" outlines, and a Before | After switch.</p></article>
+<article><h3>C · Beside the conversation</h3><p>The scene belongs to the chat. Opening one from a conversation splits the Chat view: scene on the left, the conversation on the right with its full composer. Each chat remembers its own scenes. The node list is a drawer; the picked node is one line under the scene.</p><p class="t3">Closest to "tell it what to change while looking at it", and it keeps the chat list in view. A scene can't be looked at without a chat, and the conversation column is narrower than its usual 720.</p><p class="t3">Waiting change: the after picture with a small before in the corner.</p></article>
+</div>
+
+<h2>What draws the picture</h2>
+<p class="t3">Measured on Yard Day's 82 scenes; the full notes are in <a href="notes.md"><code>design/scene/notes.md</code></a>. Recommended: Godot draws it, hidden, and the app shows the frames.</p>
+<table>
+<tr><th></th><th>three.js rebuilds it</th><th>Godot draws it</th></tr>
+<tr><td>Shown as Godot's editor shows it</td><td>56 of 82 by outline, none by look</td><td>82 of 82</td></tr>
+<tr><td>Scenes that scripts build</td><td>0 of 7</td><td>6 of 7, with "Scripts running"</td></tr>
+<tr><td>UI scenes</td><td>0 of 3</td><td>3 of 3</td></tr>
+<tr><td>First picture</td><td>26 ms, 1.2 s for the biggest level</td><td>1.2 s cold; 26 ms once it is running</td></tr>
+<tr><td>A frame while orbiting, 1280×800</td><td>0.2 ms objects, 26–39 ms levels</td><td>16–32 ms</td></tr>
+<tr><td>Takes focus, shows a window or a Dock icon</td><td>no</td><td>no, with Joinery's editor build; stock Godot can't stay hidden</td></tr>
+</table>
+<div class="three" style="margin-top:16px">
+<figure><a href="captures/level-hangout-before.jpg"><img src="captures/level-hangout-before.jpg" alt="The patio drawn by Godot"></a><figcaption>Godot, as saved · 30 ms a frame</figcaption></figure>
+<figure><a href="captures/draft-hangout.jpg"><img src="captures/draft-hangout.jpg" alt="The patio rebuilt in three.js"></a><figcaption>three.js, same camera · no grass, plain tiles</figcaption></figure>
+<figure><a href="captures/level-hangout-ids.png"><img src="captures/level-hangout-ids.png" alt="The ID pass of the patio"></a><figcaption>Godot's ID pass: one colour per node, for picking</figcaption></figure>
+</div>
+<div class="two" style="margin-top:16px">
+<figure><a href="captures/script-built-authored.jpg"><img src="captures/script-built-authored.jpg" alt="generated_yard.tscn as saved: empty"></a><figcaption>generated_yard.tscn as saved: one node, nothing to draw</figcaption></figure>
+<figure><a href="captures/script-built-run.jpg"><img src="captures/script-built-run.jpg" alt="generated_yard.tscn with scripts running"></a><figcaption>The same scene with scripts running: 901 nodes, and the game's HUD and fog</figcaption></figure>
+</div>
+
+<h2>A level, a node picked, the chat with its chips (home_yard.tscn › Grill)</h2>
+<h3>Dark</h3><div class="three"><figure><a href="shots/a-level-dark.png"><img src="shots/a-level-dark.png" alt="A, level, dark"></a><figcaption>A · chat docked right · nodes in the outline column</figcaption></figure><figure><a href="shots/b-level-dark.png"><img src="shots/b-level-dark.png" alt="B, level, dark"></a><figcaption>B · library · floating nodes and details</figcaption></figure><figure><a href="shots/c-level-dark.png"><img src="shots/c-level-dark.png" alt="C, level, dark"></a><figcaption>C · scene left, conversation right</figcaption></figure></div>
+<h3>Light</h3><div class="three"><figure><a href="shots/a-level-light.png"><img src="shots/a-level-light.png" alt="A, level, light"></a><figcaption>A</figcaption></figure><figure><a href="shots/b-level-light.png"><img src="shots/b-level-light.png" alt="B, level, light"></a><figcaption>B</figcaption></figure><figure><a href="shots/c-level-light.png"><img src="shots/c-level-light.png" alt="C, level, light"></a><figcaption>C</figcaption></figure></div>
+<h2>An object scene (grill.tscn): neutral backdrop, fitted, its size, where it is placed</h2>
+<h3>Dark</h3><div class="three"><figure><a href="shots/a-object-dark.png"><img src="shots/a-object-dark.png" alt="A, object, dark"></a><figcaption>A</figcaption></figure><figure><a href="shots/b-object-dark.png"><img src="shots/b-object-dark.png" alt="B, object, dark"></a><figcaption>B</figcaption></figure><figure><a href="shots/c-object-dark.png"><img src="shots/c-object-dark.png" alt="C, object, dark"></a><figcaption>C</figcaption></figure></div>
+<h3>Light</h3><div class="three"><figure><a href="shots/a-object-light.png"><img src="shots/a-object-light.png" alt="A, object, light"></a><figcaption>A</figcaption></figure><figure><a href="shots/b-object-light.png"><img src="shots/b-object-light.png" alt="B, object, light"></a><figcaption>B</figcaption></figure><figure><a href="shots/c-object-light.png"><img src="shots/c-object-light.png" alt="C, object, light"></a><figcaption>C</figcaption></figure></div>
+<h2>A UI scene (phone_feed.tscn, 540 × 1080): drawn flat at its own size, with scripts running</h2>
+<h3>Dark</h3><div class="three"><figure><a href="shots/a-ui-dark.png"><img src="shots/a-ui-dark.png" alt="A, ui, dark"></a><figcaption>A</figcaption></figure><figure><a href="shots/b-ui-dark.png"><img src="shots/b-ui-dark.png" alt="B, ui, dark"></a><figcaption>B</figcaption></figure><figure><a href="shots/c-ui-dark.png"><img src="shots/c-ui-dark.png" alt="C, ui, dark"></a><figcaption>C</figcaption></figure></div>
+<h3>Light</h3><div class="three"><figure><a href="shots/a-ui-light.png"><img src="shots/a-ui-light.png" alt="A, ui, light"></a><figcaption>A</figcaption></figure><figure><a href="shots/b-ui-light.png"><img src="shots/b-ui-light.png" alt="B, ui, light"></a><figcaption>B</figcaption></figure><figure><a href="shots/c-ui-light.png"><img src="shots/c-ui-light.png" alt="C, ui, light"></a><figcaption>C</figcaption></figure></div>
+<h2>A scene placed in another: opened from home_yard.tscn, and the way back</h2>
+<h3>Dark</h3><div class="three"><figure><a href="shots/a-nested-dark.png"><img src="shots/a-nested-dark.png" alt="A, nested, dark"></a><figcaption>A · its own file tab, a chip back</figcaption></figure><figure><a href="shots/b-nested-dark.png"><img src="shots/b-nested-dark.png" alt="B, nested, dark"></a><figcaption>B · opens in place, a trail back</figcaption></figure><figure><a href="shots/c-nested-dark.png"><img src="shots/c-nested-dark.png" alt="C, nested, dark"></a><figcaption>C · a second scene pill in this chat</figcaption></figure></div>
+<h3>Light</h3><div class="three"><figure><a href="shots/a-nested-light.png"><img src="shots/a-nested-light.png" alt="A, nested, light"></a><figcaption>A</figcaption></figure><figure><a href="shots/b-nested-light.png"><img src="shots/b-nested-light.png" alt="B, nested, light"></a><figcaption>B</figcaption></figure><figure><a href="shots/c-nested-light.png"><img src="shots/c-nested-light.png" alt="C, nested, light"></a><figcaption>C</figcaption></figure></div>
+<h2>Journeyman changed the scene: before and after, waiting for Accept or Discard</h2>
+<h3>Dark</h3><div class="three"><figure><a href="shots/a-edit-dark.png"><img src="shots/a-edit-dark.png" alt="A, edit, dark"></a><figcaption>A · drag the divider</figcaption></figure><figure><a href="shots/b-edit-dark.png"><img src="shots/b-edit-dark.png" alt="B, edit, dark"></a><figcaption>B · “was here” outlines, Before | After</figcaption></figure><figure><a href="shots/c-edit-dark.png"><img src="shots/c-edit-dark.png" alt="C, edit, dark"></a><figcaption>C · before in the corner</figcaption></figure></div>
+<h3>Light</h3><div class="three"><figure><a href="shots/a-edit-light.png"><img src="shots/a-edit-light.png" alt="A, edit, light"></a><figcaption>A</figcaption></figure><figure><a href="shots/b-edit-light.png"><img src="shots/b-edit-light.png" alt="B, edit, light"></a><figcaption>B</figcaption></figure><figure><a href="shots/c-edit-light.png"><img src="shots/c-edit-light.png" alt="C, edit, light"></a><figcaption>C</figcaption></figure></div>
+<h2>Opening: the node list is there at once (read from the file), the picture follows</h2>
+<h3>Dark</h3><div class="three"><figure><a href="shots/a-loading-dark.png"><img src="shots/a-loading-dark.png" alt="A, loading, dark"></a><figcaption>A</figcaption></figure><figure><a href="shots/b-loading-dark.png"><img src="shots/b-loading-dark.png" alt="B, loading, dark"></a><figcaption>B</figcaption></figure><figure><a href="shots/c-loading-dark.png"><img src="shots/c-loading-dark.png" alt="C, loading, dark"></a><figcaption>C</figcaption></figure></div>
+<h3>Light</h3><div class="three"><figure><a href="shots/a-loading-light.png"><img src="shots/a-loading-light.png" alt="A, loading, light"></a><figcaption>A</figcaption></figure><figure><a href="shots/b-loading-light.png"><img src="shots/b-loading-light.png" alt="B, loading, light"></a><figcaption>B</figcaption></figure><figure><a href="shots/c-loading-light.png"><img src="shots/c-loading-light.png" alt="C, loading, light"></a><figcaption>C</figcaption></figure></div>
+<h2>Can't be drawn as saved: a script builds it</h2>
+<h3>Dark</h3><div class="three"><figure><a href="shots/a-script-dark.png"><img src="shots/a-script-dark.png" alt="A, script, dark"></a><figcaption>A</figcaption></figure><figure><a href="shots/b-script-dark.png"><img src="shots/b-script-dark.png" alt="B, script, dark"></a><figcaption>B</figcaption></figure><figure><a href="shots/c-script-dark.png"><img src="shots/c-script-dark.png" alt="C, script, dark"></a><figcaption>C</figcaption></figure></div>
+<h3>Light</h3><div class="three"><figure><a href="shots/a-script-light.png"><img src="shots/a-script-light.png" alt="A, script, light"></a><figcaption>A</figcaption></figure><figure><a href="shots/b-script-light.png"><img src="shots/b-script-light.png" alt="B, script, light"></a><figcaption>B</figcaption></figure><figure><a href="shots/c-script-light.png"><img src="shots/c-script-light.png" alt="C, script, light"></a><figcaption>C</figcaption></figure></div>
+<h2>Can't be drawn faithfully: the draft view when Joinery's Godot editor is missing</h2>
+<h3>Dark</h3><div class="three"><figure><a href="shots/a-draft-dark.png"><img src="shots/a-draft-dark.png" alt="A, draft, dark"></a><figcaption>A</figcaption></figure><figure><a href="shots/b-draft-dark.png"><img src="shots/b-draft-dark.png" alt="B, draft, dark"></a><figcaption>B</figcaption></figure><figure><a href="shots/c-draft-dark.png"><img src="shots/c-draft-dark.png" alt="C, draft, dark"></a><figcaption>C</figcaption></figure></div>
+<h3>Light</h3><div class="three"><figure><a href="shots/a-draft-light.png"><img src="shots/a-draft-light.png" alt="A, draft, light"></a><figcaption>A</figcaption></figure><figure><a href="shots/b-draft-light.png"><img src="shots/b-draft-light.png" alt="B, draft, light"></a><figcaption>B</figcaption></figure><figure><a href="shots/c-draft-light.png"><img src="shots/c-draft-light.png" alt="C, draft, light"></a><figcaption>C</figcaption></figure></div>
+
+
+<h2>Open questions</h2>
+<ul class="t3">
+<li>"As saved" or "Scripts running" by default? As saved matches Godot's editor and runs no game code; half of Yard Day's scenes show more (or less) with scripts running.</li>
+<li>Is looking enough for the first version, or should picking a node also allow moving it by hand? The mocks only look, pick and ask.</li>
+<li>Installs with stock Godot only: show the three.js draft with its warning (the last screen), or no picture and the node list alone?</li>
+<li>Keep the hidden Godot running while the project is open (151 MB, a first picture in 26 ms), or start it on the first scene (1.2 s)?</li>
+<li>2D scenes and TileMaps could not be measured: Yard Day has none. A project with 2D levels is needed before promising them.</li>
+<li>B adds an eighth top tab. If B is picked, does Scenes replace anything, or do ⌘1–⌘9 shift?</li>
+</ul>
+</main></body></html>

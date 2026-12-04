@@ -1,0 +1,76 @@
+{
+ "chats": [
+  {
+   "id": "20261129-110634-e9a19c",
+   "title": "can you completely remake raccon with provided refrence image (do not make it…",
+   "created": "2026-11-29T11:06:34+00:00",
+   "updated": "2026-11-29T14:46:39+00:00",
+   "provider": "claude",
+   "turns": 3
+  },
+  {
+   "id": "20261128-230738-cc8096",
+   "title": "ok now be creative take a look into enemies in this project and suggest a few…",
+   "created": "2026-11-28T23:07:38+00:00",
+   "updated": "2026-11-29T00:22:08+00:00",
+   "provider": "opencode",
+   "turns": 3
+  },
+  {
+   "id": "20261128-205847-e30a56",
+   "title": "please redesign player models give them propper hands with fingers",
+   "created": "2026-11-28T20:58:47+00:00",
+   "updated": "2026-11-28T21:58:47+00:00",
+   "provider": "opencode",
+   "turns": 3
+  },
+  {
+   "id": "20261128-204126-995bfc",
+   "title": "remove that sound when howering over stuff also when starting some game do not…",
+   "created": "2026-11-28T20:41:26+00:00",
+   "updated": "2026-11-28T21:00:02+00:00",
+   "provider": "opencode",
+   "turns": 1
+  },
+  {
+   "id": "20261128-194417-ad284c",
+   "title": "hello",
+   "created": "2026-11-28T19:44:17+00:00",
+   "updated": "2026-11-28T20:53:07+00:00",
+   "provider": "opencode",
+   "turns": 4
+  },
+  {
+   "id": "20261128-203642-3d006b",
+   "title": "also terrain can be bumpy I mean lawn can have dents and bumps",
+   "created": "2026-11-28T20:36:42+00:00",
+   "updated": "2026-11-28T20:45:42+00:00",
+   "provider": "opencode",
+   "turns": 1
+  },
+  {
+   "id": "20261118-133353-6fc2a6",
+   "title": "can you improve surface of this hedge it should have some leaves sticking out…",
+   "created": "2026-11-18T13:33:53+00:00",
+   "updated": "2026-11-25T08:17:35+00:00",
+   "provider": "claude",
+   "turns": 64
+  },
+  {
+   "id": "20261123-234727-5faf1b",
+   "title": "smoking cigarettes boosts movement for short period of time, make that you need…",
+   "created": "2026-11-23T23:47:27+00:00",
+   "updated": "2026-11-24T00:11:01+00:00",
+   "provider": "claude",
+   "turns": 1
+  },
+  {
+   "id": "20261115-210733-acdbc2",
+   "title": "Build the backyard blockout for M0.1 from ROADMAP.md: a lawn, a patio, a hedge…",
+   "created": "2026-11-15T21:07:33+00:00",
+   "updated": "2026-11-18T13:33:34+00:00",
+   "provider": "claude",
+   "turns": 51
+  }
+ ]
+}

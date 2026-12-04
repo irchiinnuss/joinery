@@ -15,6 +15,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import json
+import math
 import os
 import shutil
 import socket
@@ -23,6 +24,7 @@ import sys
 import tempfile
 import threading
 import time
+import wave
 import zlib
 from pathlib import Path
 from typing import Any
@@ -35,6 +37,7 @@ os.environ.setdefault("JOINERY_REMOTE_NO_SERVER", "1")
 os.environ.setdefault("JOINERY_TAILSCALE", "none")
 
 from bridge.remote_channel import RemoteChannel
+from joinery.remote.paths import remember
 from joinery.remote.server import RemoteServer
 from joinery.remote.store import Store, digest
 
@@ -81,7 +84,8 @@ def change(project: Path, tx: str, summary: str, notes: bool) -> dict[str, Any]:
             if notes
             else []
         ),
-        "diff": "--- a/hedge.gd\n+++ b/hedge.gd\n@@ -1 +1 @@\n-var height := 1.0\n+var height := 1.3",
+        "diff": "--- a/hedge.gd\n+++ b/hedge.gd\n@@ -1,2 +1,2 @@\n-var height := 1.0\n+var height := 1.3\n"
+        ' const LEAVES := preload("res://art/hedge_leaves.png")  # kept at 64 px per metre along the harbour wall',
         "changes": [{"path": "art/hedge.png", "change": "modified"}],
         "media": [
             {
@@ -94,20 +98,24 @@ def change(project: Path, tx: str, summary: str, notes: bool) -> dict[str, Any]:
     }
 
 
+#: The chat the host's main turn is in when the suite starts (saved like any other).
+MAIN = "20261201-090000-c1c1c1"
+HEDGE_REPLY = (
+    "I raised the hedge by **30 cm** and kept its base on the quay.\n\n"
+    "- Leaves keep their texel density\n- Only the trunk UVs were rescaled"
+)
+
+
 def session(project: Path) -> list[dict[str, Any]]:
     return [
         {"kind": "connection", "state": "connected", "agent": "claude"},
-        {"kind": "chat", "chat_id": "c1", "mode": "fresh", "message": ""},
-        {"kind": "request", "chat_id": "c1", "text": "Make the hedge taller"},
+        {"kind": "chat", "chat_id": MAIN, "mode": "fresh", "message": ""},
+        {"kind": "request", "chat_id": MAIN, "text": "Make the hedge taller"},
         {"kind": "execution", "name": "Claude"},
         {"kind": "trail", "text": "Reading art/bible.md", "state": "done"},
         {"kind": "trail", "text": "Opening hedge.blend in Blender", "state": "done"},
         {"kind": "trail", "text": "Scaling Hedge.Body on Z by 1.3", "state": "done"},
-        {
-            "kind": "message_delta",
-            "text": "I raised the hedge by **30 cm** and kept its base on the quay.\n\n- Leaves keep their texel density\n- Only the trunk UVs were rescaled",
-            "new_message": True,
-        },
+        {"kind": "message_delta", "text": HEDGE_REPLY, "new_message": True},
         change(project, "tx1", "Taller hedge along the harbour wall", notes=True),
         {"kind": "done", "ok": True},
         {
@@ -120,6 +128,335 @@ def session(project: Path) -> list[dict[str, Any]]:
     ]
 
 
+#: Saved chats beside the open one (c1): {id: (title, provider, minutes ago, request, reply)}.
+SAVED = {
+    "20261130-081500-a1b2c3": (
+        "Lamp posts along the quay",
+        "codex",
+        50,
+        "Space the lamp posts every 6 m along the quay",
+        "Moved the lamp posts to 6 m apart and kept the one by the gate.",
+    ),
+    "20261129-171000-d4e5f6": (
+        "A creak for the harbour gate",
+        "claude",
+        60 * 20,
+        "Make a creak for the gate when it opens",
+        "Made a two-second creak in Surge XT and rendered it to audio/gate_creak.wav.",
+    ),
+    "20261126-094200-0a1b2c": (
+        "Brick texture for the wall",
+        "gemini",
+        60 * 24 * 4,
+        "Paint a brick texture for the harbour wall in Krita",
+        "Painted the bricks in Krita at 64 px per metre.",
+    ),
+}
+
+
+def write_chat(
+    project: Path,
+    chat_id: str,
+    title: str,
+    provider: str,
+    turns: list[tuple[str, str]],
+    minutes: float = 0,
+) -> None:
+    """A chat's record as the host saves it: its first line, then each turn."""
+    folder = project / ".joinery/chats"
+    folder.mkdir(parents=True, exist_ok=True)
+    stamp = time.strftime(
+        "%Y-%m-%dT%H:%M:%S+00:00", time.gmtime(time.time() - minutes * 60)
+    )
+    lines: list[dict[str, Any]] = [
+        {
+            "type": "chat",
+            "version": 1,
+            "id": chat_id,
+            "title": title,
+            "created": stamp,
+            "updated": stamp,
+            "provider": provider,
+        }
+    ]
+    for request, reply in turns:
+        lines.append({"type": "user", "text": request})
+        if reply:
+            lines.append({"type": "agent", "text": reply})
+    (folder / f"{chat_id}.jsonl").write_text(
+        "".join(json.dumps(line) + "\n" for line in lines), encoding="utf-8"
+    )
+
+
+def saved_chats(project: Path) -> None:
+    folder = project / ".joinery/chats"
+    folder.mkdir(parents=True, exist_ok=True)
+    now = time.time()
+    # The chat at work: an earlier turn the host no longer replays, and the one it does.
+    write_chat(
+        project,
+        MAIN,
+        "A taller hedge",
+        "claude",
+        [
+            ("Plant a hedge along the harbour wall", "Planted a hedge along the wall."),
+            ("Make the hedge taller", HEDGE_REPLY),
+        ],
+    )
+    for chat_id, (title, provider, minutes, request, reply) in SAVED.items():
+        stamp = time.strftime(
+            "%Y-%m-%dT%H:%M:%S+00:00", time.gmtime(now - minutes * 60)
+        )
+        lines = [
+            {
+                "type": "chat",
+                "version": 1,
+                "id": chat_id,
+                "title": title,
+                "created": stamp,
+                "updated": stamp,
+                "provider": provider,
+            },
+            {"type": "user", "text": request},
+            {"type": "agent", "text": reply},
+        ]
+        (folder / f"{chat_id}.jsonl").write_text(
+            "".join(json.dumps(line) + "\n" for line in lines), encoding="utf-8"
+        )
+
+
+def touch_chat(project: Path, chat_id: str) -> None:
+    """A saved chat got a new turn (at the editor): its updated stamp moves on."""
+    path = project / ".joinery/chats" / f"{chat_id}.jsonl"
+    lines = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+    lines[0]["updated"] = time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime())
+    lines.append({"type": "user", "text": "And one more by the steps"})
+    path.write_text(
+        "".join(json.dumps(line) + "\n" for line in lines), encoding="utf-8"
+    )
+
+
+def creak(path: Path, seconds: float = 1.6, rate: int = 8000) -> None:
+    """A stand-in creak: a wobbling tone that swells and fades (a waveform to draw)."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    frames = bytearray()
+    count = int(seconds * rate)
+    for i in range(count):
+        t = i / rate
+        swell = math.sin(math.pi * i / count) ** 0.6 * (0.55 + 0.45 * math.sin(t * 9))
+        value = int(
+            28000 * swell * math.sin(2 * math.pi * (180 + 40 * math.sin(t * 13)) * t)
+        )
+        frames += struct.pack("<h", value)
+    with wave.open(str(path), "wb") as writer:
+        writer.setnchannels(1)
+        writer.setsampwidth(2)
+        writer.setframerate(rate)
+        writer.writeframes(bytes(frames))
+
+
+def _cube() -> tuple[bytes, dict[str, Any]]:
+    """A unit cube that turns once in two seconds: the buffer and the glTF around it."""
+    corners = [(x, y, z) for x in (-0.5, 0.5) for y in (-0.5, 0.5) for z in (-0.5, 0.5)]
+    positions = b"".join(struct.pack("<3f", *corner) for corner in corners)
+    faces = [
+        (0, 1, 3, 0, 3, 2),
+        (4, 6, 7, 4, 7, 5),
+        (0, 4, 5, 0, 5, 1),
+        (2, 3, 7, 2, 7, 6),
+        (0, 2, 6, 0, 6, 4),
+        (1, 5, 7, 1, 7, 3),
+    ]
+    indices = b"".join(struct.pack("<6H", *face) for face in faces)
+    times = struct.pack("<3f", 0.0, 1.0, 2.0)
+    turns = b"".join(
+        struct.pack("<4f", 0.0, math.sin(a / 2), 0.0, math.cos(a / 2))
+        for a in (0.0, math.pi, 2 * math.pi)
+    )
+    buffer = positions + indices + times + turns
+    document = {
+        "asset": {"version": "2.0", "generator": "joinery test harness"},
+        "scene": 0,
+        "scenes": [{"nodes": [0]}],
+        "nodes": [{"name": "Bench", "mesh": 0}],
+        "meshes": [
+            {
+                "name": "Bench",
+                "primitives": [
+                    {"attributes": {"POSITION": 0}, "indices": 1, "material": 0}
+                ],
+            }
+        ],
+        "materials": [
+            {
+                "name": "Oak",
+                "pbrMetallicRoughness": {
+                    "baseColorFactor": [0.62, 0.45, 0.28, 1.0],
+                    "metallicFactor": 0.0,
+                    "roughnessFactor": 0.8,
+                },
+            }
+        ],
+        "animations": [
+            {
+                "name": "Turn",
+                "samplers": [{"input": 2, "output": 3, "interpolation": "LINEAR"}],
+                "channels": [{"sampler": 0, "target": {"node": 0, "path": "rotation"}}],
+            }
+        ],
+        "accessors": [
+            {
+                "bufferView": 0,
+                "componentType": 5126,
+                "count": 8,
+                "type": "VEC3",
+                "min": [-0.5, -0.5, -0.5],
+                "max": [0.5, 0.5, 0.5],
+            },
+            {"bufferView": 1, "componentType": 5123, "count": 36, "type": "SCALAR"},
+            {
+                "bufferView": 2,
+                "componentType": 5126,
+                "count": 3,
+                "type": "SCALAR",
+                "min": [0.0],
+                "max": [2.0],
+            },
+            {"bufferView": 3, "componentType": 5126, "count": 3, "type": "VEC4"},
+        ],
+        "bufferViews": [
+            {"buffer": 0, "byteOffset": 0, "byteLength": 96, "target": 34962},
+            {"buffer": 0, "byteOffset": 96, "byteLength": 72, "target": 34963},
+            {"buffer": 0, "byteOffset": 168, "byteLength": 12},
+            {"buffer": 0, "byteOffset": 180, "byteLength": 48},
+        ],
+        "buffers": [{"byteLength": len(buffer)}],
+    }
+    return buffer, document
+
+
+def glb(path: Path) -> None:
+    """A small animated model in one file (a stand-in export)."""
+    buffer, document = _cube()
+    text = json.dumps(document).encode()
+    text += b" " * (-len(text) % 4)
+    body = (
+        struct.pack("<II", len(text), 0x4E4F534A)
+        + text
+        + struct.pack("<II", len(buffer), 0x004E4942)
+        + buffer
+    )
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(struct.pack("<III", 0x46546C67, 2, 12 + len(body)) + body)
+
+
+def gltf(path: Path) -> None:
+    """The same model as a .gltf that names its buffer and a texture beside it."""
+    buffer, document = _cube()
+    document.pop("animations")
+    document["buffers"] = [{"byteLength": len(buffer), "uri": path.stem + ".bin"}]
+    document["images"] = [{"uri": "textures/" + path.stem + "_wood.png"}]
+    document["textures"] = [{"source": 0}]
+    document["materials"][0]["pbrMetallicRoughness"]["baseColorTexture"] = {"index": 0}
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(document), encoding="utf-8")
+    path.with_suffix(".bin").write_bytes(buffer)
+    picture(path.parent / "textures" / (path.stem + "_wood.png"), (150, 110, 70), 64)
+
+
+def _sha(path: Path) -> str:
+    import hashlib
+
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def provenance(project: Path) -> None:
+    """A lock with a tool-made model and a generative add-on's picture, and one kept
+    change that touched both: what the asset viewer's details read."""
+    entries = [
+        {
+            "path": "art/models/bench.blend",
+            "origin": "tool-created",
+            "tool": "blender",
+            "recipe": "recipes/bench.toml",
+        },
+        {
+            "path": "art/bricks.png",
+            "origin": "custom-tool",
+            "tool": "pixel-forge",
+            "addon": "pixel-forge",
+            "generative": True,
+        },
+    ]
+    lines = []
+    for entry in entries:
+        lines.append("[[asset]]")
+        entry["sha256"] = _sha(project / str(entry["path"]))
+        for key, value in entry.items():
+            shown = str(value).lower() if isinstance(value, bool) else json.dumps(value)
+            lines.append(f"{key} = {shown}")
+        lines.append("")
+    (project / "joinery.lock").write_text("\n".join(lines), encoding="utf-8")
+    folder = project / ".joinery/transactions/20261129-101500-bench"
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "journal.json").write_text(
+        json.dumps(
+            {
+                "version": 1,
+                "id": folder.name,
+                "state": "accepted",
+                "summary": "A bench for the quay",
+                "created": time.time() - 3 * 3600 - 300,
+                "decided": time.time() - 3 * 3600,
+                "changes": [
+                    {"path": "art/models/bench.blend", "kind": "created"},
+                    {"path": "art/models/bench.glb", "kind": "created"},
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+
+def assets(project: Path) -> None:
+    """What the project has made: a model with its export, render and textures, a
+    model on its own with a buffer and a texture beside it, pictures and a sound."""
+    now = time.time()
+    (project / "project.godot").write_text("config_version=5\n", encoding="utf-8")
+    made = [
+        ("audio/gate_creak.wav", 30 * 60),
+        ("art/models/bench.blend", 3 * 3600),
+        ("art/models/bench.glb", 3 * 3600),
+        ("art/models/bench_render.png", 3 * 3600),
+        ("art/props/crate.gltf", 5 * 3600),
+        ("art/props/crate.bin", 5 * 3600),
+        ("art/props/textures/crate_wood.png", 5 * 3600),
+        ("art/hedge.png", 26 * 3600),
+        ("art/bricks.png", 4 * 86400),
+        ("art/lamp_post.blend", 9 * 86400),
+    ]
+    picture(project / "art/hedge.png", (60, 110, 60), 128)
+    picture(project / "art/bricks.png", (150, 70, 50), 128)
+    picture(project / "art/models/bench_render.png", (120, 92, 64), 160)
+    (project / "art/models/bench.blend").write_bytes(b"BLENDER-v300")
+    (project / "art/lamp_post.blend").write_bytes(b"BLENDER-v300")
+    glb(project / "art/models/bench.glb")
+    gltf(project / "art/props/crate.gltf")
+    (project / "recipes").mkdir(exist_ok=True)
+    (project / "recipes/bench.py").write_text("# bench\n")
+    (project / "recipes/bench.toml").write_text(
+        'tool = "blender"\nscript = "recipes/bench.py"\n'
+        'outputs = ["art/models/bench.blend", "art/models/bench.glb", '
+        '"art/models/bench_render.png"]\n'
+        'renders = ["art/models/bench_render.png"]\n'
+    )
+    creak(project / "audio/gate_creak.wav")
+    provenance(project)
+    for rel, ago in made:
+        os.utime(project / rel, (now - ago, now - ago))
+
+
+BESIDE_REPLY = "Spaced them evenly and kept the one by the gate."
 REPLY = "Darkened the top row to match the palette, and re-rendered the before and after so you can compare."
 
 
@@ -130,6 +467,27 @@ class Harness:
         self.project = self.work / "Harbour"
         self.home.mkdir(mode=0o700, parents=True, exist_ok=True)
         self.project.mkdir(exist_ok=True)
+        assets(self.project)
+        saved_chats(self.project)
+        # A second project no host has open: listed (it was served here before), read
+        # from its folder, and removable from the list.
+        self.other = self.work / "Lighthouse"
+        self.other.mkdir(exist_ok=True)
+        (self.other / "project.godot").write_text("config_version=5\n")
+        write_chat(
+            self.other,
+            "20261120-100000-0f0f0f",
+            "A lamp for the lighthouse",
+            "codex",
+            [("Model the lamp housing", "Modelled the housing in Blender.")],
+            minutes=60 * 24 * 11,
+        )
+        remember(self.other, "codex", self.home)
+        self.chat_id = MAIN
+        self.made = 0
+        #: The main turn's reply waits at its last word until released ("hold").
+        self.held = False
+        self.beside: dict[str, asyncio.Task[None]] = {}
         self.mailbox = self.work / "mailbox"
         self.mailbox.mkdir(exist_ok=True)
         self.port = free_port()
@@ -283,7 +641,44 @@ class Harness:
             elif kind == "prompt":
                 if self.streaming is not None and not self.streaming.done():
                     self.streaming.cancel()
+                wanted = action.get("chat_id")
+                if wanted == "":
+                    # New chat: the host opens a fresh one (and saves it) first.
+                    self.chat_id = self._new_chat(action["text"])
+                    channel.publish(
+                        {
+                            "kind": "chat",
+                            "chat_id": self.chat_id,
+                            "mode": "fresh",
+                            "message": "Started a new chat.",
+                        }
+                    )
+                elif wanted and wanted != self.chat_id:
+                    # Another saved chat: the main turn moves to it.
+                    self.chat_id = wanted
+                    channel.publish(
+                        {"kind": "chat", "chat_id": wanted, "mode": "resumed"}
+                    )
                 self.streaming = asyncio.create_task(self._reply(action["text"]))
+            elif kind == "chat_task":
+                # A message for another chat while the main turn works: beside it.
+                chat = action.get("chat_id") or self._new_chat(action["text"])
+                task_id = f"t{len(self.actions)}"
+                self.beside[task_id] = asyncio.create_task(
+                    self._beside(task_id, chat, action)
+                )
+            elif kind == "cancel" and action.get("task_id"):
+                running = self.beside.get(action["task_id"])
+                if running is not None and not running.done():
+                    running.cancel()
+                channel.publish(
+                    {
+                        "kind": "task",
+                        "task_id": action["task_id"],
+                        "origin": "chat",
+                        "state": "stopped",
+                    }
+                )
             elif kind == "cancel":
                 if self.streaming is not None and not self.streaming.done():
                     self.streaming.cancel()
@@ -293,10 +688,43 @@ class Harness:
                 channel.publish({"kind": "done", "ok": False})
             origin.done(True, "")
 
+    def _new_chat(self, text: str) -> str:
+        self.made += 1
+        chat_id = f"20261201-0915{self.made:02d}-abcdef"
+        write_chat(self.project, chat_id, text[:40], "claude", [(text, "")])
+        return chat_id
+
+    async def _beside(self, task_id: str, chat: str, action: dict[str, Any]) -> None:
+        assert self.channel is not None
+        channel = self.channel
+        tag = {"task_id": task_id, "chat_id": chat}
+        task = {
+            "kind": "task",
+            "origin": "chat",
+            "title": action["text"][:40],
+            "request": action["text"],
+            "ref": action.get("ref", ""),
+            **tag,
+        }
+        channel.publish({**task, "state": "working"})
+        words = BESIDE_REPLY.split(" ")
+        for index, word in enumerate(words):
+            channel.publish(
+                {
+                    "kind": "message_delta",
+                    "text": (" " if index else "") + word,
+                    "new_message": index == 0,
+                    **tag,
+                }
+            )
+            await asyncio.sleep(0.2)
+        channel.publish({"kind": "done", "ok": True, **tag})
+        channel.publish({**task, "state": "done"})
+
     async def _reply(self, text: str) -> None:
         assert self.channel is not None
         channel = self.channel
-        channel.publish({"kind": "request", "chat_id": "c1", "text": text})
+        channel.publish({"kind": "request", "chat_id": self.chat_id, "text": text})
         channel.publish({"kind": "execution", "name": "Claude"})
         channel.publish(
             {"kind": "trail", "text": "Opening hedge.kra in Krita", "state": "running"}
@@ -314,7 +742,9 @@ class Harness:
                     "new_message": index == 0,
                 }
             )
-            await asyncio.sleep(0.25)
+            await asyncio.sleep(0.4)
+        while self.held:
+            await asyncio.sleep(0.05)
         channel.publish({"kind": "done", "ok": True})
 
     # --- the mailbox --------------------------------------------------------------------
@@ -361,6 +791,23 @@ class Harness:
             return event["transaction_id"]
         if op == "actions":
             return self.actions
+        if op == "idle":
+            # The scripted host's reply, if one is still streaming, has ended.
+            for _ in range(300):
+                if self.streaming is None or self.streaming.done():
+                    return True
+                time.sleep(0.05)
+            return False
+        if op in {"hold", "release"}:
+            self.held = op == "hold"
+            return True
+        if op == "other_exists":
+            return (self.other / "project.godot").is_file() and any(
+                (self.other / ".joinery/chats").iterdir()
+            )
+        if op == "touch_chat":
+            touch_chat(self.project, asked["chat_id"])
+            return True
         if op == "stop_web":
             self._call(self._stop_web())
             return True

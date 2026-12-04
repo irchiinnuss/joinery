@@ -1,0 +1,69 @@
+{
+  "tokens": {
+    "colors": {
+      "added": [],
+      "removed": [],
+      "modified": []
+    },
+    "typography": {
+      "added": [],
+      "removed": [],
+      "modified": []
+    },
+    "rounded": {
+      "added": [],
+      "removed": [],
+      "modified": []
+    },
+    "spacing": {
+      "added": [],
+      "removed": [],
+      "modified": []
+    },
+    "components": {
+      "added": [
+        "message-heading-1",
+        "message-heading-2",
+        "message-heading-3",
+        "message-heading-minor",
+        "message-quote",
+        "message-inline-code",
+        "message-code-block",
+        "message-code-head",
+        "message-table",
+        "message-table-head",
+        "message-link",
+        "message-heading-1-dark",
+        "message-heading-2-dark",
+        "message-heading-3-dark",
+        "message-heading-minor-dark",
+        "message-quote-dark",
+        "message-inline-code-dark",
+        "message-code-block-dark",
+        "message-code-head-dark",
+        "message-table-dark",
+        "message-table-head-dark",
+        "message-link-dark"
+      ],
+      "removed": [],
+      "modified": []
+    }
+  },
+  "findings": {
+    "before": {
+      "errors": 0,
+      "warnings": 0,
+      "infos": 1
+    },
+    "after": {
+      "errors": 0,
+      "warnings": 0,
+      "infos": 1
+    },
+    "delta": {
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "regression": false
+}

@@ -29,7 +29,7 @@ from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Any, Protocol
 
-from bridge.crew import WORKING, Crew, ScriptedCall, Task
+from bridge.crew import WORKING, Crew, ScriptedCall, Task, batch_room
 from bridge.instructions import CHECK_PROMPT
 from bridge.models import Selection
 from bridge.protocol import Done, Message, MessageDelta, Prompt
@@ -388,7 +388,7 @@ class CheckRun:
 
     def _free(self) -> int:
         crew = self.owner.crew
-        return max(1, crew.limit - 1) - len(crew.working())
+        return batch_room(crew.limit, len(crew.working()))
 
     async def _start(self, task: checks_core.CheckTask, row: dict[str, Any]) -> Task:
         crew = self.owner.crew

@@ -571,7 +571,8 @@ class TurnController:
             self.live_edits = 0
             self.live_shapes = []
             self.live_loaded = []
-        self._to(TurnState.WORKING)
+        # The request's words go with it, so the app's Whiteboard can name its tile.
+        self._to(TurnState.WORKING, extra={"request": request.strip()[:160]})
 
     def needs_compaction(self) -> bool:
         return self.meter.needs_compaction()

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <title>Joinery</title>
+  <!-- B1 Fewer parts: two solid selection corners (t 40) and a slender butterfly key (15-degree flanks) on the open diagonal. -->
+  <path d="M36 36L122 36L122 76L76 76L76 122L36 122Z"/>
+  <path d="M220 220L134 220L134 180L180 180L180 134L220 134Z"/>
+  <path d="M75.67 143.56L118.71 118.71L143.56 75.67L180.33 112.44L137.29 137.29L112.44 180.33Z"/>
+</svg>

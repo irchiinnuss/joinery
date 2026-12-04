@@ -5,21 +5,25 @@ export const POLICY_STOP = "Stopped by project policy";
 const DONE_STATES = new Set(["dropped", "cancelled", "done", "passed", "failed"]);
 const TASK_ENDS = new Set(["accepted", "discarded", "stopped", "failed", "done"]);
 
+// The key of a turn whose chat the host hasn't named yet (a new chat's first moments).
+export const UNNAMED = "";
+
 export function emptyProject() {
   return {
-    // The chat open at the editor ("" until the host names one).
-    chatId: "",
-    // The open chat's transcript: {type: you|reply|step|notice|decision, text, level?}.
-    items: [],
-    working: false,
-    // The current step while working ("Opening door.blend in Blender").
-    step: "",
-    // The change waiting for review (its file_preview, kept up to date), or null.
-    change: null,
+    // The chat of the host's main turn ("" until the host names one).
+    mainChat: "",
+    // What each chat has done since the host started, by chat id:
+    // {items: [{type: you|reply|step|notice|decision, text, level?}], working, step, taskId}.
+    chats: {},
+    // Chats running beside the main turn: {task_id: chat key}.
+    chatTasks: {},
+    // The changes waiting for review, by transaction id (each a file_preview kept up to
+    // date, with `chat`: the chat that made it).
+    changes: {},
     // Changes opened on this phone (Accept is offered once a change with notes was opened).
     opened: new Set(),
     todo: null,
-    // Tasks and other chats' turns beside the open chat: {task_id: {...}}.
+    // Tasks beside the chats (the lead's lanes, checks): {task_id: {...}}.
     tasks: {},
     // A Rule Zero stop that must be read before it goes.
     stop: "",
@@ -28,7 +32,49 @@ export function emptyProject() {
     offer: null,
     // The last notices worth a badge, newest last.
     alerts: [],
+    // Goes up whenever a turn ends or a chat gets its id: the saved list has moved on.
+    moved: 0,
+    // Stand-in keys that became real chat ids: {old key: id}.
+    renamed: {},
   };
+}
+
+// The live record of chat [key], made on first use.
+export function liveOf(state, key) {
+  const id = String(key || UNNAMED);
+  if (!state.chats[id]) state.chats[id] = { items: [], working: false, step: "", taskId: "" };
+  return state.chats[id];
+}
+
+// The chats at work now (their keys).
+export function workingChats(state) {
+  return Object.keys(state.chats).filter((key) => state.chats[key].working);
+}
+
+// The changes waiting, oldest first.
+export function waitingChanges(state) {
+  return Object.values(state.changes);
+}
+
+// A chat got its real id: what it did under the stand-in key moves there.
+function rename(state, from, to) {
+  if (from === to || !state.chats[from]) return;
+  const old = state.chats[from];
+  delete state.chats[from];
+  const known = state.chats[to];
+  if (known) {
+    known.items.push(...old.items);
+    known.working = known.working || old.working;
+    known.step = old.step || known.step;
+    known.taskId = old.taskId || known.taskId;
+  } else {
+    state.chats[to] = old;
+  }
+  for (const [task, key] of Object.entries(state.chatTasks)) if (key === from) state.chatTasks[task] = to;
+  for (const change of Object.values(state.changes)) if (change.chat === from) change.chat = to;
+  // For whoever was showing it under the old key.
+  state.renamed[from] = to;
+  state.moved += 1;
 }
 
 // A change carries something to read before it is kept (joinery.remote.actions).
@@ -66,18 +112,14 @@ export function checksLine(preview) {
   return preview.checks ? "Checks passed" : "";
 }
 
-function push(state, item) {
-  state.items.push(item);
-  if (state.items.length > 500) state.items.splice(0, state.items.length - 500);
+function push(live, item) {
+  live.items.push(item);
+  if (live.items.length > 500) live.items.splice(0, live.items.length - 500);
 }
 
 function alert(state, kind, text) {
   state.alerts.push({ kind, text });
   if (state.alerts.length > 20) state.alerts.shift();
-}
-
-function ofOpenChat(state, event) {
-  return !event.chat_id || !state.chatId || event.chat_id === state.chatId;
 }
 
 function task(state, event) {
@@ -97,45 +139,116 @@ function task(state, event) {
   }
 }
 
+// A chat's own turn running beside the main one (`task` with origin "chat"): its state.
+function chatTask(state, event) {
+  const id = String(event.task_id);
+  const before = state.chatTasks[id];
+  const key = String(event.chat_id || "") || (before !== undefined ? before : `task:${id}`);
+  if (before !== undefined && before !== key) rename(state, before, key);
+  state.chatTasks[id] = key;
+  const live = liveOf(state, key);
+  if (before === undefined) {
+    // The request that started it: the transcript's own line, as for the main turn.
+    if (event.request) push(live, { type: "you", text: String(event.request) });
+    state.moved += 1;
+  }
+  live.taskId = id;
+  if (event.step) live.step = String(event.step);
+  if (CHAT_TURN_ENDS.has(String(event.state || ""))) {
+    if (event.state === "failed" && event.error) push(live, { type: "notice", level: "warn", text: String(event.error) });
+    if (live.working) state.moved += 1;
+    live.working = false;
+    live.step = "";
+    live.taskId = "";
+    delete state.chatTasks[id];
+  } else {
+    live.working = true;
+  }
+}
+
+function changed(state, event, key) {
+  const kind = event.kind;
+  const tx = String(event.transaction_id || "");
+  if (!tx) return;
+  if (kind === "file_preview") {
+    const known = state.changes[tx];
+    state.changes[tx] = { ...event, chat: (known && known.chat) || String(event.chat_id || "") || key };
+    if (!known) alert(state, "change_ready", "A change waits for review.");
+    return;
+  }
+  const known = state.changes[tx];
+  if (kind === "file_decision") {
+    delete state.changes[tx];
+    const words = event.message || (event.accepted ? "Change accepted" : "Change discarded");
+    push(liveOf(state, known ? known.chat : key), { type: "decision", accepted: !!event.accepted, text: String(words) });
+    return;
+  }
+  if (known) {
+    state.changes[tx] = { ...known, ...event, kind: "file_preview", chat: known.chat };
+    if (kind === "review_media") state.changes[tx].media_pending = false;
+  }
+}
+
+const CHANGE_KINDS = new Set(["file_preview", "review_media", "review_notes", "file_decision"]);
+const CHAT_TURN_ENDS = new Set(["in_review", "accepted", "discarded", "done", "failed", "stopped", "cancelled"]);
+
 // Take one host event into [state]; returns state.
 export function apply(state, event) {
   if (!event || typeof event !== "object") return state;
   const kind = String(event.kind || "");
-  if (event.task_id || kind === "chat_wait") {
-    if (event.task_id) task(state, event);
+  if (kind === "chat_wait") return state;
+  let key = state.mainChat || UNNAMED;
+  if (event.task_id) {
+    const id = String(event.task_id);
+    if (kind === "task" && event.origin === "chat") {
+      chatTask(state, event);
+      return state;
+    }
+    if (!(id in state.chatTasks)) {
+      // The lead's lanes and checks: a card each; their changes wait like any other.
+      if (CHANGE_KINDS.has(kind)) changed(state, event, key);
+      else task(state, event);
+      return state;
+    }
+    key = state.chatTasks[id];
+  } else if (event.chat_id && (kind === "chat" || kind === "request")) {
+    // The host names the chat of its main turn (a new one gets its id here).
+    const id = String(event.chat_id);
+    if (id !== state.mainChat) {
+      rename(state, UNNAMED, id);
+      state.mainChat = id;
+      state.moved += 1;
+    }
+    key = id;
+  }
+  if (CHANGE_KINDS.has(kind)) {
+    changed(state, event, key);
     return state;
   }
+  const live = liveOf(state, key);
   switch (kind) {
-    case "chat":
-      if (event.chat_id && event.chat_id !== state.chatId) {
-        state.chatId = String(event.chat_id);
-        if (event.mode === "fresh") state.items = [];
-      }
-      break;
     case "request":
-      if (event.chat_id) state.chatId = String(event.chat_id);
-      push(state, { type: "you", text: String(event.text || "") });
+      push(live, { type: "you", text: String(event.text || "") });
       break;
     case "execution":
-      state.working = true;
-      state.step = "Thinking…";
+      live.working = true;
+      live.step = "Thinking…";
       break;
     case "turn_state":
-      if (event.state === "working") state.working = true;
+      if (event.state === "working") live.working = true;
       break;
     case "progress":
-      state.step = String(event.text || "");
+      live.step = String(event.text || "");
       break;
     case "trail":
       if (event.note === "thought") break;
-      if (event.state === "running") state.step = String(event.text || "");
-      else if (event.state === "done" && event.text) push(state, { type: "step", text: String(event.text) });
+      if (event.state === "running") live.step = String(event.text || "");
+      else if (event.state === "done" && event.text) push(live, { type: "step", text: String(event.text) });
       break;
     case "message_delta": {
-      if (!ofOpenChat(state, event)) break;
-      const last = state.items[state.items.length - 1];
+      const last = live.items[live.items.length - 1];
       if (!event.new_message && last && last.type === "reply") last.text += String(event.text || "");
-      else push(state, { type: "reply", text: String(event.text || "") });
+      else push(live, { type: "reply", text: String(event.text || "") });
       break;
     }
     case "message": {
@@ -145,32 +258,15 @@ export function apply(state, event) {
           state.stop = text;
           alert(state, "needs_you", "Journeyman stopped: project policy.");
         }
-        push(state, { type: "notice", level: "warn", text });
+        push(live, { type: "notice", level: "warn", text });
       } else {
-        push(state, { type: "reply", text });
+        push(live, { type: "reply", text });
       }
       break;
     }
     case "notice":
-      if (event.text) push(state, { type: "notice", level: event.level === "warn" ? "warn" : "info", text: String(event.text) });
+      if (event.text) push(live, { type: "notice", level: event.level === "warn" ? "warn" : "info", text: String(event.text) });
       break;
-    case "file_preview":
-      state.change = { ...event };
-      alert(state, "change_ready", "A change waits for review.");
-      break;
-    case "review_media":
-    case "review_notes":
-      if (state.change && state.change.transaction_id === event.transaction_id) {
-        state.change = { ...state.change, ...event, kind: "file_preview" };
-        if (kind === "review_media") state.change.media_pending = false;
-      }
-      break;
-    case "file_decision": {
-      if (state.change && state.change.transaction_id === event.transaction_id) state.change = null;
-      const words = event.message || (event.accepted ? "Change accepted" : "Change discarded");
-      push(state, { type: "decision", accepted: !!event.accepted, text: String(words) });
-      break;
-    }
     case "todo":
       if (DONE_STATES.has(event.state) && (!state.todo || state.todo.todo_id === event.todo_id)) {
         state.todo = null;
@@ -191,12 +287,13 @@ export function apply(state, event) {
       if (event.state === "offer") alert(state, "needs_you", String(event.message || "Journeyman needs you."));
       break;
     case "done":
-      state.working = false;
-      state.step = "";
-      for (const [id, known] of Object.entries(state.tasks)) if (known.ended) delete state.tasks[id];
+      if (live.working) state.moved += 1;
+      live.working = false;
+      live.step = "";
+      if (!event.task_id) for (const [id, known] of Object.entries(state.tasks)) if (known.ended) delete state.tasks[id];
       break;
     case "connection":
-      if (event.state === "error") push(state, { type: "notice", level: "warn", text: String(event.message || "Journeyman lost its connection.") });
+      if (event.state === "error") push(live, { type: "notice", level: "warn", text: String(event.message || "Journeyman lost its connection.") });
       break;
     default:
       break;
@@ -214,6 +311,66 @@ export function fromHistory(turns) {
     if (turn.outcome && turn.outcome !== "done") items.push({ type: "notice", level: "info", text: outcomeWords(turn.outcome) });
   }
   return items;
+}
+
+// A chat on screen: its saved turns, then what it has done since the host started.
+// The host replays its recent events to a phone that connects, so the newest saved turns
+// and the first live ones are often the same turns: those are shown once, live (a turn
+// still streaming has more in its live copy than in the record).
+// [built]: each saved turn's items, made once by the caller so a turn already on screen
+// keeps its nodes (left out, they are made here).
+export function mergeHistory(turns, live, built = null) {
+  const saved = turns || [];
+  const made = (from, to) => (built && built.length === saved.length
+    ? built.slice(from, to).flat()
+    : fromHistory(saved.slice(from, to)));
+  const items = (live && live.items) || [];
+  const asks = items.filter((item) => item.type === "you").map((item) => same(item.text));
+  let rest = items;
+  let cut = saved.length;
+  if (asks.length) {
+    // The earliest saved turn from which the record reads exactly as the live asks begin.
+    for (let start = 0; start < saved.length; start += 1) {
+      const tail = saved.slice(start).map((turn) => same(turn.request));
+      if (tail.length <= asks.length && tail.every((text, index) => text === asks[index])) {
+        cut = start;
+        break;
+      }
+    }
+  }
+  const first = items.findIndex((item) => item.type === "you");
+  const head = first < 0 ? items.length : first;
+  if (head > 0) {
+    // What came before the first live request belongs to a turn that began before the
+    // host's memory does. Once that turn is over the record has it whole.
+    const over = first >= 0 || !(live && live.working);
+    const lastSaved = saved[cut - 1];
+    if (over && lastSaved && (lastSaved.reply || []).length) rest = items.slice(head);
+    else if (lastSaved) {
+      // Still running: the record has its request, the live copy its reply so far.
+      return [...made(0, cut - 1), made(cut - 1, cut)[0], ...items];
+    }
+  }
+  return [...made(0, cut), ...rest];
+}
+
+function same(text) {
+  return String(text || "").trim().replace(/\s+/g, " ").slice(0, 400);
+}
+
+// What a chat list row says of a chat: {working, waiting, step}.
+export function chatStatus(state, id) {
+  const live = state.chats[id];
+  const waiting = Object.values(state.changes).some((change) => change.chat === id);
+  return { working: !!(live && live.working), waiting, step: (live && live.step) || "" };
+}
+
+// A title for a chat the saved list doesn't have yet: its first request, shortened.
+export function titleOf(live, fallback = "New chat") {
+  const first = live && live.items.find((item) => item.type === "you");
+  const text = first ? String(first.text).split("\n")[0].trim() : "";
+  if (!text) return fallback;
+  return text.length > 48 ? `${text.slice(0, 47).trimEnd()}…` : text;
 }
 
 function outcomeWords(outcome) {
@@ -237,4 +394,98 @@ export function diffLines(diff) {
       : text.startsWith("+") ? "add"
       : text.startsWith("-") ? "remove" : "context",
   }));
+}
+
+// --- The drawer and the assets panel (pure, tested in tests/remote_page/state.test.mjs) ---
+
+// Chats whose title has every word typed, in order of the list.
+export function filterChats(chats, query) {
+  const words = String(query || "").toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return [...(chats || [])];
+  return (chats || []).filter((chat) => {
+    const title = String(chat.title || "Untitled chat").toLowerCase();
+    return words.every((word) => title.includes(word));
+  });
+}
+
+// Whether [chat] has news since it was last looked at on this phone. A chat never seen
+// before here is not news (the first look sets the mark), nor is the one on screen.
+export function isUnread(chat, seen, currentId) {
+  if (!chat || chat.id === currentId) return false;
+  const mark = seen && seen[chat.id];
+  return typeof mark === "string" && String(chat.updated || "") > mark;
+}
+
+// The marks after a look at [chats]: new ones start as seen, [opened] is seen now.
+export function markSeen(seen, chats, opened = []) {
+  const next = { ...(seen || {}) };
+  for (const chat of chats || []) {
+    if (!(chat.id in next) || opened.includes(chat.id)) next[chat.id] = String(chat.updated || "");
+  }
+  return next;
+}
+
+// Who Journeyman runs on, by the agent's id: {name, glyph}.
+const PROVIDERS = {
+  claude: { name: "Claude", glyph: "p-claude" },
+  codex: { name: "Codex", glyph: "p-codex" },
+  gemini: { name: "Gemini", glyph: "p-gemini" },
+  opencode: { name: "opencode", glyph: "p-opencode" },
+};
+export function provider(id) {
+  const key = String(id || "").toLowerCase().split(/[^a-z]/)[0];
+  return PROVIDERS[key] || { name: id ? String(id) : "Journeyman", glyph: "chat" };
+}
+
+// A new chat's one line: by the hour, the same all hour for a project.
+export function greeting(date, project = "") {
+  const hour = date.getHours();
+  if (hour >= 22 || hour < 4) return "Working late?";
+  const pick = (date.getDate() + String(project).length) % 3;
+  if (project && pick === 0) return `Back to ${project}?`;
+  if (hour < 12) return "Good morning";
+  if (hour < 18) return "Good afternoon";
+  return "Good evening";
+}
+
+// "Just now", "5 min ago", "3 h ago", "Yesterday", "Mon", "12 Nov".
+export function ago(seconds, now = Date.now() / 1000) {
+  if (!seconds) return "";
+  const gap = Math.max(0, now - seconds);
+  if (gap < 60) return "Just now";
+  if (gap < 3600) return `${Math.floor(gap / 60)} min ago`;
+  const day = (t) => Math.floor((t - new Date(t * 1000).getTimezoneOffset() * 60) / 86400);
+  const days = day(now) - day(seconds);
+  if (days === 0) return `${Math.floor(gap / 3600)} h ago`;
+  if (days === 1) return "Yesterday";
+  const when = new Date(seconds * 1000);
+  if (days < 7) return when.toLocaleDateString([], { weekday: "short" });
+  return when.toLocaleDateString([], { day: "numeric", month: "short" });
+}
+
+// Assets in sections, newest first: Today, Yesterday, This week, Earlier (empty ones go).
+export function assetSections(assets, now = Date.now() / 1000) {
+  const day = (t) => Math.floor((t - new Date(t * 1000).getTimezoneOffset() * 60) / 86400);
+  const order = ["Today", "Yesterday", "This week", "Earlier"];
+  const groups = new Map(order.map((name) => [name, []]));
+  for (const asset of [...(assets || [])].sort((a, b) => (b.changed || 0) - (a.changed || 0))) {
+    const days = asset.changed ? day(now) - day(asset.changed) : 99;
+    const name = days <= 0 ? "Today" : days === 1 ? "Yesterday" : days < 7 ? "This week" : "Earlier";
+    groups.get(name).push(asset);
+  }
+  return order.filter((name) => groups.get(name).length).map((name) => ({ title: name, assets: groups.get(name) }));
+}
+
+// The kinds present, for the filter row, in a fixed order.
+export function assetKinds(assets) {
+  const order = ["model", "image", "material", "sound", "scene", "other"];
+  const present = new Set((assets || []).map((asset) => asset.kind));
+  return order.filter((kind) => present.has(kind));
+}
+
+// A message with the assets it is about named at its end (a device sends text only).
+export function withContext(text, context) {
+  const named = (context || []).filter((item) => item.type === "asset").map((item) => item.path);
+  if (!named.length) return text;
+  return `${text}\n\nAbout: ${named.join(", ")}`;
 }

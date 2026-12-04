@@ -1,0 +1,693 @@
+{
+ "820": {
+  "summary": {
+   "target-small": 2,
+   "target-small-spaced": 1,
+   "off-grid": 12,
+   "contrast": 2
+  },
+  "findings": [
+   {
+    "kind": "target-small",
+    "where": "div > div.app > div.slot.side > div.pane-handle.side[aria-label=\"Resize sidebar\"]",
+    "detail": "6×700px \"Resize sidebar\"",
+    "rect": [
+     49,
+     0,
+     6,
+     700
+    ]
+   },
+   {
+    "kind": "target-small",
+    "where": "main.centre > nav.segnav > div.play-split > button.play-more[aria-label=\"Play scene…\"]",
+    "detail": "20×28px \"Play scene…\"",
+    "rect": [
+     688,
+     6,
+     20,
+     28
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "section.hub > header.bar.hub-head > label.search > input[aria-label=\"Search add-ons\"]",
+    "detail": "220×21px \"Search add-ons\"",
+    "rect": [
+     573,
+     51,
+     220,
+     21
+    ]
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.app > div.slot.side > aside.side.rail > button.newchat[aria-label=\"New chat\"]",
+    "detail": "paddingLeft 9px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side.rail > div.threads > button.thread[aria-label=\"can you completely remake raccon with pr\"]",
+    "detail": "paddingLeft 11px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side.rail > div.threads > button.thread[aria-label=\"ok now be creative take a look into enem\"]",
+    "detail": "paddingLeft 11px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side.rail > div.threads > button.thread[aria-label=\"please redesign player models give them \"]",
+    "detail": "paddingLeft 11px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side.rail > div.threads > button.thread[aria-label=\"remove that sound when howering over stu\"]",
+    "detail": "paddingLeft 11px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side.rail > div.threads > button.thread[aria-label=\"hello, opencode · 1d ago · 4 turns\"]",
+    "detail": "paddingLeft 11px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side.rail > div.threads > button.thread[aria-label=\"also terrain can be bumpy I mean lawn ca\"]",
+    "detail": "paddingLeft 11px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side.rail > div.threads > button.thread[aria-label=\"can you improve surface of this hedge it\"]",
+    "detail": "paddingLeft 11px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side.rail > div.threads > button.thread[aria-label=\"smoking cigarettes boosts movement for s\"]",
+    "detail": "paddingLeft 11px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side.rail > div.threads > button.thread[aria-label=\"Build the backyard blockout for M0.1 fro\"]",
+    "detail": "paddingLeft 11px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "section.hub > header.bar.hub-head > label.search > input[aria-label=\"Search add-ons\"]",
+    "detail": "paddingTop 1px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "section.hub > header.bar.hub-head > label.search > input[aria-label=\"Search add-ons\"]",
+    "detail": "paddingBottom 1px"
+   },
+   {
+    "kind": "contrast",
+    "where": "span.n.num",
+    "detail": "4.00:1 (needs 4.5) \"4\" fg rgb(139, 134, 125)"
+   },
+   {
+    "kind": "contrast",
+    "where": "span.addon-row-detail",
+    "detail": "4.06:1 (needs 4.5) \"EXAMPLE ONLY. Browse CC0 PBR textures an\" fg rgb(139, 134, 125)"
+   }
+  ]
+ },
+ "1024": {
+  "summary": {
+   "target-small": 2,
+   "target-small-spaced": 1,
+   "off-grid": 4,
+   "contrast": 2
+  },
+  "findings": [
+   {
+    "kind": "target-small",
+    "where": "div > div.app > div.slot.side > div.pane-handle.side[aria-label=\"Resize sidebar\"]",
+    "detail": "6×768px \"Resize sidebar\"",
+    "rect": [
+     205,
+     0,
+     6,
+     768
+    ]
+   },
+   {
+    "kind": "target-small",
+    "where": "main.centre > nav.segnav > div.play-split > button.play-more[aria-label=\"Play scene…\"]",
+    "detail": "20×28px \"Play scene…\"",
+    "rect": [
+     841,
+     6,
+     20,
+     28
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "section.hub > header.bar.hub-head > label.search > input[aria-label=\"Search add-ons\"]",
+    "detail": "220×21px \"Search add-ons\"",
+    "rect": [
+     777,
+     51,
+     220,
+     21
+    ]
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.app > div.slot.side > aside.side > button.newchat",
+    "detail": "paddingLeft 9px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side > div.threads > button.thread",
+    "detail": "paddingLeft 11px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "section.hub > header.bar.hub-head > label.search > input[aria-label=\"Search add-ons\"]",
+    "detail": "paddingTop 1px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "section.hub > header.bar.hub-head > label.search > input[aria-label=\"Search add-ons\"]",
+    "detail": "paddingBottom 1px"
+   },
+   {
+    "kind": "contrast",
+    "where": "span.n.num",
+    "detail": "4.00:1 (needs 4.5) \"4\" fg rgb(139, 134, 125)"
+   },
+   {
+    "kind": "contrast",
+    "where": "span.addon-row-detail",
+    "detail": "4.06:1 (needs 4.5) \"EXAMPLE ONLY. Browse CC0 PBR textures an\" fg rgb(139, 134, 125)"
+   }
+  ]
+ },
+ "1280": {
+  "summary": {
+   "target-small": 2,
+   "target-small-spaced": 2,
+   "off-grid": 4,
+   "contrast": 2
+  },
+  "findings": [
+   {
+    "kind": "target-small",
+    "where": "div > div.app > div.slot.side > div.pane-handle.side[aria-label=\"Resize sidebar\"]",
+    "detail": "6×900px \"Resize sidebar\"",
+    "rect": [
+     221,
+     0,
+     6,
+     900
+    ]
+   },
+   {
+    "kind": "target-small",
+    "where": "main.centre > nav.segnav > div.play-split > button.play-more[aria-label=\"Play scene…\"]",
+    "detail": "20×28px \"Play scene…\"",
+    "rect": [
+     788,
+     6,
+     20,
+     28
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "section.hub > header.bar.hub-head > label.search > input[aria-label=\"Search add-ons\"]",
+    "detail": "220×21px \"Search add-ons\"",
+    "rect": [
+     673,
+     51,
+     220,
+     21
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "div > div.app > div.slot.right > div.pane-handle.right[aria-label=\"Resize right pane\"]",
+    "detail": "6×900px \"Resize right pane\"",
+    "rect": [
+     917,
+     0,
+     6,
+     900
+    ]
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.app > div.slot.side > aside.side > button.newchat",
+    "detail": "paddingLeft 9px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side > div.threads > button.thread",
+    "detail": "paddingLeft 11px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "section.hub > header.bar.hub-head > label.search > input[aria-label=\"Search add-ons\"]",
+    "detail": "paddingTop 1px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "section.hub > header.bar.hub-head > label.search > input[aria-label=\"Search add-ons\"]",
+    "detail": "paddingBottom 1px"
+   },
+   {
+    "kind": "contrast",
+    "where": "span.n.num",
+    "detail": "4.00:1 (needs 4.5) \"4\" fg rgb(139, 134, 125)"
+   },
+   {
+    "kind": "contrast",
+    "where": "span.addon-row-detail",
+    "detail": "4.06:1 (needs 4.5) \"EXAMPLE ONLY. Browse CC0 PBR textures an\" fg rgb(139, 134, 125)"
+   }
+  ]
+ },
+ "1440": {
+  "summary": {
+   "target-small": 2,
+   "target-small-spaced": 2,
+   "off-grid": 4,
+   "contrast": 2
+  },
+  "findings": [
+   {
+    "kind": "target-small",
+    "where": "div > div.app > div.slot.side > div.pane-handle.side[aria-label=\"Resize sidebar\"]",
+    "detail": "6×900px \"Resize sidebar\"",
+    "rect": [
+     221,
+     0,
+     6,
+     900
+    ]
+   },
+   {
+    "kind": "target-small",
+    "where": "main.centre > nav.segnav > div.play-split > button.play-more[aria-label=\"Play scene…\"]",
+    "detail": "20×28px \"Play scene…\"",
+    "rect": [
+     897,
+     6,
+     20,
+     28
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "section.hub > header.bar.hub-head > label.search > input[aria-label=\"Search add-ons\"]",
+    "detail": "220×21px \"Search add-ons\"",
+    "rect": [
+     833,
+     51,
+     220,
+     21
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "div > div.app > div.slot.right > div.pane-handle.right[aria-label=\"Resize right pane\"]",
+    "detail": "6×900px \"Resize right pane\"",
+    "rect": [
+     1077,
+     0,
+     6,
+     900
+    ]
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.app > div.slot.side > aside.side > button.newchat",
+    "detail": "paddingLeft 9px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side > div.threads > button.thread",
+    "detail": "paddingLeft 11px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "section.hub > header.bar.hub-head > label.search > input[aria-label=\"Search add-ons\"]",
+    "detail": "paddingTop 1px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "section.hub > header.bar.hub-head > label.search > input[aria-label=\"Search add-ons\"]",
+    "detail": "paddingBottom 1px"
+   },
+   {
+    "kind": "contrast",
+    "where": "span.n.num",
+    "detail": "4.00:1 (needs 4.5) \"4\" fg rgb(139, 134, 125)"
+   },
+   {
+    "kind": "contrast",
+    "where": "span.addon-row-detail",
+    "detail": "4.06:1 (needs 4.5) \"EXAMPLE ONLY. Browse CC0 PBR textures an\" fg rgb(139, 134, 125)"
+   }
+  ]
+ },
+ "1920": {
+  "summary": {
+   "target-small": 2,
+   "target-small-spaced": 2,
+   "off-grid": 4,
+   "contrast": 2
+  },
+  "findings": [
+   {
+    "kind": "target-small",
+    "where": "div > div.app > div.slot.side > div.pane-handle.side[aria-label=\"Resize sidebar\"]",
+    "detail": "6×900px \"Resize sidebar\"",
+    "rect": [
+     245,
+     0,
+     6,
+     900
+    ]
+   },
+   {
+    "kind": "target-small",
+    "where": "main.centre > nav.segnav > div.play-split > button.play-more[aria-label=\"Play scene…\"]",
+    "detail": "20×28px \"Play scene…\"",
+    "rect": [
+     1345,
+     6,
+     20,
+     28
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "section.hub > header.bar.hub-head > label.search > input[aria-label=\"Search add-ons\"]",
+    "detail": "220×21px \"Search add-ons\"",
+    "rect": [
+     1281,
+     51,
+     220,
+     21
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "div > div.app > div.slot.right > div.pane-handle.right[aria-label=\"Resize right pane\"]",
+    "detail": "6×900px \"Resize right pane\"",
+    "rect": [
+     1525,
+     0,
+     6,
+     900
+    ]
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.app > div.slot.side > aside.side > button.newchat",
+    "detail": "paddingLeft 9px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side > div.threads > button.thread",
+    "detail": "paddingLeft 11px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "section.hub > header.bar.hub-head > label.search > input[aria-label=\"Search add-ons\"]",
+    "detail": "paddingTop 1px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "section.hub > header.bar.hub-head > label.search > input[aria-label=\"Search add-ons\"]",
+    "detail": "paddingBottom 1px"
+   },
+   {
+    "kind": "contrast",
+    "where": "span.n.num",
+    "detail": "4.00:1 (needs 4.5) \"4\" fg rgb(139, 134, 125)"
+   },
+   {
+    "kind": "contrast",
+    "where": "span.addon-row-detail",
+    "detail": "4.06:1 (needs 4.5) \"EXAMPLE ONLY. Browse CC0 PBR textures an\" fg rgb(139, 134, 125)"
+   }
+  ]
+ },
+ "inventory": {
+  "fontSizes": {
+   "13px": {
+    "n": 55,
+    "eg": [
+     "span.ws-name.lbl \"Yard Day\"",
+     "span.lbl \"New chat\"",
+     "span.lbl \"Add-ons\"",
+     "span.tt.lbl \"can you completely remak\""
+    ]
+   },
+   "12px": {
+    "n": 34,
+    "eg": [
+     "span.count.num \"1\"",
+     "span.lbl \"Chats\"",
+     "span.tl.lbl \"Claude Code · 21h ago · \"",
+     "span.tl.lbl \"opencode · 1d ago · 3 tu\""
+    ]
+   },
+   "9px": {
+    "n": 1,
+    "eg": [
+     "span.tool-glyph.md \"G\""
+    ]
+   },
+   "15px": {
+    "n": 2,
+    "eg": [
+     "h1. \"Add-ons\"",
+     "h2. \"ambientCG textures\""
+    ]
+   },
+   "11px": {
+    "n": 2,
+    "eg": [
+     "span.tag.code \"MIT\"",
+     "span.tag.code \"CC0-1.0\""
+    ]
+   },
+   "11.5px": {
+    "n": 2,
+    "eg": [
+     "span.mono \"textures.example-library\"",
+     "span.mono \"art/imports/ambientcg/**\""
+    ]
+   }
+  },
+  "weights": {
+   "400": {
+    "n": 47,
+    "eg": [
+     "span.tl.lbl \"Claude Code · 21h ago · \"",
+     "span.tl.lbl \"opencode · 1d ago · 3 tu\"",
+     "span.tl.lbl \"opencode · 1d ago · 3 tu\"",
+     "span.tl.lbl \"opencode · 1d ago · 1 tu\""
+    ]
+   },
+   "500": {
+    "n": 42,
+    "eg": [
+     "span.ws-name.lbl \"Yard Day\"",
+     "span.lbl \"New chat\"",
+     "span.lbl \"Add-ons\"",
+     "span.count.num \"1\""
+    ]
+   },
+   "600": {
+    "n": 7,
+    "eg": [
+     "span.tool-glyph.md \"G\"",
+     "h1. \"Add-ons\"",
+     "span.addon-glyph.library \"AT\"",
+     "span.addon-glyph.tool \"AS\""
+    ]
+   }
+  },
+  "buttonHeights": {
+   "24": {
+    "n": 1,
+    "eg": [
+     "button.btn.sm \"Install from file…\""
+    ]
+   },
+   "26": {
+    "n": 5,
+    "eg": [
+     "button.chip \"All4\"",
+     "button.chip \"Installed3\"",
+     "button.chip \"Libraries1\"",
+     "button.chip \"Tools2\""
+    ]
+   },
+   "28": {
+    "n": 10,
+    "eg": [
+     "button.ws \"Yard Day\"",
+     "button.agent \"Claude Code\"",
+     "button. \"Chat\"",
+     "button. \"Review\""
+    ]
+   },
+   "32": {
+    "n": 5,
+    "eg": [
+     "button.newchat \"New chat\"",
+     "button.sidebar-addons-row.sidebar-addons-row-active \"Add-ons 1\"",
+     "button.btn.primary \"Browse library\"",
+     "button.btn.lg \"Turn off\""
+    ]
+   },
+   "34": {
+    "n": 3,
+    "eg": [
+     "button.itab \"Overview\"",
+     "button.itab \"Permissions\"",
+     "button.itab \"Settings\""
+    ]
+   },
+   "38": {
+    "n": 1,
+    "eg": [
+     "button.link \"example.invalid/example.\""
+    ]
+   },
+   "50": {
+    "n": 9,
+    "eg": [
+     "button.thread \"can you completely remak\"",
+     "button.thread \"ok now be creative take \"",
+     "button.thread \"please redesign player m\"",
+     "button.thread \"remove that sound when h\""
+    ]
+   },
+   "58": {
+    "n": 4,
+    "eg": [
+     "button.addon-row.addon-row-selected \"AT ambientCG textures EX\"",
+     "button.addon-row \"AS Aseprite sheets EXAMP\"",
+     "button.addon-row \"EL example.ldtk-levels n\"",
+     "button.addon-row \"3D Example 3D generator \""
+    ]
+   }
+  },
+  "buttonRadii": {
+   "6px": {
+    "n": 19,
+    "eg": [
+     "button.ws \"Yard Day\"",
+     "button.agent \"Claude Code\"",
+     "button. \"Chat\"",
+     "button. \"Review\""
+    ]
+   },
+   "8px": {
+    "n": 11,
+    "eg": [
+     "button.newchat \"New chat\"",
+     "button.sidebar-addons-row.sidebar-addons-row-active \"Add-ons 1\"",
+     "button.thread \"can you completely remak\"",
+     "button.thread \"ok now be creative take \""
+    ]
+   },
+   "0px": {
+    "n": 8,
+    "eg": [
+     "button.addon-row.addon-row-selected \"AT ambientCG textures EX\"",
+     "button.addon-row \"AS Aseprite sheets EXAMP\"",
+     "button.addon-row \"EL example.ldtk-levels n\"",
+     "button.addon-row \"3D Example 3D generator \""
+    ]
+   }
+  },
+  "icons": {
+   "20x20 sw1px": {
+    "n": 1,
+    "eg": [
+     "button.ws \"Yard Day\""
+    ]
+   },
+   "12x12 sw1.5px": {
+    "n": 2,
+    "eg": [
+     "button.ws \"Yard Day\"",
+     "button.addon-row \"3D Example 3D generator \""
+    ]
+   },
+   "16x16 sw1.5px": {
+    "n": 8,
+    "eg": [
+     "button.icon-btn.pt",
+     "button.newchat \"New chat\"",
+     "button.sidebar-addons-row.sidebar-addons-row-active \"Add-ons 1\"",
+     "button.icon-btn"
+    ]
+   },
+   "14x14 sw1.5px": {
+    "n": 6,
+    "eg": [
+     "button.play-main \"Play\"",
+     "button.play-more",
+     "button.srch \"Search\"",
+     "button.chip \"Generative1\""
+    ]
+   }
+  },
+  "durations": {
+   "200ms": {
+    "n": 27,
+    "eg": [
+     "aside.side \"Yard Day   New chat Add-\"",
+     "span.ws-name.lbl \"Yard Day\"",
+     "svg.lucide.lucide-chevron-down",
+     "span.lbl \"New chat\""
+    ]
+   },
+   "120ms": {
+    "n": 102,
+    "eg": [
+     "button.ws \"Yard Day\"",
+     "button.ws \"Yard Day\"",
+     "button.icon-btn.pt",
+     "button.icon-btn.pt"
+    ]
+   },
+   "160ms": {
+    "n": 3,
+    "eg": [
+     "span.dot.off",
+     "span.dot.off",
+     "div.view-in \"Add-ons 3 installed · 1 \""
+    ]
+   }
+  },
+  "headers": {
+   "44": {
+    "n": 1,
+    "eg": [
+     "header.bar.hub-head \"Add-ons 3 installed · 1 \""
+    ]
+   }
+  },
+  "caps": [],
+  "italics": [],
+  "tracking": [
+   "span.addon-glyph.library \"AT\" -0.12px",
+   "span.addon-glyph.tool \"AS\" -0.12px",
+   "span.addon-glyph.mcp \"EL\" -0.12px",
+   "span.addon-glyph.generative \"3D\" -0.12px"
+  ]
+ },
+ "focus": [],
+ "console": []
+}

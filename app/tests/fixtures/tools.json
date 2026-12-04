@@ -1,0 +1,505 @@
+{
+ "tools": [
+  {
+   "id": "godot",
+   "name": "Godot",
+   "domains": "engine",
+   "required": true,
+   "paid": false,
+   "available": true,
+   "enabled": true,
+   "reason": "community MCP, 510 stars",
+   "mcp": "godot",
+   "mcp_repo": "tugcantopaloglu/godot-mcp",
+   "mcp_options": [
+    {
+     "label": "godot",
+     "state": "chosen",
+     "usable": true,
+     "summary": "",
+     "reason": "community MCP, pinned to 88f0fbc69a08"
+    },
+    {
+     "label": "hi-godot/godot-ai",
+     "state": "alternative",
+     "usable": true,
+     "custom": {
+      "id": "hi-godot-godot-ai",
+      "name": "Godot (hi-godot/godot-ai)",
+      "domain": "engine",
+      "server": "hi-godot-godot-ai",
+      "command": "",
+      "args": []
+     },
+     "summary": "sends telemetry",
+     "reason": "Sends telemetry by default, and can route vision requests to cloud models."
+    },
+    {
+     "label": "tomyud1/godot-mcp",
+     "state": "alternative",
+     "usable": true,
+     "custom": {
+      "id": "tomyud1-godot-mcp",
+      "name": "Godot (tomyud1/godot-mcp)",
+      "domain": "engine",
+      "server": "tomyud1-godot-mcp",
+      "command": "",
+      "args": []
+     },
+     "summary": "generates 2D assets",
+     "reason": "Includes a generate_2d_asset tool."
+    }
+   ],
+   "recommended": true,
+   "status": "unavailable",
+   "status_reason": "Godot tools: error: The Joinery editor binary did not start",
+   "action": {
+    "id": "check_again",
+    "label": "Check again"
+   },
+   "checking": false,
+   "checked_at": "2026-11-29T19:19:05+00:00",
+   "summary": "Godot tools: error: The Joinery editor binary did not start",
+   "features": [],
+   "status_label": "Not available yet",
+   "get_url": "https://godotengine.org/",
+   "blurb": "Scenes, scripts and the game itself",
+   "group": "engine"
+  },
+  {
+   "id": "blender",
+   "name": "Blender",
+   "domains": "3d/materials",
+   "required": false,
+   "paid": false,
+   "available": true,
+   "enabled": false,
+   "reason": "official MCP, 37 stars",
+   "mcp": "blender",
+   "mcp_repo": "lab/blender_mcp",
+   "mcp_options": [
+    {
+     "label": "blender",
+     "state": "chosen",
+     "usable": true,
+     "summary": "",
+     "reason": "official MCP, pinned to 2cea8d566dde"
+    },
+    {
+     "label": "ahujasid/blender-mcp",
+     "state": "alternative",
+     "usable": true,
+     "custom": {
+      "id": "ahujasid-blender-mcp",
+      "name": "Blender (ahujasid/blender-mcp)",
+      "domain": "3d",
+      "server": "ahujasid-blender-mcp",
+      "command": "",
+      "args": []
+     },
+     "summary": "generates 3D models",
+     "reason": "Bundles generative 3D (Hyper3D Rodin, Hunyuan3D, Tripo) and asset fetching (Sketchfab, Poly Haven)."
+    }
+   ],
+   "recommended": true,
+   "status": "ready",
+   "status_reason": "",
+   "action": null,
+   "checking": false,
+   "checked_at": "2026-11-29T19:19:05+00:00",
+   "summary": "Blender 5.2.1 ready (runs offline). Rigify, MPFB2 humans, official Blender MCP connected.",
+   "features": [
+    {
+     "id": "rigify",
+     "label": "Rigify",
+     "status": "ready",
+     "detail": "Rigify"
+    },
+    {
+     "id": "mpfb",
+     "label": "MPFB2 humans",
+     "status": "ready",
+     "detail": "MPFB2 humans"
+    },
+    {
+     "id": "mcp",
+     "label": "official Blender MCP connected",
+     "status": "ready",
+     "detail": "official Blender MCP connected"
+    }
+   ],
+   "status_label": "Ready",
+   "get_url": "https://www.blender.org/",
+   "blurb": "3D models and materials",
+   "group": "3d"
+  },
+  {
+   "id": "material-maker",
+   "name": "Material Maker",
+   "domains": "materials",
+   "required": false,
+   "paid": false,
+   "available": true,
+   "enabled": false,
+   "reason": "Joinery native document adapter, offline worker",
+   "mcp": "joinery-materialmaker",
+   "mcp_repo": "",
+   "mcp_options": [
+    {
+     "label": "joinery-materialmaker",
+     "state": "chosen",
+     "usable": true,
+     "summary": "",
+     "reason": "First-party native document adapter"
+    },
+    {
+     "label": "graysonchalmers/Tool-MaterialMaker-MCP",
+     "state": "candidate",
+     "usable": true,
+     "custom": {
+      "id": "graysonchalmers-tool-materialmaker-mcp",
+      "name": "Material Maker (graysonchalmers/Tool-MaterialMaker-MCP)",
+      "domain": "materials",
+      "server": "graysonchalmers-tool-materialmaker-mcp",
+      "command": "",
+      "args": []
+     },
+     "summary": "not vetted yet",
+     "reason": "base for our hardened fork, MIT, no telemetry, 10 stars, self-described alpha"
+    },
+    {
+     "label": "SS-360/materialpilot",
+     "state": "candidate",
+     "usable": true,
+     "custom": {
+      "id": "ss-360-materialpilot",
+      "name": "Material Maker (SS-360/materialpilot)",
+      "domain": "materials",
+      "server": "ss-360-materialpilot",
+      "command": "",
+      "args": []
+     },
+     "summary": "not vetted yet",
+     "reason": "9 stars, no clear licence"
+    }
+   ],
+   "recommended": false,
+   "status": "ready",
+   "status_reason": "",
+   "action": null,
+   "checking": false,
+   "checked_at": "2026-11-29T19:19:05+00:00",
+   "summary": "Material Maker 1.8 ready (runs offline)",
+   "features": [],
+   "status_label": "Ready",
+   "get_url": "https://www.materialmaker.org/",
+   "blurb": "Procedural materials",
+   "group": "3d"
+  },
+  {
+   "id": "gimp",
+   "name": "GIMP",
+   "domains": "2d",
+   "required": false,
+   "paid": false,
+   "available": true,
+   "enabled": false,
+   "reason": "Joinery native document adapter, offline worker",
+   "mcp": "joinery-paint",
+   "mcp_repo": "",
+   "mcp_options": [
+    {
+     "label": "joinery-paint",
+     "state": "chosen",
+     "usable": true,
+     "summary": "",
+     "reason": "First-party native document adapter"
+    }
+   ],
+   "recommended": false,
+   "status": "ready",
+   "status_reason": "",
+   "action": null,
+   "checking": false,
+   "checked_at": "2026-11-29T19:19:05+00:00",
+   "summary": "GIMP 3.0.4 ready: edits .xcf layers and channels offline; exports PNG",
+   "features": [],
+   "status_label": "Ready",
+   "get_url": "https://www.gimp.org/",
+   "blurb": "Image editing",
+   "group": "2d"
+  },
+  {
+   "id": "inkscape",
+   "name": "Inkscape",
+   "domains": "2d",
+   "required": false,
+   "paid": false,
+   "available": true,
+   "enabled": false,
+   "reason": "community MCP, 92 stars",
+   "mcp": "inkscape",
+   "mcp_repo": "aravindev/inkscape_mcp",
+   "mcp_options": [
+    {
+     "label": "inkscape",
+     "state": "chosen",
+     "usable": true,
+     "summary": "",
+     "reason": "community MCP, pinned to 5a53f769fc33"
+    }
+   ],
+   "recommended": false,
+   "status": "ready",
+   "status_reason": "",
+   "action": null,
+   "checking": false,
+   "checked_at": "2026-11-29T19:19:05+00:00",
+   "summary": "Inkscape 1.4 ready (runs offline)",
+   "features": [
+    {
+     "id": "analysis",
+     "label": "analysis tools",
+     "status": "unavailable",
+     "detail": "Analysis tools needs a refresh after the Joinery update."
+    }
+   ],
+   "status_label": "Ready",
+   "get_url": "https://inkscape.org/",
+   "blurb": "Vector art and icons",
+   "group": "2d"
+  },
+  {
+   "id": "krita",
+   "name": "Krita",
+   "domains": "2d",
+   "required": false,
+   "paid": false,
+   "available": true,
+   "enabled": false,
+   "reason": "Joinery native document adapter, offline worker",
+   "mcp": "joinery-paint",
+   "mcp_repo": "",
+   "mcp_options": [
+    {
+     "label": "joinery-paint",
+     "state": "chosen",
+     "usable": true,
+     "summary": "",
+     "reason": "First-party native document adapter"
+    },
+    {
+     "label": "nanayax3/krita-mcp",
+     "state": "candidate",
+     "usable": true,
+     "custom": {
+      "id": "nanayax3-krita-mcp",
+      "name": "Krita (nanayax3/krita-mcp)",
+      "domain": "2d",
+      "server": "nanayax3-krita-mcp",
+      "command": "",
+      "args": []
+     },
+     "summary": "not vetted yet",
+     "reason": "52 stars, last push 2026-02-26, stale"
+    },
+    {
+     "label": "SanSaSane/krita-mcp",
+     "state": "candidate",
+     "usable": true,
+     "custom": {
+      "id": "sansasane-krita-mcp",
+      "name": "Krita (SanSaSane/krita-mcp)",
+      "domain": "2d",
+      "server": "sansasane-krita-mcp",
+      "command": "",
+      "args": []
+     },
+     "summary": "not vetted yet",
+     "reason": "12 stars"
+    },
+    {
+     "label": "thuanlm215/krita-mcp",
+     "state": "candidate",
+     "usable": true,
+     "custom": {
+      "id": "thuanlm215-krita-mcp",
+      "name": "Krita (thuanlm215/krita-mcp)",
+      "domain": "2d",
+      "server": "thuanlm215-krita-mcp",
+      "command": "",
+      "args": []
+     },
+     "summary": "not vetted yet",
+     "reason": "6 stars"
+    }
+   ],
+   "recommended": false,
+   "status": "ready",
+   "status_reason": "",
+   "action": null,
+   "checking": false,
+   "checked_at": "2026-11-29T19:19:05+00:00",
+   "summary": "Krita 5.2.9 ready (runs offline)",
+   "features": [],
+   "status_label": "Ready",
+   "get_url": "https://krita.org/",
+   "blurb": "Painting, pixel art and textures",
+   "group": "2d"
+  },
+  {
+   "id": "audacity",
+   "name": "Audacity",
+   "domains": "audio",
+   "required": false,
+   "paid": false,
+   "available": true,
+   "enabled": false,
+   "reason": "community MCP, 133 stars",
+   "mcp": "audacity",
+   "mcp_repo": "xDarkzx/Audacity-MCP",
+   "mcp_options": [
+    {
+     "label": "audacity",
+     "state": "chosen",
+     "usable": true,
+     "summary": "",
+     "reason": "community MCP, pinned to 2835f96c1893"
+    }
+   ],
+   "recommended": false,
+   "status": "ready",
+   "status_reason": "",
+   "action": null,
+   "checking": false,
+   "checked_at": "2026-11-29T19:19:05+00:00",
+   "summary": "Audacity 3.7.3 ready (runs offline). The Audacity MCP (inspection).",
+   "features": [
+    {
+     "id": "mcp",
+     "label": "the Audacity MCP (inspection)",
+     "status": "ready",
+     "detail": "the Audacity MCP (inspection)"
+    }
+   ],
+   "status_label": "Ready",
+   "get_url": "https://www.audacityteam.org/",
+   "blurb": "Cleaning and editing your own recordings",
+   "group": "audio"
+  },
+  {
+   "id": "supercollider",
+   "name": "SuperCollider",
+   "domains": "audio",
+   "required": false,
+   "paid": false,
+   "available": true,
+   "enabled": false,
+   "reason": "community MCP, 61 stars",
+   "mcp": "claude-collider",
+   "mcp_repo": "jeremyruppel/claude-collider",
+   "mcp_options": [
+    {
+     "label": "claude-collider",
+     "state": "chosen",
+     "usable": true,
+     "summary": "",
+     "reason": "community MCP, pinned to 467fac4eb5bb"
+    }
+   ],
+   "recommended": false,
+   "status": "ready",
+   "status_reason": "",
+   "action": null,
+   "checking": false,
+   "checked_at": "2026-11-29T19:19:05+00:00",
+   "summary": "SuperCollider 3.13.0 ready (offline renders). Live audition, audio edits (trim, fade, loudness, loops).",
+   "features": [
+    {
+     "id": "live-audition",
+     "label": "live audition",
+     "status": "ready",
+     "detail": "live audition"
+    },
+    {
+     "id": "audio-edit",
+     "label": "audio edits (trim, fade, loudness, loops)",
+     "status": "ready",
+     "detail": "audio edits (trim, fade, loudness, loops)"
+    }
+   ],
+   "status_label": "Ready",
+   "get_url": "https://supercollider.github.io/",
+   "blurb": "Synthesised sound effects",
+   "group": "audio"
+  },
+  {
+   "id": "surge-xt",
+   "name": "Surge XT",
+   "domains": "audio",
+   "required": false,
+   "paid": false,
+   "available": true,
+   "enabled": false,
+   "reason": "Joinery native document adapter, offline worker",
+   "mcp": "joinery-sound",
+   "mcp_repo": "",
+   "mcp_options": [
+    {
+     "label": "joinery-sound",
+     "state": "chosen",
+     "usable": true,
+     "summary": "",
+     "reason": "First-party native document adapter"
+    },
+    {
+     "label": "redsquidleader/surge-xt-mcp",
+     "state": "candidate",
+     "usable": true,
+     "custom": {
+      "id": "redsquidleader-surge-xt-mcp",
+      "name": "Surge XT (redsquidleader/surge-xt-mcp)",
+      "domain": "audio",
+      "server": "redsquidleader-surge-xt-mcp",
+      "command": "",
+      "args": []
+     },
+     "summary": "not vetted yet",
+     "reason": "1 star"
+    }
+   ],
+   "recommended": false,
+   "status": "ready",
+   "status_reason": "",
+   "action": null,
+   "checking": false,
+   "checked_at": "2026-11-29T19:19:05+00:00",
+   "summary": "Surge XT 1.3.4 ready: renders offline. MIDI music (General MIDI and Surge XT), audio edits (trim, fade, loudness, loops).",
+   "features": [
+    {
+     "id": "music",
+     "label": "MIDI music (General MIDI and Surge XT)",
+     "status": "ready",
+     "detail": "MIDI music (General MIDI and Surge XT)"
+    },
+    {
+     "id": "audio-edit",
+     "label": "audio edits (trim, fade, loudness, loops)",
+     "status": "ready",
+     "detail": "audio edits (trim, fade, loudness, loops)"
+    }
+   ],
+   "status_label": "Ready",
+   "get_url": "https://surge-synthesizer.github.io/",
+   "blurb": "Synth sounds and music",
+   "group": "audio"
+  }
+ ],
+ "docker": "ok",
+ "checking": false,
+ "checked_at": "2026-11-29T19:19:05+00:00",
+ "enabled": [
+  "godot"
+ ],
+ "custom": []
+}

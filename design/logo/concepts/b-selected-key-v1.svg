@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- Concept B, Selected key: selection brackets made as mitred frame corners (45 degrees, 8-unit gap) around a butterfly key (15-degree flanks). -->
+  <path d="M45.66 40H120V68H73.66Z"/>
+  <path d="M40 45.66L68 73.66V120H40Z"/>
+  <path d="M210.34 216L136 216L136 188L182.34 188Z"/>
+  <path d="M216 210.34L188 182.34L188 136L216 136Z"/>
+  <path d="M82 98L128 110.33L174 98V158L128 145.67L82 158Z"/>
+</svg>

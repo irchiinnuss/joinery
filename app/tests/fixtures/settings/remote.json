@@ -1,0 +1,64 @@
+{
+ "enabled": true,
+ "running": true,
+ "port": 47615,
+ "url": "https://dev-mac.tail0000.ts.net",
+ "served": true,
+ "funnel": false,
+ "tailscale": {
+  "installed": true,
+  "running": true,
+  "dns_name": "dev-mac.tail0000.ts.net",
+  "origin": "https://dev-mac.tail0000.ts.net",
+  "message": ""
+ },
+ "serve_command": "/usr/local/bin/tailscale serve --bg --https=443 http://127.0.0.1:47615",
+ "devices": [
+  {
+   "created": 1795956707.451623,
+   "expires_at": 1803732707.451623,
+   "id": "d_570de8de567b",
+   "last_action": "prompt",
+   "last_action_at": 1795959229.554837,
+   "last_seen": 1795968959.950791,
+   "name": "Pocket",
+   "platform": "iOS",
+   "projects": [],
+   "revoked_at": 0,
+   "scopes": [
+    "watch",
+    "chat",
+    "decide"
+   ],
+   "unused_days": 30.0,
+   "push": 0,
+   "state": "active"
+  }
+ ],
+ "helper": true,
+ "keep_awake": false,
+ "owner": "",
+ "projects": [
+  {
+   "id": "885cf576c6afc000",
+   "name": "yard-day",
+   "agent": "claude",
+   "editor": true,
+   "started": 1795990030.998348
+  }
+ ],
+ "known_projects": [
+  {
+   "id": "11d75e7a23f96f70",
+   "name": "game"
+  },
+  {
+   "id": "885cf576c6afc000",
+   "name": "yard-day"
+  }
+ ],
+ "expiry": {
+  "unused_days": 30.0,
+  "absolute_days": 90.0
+ }
+}

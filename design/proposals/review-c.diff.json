@@ -1,0 +1,61 @@
+{
+  "tokens": {
+    "colors": {
+      "added": [],
+      "removed": [],
+      "modified": []
+    },
+    "typography": {
+      "added": [],
+      "removed": [],
+      "modified": []
+    },
+    "rounded": {
+      "added": [],
+      "removed": [],
+      "modified": []
+    },
+    "spacing": {
+      "added": [],
+      "removed": [],
+      "modified": []
+    },
+    "components": {
+      "added": [
+        "review-header",
+        "review-empty",
+        "review-section-title",
+        "review-row-decided",
+        "review-row-selected",
+        "review-row",
+        "review-list-pane",
+        "review-header-dark",
+        "review-empty-dark",
+        "review-section-title-dark",
+        "review-row-decided-dark",
+        "review-row-selected-dark",
+        "review-row-dark",
+        "review-list-pane-dark"
+      ],
+      "removed": [],
+      "modified": []
+    }
+  },
+  "findings": {
+    "before": {
+      "errors": 0,
+      "warnings": 0,
+      "infos": 1
+    },
+    "after": {
+      "errors": 0,
+      "warnings": 0,
+      "infos": 1
+    },
+    "delta": {
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "regression": false
+}

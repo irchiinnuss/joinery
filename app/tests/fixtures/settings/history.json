@@ -1,0 +1,23 @@
+{
+ "project": "/home/dev/yard-day",
+ "total_bytes": 163100737,
+ "restore_bytes": 28590078,
+ "leftover_bytes": 0,
+ "journal_bytes": 1814156,
+ "preimage_bytes": 118917856,
+ "history_recipe_bytes": 13778647,
+ "staging_bytes": 0,
+ "reclaimable_bytes": 117661386,
+ "transactions": {
+  "total": 261,
+  "revertible": 50,
+  "pending": 0
+ },
+ "policy": {
+  "keep": 50,
+  "max_mb": 2048,
+  "preset": "keep-50",
+  "label": "Last 50 changes, up to 2 GB"
+ },
+ "problems": []
+}

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <title>Joinery</title>
+  <!-- B4 full mark: B1 drawn heavier (corner t 46, key 140 x 56) so it shares proportions with the 16-unit cut. -->
+  <path d="M32 32L128 32L128 78L78 78L78 128L32 128Z"/>
+  <path d="M224 224L128 224L128 178L178 178L178 128L224 128Z"/>
+  <path d="M58.7 157.7L121.46 121.46L157.7 58.7L197.3 98.3L134.54 134.54L98.3 197.3Z"/>
+</svg>

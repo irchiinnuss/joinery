@@ -15,17 +15,21 @@ from typing import Any
 from bridge import trail
 from bridge.models import ModelChoice, route
 from bridge.protocol import (
+    AgentCommands,
     AgentEvent,
     Done,
     Execution,
     MessageDelta,
     Models,
     Prompt,
+    SlashCommand,
     ToolActivity,
     Trail,
     Usage,
 )
 from bridge.provider_process import (
+    endpoint_choices,
+    endpoint_for_session,
     offered_role,
     prompt_text,
     proxy_config,
@@ -36,6 +40,7 @@ from bridge.provider_process import (
 from joinery.agents import get
 from joinery.api_profiles import list_public, runtime
 from joinery.chat_attachments import encoded
+from joinery.custom_endpoint import SessionEndpoint
 from joinery.hook import shell_search, without_summary
 from joinery.mcp_runtime import PolicyStop, validate_arguments
 from joinery.platform_support import launch_argv
@@ -104,6 +109,32 @@ def acp_trail(calls: trail.Calls, update: dict[str, Any]) -> Trail:
     if kind == "fetch" and args:
         return calls.start(identifier, "web_fetch", args)
     return calls.start_line(identifier, title or "Working")
+
+
+def acp_commands(update: dict[str, Any]) -> AgentCommands | None:
+    """An ``available_commands_update``'s commands (name, description, input hint),
+    or None for any other session update."""
+    if update.get("sessionUpdate") != "available_commands_update":
+        return None
+    found: dict[str, SlashCommand] = {}
+    items = update.get("availableCommands")
+    for item in items if isinstance(items, list) else []:
+        if not isinstance(item, dict):
+            continue
+        name = str(item.get("name") or "").strip().lstrip("/")
+        if not name or len(name) > 64:
+            continue
+        given = item.get("input")
+        hint = given.get("hint") if isinstance(given, dict) else ""
+        found.setdefault(
+            name,
+            SlashCommand(
+                name=name,
+                description=str(item.get("description") or "")[:200],
+                hint=str(hint or "")[:80],
+            ),
+        )
+    return AgentCommands(commands=list(found.values()))
 
 
 class ACPUsage:
@@ -202,6 +233,8 @@ class ACPSession:
         self.model_choices: list[ModelChoice] = []
         self.current_model = ""
         self.profile_model = ""
+        #: The project's custom model endpoint this session runs on (None = none).
+        self.endpoint: SessionEndpoint | None = None
         self.config_options: list[dict[str, Any]] = []
         #: Each model's own thought level, seen before Joinery set one in this session:
         #: the agent keeps the last level set for the whole session (Antigravity CLI
@@ -237,6 +270,7 @@ class ACPSession:
         return usage
 
     async def connect(self, project: Path, profile_id: str = "") -> None:
+        self.endpoint = await endpoint_for_session(project, self.agent, profile_id)
         executable = (
             await require_provider(self.agent, project)
             if not profile_id
@@ -260,6 +294,9 @@ class ACPSession:
             self.profile_model = str(
                 next(p for p in list_public() if p["id"] == profile_id)["model"]
             )
+        elif self.endpoint is not None:
+            self.endpoint.apply(env)
+            extra = list(self.endpoint.args)
         self.project = project.resolve()
         if self.gateway_socket is None:
             raise ValueError(
@@ -439,6 +476,20 @@ class ACPSession:
                 for choice in self.model_choices
                 if choice.id in {self.profile_model, "joinery/" + self.profile_model}
             ]
+        if self.endpoint is not None:
+            # Exactly the endpoint's models, with the efforts the agent offers.
+            offered = {c.id.removeprefix("joinery/"): c for c in self.model_choices}
+            self.model_choices = [
+                own.model_copy(
+                    update={
+                        "efforts": offered[own.id].efforts,
+                        "default_effort": offered[own.id].default_effort,
+                    }
+                )
+                if own.id in offered
+                else own
+                for own in endpoint_choices(self.endpoint)
+            ]
 
     async def set_config(self, option: dict[str, Any], value: str) -> None:
         if value not in {entry["id"] for entry in self.values(option)}:
@@ -611,16 +662,20 @@ class ACPSession:
     async def send(self, prompt: Prompt) -> AsyncIterator[AgentEvent]:
         if not self.session_id:
             raise ValueError("The provider session is not connected.")
-        if prompt.model and prompt.model != self.current_model:
+        wanted = prompt.model
+        if self.endpoint is not None and wanted in self.endpoint.models:
+            # The agent knows the endpoint's model as its provider's.
+            wanted = "joinery/" + wanted
+        if wanted and wanted != self.current_model:
             model = self.config("model")
             if model:
-                await self.set_config(model, prompt.model)
+                await self.set_config(model, wanted)
             else:
                 await self.request(
                     "session/set_model",
-                    {"sessionId": self.session_id, "modelId": prompt.model},
+                    {"sessionId": self.session_id, "modelId": wanted},
                 )
-            self.current_model = prompt.model
+            self.current_model = wanted
         # Every usage update of this turn is labelled with the model it runs. A
         # session with no config options has no Execution event, so its current
         # model id from session/new is the fallback.
@@ -650,6 +705,8 @@ class ACPSession:
         )
         self.instructed = True
         streamed = False
+        #: The next words start a message of their own (the first after a step).
+        fresh = True
         trail_calls = trail.Calls(self.project)
         #: The agent's thinking since its last step, said as one line before the next.
         thinking: list[str] = []
@@ -671,6 +728,8 @@ class ACPSession:
                 if update.get("sessionUpdate") == "config_option_update":
                     self.load_config(update.get("configOptions", []))
                     yield Models(models=self.model_choices)
+                if (offered := acp_commands(update)) is not None:
+                    yield offered
                 kind = update.get("sessionUpdate")
                 if kind == "agent_thought_chunk":
                     thinking.append(str(update.get("content", {}).get("text", "")))
@@ -678,8 +737,12 @@ class ACPSession:
                 if thinking and kind in {"agent_message_chunk", "tool_call"}:
                     if line := trail.thinking("".join(thinking)):
                         yield line
+                        fresh = True
                     thinking.clear()
                 if kind == "tool_call":
+                    # The words after a step are a message of their own, never
+                    # glued to the ones before it.
+                    fresh = True
                     yield acp_trail(trail_calls, update)
                 elif kind == "tool_call_update" and update.get("status") in {
                     "completed",
@@ -697,8 +760,10 @@ class ACPSession:
                     and update.get("content", {}).get("type") == "text"
                 ):
                     yield MessageDelta(
-                        text=str(update["content"]["text"]), new_message=not streamed
+                        text=str(update["content"]["text"]),
+                        new_message=fresh or not streamed,
                     )
+                    fresh = False
                     streamed = True
                 elif update.get("sessionUpdate") == "tool_call":
                     yield ToolActivity(

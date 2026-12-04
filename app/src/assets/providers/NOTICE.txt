@@ -1,0 +1,4 @@
+Provider marks identify their respective products; trademarks belong to their owners.
+Claude SVG: Material Icon Theme 5.40.0 (MIT; license included), imported unchanged at the user's request.
+Codex, Gemini and opencode SVGs: plain monochrome monograms ('cx', 'gm', 'oc') drawn in-house for Joinery;
+no external artwork. No marks were generated or downloaded. See sources.json for hashes.

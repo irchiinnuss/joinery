@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <title>Joinery</title>
+  <!-- B3 Negative space: a solid square with the butterfly key cut out and mitre slits at the top-left and bottom-right corners (even-odd holes). -->
+  <path fill-rule="evenodd" d="M40 40L216 40L216 216L40 216ZM60.12 159.11L122.88 122.88L159.11 60.12L195.88 96.89L133.12 133.12L96.89 195.88ZM39.54 32.46L63.58 56.51L56.51 63.58L32.46 39.54ZM216.46 223.54L192.42 199.49L199.49 192.42L223.54 216.46Z"/>
+</svg>

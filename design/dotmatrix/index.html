@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>New chat: dot matrix, lit pixels only</title>
+<style>
+:root { --bg:#fafafa; --raised:#fff; --line:#eaeaeb; --text:#1b1c22; --t3:#62646e; color-scheme: light dark; }
+@media (prefers-color-scheme: dark) { :root { --bg:#101010; --raised:#171717; --line:#2a2a2a; --text:#e8e9ed; --t3:#868893; } }
+body { margin:0; background:var(--bg); color:var(--text); font:14px/1.5 -apple-system, BlinkMacSystemFont, "Inter", system-ui, sans-serif; }
+main { max-width:1200px; margin:0 auto; padding:32px 24px 64px; }
+h1 { font-size:22px; margin:0 0 4px; } h2 { font-size:16px; margin:32px 0 10px; }
+.t3 { color:var(--t3); } code { font-size:12px; } a { color:inherit; }
+figure { margin:0; } figure img { display:block; max-width:100%; height:auto; border:1px solid var(--line); border-radius:8px; }
+figcaption { font-size:12px; color:var(--t3); margin-top:6px; }
+.two { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; align-items:start; }
+@media (max-width:760px) { .two { grid-template-columns:1fr; } }
+</style></head>
+<body><main>
+<h1>New chat: dot matrix, lit pixels only</h1>
+<p class="t3">The empty chat's looping piece keeps its seven subjects, its size and its timing (about 10 frames a second, still with reduced motion). The hand-drawn frames are sampled onto a grid of 3×6 dots per character and only the lit dots are drawn: no backlight grid, no glow, no pale unlit cells — the piece reads as pixels turned on. The dot colour is the app's secondary text, so it stays decoration under the greeting. Same click for another piece, still hidden from assistive tech.</p>
+
+<h2>Dark and light, zoomed</h2>
+<figure><a href="final-compare.png"><img src="final-compare.png" alt="Dot-matrix hammer in dark and dovetail in light, zoomed"></a><figcaption>Two pieces, mid-loop; the full-window captures are in <a href="../new-chat/index.html"><code>design/new-chat</code></a>.</figcaption></figure>
+
+<h2>What changed</h2>
+<p class="t3">The first pass kept every unlit dot of the panel faintly visible and gave the lit dots a soft glow (the "LED panel" option). That read as a backlit display; it is gone. Only the on dots remain. The dot grid, the sampling and the 10 fps stepping are unchanged. Captures: the Playwright harness with the mock backend and yard-day's real chats. The dashboard kit this borrows from (<a href="https://github.com/karminski/karminski-design-skills/blob/main/dot-matrix-dashboard-ui/SKILL.md">dot-matrix-dashboard-ui</a>) also asks for dark-only chrome and one orange accent; Joinery keeps its own palette and both themes, so only the dots traveled.</p>
+</main></body></html>

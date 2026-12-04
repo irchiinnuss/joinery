@@ -16,6 +16,7 @@ from typing import Any
 
 from joinery import (
     __version__,
+    addons_cli,
     auto_accept,
     blueprints,
     brief,
@@ -26,6 +27,7 @@ from joinery import (
     complex_models,
     connection,
     console_errors,
+    custom_endpoint,
     cut,
     design_cli,
     done_when,
@@ -59,6 +61,7 @@ from joinery import (
     tidy_cli,
     timeline,
     update_cli,
+    user_edit,
 )
 from joinery.agents import all_agents
 from joinery.agents import get as get_agent
@@ -76,6 +79,7 @@ from joinery.catalog import (
     selection_ids,
 )
 from joinery.deps import check_deps
+from joinery.desktop import LaunchFailed
 from joinery.doctor import report as doctor_report
 from joinery.installer import (
     Selection,
@@ -742,6 +746,9 @@ def _transaction_decision(project: Path, identifier: str, accept: bool) -> int:
             # A change a run kept before its checks ran: its scripts compile first.
             submission.accept_checks(tx)
             changes = tx.accept()
+            from joinery import team_settle
+
+            team_settle.after_decision(tx.project, tx, True)
             steps = game_setup.after_accept(tx.project, game_setup.follow_up(tx))
             import_cache.after_accept(
                 tx.project, changes, wait=True, then=tx.commit_generated
@@ -749,6 +756,9 @@ def _transaction_decision(project: Path, identifier: str, accept: bool) -> int:
         else:
             added = references.created(tx.changes)
             tx.reject()
+            from joinery import team_settle
+
+            team_settle.after_decision(tx.project, tx, False)
             changes, steps = [], []
             warning = references.orphan_notice(
                 references.users_of(tx.project, added), references.DISCARDED
@@ -1141,6 +1151,11 @@ def _parser() -> argparse.ArgumentParser:
         type=Path,
         help="a built JoineryNotifier.app for the macOS bundle's Contents/Helpers",
     )
+    package_cmd.add_argument(
+        "--app",
+        type=Path,
+        help="the built Joinery desktop app, which the bundle's launcher opens",
+    )
     notifier_cmd = commands.add_parser(
         "notifier",
         help="build or try the macOS helper that shows notifications as Joinery",
@@ -1169,9 +1184,15 @@ def _parser() -> argparse.ArgumentParser:
     notifier_send.add_argument("--app", type=Path, help="a JoineryNotifier.app")
     launch_cmd = commands.add_parser(
         "launch",
-        help="start Joinery from its project manager, or safely update and open a closed project",
+        help="open the Joinery app (or, with --editor, the Godot project manager), "
+        "or safely update and open a closed project",
     )
     launch_cmd.add_argument("--project", type=Path)
+    launch_cmd.add_argument(
+        "--editor",
+        action="store_true",
+        help="open the Godot editor first, as Joinery did before 1.0",
+    )
     diagnostics = commands.add_parser(
         "diagnostics",
         help="show matching build, addon, provider and transaction status without secrets",
@@ -1357,6 +1378,10 @@ def _parser() -> argparse.ArgumentParser:
         "tidy", help="find what the game never uses; remove it as one reviewed change"
     )
     tidy_cli.add_arguments(tidy_cmd)
+    edit_cmd = commands.add_parser(
+        "edit", help="save the user's own edit of a text file as a change (Files view)"
+    )
+    user_edit.add_arguments(edit_cmd)
     cut_cmd = commands.add_parser(
         "cut",
         help="one polish list from every check, with proposed cuts; written as one reviewed change",
@@ -1433,6 +1458,10 @@ def _parser() -> argparse.ArgumentParser:
         "kit", help="export a shared kit, import one for review, remove one, list them"
     )
     kit_share_cli.add_arguments(kit_cmd)
+    addons_cmd = commands.add_parser(
+        "addons", help="list, install, enable, disable, configure or remove add-ons"
+    )
+    addons_cli.add_arguments(addons_cmd)
     setup = commands.add_parser("setup", help="change a project's tools")
     setup.add_argument("--tools", help="comma-separated ids; skips the menu")
     setup.add_argument("--project", type=Path, default=ROOT)
@@ -1732,6 +1761,9 @@ def _parser() -> argparse.ArgumentParser:
     timeline.register(commands)
     played.register(commands)
     team.register(commands)
+    from joinery import merge_driver
+
+    merge_driver.register(commands)
     bench = commands.add_parser(
         "bench",
         help="compare a pinned benchmark case with an earlier commit, before vs now",
@@ -1761,6 +1793,7 @@ def _parser() -> argparse.ArgumentParser:
     headless.register(commands)
     skills.register(commands)
     chats.register(commands)
+    custom_endpoint.register(commands)
     parts = _parts()
     if parts is not None:
         parts.register(commands)
@@ -1795,6 +1828,13 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "team":
         return team.run(args)
+
+    if args.command == "merge-driver":
+        from joinery import merge_driver
+
+        return merge_driver.run(
+            args.kind, args.base, args.mine, args.theirs, args.label
+        )
 
     if args.command == "timeline":
         return timeline.run(args)
@@ -1858,6 +1898,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "chats":
         return chats.run(args)
 
+    if args.command == "endpoint":
+        return custom_endpoint.run(args)
+
     if args.command == "parts":
         parts = _parts()
         assert parts is not None  # The parser only offers it when present.
@@ -1900,9 +1943,10 @@ def main(argv: list[str] | None = None) -> int:
                     target=args.target,
                     binary=args.binary,
                     notifier=args.notifier,
+                    app=args.app,
                 )
                 if args.command == "package"
-                else launch(args.project)
+                else launch(args.project, editor=args.editor)
             )
             print(json.dumps(artifact))
             return 0
@@ -2102,6 +2146,10 @@ def main(argv: list[str] | None = None) -> int:
                     args.project, args.asset, args.tool, dry_run=args.dry_run
                 )
                 print(json.dumps({"command": argv_out, "opened": not args.dry_run}))
+        except LaunchFailed as exc:
+            # The app's toast shows the line; Details shows what ran and what it said.
+            print(json.dumps({"error": str(exc), "failure": exc.details()}))
+            return 1
         except (ValueError, OSError) as exc:
             print(json.dumps({"error": str(exc)}))
             return 1
@@ -2153,6 +2201,8 @@ def main(argv: list[str] | None = None) -> int:
         return design_cli.main(args)
     if args.command == "tidy":
         return tidy_cli.main(args)
+    if args.command == "edit":
+        return user_edit.main(args)
     if args.command == "cut":
         return cut.main(args)
     if args.command == "update-core":
@@ -2171,6 +2221,8 @@ def main(argv: list[str] | None = None) -> int:
         return kits_cli.main(args)
     if args.command == "kit":
         return kit_share_cli.main(args)
+    if args.command == "addons":
+        return addons_cli.main(args)
     if args.command == "sound-pass":
         return sound_pass.main(args)
     if args.command == "feature":

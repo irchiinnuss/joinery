@@ -63,7 +63,9 @@ is treated as absent, so a half-finished setup never breaks a release.
 The `macos-sign` job (macOS runner, tags only) imports the certificate into a
 throwaway keychain, signs `Contents/MacOS/Godot`, then
 `Contents/Helpers/JoineryNotifier.app` (the helper that shows desktop notifications
-as Joinery, without the editor's entitlements), and then the bundle with the
+as Joinery, without the editor's entitlements), `Contents/MacOS/joinery-app` (the
+desktop app, also without them: its webview runs in its own process), and then the
+bundle with the
 hardened runtime, a secure timestamp and `release/macos-entitlements.plist`
 (Godot's editor entitlements, without the camera), submits the app to
 `notarytool` and waits, staples the ticket, checks it with `spctl`, re-zips it with
@@ -114,7 +116,7 @@ Choose one. If both sets are present, Azure Trusted Signing is used.
 Most certificate authorities now issue code signing keys only on hardware tokens
 or in a cloud HSM, which a `.pfx` secret cannot hold; Azure Trusted Signing avoids
 that. The `windows-sign` job signs `godot*.exe` (the editor and its console
-wrapper) with SHA-256 and an RFC 3161 timestamp, checks them with
+wrapper) and `joinery-app.exe` (the desktop app) with SHA-256 and an RFC 3161 timestamp, checks them with
 `Get-AuthenticodeSignature`, puts them back into the archive with their original
 entry order and modes (`release/platform_sign.py windows`), and rewrites the
 `.sha256`. The Microsoft DirectX DLLs are already signed by Microsoft;

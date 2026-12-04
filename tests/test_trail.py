@@ -167,6 +167,75 @@ def test_an_edit_says_its_file_and_lines_added_and_removed() -> None:
     assert trail.edit_size("Read", {"file_path": "x"}) == ("", 0, 0)
 
 
+def test_an_edit_carries_the_text_it_writes_as_a_diff() -> None:
+    edit = {
+        "file_path": "game/player.gd",
+        "old_string": "a\nb",
+        "new_string": "a\nc\nd",
+    }
+    diff = trail.edit_diff("Edit", edit)
+    assert diff.splitlines()[:2] == ["--- a/game/player.gd", "+++ b/game/player.gd"]
+    assert [
+        line
+        for line in diff.splitlines()
+        if line[:1] in "+-" and line[:3] not in ("+++", "---")
+    ] == [
+        "-b",
+        "+c",
+        "+d",
+    ]
+    # A file written whole: every line added.
+    write = trail.edit_diff("Write", {"file_path": "game/new.gd", "content": "x\ny\n"})
+    assert write.splitlines()[-2:] == ["+x", "+y"]
+    # MultiEdit and the Godot server's patch pairs: one diff, one header.
+    multi = {
+        "file_path": "a.gd",
+        "edits": [
+            {"old_string": "1", "new_string": "2"},
+            {"old_string": "3", "new_string": "4"},
+        ],
+    }
+    assert trail.edit_diff("MultiEdit", multi).count("+++ ") == 1
+    godot = {
+        "server": "godot",
+        "tool": "write_file",
+        "arguments": {"filePath": "res://x.gd", "patch": [{"old": "a", "new": "b"}]},
+    }
+    assert "+b" in trail.edit_diff("mcp__joinery__call_tool", godot).splitlines()
+    # Codex's patch is already a diff.
+    patch = "*** Begin Patch\n*** Update File: game/a.gd\n@@\n-x\n+y\n*** End Patch"
+    assert trail.edit_diff("apply_patch", {"input": patch}) == patch
+    # Anything else carries none.
+    assert trail.edit_diff("Read", {"file_path": "x"}) == ""
+    assert trail.edit_diff("Bash", {"command": "ls"}) == ""
+
+
+def test_an_edit_diff_is_capped() -> None:
+    big = "\n".join(f"line {i}" for i in range(5000))
+    diff = trail.edit_diff("Write", {"file_path": "big.gd", "content": big})
+    assert len(diff.splitlines()) <= trail.DIFF_LINES
+    assert len(diff) <= trail.DIFF_CHARS
+    huge = "x" * 40_000
+    assert (
+        len(trail.edit_diff("Write", {"file_path": "one.gd", "content": huge}))
+        <= trail.DIFF_CHARS
+    )
+
+
+def test_only_the_running_line_of_an_edit_carries_its_diff() -> None:
+    t = trail.Calls()
+    started = t.start(
+        "c1", "Edit", {"file_path": "game/p.gd", "old_string": "a", "new_string": "b"}
+    )
+    assert started.diff and "+b" in started.diff.splitlines()
+    ended = t.end("c1", ok=True)
+    assert ended is not None and ended.state == "done"
+    other = t.start("c2", "Read", {"file_path": "game/p.gd"})
+    assert other.diff == ""
+    # Old readers keep working: the field defaults to "".
+    assert trail.Trail(text="x").diff == ""
+
+
 def test_thoughts_are_one_short_sentence() -> None:
     assert trail.thought("**First** I'll read the level. Then the player.") == (
         "First I'll read the level."
@@ -522,3 +591,76 @@ def test_joinerys_redirects_are_quiet_steps_and_its_refusals_stay() -> None:
         "PreToolUse hook error: Blocked by Joinery policy: y"
     ) == ("Blocked by Joinery policy: y")
     assert trail.plain_reason("Krita isn't enabled.") == "Krita isn't enabled."
+
+
+@pytest.mark.parametrize(
+    ("name", "arguments", "made"),
+    [
+        (
+            "Edit",
+            {"file_path": "/p/game/a.gd", "old_string": "a", "new_string": "b"},
+            "code",
+        ),
+        ("Write", {"file_path": "/p/game/a.gd", "content": "x"}, "code"),
+        ("apply_patch", {"input": "*** Update File: a.gd"}, "code"),
+        (
+            "mcp__joinery-registry__call_tool",
+            {
+                "server": "blender",
+                "tool": "run_recipe",
+                "arguments": {"source": "art/mug.blend"},
+            },
+            "blender",
+        ),
+        (
+            "mcp__joinery-registry__call_tool",
+            {
+                "server": "godot",
+                "tool": "write_file",
+                "arguments": {"path": "res://a.gd"},
+            },
+            "code",
+        ),
+        ("mcp__krita__paint_map", {}, "krita"),
+        ("mcp__joinery-registry__edit_scene", {"summary": "move"}, "godot"),
+        ("Task", {"description": "Find spawn code"}, "helper"),
+        ("Read", {"file_path": "/p/a.gd"}, ""),
+        ("Grep", {"pattern": "x"}, ""),
+        ("Bash", {"command": "ls"}, ""),
+        ("TodoWrite", {"todos": []}, ""),
+        ("mcp__joinery-registry__discover_tools", {}, ""),
+    ],
+)
+def test_a_call_says_what_it_makes_for_the_whiteboard(
+    name: str, arguments: dict[str, Any], made: str
+) -> None:
+    # The app's Whiteboard gives every call that makes something a tile of its own;
+    # a call that only looks is a step of the request.
+    assert trail.work(name, arguments) == made
+    assert trail.Calls().start("c1", name, arguments).work == made
+
+
+def test_a_plan_call_carries_its_items() -> None:
+    todos = {
+        "todos": [
+            {"content": "Find the rakes", "status": "completed"},
+            {"content": "Rake the lawn", "status": "in_progress"},
+            {"content": "Bag the leaves", "status": "pending"},
+        ]
+    }
+    event = trail.Calls().start("p1", "TodoWrite", todos)
+    assert event.todos == (
+        {"text": "Find the rakes", "state": "done"},
+        {"text": "Rake the lawn", "state": "started"},
+        {"text": "Bag the leaves", "state": ""},
+    )
+    # Codex's plan and Gemini's to-dos read the same.
+    assert trail.plan_items(
+        "update_plan", {"plan": [{"step": "Gate", "status": "completed"}]}
+    ) == ({"text": "Gate", "state": "done"},)
+    assert trail.plan_items(
+        "write_todos", {"todos": [{"description": "Path", "status": "cancelled"}]}
+    ) == ({"text": "Path", "state": "skipped"},)
+    assert trail.plan_items("Read", {"file_path": "a"}) == ()
+    # Only the running line carries them.
+    assert trail.Calls().start("x", "Read", {"file_path": "a"}).todos == ()

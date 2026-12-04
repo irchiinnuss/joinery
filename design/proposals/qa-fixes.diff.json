@@ -1,0 +1,65 @@
+{
+  "tokens": {
+    "colors": {
+      "added": [],
+      "removed": [],
+      "modified": [
+        "status-pending-text",
+        "status-accepted-text"
+      ]
+    },
+    "typography": {
+      "added": [],
+      "removed": [],
+      "modified": []
+    },
+    "rounded": {
+      "added": [],
+      "removed": [],
+      "modified": []
+    },
+    "spacing": {
+      "added": [],
+      "removed": [],
+      "modified": []
+    },
+    "components": {
+      "added": [],
+      "removed": [
+        "whiteboard-live-tag",
+        "whiteboard-live-tag-dark"
+      ],
+      "modified": [
+        "tab-count",
+        "pending-chip",
+        "inspector-check-attention",
+        "status-label-pending",
+        "status-label-accepted",
+        "generative-label",
+        "whiteboard-tile-waiting",
+        "whiteboard-empty-icon",
+        "files-pending-badge",
+        "files-kind-chip",
+        "whiteboard-empty-icon-dark",
+        "files-kind-chip-dark"
+      ]
+    }
+  },
+  "findings": {
+    "before": {
+      "errors": 0,
+      "warnings": 0,
+      "infos": 1
+    },
+    "after": {
+      "errors": 0,
+      "warnings": 0,
+      "infos": 1
+    },
+    "delta": {
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "regression": false
+}

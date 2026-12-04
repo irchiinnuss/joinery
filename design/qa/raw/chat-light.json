@@ -1,0 +1,572 @@
+{
+ "820": {
+  "summary": {
+   "target-small": 2,
+   "target-small-spaced": 1,
+   "off-grid": 16
+  },
+  "findings": [
+   {
+    "kind": "target-small",
+    "where": "div > div.app > div.slot.side > div.pane-handle.side[aria-label=\"Resize sidebar\"]",
+    "detail": "6×700px \"Resize sidebar\"",
+    "rect": [
+     49,
+     0,
+     6,
+     700
+    ]
+   },
+   {
+    "kind": "target-small",
+    "where": "main.centre > nav.segnav > div.play-split > button.play-more[aria-label=\"Play scene…\"]",
+    "detail": "20×28px \"Play scene…\"",
+    "rect": [
+     688,
+     6,
+     20,
+     28
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "form.composer > div.ctx-row > span.ctx.sel > button.rm[aria-label=\"Remove Cigarette needs lighting, 10 puff\"]",
+    "detail": "16×16px \"Remove Cigarette needs lighting, 10 puff\"",
+    "rect": [
+     348,
+     572,
+     16,
+     16
+    ]
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.app > div.slot.side > aside.side.rail > button.newchat[aria-label=\"New chat\"]",
+    "detail": "paddingLeft 9px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side.rail > div.threads > button.thread[aria-label=\"can you completely remake raccon with pr\"]",
+    "detail": "paddingLeft 11px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side.rail > div.threads > button.thread[aria-label=\"ok now be creative take a look into enem\"]",
+    "detail": "paddingLeft 11px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side.rail > div.threads > button.thread[aria-label=\"please redesign player models give them \"]",
+    "detail": "paddingLeft 11px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side.rail > div.threads > button.thread[aria-label=\"remove that sound when howering over stu\"]",
+    "detail": "paddingLeft 11px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side.rail > div.threads > button.thread[aria-label=\"hello, opencode · 1d ago · 4 turns\"]",
+    "detail": "paddingLeft 11px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side.rail > div.threads > button.thread[aria-label=\"also terrain can be bumpy I mean lawn ca\"]",
+    "detail": "paddingLeft 11px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side.rail > div.threads > button.thread[aria-label=\"can you improve surface of this hedge it\"]",
+    "detail": "paddingLeft 11px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side.rail > div.threads > button.thread[aria-label=\"smoking cigarettes boosts movement for s\"]",
+    "detail": "paddingLeft 11px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side.rail > div.threads > button.thread[aria-label=\"Build the backyard blockout for M0.1 fro\"]",
+    "detail": "paddingLeft 11px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.ccard.scribe > div.ccard-b > div.ccard-t > svg.st.pending[aria-label=\"Waiting for you\"]",
+    "detail": "marginTop 3px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "section.turn > div.reply > div.prose > p",
+    "detail": "marginBottom 8.4px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.reply > div.prose > p > code",
+    "detail": "paddingTop 1px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.reply > div.prose > p > code",
+    "detail": "paddingBottom 1px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "section.turn > div.reply > div.prose > ul",
+    "detail": "paddingLeft 18.2px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "section.turn > div.reply > div.prose > ul",
+    "detail": "marginBottom 8.4px"
+   }
+  ]
+ },
+ "1024": {
+  "summary": {
+   "target-small": 2,
+   "target-small-spaced": 1,
+   "off-grid": 8
+  },
+  "findings": [
+   {
+    "kind": "target-small",
+    "where": "div > div.app > div.slot.side > div.pane-handle.side[aria-label=\"Resize sidebar\"]",
+    "detail": "6×768px \"Resize sidebar\"",
+    "rect": [
+     205,
+     0,
+     6,
+     768
+    ]
+   },
+   {
+    "kind": "target-small",
+    "where": "main.centre > nav.segnav > div.play-split > button.play-more[aria-label=\"Play scene…\"]",
+    "detail": "20×28px \"Play scene…\"",
+    "rect": [
+     841,
+     6,
+     20,
+     28
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "form.composer > div.ctx-row > span.ctx.sel > button.rm[aria-label=\"Remove Cigarette needs lighting, 10 puff\"]",
+    "detail": "16×16px \"Remove Cigarette needs lighting, 10 puff\"",
+    "rect": [
+     528,
+     640,
+     16,
+     16
+    ]
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.app > div.slot.side > aside.side > button.newchat",
+    "detail": "paddingLeft 9px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side > div.threads > button.thread",
+    "detail": "paddingLeft 11px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.ccard.scribe > div.ccard-b > div.ccard-t > svg.st.pending[aria-label=\"Waiting for you\"]",
+    "detail": "marginTop 3px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "section.turn > div.reply > div.prose > p",
+    "detail": "marginBottom 8.4px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.reply > div.prose > p > code",
+    "detail": "paddingTop 1px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.reply > div.prose > p > code",
+    "detail": "paddingBottom 1px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "section.turn > div.reply > div.prose > ul",
+    "detail": "paddingLeft 18.2px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "section.turn > div.reply > div.prose > ul",
+    "detail": "marginBottom 8.4px"
+   }
+  ]
+ },
+ "1280": {
+  "summary": {
+   "target-small": 2,
+   "target-small-spaced": 2,
+   "off-grid": 8
+  },
+  "findings": [
+   {
+    "kind": "target-small",
+    "where": "div > div.app > div.slot.side > div.pane-handle.side[aria-label=\"Resize sidebar\"]",
+    "detail": "6×900px \"Resize sidebar\"",
+    "rect": [
+     221,
+     0,
+     6,
+     900
+    ]
+   },
+   {
+    "kind": "target-small",
+    "where": "main.centre > nav.segnav > div.play-split > button.play-more[aria-label=\"Play scene…\"]",
+    "detail": "20×28px \"Play scene…\"",
+    "rect": [
+     788,
+     6,
+     20,
+     28
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "form.composer > div.ctx-row > span.ctx.sel > button.rm[aria-label=\"Remove Cigarette needs lighting, 10 puff\"]",
+    "detail": "16×16px \"Remove Cigarette needs lighting, 10 puff\"",
+    "rect": [
+     520,
+     772,
+     16,
+     16
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "div > div.app > div.slot.right > div.pane-handle.right[aria-label=\"Resize right pane\"]",
+    "detail": "6×900px \"Resize right pane\"",
+    "rect": [
+     917,
+     0,
+     6,
+     900
+    ]
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.app > div.slot.side > aside.side > button.newchat",
+    "detail": "paddingLeft 9px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side > div.threads > button.thread",
+    "detail": "paddingLeft 11px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.ccard.scribe > div.ccard-b > div.ccard-t > svg.st.pending[aria-label=\"Waiting for you\"]",
+    "detail": "marginTop 3px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "section.turn > div.reply > div.prose > p",
+    "detail": "marginBottom 8.4px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.reply > div.prose > p > code",
+    "detail": "paddingTop 1px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.reply > div.prose > p > code",
+    "detail": "paddingBottom 1px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "section.turn > div.reply > div.prose > ul",
+    "detail": "paddingLeft 18.2px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "section.turn > div.reply > div.prose > ul",
+    "detail": "marginBottom 8.4px"
+   }
+  ]
+ },
+ "1440": {
+  "summary": {
+   "target-small": 2,
+   "target-small-spaced": 2,
+   "off-grid": 8
+  },
+  "findings": [
+   {
+    "kind": "target-small",
+    "where": "div > div.app > div.slot.side > div.pane-handle.side[aria-label=\"Resize sidebar\"]",
+    "detail": "6×900px \"Resize sidebar\"",
+    "rect": [
+     221,
+     0,
+     6,
+     900
+    ]
+   },
+   {
+    "kind": "target-small",
+    "where": "main.centre > nav.segnav > div.play-split > button.play-more[aria-label=\"Play scene…\"]",
+    "detail": "20×28px \"Play scene…\"",
+    "rect": [
+     897,
+     6,
+     20,
+     28
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "form.composer > div.ctx-row > span.ctx.sel > button.rm[aria-label=\"Remove Cigarette needs lighting, 10 puff\"]",
+    "detail": "16×16px \"Remove Cigarette needs lighting, 10 puff\"",
+    "rect": [
+     564,
+     772,
+     16,
+     16
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "div > div.app > div.slot.right > div.pane-handle.right[aria-label=\"Resize right pane\"]",
+    "detail": "6×900px \"Resize right pane\"",
+    "rect": [
+     1077,
+     0,
+     6,
+     900
+    ]
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.app > div.slot.side > aside.side > button.newchat",
+    "detail": "paddingLeft 9px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side > div.threads > button.thread",
+    "detail": "paddingLeft 11px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.ccard.scribe > div.ccard-b > div.ccard-t > svg.st.pending[aria-label=\"Waiting for you\"]",
+    "detail": "marginTop 3px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "section.turn > div.reply > div.prose > p",
+    "detail": "marginBottom 8.4px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.reply > div.prose > p > code",
+    "detail": "paddingTop 1px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.reply > div.prose > p > code",
+    "detail": "paddingBottom 1px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "section.turn > div.reply > div.prose > ul",
+    "detail": "paddingLeft 18.2px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "section.turn > div.reply > div.prose > ul",
+    "detail": "marginBottom 8.4px"
+   }
+  ]
+ },
+ "1920": {
+  "summary": {
+   "target-small": 2,
+   "target-small-spaced": 2,
+   "off-grid": 8
+  },
+  "findings": [
+   {
+    "kind": "target-small",
+    "where": "div > div.app > div.slot.side > div.pane-handle.side[aria-label=\"Resize sidebar\"]",
+    "detail": "6×900px \"Resize sidebar\"",
+    "rect": [
+     245,
+     0,
+     6,
+     900
+    ]
+   },
+   {
+    "kind": "target-small",
+    "where": "main.centre > nav.segnav > div.play-split > button.play-more[aria-label=\"Play scene…\"]",
+    "detail": "20×28px \"Play scene…\"",
+    "rect": [
+     1345,
+     6,
+     20,
+     28
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "form.composer > div.ctx-row > span.ctx.sel > button.rm[aria-label=\"Remove Cigarette needs lighting, 10 puff\"]",
+    "detail": "16×16px \"Remove Cigarette needs lighting, 10 puff\"",
+    "rect": [
+     800,
+     772,
+     16,
+     16
+    ]
+   },
+   {
+    "kind": "target-small-spaced",
+    "where": "div > div.app > div.slot.right > div.pane-handle.right[aria-label=\"Resize right pane\"]",
+    "detail": "6×900px \"Resize right pane\"",
+    "rect": [
+     1525,
+     0,
+     6,
+     900
+    ]
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.app > div.slot.side > aside.side > button.newchat",
+    "detail": "paddingLeft 9px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.slot.side > aside.side > div.threads > button.thread",
+    "detail": "paddingLeft 11px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.ccard.scribe > div.ccard-b > div.ccard-t > svg.st.pending[aria-label=\"Waiting for you\"]",
+    "detail": "marginTop 3px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "section.turn > div.reply > div.prose > p",
+    "detail": "marginBottom 8.4px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.reply > div.prose > p > code",
+    "detail": "paddingTop 1px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "div.reply > div.prose > p > code",
+    "detail": "paddingBottom 1px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "section.turn > div.reply > div.prose > ul",
+    "detail": "paddingLeft 18.2px"
+   },
+   {
+    "kind": "off-grid",
+    "where": "section.turn > div.reply > div.prose > ul",
+    "detail": "marginBottom 8.4px"
+   }
+  ]
+ },
+ "console": [
+  "requestfailed: http://localhost:1421/node_modules/.vite/deps/@lucide_svelte_icons_triangle-alert.js?v=1b476118 net::ERR_ABORTED",
+  "requestfailed: http://localhost:1421/node_modules/.vite/deps/@lucide_svelte_icons_zap.js?v=1b476118 net::ERR_ABORTED",
+  "requestfailed: http://localhost:1421/src/lib/ideas.svelte.ts net::ERR_ABORTED",
+  "requestfailed: http://localhost:1421/node_modules/.vite/deps/@lucide_svelte_icons_grip-vertical.js?v=1b476118 net::ERR_ABORTED",
+  "requestfailed: http://localhost:1421/src/lib/modelThumb.ts net::ERR_ABORTED",
+  "requestfailed: http://localhost:1421/node_modules/.vite/deps/@lucide_svelte_icons_file-code.js?v=1b476118 net::ERR_ABORTED",
+  "requestfailed: http://localhost:1421/node_modules/.vite/deps/@lucide_svelte_icons_list-tree.js?v=1b476118 net::ERR_ABORTED",
+  "requestfailed: http://localhost:1421/node_modules/.vite/deps/@lucide_svelte_icons_square.js?v=1b476118 net::ERR_ABORTED",
+  "requestfailed: http://localhost:1421/src/lib/assetItems.ts net::ERR_ABORTED",
+  "requestfailed: http://localhost:1421/node_modules/.vite/deps/@lucide_svelte_icons_panel-right.js?v=1b476118 net::ERR_ABORTED",
+  "requestfailed: http://localhost:1421/node_modules/.vite/deps/@lucide_svelte_icons_user.js?v=1b476118 net::ERR_ABORTED",
+  "requestfailed: http://localhost:1421/node_modules/.vite/deps/@lucide_svelte_icons_key.js?v=1b476118 net::ERR_ABORTED",
+  "requestfailed: http://localhost:1421/node_modules/.vite/deps/@lucide_svelte_icons_minus.js?v=1b476118 net::ERR_ABORTED",
+  "requestfailed: http://localhost:1421/node_modules/.vite/deps/@lucide_svelte_icons_square-terminal.js?v=1b476118 net::ERR_ABORTED",
+  "requestfailed: http://localhost:1421/src/assets/providers/opencode.svg?import net::ERR_ABORTED",
+  "requestfailed: http://localhost:1421/node_modules/.vite/deps/@lucide_svelte_icons_pause.js?v=1b476118 net::ERR_ABORTED",
+  "requestfailed: http://localhost:1421/node_modules/.vite/deps/@lucide_svelte_icons_file-text.js?v=1b476118 net::ERR_ABORTED",
+  "requestfailed: http://localhost:1421/src/assets/logo/mark.svg?import&raw net::ERR_ABORTED",
+  "requestfailed: http://localhost:1421/src/assets/providers/codex.svg?import net::ERR_ABORTED",
+  "requestfailed: http://localhost:1421/node_modules/.vite/deps/@lucide_svelte_icons_puzzle.js?v=1b476118 net::ERR_ABORTED",
+  "requestfailed: http://localhost:1421/node_modules/.vite/deps/@lucide_svelte_icons_refresh-cw.js?v=1b476118 net::ERR_ABORTED",
+  "requestfailed: http://localhost:1421/node_modules/.vite/deps/Icon-DXyOaQwj.js?v=1b476118 net::ERR_ABORTED",
+  "requestfailed: http://localhost:1421/node_modules/.vite/deps/@lucide_svelte_icons_play.js?v=1b476118 net::ERR_ABORTED",
+  "requestfailed: http://localhost:1421/src/components/JoineryMark.svelte?svelte&type=style&lang.css net::ERR_ABORTED",
+  "requestfailed: http://localhost:1421/node_modules/.vite/deps/@lucide_svelte_icons_at-sign.js?v=1b476118 net::ERR_ABORTED",
+  "requestfailed: http://localhost:1421/src/components/SawAscii.svelte net::ERR_ABORTED",
+  "requestfailed: http://localhost:1421/node_modules/.vite/deps/@lucide_svelte_icons_monitor-play.js?v=1b476118 net::ERR_ABORTED",
+  "requestfailed: http://localhost:1421/src/components/DiscardIcon.svelte net::ERR_ABORTED",
+  "requestfailed: http://localhost:1421/node_modules/.vite/deps/@lucide_svelte_icons_panel-left.js?v=1b476118 net::ERR_ABORTED",
+  "requestfailed: http://localhost:1421/src/components/FindBar.svelte?svelte&type=style&lang.css net::ERR_ABORTED",
+  "requestfailed: http://localhost:1421/src/components/NewChatIdeas.svelte?svelte&type=style&lang.css net::ERR_ABORTED",
+  "requestfailed: http://localhost:1421/src/components/PlayButton.svelte?svelte&type=style&lang.css net::ERR_ABORTED",
+  "requestfailed: http://localhost:1421/node_modules/.vite/deps/@lucide_svelte_icons_target.js?v=1b476118 net::ERR_ABORTED",
+  "requestfailed: http://localhost:1421/node_modules/.vite/deps/@lucide_svelte_icons_crosshair.js?v=1b476118 net::ERR_ABORTED",
+  "requestfailed: http://localhost:1421/node_modules/.vite/deps/@lucide_svelte_icons_moon.js?v=1b476118 net::ERR_ABORTED",
+  "requestfailed: http://localhost:1421/node_modules/.vite/deps/svelte_events.js?v=1b476118 net::ERR_ABORTED",
+  "requestfailed: http://localhost:1421/node_modules/.vite/deps/@lucide_svelte_icons_file-diff.js?v=1b476118 net::ERR_ABORTED",
+  "requestfailed: http://localhost:1421/src/components/ProjectMenu.svelte?svelte&type=style&lang.css net::ERR_ABORTED",
+  "requestfailed: http://localhost:1421/src/components/ToolGlyph.svelte?svelte&type=style&lang.css net::ERR_ABORTED",
+  "requestfailed: http://localhost:1421/src/context/AddToChat.svelte net::ERR_ABORTED",
+  "requestfailed: http://localhost:1421/node_modules/.vite/deps/@lucide_svelte_icons_loader-circle.js?v=1b476118 net::ERR_ABORTED",
+  "requestfailed: http://localhost:1421/node_modules/.vite/deps/@lucide_svelte_icons_lock.js?v=1b476118 net::ERR_ABORTED",
+  "requestfailed: http://localhost:1421/src/assets/logo/sidebar-mark.svg?import&raw net::ERR_ABORTED",
+  "requestfailed: http://localhost:1421/node_modules/.vite/deps/@lucide_svelte_icons_plus.js?v=1b476118 net::ERR_ABORTED",
+  "requestfailed: http://localhost:1421/src/components/Checks.svelte?svelte&type=style&lang.css net::ERR_ABORTED",
+  "requestfailed: http://localhost:1421/node_modules/.vite/deps/@lucide_svelte_icons_message-square.js?v=1b476118 net::ERR_ABORTED",
+  "requestfailed: http://localhost:1421/node_modules/.vite/deps/@lucide_svelte_icons_external-link.js?v=1b476118 net::ERR_ABORTED",
+  "requestfailed: http://localhost:1421/node_modules/.vite/deps/@lucide_svelte_icons_paperclip.js?v=1b476118 net::ERR_ABORTED",
+  "requestfailed: http://localhost:1421/node_modules/.vite/deps/@lucide_svelte_icons_undo-2.js?v=1b476118 net::ERR_ABORTED",
+  "requestfailed: http://localhost:1421/src/assets/providers/claude.svg?import net::ERR_ABORTED",
+  "requestfailed: http://localhost:1421/src/components/Steps.svelte?svelte&type=style&lang.css net::ERR_ABORTED",
+  "requestfailed: http://localhost:1421/node_modules/.vite/deps/@lucide_svelte_icons_rotate-ccw.js?v=1b476118 net::ERR_ABORTED",
+  "requestfailed: http://localhost:1421/src/lib/checks.ts net::ERR_ABORTED",
+  "requestfailed: http://localhost:1421/node_modules/.vite/deps/@lucide_svelte_icons_sun.js?v=1b476118 net::ERR_ABORTED",
+  "requestfailed: http://localhost:1421/node_modules/.vite/deps/@lucide_svelte_icons_layers.js?v=1b476118 net::ERR_ABORTED",
+  "requestfailed: http://localhost:1421/src/context/AtPicker.svelte net::ERR_ABORTED",
+  "requestfailed: http://localhost:1421/src/components/ProviderMark.svelte?svelte&type=style&lang.css net::ERR_ABORTED",
+  "requestfailed: http://localhost:1421/node_modules/.vite/deps/@lucide_svelte_icons_folder-open.js?v=1b476118 net::ERR_ABORTED",
+  "requestfailed: http://localhost:1421/node_modules/.vite/deps/@lucide_svelte_icons_eye-off.js?v=1b476118 net::ERR_ABORTED",
+  "requestfailed: http://localhost:1421/src/addons/SidebarAddonsRow.svelte?svelte&type=style&lang.css net::ERR_ABORTED",
+  "requestfailed: http://localhost:1421/src/context/ContextChip.svelte net::ERR_ABORTED",
+  "requestfailed: http://localhost:1421/src/assets/providers/gemini.svg?import net::ERR_ABORTED",
+  "requestfailed: http://localhost:1421/node_modules/.vite/deps/@lucide_svelte_icons_git-commit-horizontal.js?v=1b476118 net::ERR_ABORTED",
+  "requestfailed: http://localhost:1421/node_modules/.vite/deps/@lucide_svelte_icons_presentation.js?v=1b476118 net::ERR_ABORTED",
+  "requestfailed: http://localhost:1421/node_modules/.vite/deps/@lucide_svelte_icons_map.js?v=1b476118 net::ERR_ABORTED",
+  "requestfailed: http://localhost:1421/node_modules/.vite/deps/@lucide_svelte_icons_volume-2.js?v=1b476118 net::ERR_ABORTED",
+  "requestfailed: http://localhost:1421/node_modules/.vite/deps/@lucide_svelte_icons_search.js?v=1b476118 net::ERR_ABORTED",
+  "requestfailed: http://localhost:1421/src/components/MicButton.svelte net::ERR_ABORTED",
+  "requestfailed: http://localhost:1421/node_modules/.vite/deps/@lucide_svelte_icons_text-search.js?v=1b476118 net::ERR_ABORTED",
+  "requestfailed: http://localhost:1421/src/diff/FilesList.svelte?svelte&type=style&lang.css net::ERR_ABORTED",
+  "requestfailed: http://localhost:1421/node_modules/.vite/deps/@lucide_svelte_icons_mic.js?v=1b476118 net::ERR_ABORTED",
+  "requestfailed: http://localhost:1421/node_modules/.vite/deps/@lucide_svelte_icons_x.js?v=1b476118 net::ERR_ABORTED",
+  "requestfailed: http://localhost:1421/node_modules/.vite/deps/@lucide_svelte_icons_message-square-plus.js?v=1b476118 net::ERR_ABORTED",
+  "requestfailed: http://localhost:1421/src/lib/greeting.ts net::ERR_ABORTED",
+  "requestfailed: http://localhost:1421/src/components/BeforeAfter.svelte?svelte&type=style&lang.css net::ERR_ABORTED",
+  "requestfailed: http://localhost:1421/node_modules/.vite/deps/@lucide_svelte_icons_plug.js?v=1b476118 net::ERR_ABORTED",
+  "requestfailed: http://localhost:1421/node_modules/.vite/deps/@lucide_svelte_icons_settings.js?v=1b476118 net::ERR_ABORTED",
+  "requestfailed: http://localhost:1421/src/components/ChangeCard.svelte?svelte&type=style&lang.css net::ERR_ABORTED",
+  "requestfailed: http://localhost:1421/src/components/OpenInGodot.svelte?svelte&type=style&lang.css net::ERR_ABORTED",
+  "requestfailed: http://localhost:1421/src/components/Composer.svelte?svelte&type=style&lang.css net::ERR_ABORTED",
+  "requestfailed: http://localhost:1421/src/diff/api.ts net::ERR_ABORTED",
+  "requestfailed: http://localhost:1421/node_modules/.vite/deps/@lucide_svelte_icons_layout-grid.js?v=1b476118 net::ERR_ABORTED",
+  "requestfailed: http://localhost:1421/node_modules/.vite/deps/@lucide_svelte_icons_eye.js?v=1b476118 net::ERR_ABORTED",
+  "requestfailed: http://localhost:1421/node_modules/.vite/deps/@lucide_svelte_icons_scan.js?v=1b476118 net::ERR_ABORTED",
+  "requestfailed: http://localhost:1421/src/addons/state.svelte.ts net::ERR_ABORTED"
+ ]
+}

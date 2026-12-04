@@ -1,0 +1,58 @@
+{
+ "pages": [
+  {
+   "key": "look_and_sound",
+   "label": "Look and sound",
+   "questions": [
+    {
+     "key": "vision",
+     "group": "look_and_sound",
+     "label": "What should it feel like?",
+     "hint": "What the game feels like.",
+     "placeholder": "e.g. cosy, hand-made, a little spooky",
+     "multiline": true
+    },
+    {
+     "key": "references",
+     "group": "look_and_sound",
+     "label": "References",
+     "hint": "Games, films or places whose look you mean, and what to take from each.",
+     "placeholder": "e.g. art/reference/dusk_board.kra: the warm low light, not its colours",
+     "multiline": true
+    },
+    {
+     "key": "look",
+     "group": "look_and_sound",
+     "label": "Look",
+     "hint": "Low-poly, stylised PBR, toon, pixel art, something else.",
+     "placeholder": "e.g. low-poly, flat colours",
+     "multiline": false
+    },
+    {
+     "key": "palette",
+     "group": "look_and_sound",
+     "label": "Palette",
+     "hint": "In your words, or hex values if you have them.",
+     "placeholder": "e.g. warm earth tones, one bright accent",
+     "multiline": false
+    },
+    {
+     "key": "sound",
+     "group": "look_and_sound",
+     "label": "Sound",
+     "hint": "Acoustic, synthetic, lo-fi; and how effects should feel.",
+     "placeholder": "e.g. soft synths, wooden foley",
+     "multiline": false
+    },
+    {
+     "key": "bans",
+     "group": "look_and_sound",
+     "label": "Never",
+     "hint": "Hard bans. Anything here is refused rather than argued about.",
+     "placeholder": "e.g. gore, neon, photo-real faces",
+     "multiline": false
+    }
+   ]
+  }
+ ]
+}

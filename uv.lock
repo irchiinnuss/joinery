@@ -320,7 +320,7 @@ wheels = [
 
 [[package]]
 name = "joinery"
-version = "0.8.4"
+version = "1.0.0"
 source = { editable = "." }
 dependencies = [
     { name = "jsonschema" },

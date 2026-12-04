@@ -1,0 +1,88 @@
+{
+  "tokens": {
+    "colors": {
+      "added": [
+        "avatar-teammate-a",
+        "avatar-teammate-b",
+        "avatar-teammate-c"
+      ],
+      "removed": [],
+      "modified": []
+    },
+    "typography": {
+      "added": [],
+      "removed": [],
+      "modified": []
+    },
+    "rounded": {
+      "added": [],
+      "removed": [],
+      "modified": []
+    },
+    "spacing": {
+      "added": [],
+      "removed": [],
+      "modified": []
+    },
+    "components": {
+      "added": [
+        "team-sync-bar",
+        "team-graph-row",
+        "team-graph-row-selected",
+        "team-graph-section",
+        "team-graph-lane",
+        "team-graph-lane-trunk",
+        "team-graph-lane-shared",
+        "team-branch-tag",
+        "team-branch-tag-shared",
+        "team-forecast",
+        "teammate-row",
+        "scene-merge-table",
+        "scene-merge-choice",
+        "scene-merge-choice-selected",
+        "team-resolution-file",
+        "team-resolution-result",
+        "asset-version-card",
+        "team-sync-bar-dark",
+        "team-graph-row-dark",
+        "team-graph-row-selected-dark",
+        "team-graph-section-dark",
+        "team-graph-lane-dark",
+        "team-graph-lane-trunk-dark",
+        "team-graph-lane-shared-dark",
+        "team-branch-tag-dark",
+        "team-branch-tag-shared-dark",
+        "team-forecast-dark",
+        "teammate-row-dark",
+        "scene-merge-table-dark",
+        "scene-merge-choice-dark",
+        "scene-merge-choice-selected-dark",
+        "team-resolution-file-dark",
+        "team-resolution-result-dark",
+        "asset-version-card-dark",
+        "avatar-teammate-a",
+        "avatar-teammate-b",
+        "avatar-teammate-c"
+      ],
+      "removed": [],
+      "modified": []
+    }
+  },
+  "findings": {
+    "before": {
+      "errors": 0,
+      "warnings": 0,
+      "infos": 1
+    },
+    "after": {
+      "errors": 0,
+      "warnings": 0,
+      "infos": 1
+    },
+    "delta": {
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "regression": false
+}

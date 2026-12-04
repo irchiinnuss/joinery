@@ -1,0 +1,21 @@
+version = 1
+tool = "blender"
+script = "recipes/f1be3c63c0774461bf85543b1481b3df.py"
+outputs = ["art/sources/raccoon.blend", "art/props/raccoon.glb", "art/textures/raccoon/raccoon_eye_albedo.png", "art/textures/raccoon/raccoon_eye_orm.png", "art/textures/raccoon/raccoon_fur_albedo.png", "art/textures/raccoon/raccoon_fur_orm.png", "art/textures/raccoon/raccoon_hat_albedo.png", "art/textures/raccoon/raccoon_hat_orm.png", "art/textures/raccoon/raccoon_mask_albedo.png", "art/textures/raccoon/raccoon_mask_orm.png", "art/textures/raccoon/raccoon_wood_albedo.png", "art/textures/raccoon/raccoon_wood_orm.png"]
+sources = ["recipes/inputs/51152023d00f866b9ee966646cfd4ac5f6a087bbf36c98fc1cfb2b6f24510c65.blend"]
+note = "Write the levelled raccoon mask albedo to its game texture."
+
+# Measured from the real outputs by `joinery rebuild --record`.
+[expect]
+"art/props/raccoon.glb" = "glb:1d95a70c6682a588da0e126bdf1f7f765858855526c250b54b83315e37b7eb1c"
+"art/sources/raccoon.blend" = "blend:dc836299aaad403f4b0498de040378bd9ad9cedabfb032ae7f757cd2d49baf4a"
+"art/textures/raccoon/raccoon_eye_albedo.png" = "sha256:4cefeecda5bae2672542f36f84f89f2d4c4d9703cc815a2e8f7589adf4738ffb"
+"art/textures/raccoon/raccoon_eye_orm.png" = "sha256:af4a84ef42b5af3f27ddd732a11a192b7a1e217c5644241245413fc2c9ed7773"
+"art/textures/raccoon/raccoon_fur_albedo.png" = "sha256:b660dbcb3b899826732252feba054bf99b3f5b34436d17147adcacea8abb593d"
+"art/textures/raccoon/raccoon_fur_orm.png" = "sha256:15894bc7c7c17ea2c9788f3b6bf9ff2c617d50f124ea74d77fa35526d0d3a99e"
+"art/textures/raccoon/raccoon_hat_albedo.png" = "sha256:639b0c143b0a8e6e9b122423cbc4eaf49a8518ffb9d3ce3735f0b1d1a42f7074"
+"art/textures/raccoon/raccoon_hat_orm.png" = "sha256:24c663dec4d5b53125d5a7090171ff188ecdac1f46a1adb64f2f2a8248cc45e4"
+"art/textures/raccoon/raccoon_mask_albedo.png" = "sha256:d3f46961abffb27a39d884a3464bffbc44818017249cdb95fe72e7e2fd1c33fb"
+"art/textures/raccoon/raccoon_mask_orm.png" = "sha256:ce84a53cf117ae1c97233157384583f7b9e730a7c64f5c670a9b31a09c22f314"
+"art/textures/raccoon/raccoon_wood_albedo.png" = "sha256:87548a9f6070795c82d3494b45e7e751e52e194727b253e7ecc08d15b01e6cd9"
+"art/textures/raccoon/raccoon_wood_orm.png" = "sha256:b159c5c80ec9fc3688a9a3c03457aac3d702aeb112230f30ec31bba23c00a81b"

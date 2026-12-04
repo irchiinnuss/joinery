@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Export mock: B, a menu beside Play</title>
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="shared.css">
+<script src="icons.js"></script>
+<style>
+/* B · Menu beside Play. An Export split button right of Play; its popover lists the presets. A preset is
+   edited in a 640px sheet; the end of an export is a toast. ?screen=empty|presets|templates|running|done|failed&theme=dark|light */
+.menu.exp { width: 360px; top: 38px; right: 168px; }
+.menu.exp .menu-label .seg { margin-left: auto; }
+.menu.exp .menu-item .icon-btn { margin-right: -4px; }
+.menu.exp .menu-item .sub { padding-right: 2px; }
+.inmenu { padding: var(--spacing-2); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--spacing-2); }
+.inmenu .notice { flex-wrap: wrap; padding: 10px var(--spacing-3); gap: var(--spacing-2) 10px; }
+.inmenu .notice .what { flex-basis: calc(100% - 26px); }
+.inmenu .well { padding: var(--spacing-2) 10px; }
+.dialog .body { padding: var(--spacing-4); overflow: hidden; }
+.dialog .card { box-shadow: none; }
+.dialog .row { min-height: 44px; padding: var(--spacing-2) var(--spacing-3); }
+.dialog .group-label { margin-top: var(--spacing-4); }
+.dialog .field[style*="340"] { width: 300px !important; }
+.dialog .field[style*="260"] { width: 220px !important; }
+</style></head>
+<body>
+<div id="root"></div>
+<script src="shared.js"></script>
+<script>
+const busy = S === "running";
+const exportButton = busy
+  ? `<span class="split open"><span class="num">${ico("square", "xs halt")}0:42</span><span class="more">${ico("chevron-down", "xs")}</span></span>`
+  : `<span class="split ${S === "presets" ? "" : "open"}"><span>${ico("package", "sm")}Export</span><span class="more">${ico("chevron-down", "xs")}</span></span>`;
+
+function presetRow(p, i) {
+  const first = i === 0;
+  let lead = ico(presetIcon(p)), sub = p.last, cls = "";
+  if (first && S === "running") { lead = ring("making"); sub = "38%"; cls = "on"; }
+  if (first && S === "done") { sub = `Just now · ${DONE.size}`; }
+  if (first && S === "failed") { sub = `<span class="bad">Failed</span>`; }
+  if (S === "templates") cls = "off";
+  const act = first && S === "running" ? `<span class="icon-btn sm" title="Stop">${ico("square", "xs")}</span>` : `<span class="icon-btn sm" title="Export ${p.name}">${ico("package", "sm")}</span>`;
+  return `<div class="menu-item ${cls}">${lead}<span class="clip">${p.name}</span><span class="sub num">${sub}</span>${act}</div>`;
+}
+
+function popover() {
+  if (S === "presets") return "";
+  if (S === "empty") return `<div class="menu exp">
+      <div class="menu-label">No presets yet. Pick where Yard Day should run</div>
+      ${platMenuItems()}
+    </div>`;
+  return `<div class="menu exp">
+    <div class="menu-label">Export Yard Day<span class="seg sm"><span>Debug</span><span class="on">Release</span></span></div>
+    ${S === "templates" ? `<div class="inmenu">${templatesNotice({ pack: false })}</div>` : ""}
+    ${PRESETS.map(presetRow).join("")}
+    ${busy ? `<div class="inmenu"><div class="progress"><i style="width:38%"></i></div>${logWell(4)}</div>` : ""}
+    <div class="menu-sep"></div>
+    <div class="menu-item ${busy || S === "templates" ? "off" : ""}">${ico("package")}Export all</div>
+    ${S === "templates" ? `<div class="menu-item">${ico("file-archive")}Export pack only…</div>` : ""}
+    <div class="menu-item">${ico("plus")}New preset…</div>
+    <div class="menu-item">${ico("pencil")}Edit presets…</div>
+  </div>`;
+}
+
+function toast() {
+  if (S === "done") return `<div class="toast">${ring("ok")}<div class="what"><b>${DONE.file} exported</b><span class="num">${DONE.size} · ${DONE.took}</span></div><span class="btn sm">Reveal in Finder</span></div>`;
+  if (S === "failed") return `<div class="toast">${ring("failed")}<div class="what"><b>${FAIL.line}</b><span>Turn on Import ETC2 ASTC, then try again</span></div><span class="btn sm">Retry</span><span class="btn sm">Details</span></div>`;
+  return "";
+}
+
+function sheet() {
+  if (S !== "presets") return "";
+  const p = PRESETS[0];
+  return `<div class="scrim"><div class="dialog">
+    <div class="dialog-head"><h2>Export presets</h2><span class="sp"></span><span class="icon-btn">${ico("x")}</span></div>
+    <div class="body">
+      <div style="display:flex;align-items:center;gap:var(--spacing-2);margin-bottom:var(--spacing-3)">
+        <span class="field sel" style="width:240px">${ico(presetIcon(p), "sm")}${p.name}<span class="muted">· 1 of ${PRESETS.length}</span>${ico("chevron-down", "xs")}</span>
+        <span class="icon-btn" title="Add preset">${ico("plus")}</span><span class="icon-btn" title="Duplicate">${ico("copy")}</span><span class="icon-btn" title="Remove">${ico("trash")}</span>
+      </div>
+      ${optionCards(p)}
+    </div>
+    <div class="dialog-foot"><span class="btn">${ico("package", "sm")}Export</span><span class="sp"></span><span class="btn primary">Done</span></div>
+  </div></div>`;
+}
+
+mount(`<div class="app">${sidebar()}<div class="main">${tabbar({ on: "Chat", beside: exportButton })}<div class="view">${chatView()}</div>${popover()}${toast()}</div>${sheet()}</div>`);
+</script>
+</body></html>

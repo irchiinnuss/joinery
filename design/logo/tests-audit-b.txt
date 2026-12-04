@@ -1,0 +1,35 @@
+
+=== b1-fewer-parts.svg  (444 bytes)
+viewBox 0 0 256 256 · aspect 1.0 (square)
+colours 1: #000000 · gradients 0 · anchors 21
+margins L36.0 R36.0 T36.0 B36.0 · bbox fill 0.517
+✔ no issues found
+production-readiness score: 100/100 (heuristic)
+
+=== b2-joint-key.svg  (583 bytes)
+viewBox 0 0 256 256 · aspect 1.0 (square)
+colours 1: #000000 · gradients 0 · anchors 30
+margins L36.0 R36.0 T36.0 B36.0 · bbox fill 0.517
+✔ no issues found
+production-readiness score: 100/100 (heuristic)
+
+=== b3-negative.svg  (499 bytes)
+viewBox 0 0 256 256 · aspect 1.0 (square)
+colours 1: #000000 · gradients 0 · anchors 18
+margins L40.0 R40.0 T40.0 B40.0 · bbox fill 0.473
+✔ no issues found
+production-readiness score: 100/100 (heuristic)
+
+=== b4-full.svg  (430 bytes)
+viewBox 0 0 256 256 · aspect 1.0 (square)
+colours 1: #000000 · gradients 0 · anchors 21
+margins L32.0 R32.0 T32.0 B32.0 · bbox fill 0.562
+✔ no issues found
+production-readiness score: 100/100 (heuristic)
+
+=== b4-small.svg  (360 bytes)
+viewBox 0 0 16 16 · aspect 1.0 (square)
+colours 1: #000000 · gradients 0 · anchors 21
+margins L1.0 R1.0 T1.0 B1.0 · bbox fill 0.766
+✔ no issues found
+production-readiness score: 100/100 (heuristic)

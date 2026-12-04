@@ -1,0 +1,862 @@
+extends SceneTree
+## The scene view's renderer (app/src-tauri/src/scene_view.rs starts it): a Godot process
+## nobody sees that draws scenes of the project into offscreen viewports and answers on a
+## local socket. It never takes focus, shows no window and makes no sound: the app starts
+## it with JOINERY_BACKGROUND=1 and --audio-driver Dummy, and its window sits off every screen.
+##
+##   godot --path <project> --audio-driver Dummy --disable-vsync --script scene_view.gd -- --port=N --mode=saved|run
+##
+## saved: scripts that are not @tool are taken off the nodes before a scene enters the tree
+##        and the project's autoloads never start: the picture is what Godot's own editor
+##        shows, and no game code runs.
+## run:   autoloads stay and every _ready runs; after SETTLE frames the scene is frozen.
+##
+## One request per line (JSON); one reply: a JSON line, then `bytes` of payload. Scenes
+## live in named slots ("main", "before", "thumb"), each with a viewport of its own.
+
+const SETTLE := 4
+const FOV := 50.0
+
+class Slot:
+	var viewport: SubViewport
+	var scene: Node
+	var kind := ""
+	var bounds := AABB()
+	var whole := AABB()
+	var rect := Rect2()
+	var ui_size := Vector2i()
+	var camera: Camera3D
+	var extras: Array[Node] = []
+
+var _server := TCPServer.new()
+var _peer: StreamPeerTCP
+var _buffer := PackedByteArray()
+var _mode := "saved"
+var _slots: Dictionary = {}
+var _busy := false
+
+
+func _initialize() -> void:
+	var port := 0
+	for arg: String in OS.get_cmdline_user_args():
+		if arg.begins_with("--port="):
+			port = int(arg.trim_prefix("--port="))
+		elif arg.begins_with("--mode="):
+			_mode = arg.trim_prefix("--mode=")
+	if _mode != "run":
+		# Before the root enters the tree: no autoload ever runs its _ready.
+		for child: Node in root.get_children():
+			root.remove_child(child)
+			child.free()
+	_hide_window.call_deferred()
+	# Idle, the loop only polls the socket and draws nothing.
+	OS.low_processor_usage_mode = true
+	OS.low_processor_usage_mode_sleep_usec = 4000
+	if _server.listen(port, "127.0.0.1") != OK:
+		quit(2)
+		return
+	process_frame.connect(_poll)
+	print("scene_view ready port=%d mode=%s display=%s" % [port, _mode, DisplayServer.get_name()])
+
+
+## The process needs a window to have a renderer; it stays off every screen.
+func _hide_window() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS, true)
+	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_NO_FOCUS, true)
+	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_MOUSE_PASSTHROUGH, true)
+	DisplayServer.window_set_size(Vector2i(16, 16))
+	DisplayServer.window_set_position(Vector2i(-30000, -30000))
+
+
+func _poll() -> void:
+	if Input.mouse_mode != Input.MOUSE_MODE_VISIBLE:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE  # a viewed scene never takes the pointer
+	if _peer == null:
+		if _server.is_connection_available():
+			_peer = _server.take_connection()
+			_peer.set_no_delay(true)
+			_buffer.clear()
+		return
+	_peer.poll()
+	if _peer.get_status() != StreamPeerTCP.STATUS_CONNECTED:
+		# The app went away: nothing left to draw for.
+		quit()
+		return
+	if _busy:
+		return
+	var available := _peer.get_available_bytes()
+	if available > 0:
+		_buffer.append_array(_peer.get_data(available)[1])
+	var newline := _buffer.find(10)
+	if newline < 0:
+		return
+	var line := _buffer.slice(0, newline).get_string_from_utf8()
+	_buffer = _buffer.slice(newline + 1)
+	var request: Variant = JSON.parse_string(line)
+	if request is Dictionary:
+		_busy = true
+		await _handle(request)
+		_busy = false
+	else:
+		_reply({"ok": false, "error": "not a request"})
+
+
+func _reply(head: Dictionary, payload := PackedByteArray()) -> void:
+	head["bytes"] = payload.size()
+	_peer.put_data((JSON.stringify(head) + "\n").to_utf8_buffer())
+	if not payload.is_empty():
+		_peer.put_data(payload)
+
+
+func _handle(request: Dictionary) -> void:
+	var op := str(request.get("op", ""))
+	match op:
+		"ping":
+			_reply({"ok": true, "mode": _mode, "display": DisplayServer.get_name(), "version": Engine.get_version_info().get("string", "")})
+		"open":
+			await _open(request)
+		"close":
+			_close(str(request.get("slot", "main")))
+			_reply({"ok": true})
+		"quit":
+			_reply({"ok": true})
+			quit()
+		"frame", "pick", "get", "set", "drag":
+			var slot := _slots.get(str(request.get("slot", "main"))) as Slot
+			if slot == null or slot.scene == null:
+				_reply({"ok": false, "error": "no scene"})
+			elif op == "frame":
+				await _frame(slot, request)
+			elif op == "pick":
+				await _pick(slot, request)
+			elif op == "get":
+				_reply(_describe(slot, _node(slot, request)))
+			elif op == "set":
+				_place(slot, request)
+			else:
+				_drag(slot, request)
+		_:
+			_reply({"ok": false, "error": "unknown op"})
+
+
+# --- opening -----------------------------------------------------------------------------
+
+func _close(name: String) -> void:
+	var slot := _slots.get(name) as Slot
+	if slot == null:
+		return
+	_slots.erase(name)
+	if is_instance_valid(slot.viewport):
+		slot.viewport.queue_free()
+
+
+func _open(request: Dictionary) -> void:
+	var started := Time.get_ticks_usec()
+	var name := str(request.get("slot", "main"))
+	var path := str(request.get("scene", ""))
+	_close(name)
+	await process_frame
+	var packed := ResourceLoader.load(path, "PackedScene", ResourceLoader.CACHE_MODE_REPLACE if bool(request.get("fresh", false)) else ResourceLoader.CACHE_MODE_REUSE) as PackedScene
+	if packed == null:
+		_reply({"ok": false, "error": "Godot couldn't load this scene."})
+		return
+	var scene := packed.instantiate()
+	if scene == null:
+		_reply({"ok": false, "error": "Godot couldn't build this scene."})
+		return
+	var stripped := 0
+	if _mode != "run":
+		stripped = _strip(scene)
+	var slot := Slot.new()
+	slot.scene = scene
+	slot.kind = _kind_of(scene)
+	slot.viewport = SubViewport.new()
+	slot.viewport.own_world_3d = true
+	slot.viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	slot.viewport.render_target_clear_mode = SubViewport.CLEAR_MODE_ALWAYS
+	slot.viewport.size = Vector2i(64, 64)
+	root.add_child(slot.viewport)
+	slot.viewport.add_child(scene)
+	_slots[name] = slot
+	for frame: int in SETTLE:
+		await process_frame
+	if _mode == "run":
+		scene.process_mode = Node.PROCESS_MODE_DISABLED
+	var added := {}
+	var cameras: Array[String] = []
+	if slot.kind == "3d":
+		slot.whole = _bounds_3d(scene)
+		slot.bounds = _content_3d(scene, slot.whole, str(request.get("frame", "")))
+		slot.camera = Camera3D.new()
+		slot.camera.fov = FOV
+		slot.viewport.add_child(slot.camera)
+		slot.extras.append(slot.camera)
+		added = _stage_3d(slot)
+		for node: Node in _all(scene):
+			if node is Camera3D:
+				cameras.append(str(scene.get_path_to(node)))
+	else:
+		slot.rect = _bounds_2d(scene)
+		if scene is SubViewport:
+			slot.ui_size = (scene as SubViewport).size
+		else:
+			slot.ui_size = Vector2i(int(ProjectSettings.get_setting("display/window/size/viewport_width", 1152)), int(ProjectSettings.get_setting("display/window/size/viewport_height", 648)))
+	_reply({
+		"ok": true, "slot": name, "kind": slot.kind, "root": scene.get_class(),
+		"nodes": _count(scene), "visuals": _visuals(scene), "scripts_stripped": stripped,
+		"bounds": _aabb(slot.bounds), "whole": _aabb(slot.whole),
+		"rect": [slot.rect.position.x, slot.rect.position.y, slot.rect.size.x, slot.rect.size.y],
+		"ui_size": [slot.ui_size.x, slot.ui_size.y], "added": added, "cameras": cameras,
+		"open_ms": (Time.get_ticks_usec() - started) / 1000.0,
+	})
+
+
+func _aabb(box: AABB) -> Array:
+	return [box.position.x, box.position.y, box.position.z, box.size.x, box.size.y, box.size.z]
+
+
+## Take every script that is not @tool off the tree; how many were taken.
+func _strip(node: Node) -> int:
+	var count := 0
+	var script := node.get_script() as Script
+	if script != null and not script.is_tool():
+		node.set_script(null)
+		count += 1
+	for child: Node in node.get_children(true):
+		count += _strip(child)
+	return count
+
+
+func _count(node: Node) -> int:
+	var count := 1
+	for child: Node in node.get_children():
+		count += _count(child)
+	return count
+
+
+## Nodes that draw something: geometry in 3D, visible canvas items in 2D and UI.
+func _visuals(scene: Node) -> int:
+	var count := 0
+	for node: Node in _all(scene):
+		if node is GeometryInstance3D and (node as GeometryInstance3D).is_visible_in_tree():
+			count += 1
+		elif node is CanvasItem and (node as CanvasItem).is_visible_in_tree() and node.get_class() != "Node2D" and node.get_class() != "Control":
+			count += 1
+	return count
+
+
+## "3d", "2d" or "ui": by the root, else by what the tree mostly holds.
+func _kind_of(scene: Node) -> String:
+	if scene is Node3D:
+		return "3d"
+	if scene is Control:
+		return "ui"
+	if scene is Node2D:
+		return "2d"
+	var tally := {"3d": 0, "2d": 0, "ui": 0}
+	for node: Node in _all(scene):
+		if node is Node3D:
+			tally["3d"] += 1
+		elif node is Control:
+			tally["ui"] += 1
+		elif node is Node2D:
+			tally["2d"] += 1
+	if tally["3d"] >= tally["2d"] and tally["3d"] >= tally["ui"] and tally["3d"] > 0:
+		return "3d"
+	if tally["2d"] > tally["ui"]:
+		return "2d"
+	return "ui"
+
+
+func _all(node: Node) -> Array[Node]:
+	var out: Array[Node] = [node]
+	for child: Node in node.get_children(true):
+		out.append_array(_all(child))
+	return out
+
+
+## The box around everything a node draws, in the world; `found` false when it draws nothing.
+func _box_of(node: Node) -> Dictionary:
+	var box := AABB()
+	var first := true
+	for inner: Node in _all(node):
+		var visual := inner as VisualInstance3D
+		if visual == null or not visual.is_visible_in_tree() or visual is Light3D:
+			continue
+		var local := visual.get_aabb()
+		if local.size == Vector3.ZERO:
+			continue
+		var world := visual.global_transform * local
+		box = world if first else box.merge(world)
+		first = false
+	return {"box": box, "found": not first}
+
+
+func _bounds_3d(scene: Node) -> AABB:
+	var got := _box_of(scene)
+	return got["box"] if got["found"] else AABB(Vector3(-1, 0, -1), Vector3(2, 2, 2))
+
+
+## What the camera frames. A level ("level"): the middle 90% of what it places, so one
+## huge ground plane or sky dome doesn't shrink everything else to a dot. A single object
+## ("object"): all of it. Not said: a level's framing once there are many things to place.
+func _content_3d(scene: Node, whole: AABB, frame := "") -> AABB:
+	if frame == "object":
+		return whole
+	var centres: Array[Vector3] = []
+	var boxes: Array[AABB] = []
+	for node: Node in _all(scene):
+		var visual := node as GeometryInstance3D
+		if visual == null or not visual.is_visible_in_tree():
+			continue
+		var world := visual.global_transform * visual.get_aabb()
+		if world.size == Vector3.ZERO:
+			continue
+		centres.append(world.get_center())
+		boxes.append(world)
+	if centres.size() < (2 if frame == "level" else 24):
+		return whole
+	var xs: Array[float] = []
+	var zs: Array[float] = []
+	for centre: Vector3 in centres:
+		xs.append(centre.x)
+		zs.append(centre.z)
+	xs.sort()
+	zs.sort()
+	var low := int(floor(xs.size() * 0.05))
+	var high := maxi(low, int(ceil(xs.size() * 0.95)) - 1)
+	var area := Rect2(xs[low], zs[low], xs[high] - xs[low], zs[high] - zs[low]).grow(1.0)
+	var limit: float = maxf(area.size.x, area.size.y) * 0.5
+	var box := AABB()
+	var first := true
+	for index: int in boxes.size():
+		var centre := centres[index]
+		if not area.has_point(Vector2(centre.x, centre.z)) or boxes[index].get_longest_axis_size() > limit:
+			continue
+		box = boxes[index] if first else box.merge(boxes[index])
+		first = false
+	return whole if first else box
+
+
+func _item_rect(node: Node) -> Rect2:
+	if node is Control:
+		return (node as Control).get_global_rect()
+	if node is Sprite2D:
+		var sprite := node as Sprite2D
+		return sprite.global_transform * sprite.get_rect()
+	if node is Polygon2D:
+		var polygon := node as Polygon2D
+		var rect := Rect2()
+		var first := true
+		for point: Vector2 in polygon.polygon:
+			var at := polygon.global_transform * point
+			rect = Rect2(at, Vector2.ZERO) if first else rect.expand(at)
+			first = false
+		return rect
+	return Rect2()
+
+
+func _bounds_2d(scene: Node) -> Rect2:
+	var rect := Rect2()
+	var first := true
+	for node: Node in _all(scene):
+		var item := _item_rect(node)
+		if item.size == Vector2.ZERO:
+			continue
+		rect = item if first else rect.merge(item)
+		first = false
+	return rect
+
+
+## A light and a plain backdrop when the scene brings none (an object scene usually doesn't).
+func _stage_3d(slot: Slot) -> Dictionary:
+	var has_light := false
+	var has_environment := false
+	for node: Node in _all(slot.scene):
+		if node is Light3D:
+			has_light = true
+		if node is WorldEnvironment:
+			has_environment = true
+	if not has_light:
+		var sun := DirectionalLight3D.new()
+		sun.rotation_degrees = Vector3(-50, 35, 0)
+		sun.shadow_enabled = true
+		slot.viewport.add_child(sun)
+		slot.extras.append(sun)
+	if not has_environment:
+		var environment := Environment.new()
+		environment.background_mode = Environment.BG_COLOR
+		environment.background_color = Color("2e3034")
+		environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		environment.ambient_light_color = Color(0.75, 0.78, 0.82)
+		environment.ambient_light_energy = 0.7
+		environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+		var world := WorldEnvironment.new()
+		world.environment = environment
+		slot.viewport.add_child(world)
+		slot.extras.append(world)
+	return {"light": not has_light, "environment": not has_environment}
+
+
+# --- frames -------------------------------------------------------------------------------
+
+func _target(slot: Slot) -> SubViewport:
+	return slot.scene as SubViewport if slot.scene is SubViewport else slot.viewport
+
+
+func _size(slot: Slot, request: Dictionary) -> Vector2i:
+	if slot.kind == "ui":
+		return slot.ui_size
+	return Vector2i(clampi(int(request.get("w", 1280)), 16, 4096), clampi(int(request.get("h", 800)), 16, 4096))
+
+
+func _frame(slot: Slot, request: Dictionary) -> void:
+	var started := Time.get_ticks_usec()
+	var size := _size(slot, request)
+	var target := _target(slot)
+	if target.size != size and not slot.scene is SubViewport:
+		target.size = size
+	var head := {"ok": true, "kind": slot.kind}
+	if slot.kind == "3d":
+		head.merge(_aim(slot, request, size))
+	elif slot.kind == "2d":
+		head.merge(_aim_2d(slot, request, size))
+	target.render_target_update_mode = SubViewport.UPDATE_ONCE
+	await RenderingServer.frame_post_draw
+	var image := target.get_texture().get_image()
+	var payload := image.save_png_to_buffer() if str(request.get("fmt", "jpg")) == "png" else image.save_jpg_to_buffer(clampf(float(request.get("quality", 0.85)), 0.3, 1.0))
+	head["w"] = image.get_width()
+	head["h"] = image.get_height()
+	head["ms"] = (Time.get_ticks_usec() - started) / 1000.0
+	var picked := _node(slot, request, "select")
+	if picked != null:
+		head["select"] = _screen_rect(slot, picked, size)
+		if slot.kind == "3d" and picked is Node3D:
+			head["gizmo"] = _gizmo(slot, picked as Node3D, str(request.get("space", "world")))
+		elif slot.kind == "2d" and picked is Node2D:
+			head["gizmo"] = _gizmo_2d(slot, picked as Node2D, str(request.get("space", "world")))
+	_reply(head, payload)
+
+
+## Point the slot's camera: an orbit around the framed box, or one of the scene's own cameras.
+func _aim(slot: Slot, request: Dictionary, size: Vector2i) -> Dictionary:
+	var named := str(request.get("camera", ""))
+	if not named.is_empty():
+		var own := slot.scene.get_node_or_null(NodePath(named)) as Camera3D
+		if own != null:
+			own.make_current()
+			return {"own_camera": true}
+	var box := slot.bounds
+	var focus := _node(slot, request, "focus")
+	if focus != null:
+		var got := _box_of(focus)
+		if got["found"]:
+			box = got["box"]
+	var pan: Array = request.get("pan", [0, 0, 0])
+	var centre := box.get_center() + Vector3(float(pan[0]), float(pan[1]), float(pan[2]))
+	var radius: float = maxf(box.size.length() * 0.5, 0.05)
+	var yaw := deg_to_rad(float(request.get("yaw", 35.0)))
+	var pitch := deg_to_rad(clampf(float(request.get("pitch", -25.0)), -89.0, 89.0))
+	var aspect := float(size.x) / float(size.y)
+	var half := deg_to_rad(FOV * 0.5)
+	if aspect < 1.0:
+		half = atan(tan(half) * aspect)
+	var distance: float = radius / sin(half) * clampf(float(request.get("dist", 1.0)), 0.02, 50.0)
+	var direction := Vector3(sin(yaw) * cos(pitch), -sin(pitch), cos(yaw) * cos(pitch))
+	var camera := slot.camera
+	camera.near = maxf(distance * 0.01, 0.01)
+	camera.far = distance * 4.0 + radius * 8.0 + slot.whole.size.length()
+	camera.look_at_from_position(centre + direction * distance, centre, Vector3.UP)
+	camera.make_current()
+	var basis := camera.global_basis
+	return {
+		"right": [basis.x.x, basis.x.y, basis.x.z], "up": [basis.y.x, basis.y.y, basis.y.z],
+		# How many metres one pixel covers at the point the camera looks at (for panning).
+		"metres_per_px": 2.0 * distance * tan(deg_to_rad(FOV * 0.5)) / float(size.y),
+	}
+
+
+func _aim_2d(slot: Slot, request: Dictionary, size: Vector2i) -> Dictionary:
+	var fit := 1.0
+	var centre := Vector2.ZERO
+	if slot.rect.size != Vector2.ZERO:
+		fit = minf(size.x / slot.rect.size.x, size.y / slot.rect.size.y) * 0.9
+		centre = slot.rect.get_center()
+	var zoom: float = fit * clampf(float(request.get("zoom", 1.0)), 0.05, 64.0)
+	var pan: Array = request.get("pan", [0, 0])
+	centre += Vector2(float(pan[0]), float(pan[1]))
+	slot.viewport.canvas_transform = Transform2D(0.0, Vector2(zoom, zoom), 0.0, Vector2(size) * 0.5 - centre * zoom)
+	return {"units_per_px": 1.0 / zoom}
+
+
+func _node(slot: Slot, request: Dictionary, key := "node") -> Node:
+	var path := str(request.get(key, ""))
+	if path.is_empty():
+		return null
+	return slot.scene if path == "." else slot.scene.get_node_or_null(NodePath(path))
+
+
+## The rectangle a node covers in the picture ([x, y, w, h] in pixels), or [] when out of view.
+func _screen_rect(slot: Slot, node: Node, size: Vector2i) -> Array:
+	var rect := Rect2()
+	if slot.kind == "3d":
+		var camera := slot.viewport.get_camera_3d()
+		var got := _box_of(node)
+		if camera == null or not got["found"]:
+			return []
+		var box: AABB = got["box"]
+		for corner: int in 8:
+			var point := box.get_endpoint(corner)
+			if camera.is_position_behind(point):
+				return []
+			var at := camera.unproject_position(point)
+			rect = Rect2(at, Vector2.ZERO) if corner == 0 else rect.expand(at)
+	else:
+		var first := true
+		for inner: Node in _all(node):
+			var item := _item_rect(inner)
+			if item.size == Vector2.ZERO:
+				continue
+			rect = item if first else rect.merge(item)
+			first = false
+		if first:
+			return []
+		if slot.kind == "2d":
+			rect = slot.viewport.canvas_transform * rect
+	rect = rect.intersection(Rect2(Vector2.ZERO, Vector2(size)))
+	if rect.size == Vector2.ZERO:
+		return []
+	return [rect.position.x, rect.position.y, rect.size.x, rect.size.y]
+
+
+## Where the move, turn and size handles of a node sit in the picture.
+func _gizmo(slot: Slot, node: Node3D, space: String) -> Dictionary:
+	var camera := slot.viewport.get_camera_3d()
+	var origin := node.global_position
+	if camera == null or camera.is_position_behind(origin):
+		return {"visible": false}
+	var length := camera.global_position.distance_to(origin) * 0.16
+	var basis := node.global_basis.orthonormalized() if space == "local" else Basis.IDENTITY
+	var at := camera.unproject_position(origin)
+	var tips: Array = []
+	var facing: Array = []
+	var toward := (camera.global_position - origin).normalized()
+	for axis: Vector3 in [basis.x, basis.y, basis.z]:
+		var tip := origin + axis * length
+		var point := at if camera.is_position_behind(tip) else camera.unproject_position(tip)
+		tips.append([point.x, point.y])
+		facing.append(axis.dot(toward))
+	return {"visible": true, "origin": [at.x, at.y], "tips": tips, "facing": facing, "length": length}
+
+
+## A 2D node's handles: two arms, X and Y, a fixed 64 pixels long on screen. `facing` -1
+## says a turn on screen is the node's own (the canvas's y runs down, like the screen's).
+func _gizmo_2d(slot: Slot, node: Node2D, space: String) -> Dictionary:
+	var canvas := slot.viewport.canvas_transform
+	var at := canvas * node.global_position
+	var basis := node.global_transform.orthonormalized() if space == "local" else Transform2D.IDENTITY
+	var zoom := canvas.get_scale().x
+	var tips: Array = []
+	for axis: Vector2 in [basis.x, basis.y]:
+		var tip := at + axis.normalized() * 64.0
+		tips.append([tip.x, tip.y])
+	return {"visible": true, "origin": [at.x, at.y], "tips": tips, "facing": [-1, -1], "length": 64.0 / zoom}
+
+
+# --- picking: every drawn node in a flat colour of its own --------------------------------------
+
+func _pick(slot: Slot, request: Dictionary) -> void:
+	var size := _size(slot, request)
+	var at := Vector2(float(request.get("x", 0)), float(request.get("y", 0)))
+	var found: Node = null
+	if slot.kind == "3d":
+		_aim(slot, request, size)
+		var nodes: Array[Node] = []
+		var restore := _id_on(slot, nodes)
+		slot.viewport.size = size
+		slot.viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+		await RenderingServer.frame_post_draw
+		var image := slot.viewport.get_texture().get_image()
+		_id_off(restore)
+		var cx := int(round(at.x))
+		var cy := int(round(at.y))
+		var w := image.get_width()
+		var h := image.get_height()
+		# Check the exact pixel first, then a tight expanding ring (up to 4 px) so thin/small
+		# meshes and edges are forgiving to click. Each channel uses 4-step buckets (+2 center),
+		# so integer division by 4 tolerates ±1 sRGB/tonemap rounding without mixing IDs.
+		var offsets: Array[Vector2i] = [Vector2i(0, 0)]
+		for rad: int in range(1, 5):
+			for dy: int in range(-rad, rad + 1):
+				for dx: int in range(-rad, rad + 1):
+					if absi(dx) == rad or absi(dy) == rad:
+						offsets.append(Vector2i(dx, dy))
+		for off: Vector2i in offsets:
+			var px := cx + off.x
+			var py := cy + off.y
+			if px < 0 or py < 0 or px >= w or py >= h:
+				continue
+			var colour := image.get_pixel(px, py)
+			var r := roundi(colour.r * 255.0)
+			var g := roundi(colour.g * 255.0)
+			var b := roundi(colour.b * 255.0)
+			if r + g + b <= 3:
+				continue
+			var index := (r / 4) | ((g / 4) << 6) | ((b / 4) << 12)
+			if index >= 1 and index <= nodes.size():
+				found = nodes[index - 1]
+				break
+	else:
+		var point := at
+		if slot.kind == "2d":
+			point = slot.viewport.canvas_transform.affine_inverse() * at
+		var every := _all(slot.scene)
+		every.reverse()  # what is drawn last is on top
+		for node: Node in every:
+			if node is CanvasItem and not (node as CanvasItem).is_visible_in_tree():
+				continue
+			var item := _item_rect(node)
+			if item.size != Vector2.ZERO and item.has_point(point) and node != slot.scene:
+				found = node
+				break
+	if found == null:
+		_reply({"ok": true, "node": "", "inner": ""})
+		return
+	# A placed scene is picked as one thing: climb to the node the open scene holds itself.
+	var owned := found
+	while owned != slot.scene and owned.owner != slot.scene:
+		owned = owned.get_parent()
+	_reply({"ok": true, "node": str(slot.scene.get_path_to(owned)), "inner": str(slot.scene.get_path_to(found))})
+
+
+func _id_on(slot: Slot, nodes: Array[Node]) -> Array:
+	var restore: Array = []
+	for node: Node in _all(slot.scene):
+		if node is GeometryInstance3D:
+			var geometry := node as GeometryInstance3D
+			nodes.append(node)
+			var material := StandardMaterial3D.new()
+			material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			material.albedo_color = _id_colour(nodes.size())
+			material.cull_mode = BaseMaterial3D.CULL_DISABLED
+			restore.append([geometry, "material_override", geometry.material_override])
+			geometry.material_override = material
+		elif node is Light3D or node is GPUParticles3D or node is Decal or node is FogVolume:
+			restore.append([node, "visible", node.get("visible")])
+			node.set("visible", false)
+		elif node is WorldEnvironment:
+			restore.append([node, "environment", (node as WorldEnvironment).environment])
+			(node as WorldEnvironment).environment = null
+	for extra: Node in slot.extras:
+		if extra is Light3D:
+			restore.append([extra, "visible", true])
+			(extra as Light3D).visible = false
+		elif extra is WorldEnvironment:
+			restore.append([extra, "environment", (extra as WorldEnvironment).environment])
+			(extra as WorldEnvironment).environment = null
+	var flat := Environment.new()
+	flat.background_mode = Environment.BG_COLOR
+	flat.background_color = Color.BLACK
+	flat.ambient_light_source = Environment.AMBIENT_SOURCE_DISABLED
+	flat.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	var current := slot.viewport.get_camera_3d()
+	if current != null:
+		restore.append([current, "environment", current.environment])
+		current.environment = flat
+	for setting: String in ["msaa_3d", "screen_space_aa", "use_taa", "use_debanding"]:
+		restore.append([slot.viewport, setting, slot.viewport.get(setting)])
+	slot.viewport.msaa_3d = Viewport.MSAA_DISABLED
+	slot.viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
+	slot.viewport.use_taa = false
+	slot.viewport.use_debanding = false
+	return restore
+
+
+func _id_off(restore: Array) -> void:
+	restore.reverse()
+	for entry: Array in restore:
+		if is_instance_valid(entry[0]):
+			(entry[0] as Object).set(entry[1], entry[2])
+
+
+## 6 bits a channel (steps of 4), so rounding through the linear buffer can't mix two ids.
+func _id_colour(id: int) -> Color:
+	return Color8((id & 63) * 4 + 2, ((id >> 6) & 63) * 4 + 2, ((id >> 12) & 63) * 4 + 2)
+
+
+# --- a node's place, read and changed -----------------------------------------------------------
+
+func _floats(transform: Transform3D) -> Array:
+	var b := transform.basis
+	var o := transform.origin
+	# Row by row, then the origin: the order Godot writes a Transform3D in a scene file.
+	return [b.x.x, b.y.x, b.z.x, b.x.y, b.y.y, b.z.y, b.x.z, b.y.z, b.z.z, o.x, o.y, o.z]
+
+
+## A Transform2D as six numbers: the x axis, the y axis, the origin.
+func _floats_2d(transform: Transform2D) -> Array:
+	return [transform.x.x, transform.x.y, transform.y.x, transform.y.y, transform.origin.x, transform.origin.y]
+
+
+func _transform_2d(values: Array) -> Transform2D:
+	var v: Array[float] = []
+	for value: Variant in values:
+		v.append(float(value))
+	return Transform2D(Vector2(v[0], v[1]), Vector2(v[2], v[3]), Vector2(v[4], v[5]))
+
+
+func _transform(values: Array) -> Transform3D:
+	var v: Array[float] = []
+	for value: Variant in values:
+		v.append(float(value))
+	return Transform3D(Basis(Vector3(v[0], v[3], v[6]), Vector3(v[1], v[4], v[7]), Vector3(v[2], v[5], v[8])), Vector3(v[9], v[10], v[11]))
+
+
+## What the app shows and saves for a node: its numbers, and the text Godot writes for
+## them in a scene file (null: the property is at its default and has no line).
+func _describe(slot: Slot, node: Node) -> Dictionary:
+	if node == null:
+		return {"ok": false, "error": "no such node"}
+	var out := {"ok": true, "node": str(slot.scene.get_path_to(node)), "type": node.get_class(), "owned": node == slot.scene or node.owner == slot.scene}
+	if node is Node3D:
+		var spatial := node as Node3D
+		var rotation := spatial.rotation_degrees
+		var scale := spatial.scale
+		out.merge({
+			"dim": "3d", "transform": _floats(spatial.transform),
+			"position": [spatial.position.x, spatial.position.y, spatial.position.z],
+			"rotation": [rotation.x, rotation.y, rotation.z], "scale": [scale.x, scale.y, scale.z],
+			"props": {"transform": null if spatial.transform.is_equal_approx(Transform3D.IDENTITY) else var_to_str(spatial.transform)},
+		})
+	elif node is Node2D:
+		var flat := node as Node2D
+		out.merge({
+			"dim": "2d", "transform": _floats_2d(flat.transform),
+			"position": [flat.position.x, flat.position.y], "rotation": [flat.rotation_degrees], "scale": [flat.scale.x, flat.scale.y],
+			"props": {
+				"position": null if flat.position.is_zero_approx() else var_to_str(flat.position),
+				"rotation": null if is_zero_approx(flat.rotation) else var_to_str(flat.rotation),
+				"scale": null if flat.scale.is_equal_approx(Vector2.ONE) else var_to_str(flat.scale),
+			},
+		})
+	else:
+		out["dim"] = "ui" if node is Control else ""
+	return out
+
+
+## Set a node's place from numbers: a whole transform, or position / rotation (degrees) / scale.
+func _place(slot: Slot, request: Dictionary) -> void:
+	var node := _node(slot, request)
+	if node is Node3D:
+		var spatial := node as Node3D
+		if request.has("transform"):
+			spatial.transform = _transform(request["transform"])
+		else:
+			var p: Array = request.get("position", [spatial.position.x, spatial.position.y, spatial.position.z])
+			var r: Array = request.get("rotation", [spatial.rotation_degrees.x, spatial.rotation_degrees.y, spatial.rotation_degrees.z])
+			var s: Array = request.get("scale", [spatial.scale.x, spatial.scale.y, spatial.scale.z])
+			var scale := Vector3(float(s[0]), float(s[1]), float(s[2]))
+			if is_zero_approx(scale.x) or is_zero_approx(scale.y) or is_zero_approx(scale.z):
+				_reply({"ok": false, "error": "A size of zero can't be undone by hand."})
+				return
+			spatial.position = Vector3(float(p[0]), float(p[1]), float(p[2]))
+			spatial.rotation_degrees = Vector3(float(r[0]), float(r[1]), float(r[2]))
+			spatial.scale = scale
+	elif node is Node2D and request.has("transform"):
+		(node as Node2D).transform = _transform_2d(request["transform"])
+	elif node is Node2D:
+		var flat := node as Node2D
+		var s2: Array = request.get("scale", [flat.scale.x, flat.scale.y])
+		if is_zero_approx(float(s2[0])) or is_zero_approx(float(s2[1])):
+			_reply({"ok": false, "error": "A size of zero can't be undone by hand."})
+			return
+		var p: Array = request.get("position", [flat.position.x, flat.position.y])
+		var r: Array = request.get("rotation", [flat.rotation_degrees])
+		var s: Array = request.get("scale", [flat.scale.x, flat.scale.y])
+		flat.position = Vector2(float(p[0]), float(p[1]))
+		flat.rotation_degrees = float(r[0])
+		flat.scale = Vector2(float(s[0]), float(s[1]))
+	_reply(_describe(slot, node))
+
+
+## A handle being dragged: the node's place is its place when the drag began (`start`),
+## moved along, turned about or sized along one axis by `amount`.
+func _drag(slot: Slot, request: Dictionary) -> void:
+	if _node(slot, request) is Node2D:
+		_drag_2d(slot, request)
+		return
+	var node := _node(slot, request) as Node3D
+	if node == null:
+		_reply({"ok": false, "error": "no such node"})
+		return
+	var start := _transform(request.get("start", _floats(node.transform)))
+	var parent := node.get_parent_node_3d()
+	var above := parent.global_transform if parent != null else Transform3D.IDENTITY
+	var world := above * start
+	var axis := int(request.get("axis", 0))
+	var local := str(request.get("space", "world")) == "local"
+	var amount := float(request.get("amount", 0.0))
+	var snap := float(request.get("snap", 0.0))
+	var kind := str(request.get("kind", "move"))
+	var along := Vector3.ZERO
+	if axis >= 0 and axis < 3:
+		along = world.basis.orthonormalized()[axis] if local else Basis.IDENTITY[axis]
+	if kind == "move":
+		if snap > 0.0:
+			amount = snappedf(amount, snap)
+		world.origin += along * amount
+		node.transform = above.affine_inverse() * world
+	elif kind == "turn":
+		if snap > 0.0:
+			amount = snappedf(amount, deg_to_rad(snap))
+		world.basis = Basis(along, amount) * world.basis
+		node.transform = above.affine_inverse() * world
+	else:
+		# Size is always along the node's own axes, or all three together (axis 3).
+		if snap > 0.0:
+			amount = snappedf(amount, snap)
+		amount = maxf(amount, 0.01)
+		var basis := start.basis
+		for index: int in 3:
+			if axis == 3 or axis == index:
+				basis[index] = basis[index] * amount
+		node.transform = Transform3D(basis, start.origin)
+	_reply(_describe(slot, node))
+
+
+## The same for a 2D node: moved along X or Y (axis 0, 1; world or its own), turned in the
+## plane (any axis; `amount` in radians, clockwise on screen), sized along its own X, Y or
+## both (axis 3). Units are the canvas's (pixels), snaps likewise.
+func _drag_2d(slot: Slot, request: Dictionary) -> void:
+	var node := _node(slot, request) as Node2D
+	var start := _transform_2d(request.get("start", _floats_2d(node.transform)))
+	var parent := node.get_parent() as CanvasItem
+	var above := parent.get_global_transform() if parent != null else Transform2D.IDENTITY
+	var world := above * start
+	var axis := int(request.get("axis", 0))
+	var local := str(request.get("space", "world")) == "local"
+	var amount := float(request.get("amount", 0.0))
+	var snap := float(request.get("snap", 0.0))
+	var kind := str(request.get("kind", "move"))
+	if kind == "move":
+		if snap > 0.0:
+			amount = snappedf(amount, snap)
+		var frame := world.orthonormalized() if local else Transform2D.IDENTITY
+		var along: Vector2 = frame.x if axis == 0 else frame.y
+		world.origin += along.normalized() * amount
+		node.transform = above.affine_inverse() * world
+	elif kind == "turn":
+		if snap > 0.0:
+			amount = snappedf(amount, deg_to_rad(snap))
+		node.transform = start
+		node.rotation = start.get_rotation() + amount
+	else:
+		if snap > 0.0:
+			amount = snappedf(amount, snap)
+		amount = maxf(amount, 0.01)
+		var scale := start.get_scale()
+		node.transform = start
+		node.scale = Vector2(scale.x * (amount if axis != 1 else 1.0), scale.y * (amount if axis != 0 else 1.0))
+	_reply(_describe(slot, node))

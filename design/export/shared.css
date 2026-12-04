@@ -1,0 +1,159 @@
+/* Shared shell for the Export board mocks (v-a, v-b, v-c).
+   ?screen=empty|presets|templates|running|done|failed&theme=dark|light
+   Colours, radii and spacing come from design/tokens.css (DESIGN.md). Icons are Lucide (icons.js).
+   Shadows and the scrim have no token yet: the DESIGN.md "Elevation & Depth" values are named once here. */
+:root {
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, .06);
+  --shadow-md: 0 4px 12px rgba(0, 0, 0, .08), 0 1px 3px rgba(0, 0, 0, .06);
+  --shadow-lg: 0 16px 48px rgba(0, 0, 0, .16), 0 2px 8px rgba(0, 0, 0, .08);
+  --scrim: rgba(20, 22, 30, .28);
+  --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+:root[data-theme="dark"] {
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, .3);
+  --shadow-md: 0 4px 12px rgba(0, 0, 0, .4), 0 1px 3px rgba(0, 0, 0, .3);
+  --shadow-lg: 0 16px 48px rgba(0, 0, 0, .55), 0 2px 8px rgba(0, 0, 0, .4);
+  --scrim: rgba(0, 0, 0, .45);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--color-surface); color: var(--color-on-surface); font: 400 13px/1.45 Inter, -apple-system, BlinkMacSystemFont, system-ui, sans-serif; font-feature-settings: "cv11", "ss01", "ss03"; -webkit-font-smoothing: antialiased; overflow: hidden; }
+.mono { font-family: var(--mono); font-size: 11.5px; }
+.muted { color: var(--color-on-surface-muted); } .variant { color: var(--color-on-surface-variant); } .num { font-variant-numeric: tabular-nums; }
+.pend { color: var(--color-status-pending-text); } .okt { color: var(--color-status-accepted-text); } .bad { color: var(--color-status-failed-text); }
+.sp { flex: 1; } .clip { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+svg.i { width: 16px; height: 16px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+svg.i.sm { width: 14px; height: 14px; } svg.i.xs { width: 12px; height: 12px; }
+
+/* ---------- shell ---------- */
+.app { display: grid; grid-template-columns: var(--spacing-sidebar) 1fr; height: 100vh; position: relative; }
+.sidebar { background: var(--color-surface-sidebar); border-right: 1px solid var(--color-divider); padding: var(--spacing-2); display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ws { display: flex; align-items: center; gap: var(--spacing-2); height: 32px; padding: 0 6px; font-weight: 500; }
+.ws .mark { width: 18px; height: 18px; position: relative; }
+.ws .mark::before, .ws .mark::after { content: ""; position: absolute; width: 8px; height: 8px; border: 2px solid var(--color-accent); }
+.ws .mark::before { left: 0; top: 0; border-right: 0; border-bottom: 0; } .ws .mark::after { right: 0; bottom: 0; border-left: 0; border-top: 0; }
+.ws .end { margin-left: auto; color: var(--color-on-surface-muted); display: flex; }
+.newchat { margin: 4px 0 2px; height: 32px; display: flex; align-items: center; gap: var(--spacing-2); padding: 0 10px; border: 1px solid var(--color-line-strong); border-radius: var(--rounded-sm); background: var(--color-surface-raised); box-shadow: var(--shadow-sm); font-weight: 500; }
+.navrow { height: 32px; display: flex; align-items: center; gap: var(--spacing-2); padding: 0 10px; border-radius: var(--rounded-md); font-weight: 500; color: var(--color-on-surface-variant); }
+.side-label { font-size: 12px; font-weight: 500; color: var(--color-on-surface-muted); padding: 14px 10px 4px; }
+.chat { padding: 6px 10px; border-radius: var(--rounded-md); display: grid; grid-template-columns: 16px 1fr; gap: 2px 8px; }
+.chat.on { background: var(--color-surface-selected); }
+.chat svg { margin-top: 2px; color: var(--color-on-surface-variant); }
+.chat b { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chat span { grid-column: 2; font-size: 12px; color: var(--color-on-surface-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sidefoot { margin: auto calc(-1 * var(--spacing-2)) 0; height: 36px; display: flex; align-items: center; gap: var(--spacing-2); padding: 0 18px; color: var(--color-on-surface-variant); border-top: 1px solid var(--color-line); }
+.sidefoot .end { margin-left: auto; display: flex; gap: var(--spacing-3); }
+
+.main { display: flex; flex-direction: column; min-width: 0; min-height: 0; position: relative; }
+.tabbar { height: var(--spacing-tabbar); display: flex; align-items: center; gap: 4px; padding: 0 10px; background: var(--color-surface-sidebar); border-bottom: 1px solid var(--color-divider); flex: none; }
+.tab { height: 28px; display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; border-radius: var(--rounded-sm); font-weight: 500; color: var(--color-on-surface-variant); }
+.tab.on { background: var(--color-surface-selected); color: var(--color-on-surface); }
+.tab .c { color: var(--color-status-pending-text); font-variant-numeric: tabular-nums; font-size: 12px; }
+.tright { display: flex; align-items: center; gap: var(--spacing-2); color: var(--color-on-surface-variant); }
+.view { flex: 1; min-height: 0; display: flex; position: relative; }
+
+/* ---------- controls: one height per row (28, small 24) ---------- */
+.btn { height: var(--spacing-control-md); display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0 11px; border-radius: var(--rounded-sm); font: inherit; font-weight: 500; border: 1px solid var(--color-line-strong); background: var(--color-surface-raised); color: var(--color-on-surface); box-shadow: var(--shadow-sm); white-space: nowrap; flex: none; }
+.btn.sm { height: var(--spacing-control-sm); padding: 0 9px; font-size: 12px; }
+.btn.primary { background: var(--color-primary); border-color: var(--color-primary); color: var(--color-on-primary); box-shadow: none; }
+.btn.ghost { border-color: transparent; background: none; box-shadow: none; color: var(--color-on-surface-variant); }
+.btn[disabled], .btn.off { opacity: .5; }
+.icon-btn { width: var(--spacing-control-md); height: var(--spacing-control-md); display: inline-grid; place-items: center; border-radius: var(--rounded-sm); color: var(--color-on-surface-variant); flex: none; }
+.icon-btn.sm { width: var(--spacing-control-sm); height: var(--spacing-control-sm); }
+.icon-btn.off { opacity: .5; }
+.split { display: inline-flex; height: var(--spacing-control-md); border: 1px solid var(--color-line-strong); border-radius: var(--rounded-sm); background: var(--color-surface-raised); box-shadow: var(--shadow-sm); color: var(--color-on-surface); font-weight: 500; flex: none; }
+.split > span { display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; }
+.split > .more { width: 24px; padding: 0; justify-content: center; border-left: 1px solid var(--color-line-strong); color: var(--color-on-surface-variant); }
+.split.open { background: var(--color-surface-selected-raised); }
+.split .go { color: var(--color-status-accepted); fill: currentColor; }
+.split .halt { color: var(--color-status-failed); fill: currentColor; }
+.seg { display: inline-flex; align-items: stretch; height: var(--spacing-control-md); outline: 1px solid var(--color-line-strong); outline-offset: -1px; border-radius: var(--rounded-sm); overflow: hidden; flex: none; background: var(--color-surface-raised); }
+.seg.sm { height: var(--spacing-control-sm); }
+.seg span { display: inline-flex; align-items: center; padding: 0 12px; color: var(--color-on-surface-variant); }
+.seg.sm span { padding: 0 8px; font-size: 12px; }
+.seg span.on { background: var(--color-surface-selected); color: var(--color-on-surface); font-weight: 500; }
+.field { height: var(--spacing-control-md); display: inline-flex; align-items: center; gap: 6px; padding: 0 9px; border: 1px solid var(--color-line-strong); border-radius: var(--rounded-sm); background: var(--color-surface-raised); color: var(--color-on-surface); min-width: 0; }
+.field.sel { padding-right: 7px; }
+.field.sel > svg:last-child { color: var(--color-on-surface-muted); margin-left: auto; }
+.field.wide { width: 100%; }
+.field .ph { color: var(--color-on-surface-muted); }
+.tag { height: 20px; display: inline-flex; align-items: center; padding: 0 8px; border-radius: var(--rounded-full); background: var(--color-surface-sunk); color: var(--color-on-surface-variant); font-size: 12px; font-weight: 500; flex: none; }
+.link { color: var(--color-on-surface-variant); text-decoration: underline; text-decoration-color: var(--color-line-strong); text-underline-offset: 3px; }
+
+/* ---------- status ring (14px), progress, well ---------- */
+.ring { width: 14px; height: 14px; border-radius: var(--rounded-full); flex: none; display: inline-grid; place-items: center; }
+.ring.making { border: 1.5px solid var(--color-line-strong); border-top-color: var(--color-status-making); border-right-color: var(--color-status-making); transform: rotate(20deg); }
+.ring.ok { background: var(--color-status-accepted); color: var(--color-surface-raised); }
+.ring.failed { background: var(--color-status-failed); color: var(--color-surface-raised); }
+.ring.wait { border: 1.5px dashed var(--color-status-pending); }
+.ring svg { width: 10px; height: 10px; stroke: currentColor; fill: none; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.progress { height: 3px; border-radius: var(--rounded-full); background: var(--color-surface-selected); overflow: hidden; }
+.progress > i { display: block; height: 100%; background: var(--color-status-making); border-radius: inherit; }
+.well { background: var(--color-surface-sunk); border-radius: var(--rounded-md); padding: 10px var(--spacing-3); font-family: var(--mono); font-size: 11.5px; line-height: 1.6; color: var(--color-on-surface-variant); overflow: hidden; white-space: pre; }
+.well .dim { color: var(--color-on-surface-muted); }
+.well .now { color: var(--color-on-surface); }
+
+/* ---------- cards and settings-like rows ---------- */
+.card { background: var(--color-surface-raised); border: 1px solid var(--color-line-strong); border-radius: var(--rounded-xl); box-shadow: var(--shadow-sm); }
+.row { display: flex; align-items: center; gap: var(--spacing-4); padding: 10px var(--spacing-4); min-height: 48px; }
+.row + .row, .row + .sub, .sub + .row { border-top: 1px solid var(--color-line); }
+.row .what { flex: 1; min-width: 0; }
+.row .what b { display: block; font-weight: 500; }
+.row .what span { display: block; font-size: 12px; color: var(--color-on-surface-muted); }
+.row .what span span { display: inline; font-size: 11.5px; }
+.row .ctl { display: flex; align-items: center; gap: var(--spacing-2); min-width: 0; }
+.group-label { font-size: 13px; font-weight: 500; color: var(--color-on-surface-muted); margin: var(--spacing-6) 0 var(--spacing-2); }
+.note { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--color-on-surface-muted); }
+
+/* ---------- notices ---------- */
+.notice { display: flex; align-items: center; gap: var(--spacing-3); padding: 10px var(--spacing-3) 10px var(--spacing-4); border: 1px solid var(--color-line-strong); border-radius: var(--rounded-md); background: var(--color-surface-raised); }
+.notice > svg { color: var(--color-status-pending); }
+.notice .what { flex: 1; min-width: 0; }
+.notice .what b { display: block; font-weight: 500; }
+.notice .what span { display: block; color: var(--color-on-surface-muted); }
+.notice.err { border-color: var(--color-status-failed); }
+.notice.err .what b { color: var(--color-status-failed-text); }
+
+/* ---------- menu, dialog, toast ---------- */
+.menu { position: absolute; z-index: 20; background: var(--color-surface-raised); border: 1px solid var(--color-line-strong); border-radius: var(--rounded-lg); box-shadow: var(--shadow-lg); padding: 4px; }
+.menu-item { height: var(--spacing-row); display: flex; align-items: center; gap: var(--spacing-2); padding: 0 var(--spacing-2); border-radius: var(--rounded-sm); font-weight: 500; }
+.menu-item > svg:first-child { color: var(--color-on-surface-muted); }
+.menu-item.on { background: var(--color-surface-selected-raised); }
+.menu-item.off { opacity: .5; }
+.menu-item .sub { margin-left: auto; padding-left: var(--spacing-3); font-size: 12px; font-weight: 400; color: var(--color-on-surface-muted); white-space: nowrap; }
+.menu-label { height: var(--spacing-row); display: flex; align-items: center; gap: var(--spacing-2); padding: 0 var(--spacing-2); font-size: 12px; font-weight: 500; color: var(--color-on-surface-muted); }
+.menu-sep { height: 1px; margin: 4px; background: var(--color-line); }
+.scrim { position: absolute; inset: 0; z-index: 30; background: var(--scrim); display: grid; place-items: center; }
+.dialog { width: 640px; max-height: calc(100% - 48px); display: flex; flex-direction: column; background: var(--color-surface-raised); border: 1px solid var(--color-line-strong); border-radius: var(--rounded-xl); box-shadow: var(--shadow-lg); overflow: hidden; }
+.dialog-head { display: flex; align-items: center; gap: var(--spacing-2); padding: var(--spacing-3) var(--spacing-3) var(--spacing-3) var(--spacing-4); border-bottom: 1px solid var(--color-line); }
+.dialog-head h2 { margin: 0; font-size: 15px; font-weight: 500; }
+.dialog-foot { display: flex; align-items: center; gap: var(--spacing-2); padding: var(--spacing-3) var(--spacing-4); border-top: 1px solid var(--color-line); }
+.toast { position: absolute; right: var(--spacing-4); bottom: var(--spacing-4); z-index: 25; min-height: 38px; max-width: 560px; max-height: 96px; display: flex; align-items: center; gap: 10px; padding: 6px 8px 6px var(--spacing-3); border-radius: var(--rounded-md); background: var(--color-surface-raised); border: 1px solid var(--color-line-strong); box-shadow: var(--shadow-lg); }
+.toast .what { min-width: 0; }
+.toast .what b { display: block; font-weight: 500; white-space: nowrap; }
+.toast .what span { display: block; font-size: 12px; color: var(--color-on-surface-muted); }
+
+/* ---------- export pieces shared by the three versions ---------- */
+.plat-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--spacing-2); }
+.plat { height: var(--spacing-control-lg); display: flex; align-items: center; gap: var(--spacing-2); padding: 0 var(--spacing-3); border: 1px solid var(--color-line-strong); border-radius: var(--rounded-sm); background: var(--color-surface-raised); box-shadow: var(--shadow-sm); font-weight: 500; }
+.plat svg { color: var(--color-on-surface-variant); }
+.empty { margin: auto; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 6px; max-width: 420px; }
+.empty > svg { color: var(--color-on-surface-muted); margin-bottom: 2px; }
+.empty h2 { margin: 0; font-size: 15px; font-weight: 500; }
+.empty p { margin: 0 0 var(--spacing-3); color: var(--color-on-surface-variant); }
+.empty .plat-grid { width: 100%; text-align: left; }
+.run-head { display: flex; align-items: center; gap: var(--spacing-2); min-height: var(--spacing-control-md); }
+.run-head b { font-weight: 500; }
+.run-head .meta { color: var(--color-on-surface-muted); font-variant-numeric: tabular-nums; }
+
+/* ---------- a quiet chat behind (version B) ---------- */
+.chatview { flex: 1; display: flex; flex-direction: column; align-items: center; padding: var(--spacing-6) var(--spacing-6) var(--spacing-4); min-width: 0; }
+.turn { width: 100%; max-width: var(--spacing-reading); }
+.turn .lab { font-size: 12px; color: var(--color-on-surface-muted); margin-bottom: 4px; }
+.turn .ask { font-size: 15px; font-weight: 500; border-left: 2px solid var(--color-line-strong); padding-left: var(--spacing-3); margin-bottom: var(--spacing-4); }
+.turn p { font-size: 14px; line-height: 1.55; margin: 0 0 var(--spacing-3); }
+.composer { margin-top: auto; width: 100%; max-width: var(--spacing-reading); min-height: 84px; padding: var(--spacing-3) var(--spacing-4); border: 1px solid var(--color-line-strong); border-radius: var(--rounded-2xl); background: var(--color-surface-raised); box-shadow: var(--shadow-md); color: var(--color-on-surface-muted); font-size: 14px; }
+
+/* A value that is shown, not changed (a preset keeps its platform). */
+.fixed-value { display: inline-flex; align-items: center; gap: 6px; height: var(--spacing-control-md); color: var(--color-on-surface-variant); }

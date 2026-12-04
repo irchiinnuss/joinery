@@ -1,0 +1,60 @@
+{
+  "tokens": {
+    "colors": {
+      "added": [],
+      "removed": [],
+      "modified": []
+    },
+    "typography": {
+      "added": [],
+      "removed": [],
+      "modified": []
+    },
+    "rounded": {
+      "added": [],
+      "removed": [],
+      "modified": []
+    },
+    "spacing": {
+      "added": [],
+      "removed": [],
+      "modified": []
+    },
+    "components": {
+      "added": [
+        "open-in-godot-button",
+        "open-in-godot-button-hover",
+        "open-in-godot-dot-running",
+        "open-in-godot-dot-stopped",
+        "open-in-godot-button-dark",
+        "open-in-godot-button-hover-dark",
+        "open-in-godot-dot-running-dark",
+        "open-in-godot-dot-stopped-dark"
+      ],
+      "removed": [
+        "app-pane-header",
+        "app-pane",
+        "app-pane-header-dark",
+        "app-pane-dark"
+      ],
+      "modified": []
+    }
+  },
+  "findings": {
+    "before": {
+      "errors": 0,
+      "warnings": 0,
+      "infos": 1
+    },
+    "after": {
+      "errors": 0,
+      "warnings": 0,
+      "infos": 1
+    },
+    "delta": {
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "regression": false
+}

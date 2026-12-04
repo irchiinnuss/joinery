@@ -1,0 +1,81 @@
+{
+  "tokens": {
+    "colors": {
+      "added": [],
+      "removed": [],
+      "modified": []
+    },
+    "typography": {
+      "added": [],
+      "removed": [],
+      "modified": []
+    },
+    "rounded": {
+      "added": [],
+      "removed": [],
+      "modified": []
+    },
+    "spacing": {
+      "added": [],
+      "removed": [],
+      "modified": []
+    },
+    "components": {
+      "added": [
+        "timeline-header",
+        "timeline-day-title",
+        "timeline-group-header",
+        "timeline-group-count",
+        "timeline-row",
+        "timeline-row-hover",
+        "timeline-row-selected",
+        "timeline-row-discarded",
+        "timeline-row-reverted",
+        "timeline-row-meta",
+        "timeline-details-panel",
+        "timeline-calendar-day",
+        "timeline-calendar-day-selected",
+        "timeline-calendar-discarded",
+        "timeline-stat",
+        "timeline-stat-label",
+        "timeline-share-bar",
+        "timeline-header-dark",
+        "timeline-day-title-dark",
+        "timeline-group-header-dark",
+        "timeline-group-count-dark",
+        "timeline-row-dark",
+        "timeline-row-hover-dark",
+        "timeline-row-selected-dark",
+        "timeline-row-discarded-dark",
+        "timeline-row-reverted-dark",
+        "timeline-row-meta-dark",
+        "timeline-details-panel-dark",
+        "timeline-calendar-day-dark",
+        "timeline-calendar-day-selected-dark",
+        "timeline-calendar-discarded-dark",
+        "timeline-stat-dark",
+        "timeline-stat-label-dark",
+        "timeline-share-bar-dark"
+      ],
+      "removed": [],
+      "modified": []
+    }
+  },
+  "findings": {
+    "before": {
+      "errors": 0,
+      "warnings": 0,
+      "infos": 1
+    },
+    "after": {
+      "errors": 0,
+      "warnings": 0,
+      "infos": 1
+    },
+    "delta": {
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "regression": false
+}

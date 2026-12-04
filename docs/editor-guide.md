@@ -456,8 +456,9 @@ its own.
   **Stop all** or **Keep them**.
 - Blender and Krita work on one document at a time, so tasks using them take
   turns; the waiting task's card says so.
-- `[agents] parallel = 3` in `joinery.toml` is how many agents may work at
-  once, Journeyman included (at most 6). `parallel = 1` turns tasks off.
+- There is no limit on how many agents work at once. `[agents] parallel = n`
+  in `joinery.toml` sets one, Journeyman included (Settings → Agent → Limit
+  chats at once); `0` or absent is no limit, `parallel = 1` turns tasks off.
   Each task is a separate session with your provider and uses its own
   context and tokens. Saved chats keep each task and what became of it.
 - **Steps that run together** (ADR 0072): with `[agents] run_steps =
@@ -1293,8 +1294,9 @@ uv sync --frozen
 uv run joinery new /path/to/game --name "My Game" --tools godot,blender
 uv run joinery bootstrap --project /path/to/game
 uv run joinery mcp status --project /path/to/game --probe
-uv run joinery launch                     # start at agent connection/project manager
-uv run joinery launch --project /path/to/game  # update and open a closed project
+uv run joinery launch                     # open the Joinery app (agent connection, projects)
+uv run joinery launch --project /path/to/game  # update and open a closed project in the app
+uv run joinery launch --editor            # the Godot project manager first, as before 1.0
 ```
 
 Run commands from the extracted runtime/source folder. For an existing project,

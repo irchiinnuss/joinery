@@ -1,0 +1,20 @@
+[package]
+name = "joinery"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "joinery"
+path = "src/main.rs"
+
+[dependencies]
+joinery-protocol.workspace = true
+joinery-policy.workspace = true
+joinery-tx.workspace = true
+serde_json.workspace = true
+anyhow.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+regex.workspace = true

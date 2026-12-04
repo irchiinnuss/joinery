@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- Concept A, Dovetail J: the J's head is a through-dovetail tail fitted into a board, 15-degree flanks, 8-unit joint gap. -->
+  <path d="M24 36H83.78L97.72 88H24Z"/>
+  <path d="M92.07 36H163.93L150 88V160A60 60 0 0 1 30 160H74A16 16 0 0 0 106 160V88Z"/>
+  <path d="M172.22 36H232V88H158.28Z"/>
+</svg>

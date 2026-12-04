@@ -1,0 +1,453 @@
+{
+ "level-home-yard": {
+  "scene": "game/lobby/home_yard.tscn",
+  "mode": "authored",
+  "kind": "3d",
+  "nodes": 527,
+  "visuals": 203,
+  "w": 1600,
+  "h": 1000,
+  "options": {
+   "yaw": 40,
+   "pitch": -32,
+   "select": "Rooms/Hangout/Grill"
+  },
+  "select": [
+   879.799682617188,
+   359.951965332031,
+   21.010009765625,
+   21.5700378417969
+  ],
+  "bounds": [
+   -10.8999996185303,
+   -0.0500000007450581,
+   -12.0,
+   23.8999996185303,
+   5.60382890701294,
+   43.2999992370605
+  ],
+  "open_ms": 762,
+  "frame_ms": 78,
+  "kb": 187
+ },
+ "level-hangout-before": {
+  "scene": "game/lobby/home_yard.tscn",
+  "mode": "authored",
+  "kind": "3d",
+  "nodes": 527,
+  "visuals": 203,
+  "w": 1600,
+  "h": 1000,
+  "options": {
+   "yaw": 18,
+   "pitch": -36,
+   "focus": "Rooms/Hangout",
+   "dist": 0.66,
+   "select": "Rooms/Hangout/Grill"
+  },
+  "select": [
+   384.025817871094,
+   317.698059082031,
+   132.858581542969,
+   117.66796875
+  ],
+  "bounds": [
+   -10.8999996185303,
+   -0.0500000007450581,
+   -12.0,
+   23.8999996185303,
+   5.60382890701294,
+   43.2999992370605
+  ],
+  "open_ms": 762,
+  "frame_ms": 42,
+  "kb": 364
+ },
+ "level-hangout-after": {
+  "scene": "game/lobby/home_yard_after.tscn",
+  "mode": "authored",
+  "kind": "3d",
+  "nodes": 527,
+  "visuals": 203,
+  "w": 1600,
+  "h": 1000,
+  "options": {
+   "yaw": 18,
+   "pitch": -36,
+   "focus": "Rooms/Hangout",
+   "dist": 0.66,
+   "select": "Rooms/Hangout/Grill"
+  },
+  "select": [
+   635.78173828125,
+   336.280822753906,
+   97.2593383789062,
+   107.170074462891
+  ],
+  "bounds": [
+   -10.8999996185303,
+   -0.0500000007450581,
+   -12.0,
+   23.8999996185303,
+   5.60382890701294,
+   43.2999992370605
+  ],
+  "open_ms": 418,
+  "frame_ms": 58,
+  "kb": 364
+ },
+ "level-hangout-ids": {
+  "scene": "game/lobby/home_yard.tscn",
+  "mode": "authored",
+  "kind": "3d",
+  "nodes": 527,
+  "visuals": 203,
+  "w": 1600,
+  "h": 1000,
+  "options": {
+   "yaw": 18,
+   "pitch": -36,
+   "focus": "Rooms/Hangout",
+   "dist": 0.66,
+   "pass": "id",
+   "fmt": "png"
+  },
+  "select": null,
+  "bounds": [
+   -10.8999996185303,
+   -0.0500000007450581,
+   -12.0,
+   23.8999996185303,
+   5.60382890701294,
+   43.2999992370605
+  ],
+  "open_ms": 431,
+  "frame_ms": 65,
+  "kb": 59
+ },
+ "level-backyard": {
+  "scene": "game/backyard_blockout.tscn",
+  "mode": "authored",
+  "kind": "3d",
+  "nodes": 1607,
+  "visuals": 597,
+  "w": 1600,
+  "h": 1000,
+  "options": {
+   "yaw": 35,
+   "pitch": -34
+  },
+  "select": null,
+  "bounds": [
+   -29.8464488983154,
+   -1.5,
+   -46.0499992370605,
+   79.3634796142578,
+   10.9308300018311,
+   105.850006103516
+  ],
+  "open_ms": 2269,
+  "frame_ms": 76,
+  "kb": 108
+ },
+ "level-test-room": {
+  "scene": "game/level.tscn",
+  "mode": "authored",
+  "kind": "3d",
+  "nodes": 42,
+  "visuals": 22,
+  "w": 1600,
+  "h": 1000,
+  "options": {
+   "yaw": 35,
+   "pitch": -30
+  },
+  "select": null,
+  "bounds": [
+   -7.5,
+   -1.0,
+   -17.0,
+   15.0,
+   5.0,
+   25.5
+  ],
+  "open_ms": 56,
+  "frame_ms": 51,
+  "kb": 76
+ },
+ "object-grill": {
+  "scene": "game/hangout/grill.tscn",
+  "mode": "authored",
+  "kind": "3d",
+  "nodes": 8,
+  "visuals": 3,
+  "w": 1600,
+  "h": 1000,
+  "options": {
+   "yaw": 35,
+   "pitch": -20,
+   "select": "."
+  },
+  "select": [
+   431.015899658203,
+   170.173400878906,
+   750.706420898438,
+   803.081481933594
+  ],
+  "bounds": [
+   -0.497608453035355,
+   0.0,
+   -0.311500012874603,
+   0.995216906070709,
+   1.03584802150726,
+   0.623000025749207
+  ],
+  "open_ms": 54,
+  "frame_ms": 23,
+  "kb": 61
+ },
+ "object-raccoon": {
+  "scene": "game/critters/raccoon.tscn",
+  "mode": "authored",
+  "kind": "3d",
+  "nodes": 4,
+  "visuals": 1,
+  "w": 1600,
+  "h": 1000,
+  "options": {
+   "yaw": 200,
+   "pitch": -12
+  },
+  "select": null,
+  "bounds": [
+   -0.195000007748604,
+   0.0,
+   -0.339618414640427,
+   0.390000015497208,
+   1.24381995201111,
+   0.679236888885498
+  ],
+  "open_ms": 38,
+  "frame_ms": 23,
+  "kb": 51
+ },
+ "object-ride-on-mower": {
+  "scene": "game/tools/ride_on_mower.tscn",
+  "mode": "authored",
+  "kind": "3d",
+  "nodes": 25,
+  "visuals": 13,
+  "w": 1600,
+  "h": 1000,
+  "options": {
+   "yaw": 40,
+   "pitch": -20
+  },
+  "select": null,
+  "bounds": [
+   -0.563499987125397,
+   0.0,
+   -0.836119055747986,
+   1.12699997425079,
+   1.02880120277405,
+   1.67223811149597
+  ],
+  "open_ms": 145,
+  "frame_ms": 24,
+  "kb": 81
+ },
+ "object-beer-cooler": {
+  "scene": "game/hangout/beer_cooler.tscn",
+  "mode": "authored",
+  "kind": "3d",
+  "nodes": 9,
+  "visuals": 5,
+  "w": 1600,
+  "h": 1000,
+  "options": {
+   "yaw": 35,
+   "pitch": -25
+  },
+  "select": null,
+  "bounds": [
+   -0.319999992847443,
+   0.0,
+   -0.263231962919235,
+   0.639999985694885,
+   0.753923058509827,
+   0.52646392583847
+  ],
+  "open_ms": 37,
+  "frame_ms": 25,
+  "kb": 68
+ },
+ "object-garden-bed": {
+  "scene": "game/garden_bed/garden_bed.tscn",
+  "mode": "authored",
+  "kind": "3d",
+  "nodes": 57,
+  "visuals": 11,
+  "w": 1600,
+  "h": 1000,
+  "options": {
+   "yaw": 35,
+   "pitch": -30
+  },
+  "select": null,
+  "bounds": [
+   -1.5,
+   0.0,
+   -0.5,
+   3.0,
+   0.465000033378601,
+   1.0
+  ],
+  "open_ms": 33,
+  "frame_ms": 23,
+  "kb": 69
+ },
+ "object-pressure-washer": {
+  "scene": "game/tools/pressure_washer.tscn",
+  "mode": "authored",
+  "kind": "3d",
+  "nodes": 21,
+  "visuals": 7,
+  "w": 1600,
+  "h": 1000,
+  "options": {
+   "yaw": 40,
+   "pitch": -20
+  },
+  "select": null,
+  "bounds": [
+   -0.222000002861023,
+   0.0,
+   -0.51893275976181,
+   0.444000005722046,
+   1.00402116775513,
+   1.03786563873291
+  ],
+  "open_ms": 38,
+  "frame_ms": 28,
+  "kb": 53
+ },
+ "script-built-authored": {
+  "scene": "game/yardgen/generated_yard.tscn",
+  "mode": "authored",
+  "kind": "3d",
+  "nodes": 1,
+  "visuals": 0,
+  "w": 1600,
+  "h": 1000,
+  "options": {
+   "yaw": 40,
+   "pitch": -32
+  },
+  "select": null,
+  "bounds": [
+   -1.0,
+   0.0,
+   -1.0,
+   2.0,
+   2.0,
+   2.0
+  ],
+  "open_ms": 43,
+  "frame_ms": 29,
+  "kb": 25
+ },
+ "ui-main-authored": {
+  "scene": "core/main.tscn",
+  "mode": "authored",
+  "kind": "ui",
+  "nodes": 3,
+  "visuals": 1,
+  "w": 1920,
+  "h": 1080,
+  "options": {},
+  "select": null,
+  "bounds": [
+   -1.0,
+   0.0,
+   -1.0,
+   2.0,
+   2.0,
+   2.0
+  ],
+  "open_ms": 35,
+  "frame_ms": 24,
+  "kb": 32
+ },
+ "script-built-run": {
+  "scene": "game/yardgen/generated_yard.tscn",
+  "mode": "run",
+  "kind": "3d",
+  "nodes": 901,
+  "visuals": 348,
+  "w": 1600,
+  "h": 1000,
+  "options": {
+   "yaw": 40,
+   "pitch": -32
+  },
+  "select": null,
+  "bounds": [
+   -43.3999977111816,
+   -7.05614471435547,
+   -48.7000007629395,
+   87.5499954223633,
+   17.769889831543,
+   101.75
+  ],
+  "open_ms": 1549,
+  "frame_ms": 72,
+  "kb": 106
+ },
+ "ui-main-run": {
+  "scene": "core/main.tscn",
+  "mode": "run",
+  "kind": "ui",
+  "nodes": 124,
+  "visuals": 64,
+  "w": 1600,
+  "h": 900,
+  "options": {
+   "ui_w": 1600,
+   "ui_h": 900
+  },
+  "select": null,
+  "bounds": [
+   -43.3999977111816,
+   -7.05614471435547,
+   -48.7000007629395,
+   87.5499954223633,
+   17.769889831543,
+   101.75
+  ],
+  "open_ms": 66,
+  "frame_ms": 27,
+  "kb": 54
+ },
+ "ui-phone-run": {
+  "scene": "game/phone/phone_feed.tscn",
+  "mode": "run",
+  "kind": "ui",
+  "nodes": 73,
+  "visuals": 43,
+  "w": 540,
+  "h": 1080,
+  "options": {},
+  "select": null,
+  "bounds": [
+   -43.3999977111816,
+   -7.05614471435547,
+   -48.7000007629395,
+   87.5499954223633,
+   17.769889831543,
+   101.75
+  ],
+  "open_ms": 106,
+  "frame_ms": 22,
+  "kb": 60
+ }
+}

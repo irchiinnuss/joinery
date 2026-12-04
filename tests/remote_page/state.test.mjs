@@ -4,7 +4,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
-  apply, checksLine, diffLines, emptyProject, facts, fromHistory, needsOpening, notesWorstFirst,
+  apply, chatStatus, checksLine, diffLines, emptyProject, facts, fromHistory, liveOf, mergeHistory,
+  needsOpening, notesWorstFirst, titleOf, waitingChanges, workingChats,
 } from "../../joinery/remote/static/js/state.js";
 
 function play(...events) {
@@ -23,30 +24,116 @@ test("a turn: the request, steps, a streamed reply and the end", () => {
     { kind: "message_delta", text: "Made it ", new_message: true },
     { kind: "message_delta", text: "taller." },
   );
-  assert.equal(state.chatId, "c1");
-  assert.equal(state.working, true);
-  assert.deepEqual(state.items.map((item) => [item.type, item.text]), [
+  assert.equal(state.mainChat, "c1");
+  assert.equal(state.chats.c1.working, true);
+  assert.deepEqual(workingChats(state), ["c1"]);
+  assert.deepEqual(state.chats.c1.items.map((item) => [item.type, item.text]), [
     ["you", "Make the hedge taller"],
     ["step", "Opening hedge.blend"],
     ["reply", "Made it taller."],
   ]);
+  const moved = state.moved;
   apply(state, { kind: "done", ok: true });
-  assert.equal(state.working, false);
-  assert.equal(state.step, "");
+  assert.equal(state.chats.c1.working, false);
+  assert.equal(state.chats.c1.step, "");
+  assert.ok(state.moved > moved, "a turn ending says the saved list moved on");
+});
+
+test("a new chat's first moments are kept until the host names it", () => {
+  const state = play({ kind: "execution" }, { kind: "message_delta", text: "Hello", new_message: true });
+  assert.equal(liveOf(state, "").items.length, 1);
+  apply(state, { kind: "request", chat_id: "c9", text: "Hi" });
+  assert.equal(state.mainChat, "c9");
+  assert.equal(state.chats[""], undefined);
+  assert.deepEqual(state.chats.c9.items.map((item) => item.text), ["Hello", "Hi"]);
+  assert.equal(state.renamed[""], "c9");
+});
+
+test("another chat's turn beside the main one is that chat's own, live", () => {
+  const state = play(
+    { kind: "request", chat_id: "c1", text: "Taller hedge" },
+    { kind: "execution" },
+    { kind: "task", task_id: "t1", origin: "chat", chat_id: "", request: "Warmer lamps", state: "working" },
+    { kind: "message_delta", task_id: "t1", chat_id: "", text: "Warm", new_message: true },
+    // The host saves the new chat and names it.
+    { kind: "task", task_id: "t1", origin: "chat", chat_id: "c2", state: "working", step: "Opening lamps.blend" },
+    { kind: "message_delta", task_id: "t1", chat_id: "c2", text: "ed." },
+    { kind: "message_delta", text: "Main reply", new_message: true },
+  );
+  assert.deepEqual(workingChats(state).sort(), ["c1", "c2"]);
+  assert.deepEqual(state.chats.c2.items.map((item) => [item.type, item.text]), [["you", "Warmer lamps"], ["reply", "Warmed."]]);
+  assert.deepEqual(state.chats.c1.items.map((item) => item.text), ["Taller hedge", "Main reply"]);
+  assert.equal(state.renamed["task:t1"], "c2");
+  assert.equal(state.chats.c2.taskId, "t1");
+  assert.deepEqual(chatStatus(state, "c2"), { working: true, waiting: false, step: "Opening lamps.blend" });
+  // Its change waits under its own chat; its turn ending leaves the main one at work.
+  apply(state, { kind: "file_preview", task_id: "t1", chat_id: "c2", transaction_id: "tx9", summary: "Warmer" });
+  apply(state, { kind: "task", task_id: "t1", origin: "chat", chat_id: "c2", state: "in_review" });
+  assert.deepEqual(workingChats(state), ["c1"]);
+  assert.equal(waitingChanges(state)[0].chat, "c2");
+  assert.deepEqual(chatStatus(state, "c2"), { working: false, waiting: true, step: "" });
+  apply(state, { kind: "file_decision", transaction_id: "tx9", accepted: true });
+  assert.equal(state.chats.c2.items.at(-1).type, "decision");
+  assert.equal(state.chats.c1.items.some((item) => item.type === "decision"), false);
+});
+
+test("the main turn moving to another chat keeps each chat's own transcript", () => {
+  const state = play(
+    { kind: "request", chat_id: "c1", text: "One" },
+    { kind: "done", ok: true },
+    { kind: "chat", chat_id: "c2", mode: "resumed" },
+    { kind: "request", chat_id: "c2", text: "Two" },
+    { kind: "message", text: "Second" },
+  );
+  assert.deepEqual(state.chats.c1.items.map((item) => item.text), ["One"]);
+  assert.deepEqual(state.chats.c2.items.map((item) => item.text), ["Two", "Second"]);
+});
+
+test("saved turns and the live ones the host replays are shown once", () => {
+  const saved = [
+    { request: "Plant a hedge", reply: ["Planted."] },
+    { request: "Make it taller", reply: ["Raised it."] },
+    { request: "Trim it", reply: [] },
+  ];
+  const live = { working: true, items: [
+    { type: "you", text: "Make it taller" }, { type: "reply", text: "Raised it." },
+    { type: "you", text: "Trim it" }, { type: "reply", text: "Trimm" },
+  ] };
+  assert.deepEqual(mergeHistory(saved, live).map((item) => item.text), ["Plant a hedge", "Planted.", "Make it taller", "Raised it.", "Trim it", "Trimm"]);
+  // Nothing live: the record alone. Nothing saved yet: the live turn alone.
+  assert.equal(mergeHistory(saved, undefined).length, 5);
+  assert.deepEqual(mergeHistory([], live).map((item) => item.text), ["Make it taller", "Raised it.", "Trim it", "Trimm"]);
+  // The same words asked twice: only the tail the host really replayed is taken as live.
+  const twice = [{ request: "Again", reply: ["One."] }, { request: "Again", reply: ["Two."] }];
+  assert.deepEqual(mergeHistory(twice, { working: false, items: [{ type: "you", text: "Again" }, { type: "reply", text: "Two." }] }).map((item) => item.text), ["Again", "One.", "Again", "Two."]);
+  // A turn that began before the host's memory: its request from the record, its reply live.
+  const tail = { working: true, items: [{ type: "reply", text: "Still going" }] };
+  assert.deepEqual(mergeHistory(saved, tail).map((item) => item.text), ["Plant a hedge", "Planted.", "Make it taller", "Raised it.", "Trim it", "Still going"]);
+  // The caller's own items for the saved turns are the ones returned (their nodes stay).
+  const built = saved.map((turn) => fromHistory([turn]));
+  assert.equal(mergeHistory(saved, live, built)[0], built[0][0]);
+});
+
+test("a chat not saved yet is named by its first request", () => {
+  assert.equal(titleOf({ items: [{ type: "you", text: "Plant ivy on the harbour wall\n\nAbout: art/wall.png" }] }), "Plant ivy on the harbour wall");
+  assert.equal(titleOf({ items: [] }), "New chat");
+  assert.equal(titleOf({ items: [{ type: "you", text: "x".repeat(80) }] }).length, 48);
 });
 
 test("a change waits, gets its pictures, then is decided", () => {
   const state = play({ kind: "file_preview", transaction_id: "tx1", summary: "Taller", media_pending: true, media: [] });
-  assert.equal(state.change.summary, "Taller");
+  const change = () => state.changes.tx1;
+  assert.equal(change().summary, "Taller");
   assert.equal(state.alerts.at(-1).kind, "change_ready");
   apply(state, { kind: "review_media", transaction_id: "tx1", media: [{ after: "media/tx1/0/after" }] });
-  assert.equal(state.change.media_pending, false);
-  assert.equal(state.change.media[0].after, "media/tx1/0/after");
+  assert.equal(change().media_pending, false);
+  assert.equal(change().media[0].after, "media/tx1/0/after");
   apply(state, { kind: "review_media", transaction_id: "other", media: [] });
-  assert.equal(state.change.media.length, 1);
+  assert.equal(change().media.length, 1);
   apply(state, { kind: "file_decision", transaction_id: "tx1", accepted: true });
-  assert.equal(state.change, null);
-  assert.equal(state.items.at(-1).text, "Change accepted");
+  assert.equal(change(), undefined);
+  assert.deepEqual(waitingChanges(state), []);
+  assert.equal(liveOf(state, "").items.at(-1).text, "Change accepted");
 });
 
 test("a Rule Zero stop is kept until read, with no retry", () => {
@@ -72,7 +159,7 @@ test("tasks and other chats' turns stay out of the open chat", () => {
     { kind: "task", task_id: "k1", title: "Fix the menu", state: "working", chat_id: "c2" },
     { kind: "message_delta", task_id: "k1", text: "elsewhere", new_message: true },
   );
-  assert.equal(state.items.length, 0);
+  assert.deepEqual(Object.keys(state.chats), []);
   assert.equal(state.tasks.k1.title, "Fix the menu");
 });
 

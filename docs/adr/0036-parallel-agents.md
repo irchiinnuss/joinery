@@ -17,7 +17,8 @@ ADR 0035 already kept the turn controller free of globals so that a scheduler co
    is one more turn run exactly like the lead's (`run_turn`): its own `TurnController`, its
    own provider session (the chat's provider, model and effort), its own staged change and its
    own review. `bridge/crew.py` schedules them. `[agents] parallel` in `joinery.toml` is the
-   number of turns at once, the lead included (default 3, at most 6); `1` turns tasks off.
+   number of turns at once, the lead included; `1` turns tasks off. There is no limit by
+   default (amended below).
 2. **Two ways to start one.** The user presses *Run alongside* in the composer while Journeyman
    works (the host message `task_start`). The lead agent calls `start_task(title, request,
    targets?)`, one tool on the `joinery-registry` proxy backed by the gateway RPC method
@@ -109,3 +110,21 @@ ADR 0035 already kept the turn controller free of globals so that a scheduler co
 - Claims are checked by path. A tool that writes a file its arguments don't name is caught
   after the call, so it may have done other work first; one rewritten in place in a folder
   whose listing didn't change is caught at submit.
+
+## Amendment (2026-12-01): no limit on chats at once
+
+The user decided there is no cap: if the agent itself has no limit on parallel agents,
+Joinery doesn't add one.
+
+- `[agents] parallel` is absent or `0` by default, which is **no limit** (`NO_LIMIT` in
+  `joinery/claims.py`); the old default (3) and ceiling (6) are gone. Every chat the user
+  starts works at once and none waits; the lead may start as many tasks as it needs.
+- A limit is optional: any whole number the user sets (Settings → Agent → *Limit chats at
+  once*, off by default, then *Chats at once*). Only then does `Crew.capacity` run out and
+  the host answer `chat_wait` with `full: true`, queueing the message as in decision 10.
+  `1` still turns tasks off.
+- Batch passes that queue their own tasks (sounds, checks, match fixes) have no limit
+  either (`bridge/crew.py` `batch_room`): every queued task may start. Under a set limit
+  they use it, the lead's turn kept, as before.
+- Tool workers are not limited by this: the Docker worker pool and the per-image turns of
+  Blender, Krita and Material Maker (decision 7) are unchanged.

@@ -168,6 +168,21 @@ _USER_ANSWERS = re.compile(r"\bjoinery\b(?:\s+\S+)*?\s+new\b.*\s--answers\b")
 _USER_APPROVE = re.compile(r"\bjoinery\b(?:\s+\S+)*?\s+approve\s+generation\b")
 
 
+#: Installing, enabling, disabling, configuring and removing an add-on is the
+#: user's own act (joinery.addons): the Add-ons hub or their terminal. Listing
+#: and reading one stay open, so an agent may say an installed add-on exists.
+_USER_ADDONS = re.compile(
+    r"\bjoinery\b(?:\s+\S+)*?\s+addons\s+(?:install|remove|enable|disable|configure)\b"
+)
+_ADDON_ACTS = frozenset({"install", "remove", "enable", "disable", "configure"})
+
+
+#: Saving a file edited by hand is the user's own act, in the Files view (joinery.
+#: user_edit): it is accepted at once. An agent changes files with its own tools, as
+#: a change the user reviews; `joinery edit check` only reads.
+_USER_EDIT = re.compile(r"\bjoinery\b(?:\s+\S+)*?\s+edit\s+save\b")
+
+
 #: A playtest is the user's choice (joinery.playtest_gate): an agent asked for one
 #: calls the gated ``playtest`` tool, never ``joinery playtest`` in its shell. Reading
 #: the recent runs' heatmap plays nothing.
@@ -240,6 +255,16 @@ _MESSAGES = {
         "`joinery approve generation <target> --by <name>` in their own terminal. "
         "Tell them the target the stop named; agents never approve."
     ),
+    "addons": (
+        "Installing, enabling, configuring and removing add-ons is the user's own "
+        "choice, in the Add-ons hub. You may say which add-ons are installed "
+        "(`joinery addons list`), never install, enable or suggest one."
+    ),
+    "edit": (
+        "Saving a file edited by hand is the user's own act, in the Files view, and "
+        "is accepted at once. Change files with your own tools instead: the user "
+        "reviews the change."
+    ),
 }
 
 
@@ -267,6 +292,10 @@ def _guard(argv: tuple[str, ...]) -> str | None:
         return "playtest"
     if _follows(args, "approve", frozenset({"generation"})):
         return "approve"
+    if _follows(args, "addons", _ADDON_ACTS):
+        return "addons"
+    if _follows(args, "edit", frozenset({"save"})):
+        return "edit"
     return None
 
 
@@ -281,6 +310,8 @@ def _guard_text(segment: str) -> str | None:
         ("answers", _USER_ANSWERS),
         ("playtest", _USER_PLAYTEST),
         ("approve", _USER_APPROVE),
+        ("addons", _USER_ADDONS),
+        ("edit", _USER_EDIT),
     ):
         if pattern.search(segment):
             return name
@@ -374,3 +405,9 @@ def command_violation(command: str, denylist: Denylist) -> Verdict | None:
 
 def _mentions(lowered: str, host: str) -> bool:
     return re.search(rf"(?<![\w-]){re.escape(host)}(?![\w-])", lowered) is not None
+
+
+def mentions_host(lowered: str, host: str) -> bool:
+    """Whether a lower-cased command names this host (or a subdomain of it), as
+    the denylist's host check judges it; used for the stops add-ons add."""
+    return _mentions(lowered, host)

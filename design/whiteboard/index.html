@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Whiteboard: three layouts</title>
+<style>
+:root { --bg:#fafafa; --raised:#fff; --line:#eaeaeb; --text:#1b1c22; --t3:#62646e; color-scheme: light dark; }
+@media (prefers-color-scheme: dark) { :root { --bg:#101010; --raised:#171717; --line:#2a2a2a; --text:#e8e9ed; --t3:#868893; } }
+body { margin:0; background:var(--bg); color:var(--text); font:14px/1.5 -apple-system, BlinkMacSystemFont, "Inter", system-ui, sans-serif; }
+main { max-width:1500px; margin:0 auto; padding:32px 24px 64px; }
+h1 { font-size:22px; margin:0 0 4px; } h2 { font-size:16px; margin:40px 0 12px; }
+.t3 { color:var(--t3); } code { font-size:12px; } a { color:inherit; }
+.cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:12px; margin-top:20px; }
+article { background:var(--raised); border:1px solid var(--line); border-radius:10px; padding:14px 16px; } article h3 { font-size:14px; margin:0 0 6px; } article p { margin:4px 0; font-size:13px; }
+.three { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; align-items:start; }
+figure { margin:0; } figure img { display:block; max-width:100%; height:auto; border:1px solid var(--line); border-radius:8px; }
+figcaption { text-align:center; font-size:12px; color:var(--t3); margin-top:6px; }
+ul { font-size:13px; padding-left:20px; }
+@media (max-width:700px) { .three { grid-template-columns:1fr; } }
+</style></head>
+<body><main>
+<h1>Whiteboard: three layouts</h1>
+<p class="t3">Watch, live, what the agents are making across chats and tools: Blender modelling, Krita painting, Material Maker, SuperCollider sound and code being written. One tile per piece of work in progress. Each tile shows the tool, the chat and its agent, the file, the newest frame (or the file being written, or the waveform), the step and the elapsed time. Tiles pulse on each new frame. When the change lands, the tile settles into "Done · waiting for you" with Accept, Discard and Diff. Click a tile to focus it: a bigger live view, its step log, Go to chat, and a replay of how it was made from the saved frames. The view is read-only and never drives a tool.</p>
+<p class="t3">Screenshots come from the Playwright harness, driven by a mock live feed (<code>app/src/whiteboard/demoFeed.ts</code>) that emits the proposed <code>live://work</code> events. Every picture is a real frame saved by yard-day, downscaled to 384 px (<code>app/src/whiteboard/demo</code>): its model previews and Workbench renders, Krita documents' merged images from its recipes, and playtest frames. The waveform is <code>audio/sfx/mic_feedback.wav</code>, the code is <code>game/paint/paint_meter.gd</code>, and the steps are its real recipe notes. Exceptions: the Material Maker frame is the app's existing test fixture texture, because yard-day has no Material Maker work. Which chat made what, and the house and picker file names, are mock. The chosen shots: <code>BOARD=1 npx playwright test whiteboardboard</code>. Click a picture for the full window.</p>
+<p class="t3">The backend gaps and the Rust live-channel design are in <a href="../../docs-rs/whiteboard.md"><code>docs-rs/whiteboard.md</code></a>. In short, only Blender and Krita stream frames today. Material Maker sends full-size exports. Sound, Godot and code edits send no frames.</p>
+
+<h2>Chosen: A, the canvas</h2>
+<p class="t3">A is built as the Whiteboard, the sixth tab (⌘6). It has a trackpad pinch, ⌘0 to fit and ⌘+/⌘− to zoom, a draggable minimap, a focus panel and the replay scrubber. Tiles rise in, pulse on each frame and ring once in brass when they settle (none with Reduce motion). The empty state has one action. The Rust live channel (<code>app/src-tauri/src/live.rs</code>) multiplexes every host's work: the newest frame wins, frames are downscaled to 512 px, at most 2 a second per tile and 12 in all, and only tiles in sight get frames. ⌘K "Whiteboard: demo feed" plays the frames below; it is never on by default. Proposal: <a href="../proposals/whiteboard-a.DESIGN.md"><code>whiteboard-a.DESIGN.md</code></a> (<a href="../proposals/whiteboard-a.diff.json">diff</a>). Durable replay frames: <a href="../../docs/adr/0099-durable-work-frames.md">ADR 0099</a> (proposed). B and C below were not picked; their proposals are gone, and their shots stay as the record.</p>
+<div class="three"><figure><a href="chosen-overview-dark.png"><img src="chosen-overview-dark.png" alt="Whiteboard, dark"></a><figcaption>Overview · dark</figcaption></figure><figure><a href="chosen-focused-dark.png"><img src="chosen-focused-dark.png" alt="Focused, dark"></a><figcaption>Focused · dark</figcaption></figure><figure><a href="chosen-replay-dark.png"><img src="chosen-replay-dark.png" alt="Replay, dark"></a><figcaption>Replay · dark</figcaption></figure></div>
+<div class="three" style="margin-top:16px"><figure><a href="chosen-overview-light.png"><img src="chosen-overview-light.png" alt="Whiteboard, light"></a><figcaption>Overview · light</figcaption></figure><figure><a href="chosen-focused-light.png"><img src="chosen-focused-light.png" alt="Focused, light"></a><figcaption>Focused · light</figcaption></figure><figure><a href="chosen-replay-light.png"><img src="chosen-replay-light.png" alt="Replay, light"></a><figcaption>Replay · light</figcaption></figure></div>
+
+<h2>The three layouts compared</h2>
+<div class="cards">
+<article><h3>A · Canvas</h3><p>A free board, FigJam-like. Each chat (or tool) is a section of tiles. Drag or scroll to pan; ⌘ + scroll or the buttons to zoom (it opens fitted, never below 78%). A minimap shows where you are. The focus panel slides in at the right.</p><p class="t3">Best when many chats run at once and you want to arrange and roam. Busy at a glance; tiles get small when zoomed out.</p><p class="t3">Chosen. Proposal: <a href="../proposals/whiteboard-a.DESIGN.md"><code>whiteboard-a.DESIGN.md</code></a> (<a href="../proposals/whiteboard-a.diff.json">diff</a>)</p></article>
+<article><h3>B · Control room</h3><p>Two columns. On the left, one large focus tile follows the newest live work the tool draws, or the tile you clicked, with replay, steps and review. On the right, every tile sits in a tidy auto-grid, grouped by chat or tool.</p><p class="t3">The calmest. One thing is big, everything else is glanceable, and nothing needs arranging. Fewer tiles fit at once.</p><p class="t3">Not picked.</p></article>
+<article><h3>C · Lanes</h3><p>A swimlane per chat (with its agent) or per tool, time flowing left to right up to "Now". Each piece of work is a bar from its start, with earlier frames where they happened and the live view at its head. Waiting work has Accept, Discard and Diff after it. The time window is 5 min, 15 min or 1 h.</p><p class="t3">Shows parallelism and pace: who is busy and what finished when. Recent work crowds at the right in the longer windows.</p><p class="t3">Not picked.</p></article>
+</div>
+
+<h2>Dark theme</h2>
+<div class="three"><figure><a href="shots/whiteboard-a-dark.png"><img src="shots/whiteboard-a-dark.png" alt="Layout A, dark"></a><figcaption>A · Canvas · dark</figcaption></figure><figure><a href="shots/whiteboard-b-dark.png"><img src="shots/whiteboard-b-dark.png" alt="Layout B, dark"></a><figcaption>B · Control room · dark</figcaption></figure><figure><a href="shots/whiteboard-c-dark.png"><img src="shots/whiteboard-c-dark.png" alt="Layout C, dark"></a><figcaption>C · Lanes · dark</figcaption></figure></div>
+<h2>Light theme</h2>
+<div class="three"><figure><a href="shots/whiteboard-a-light.png"><img src="shots/whiteboard-a-light.png" alt="Layout A, light"></a><figcaption>A · Canvas · light</figcaption></figure><figure><a href="shots/whiteboard-b-light.png"><img src="shots/whiteboard-b-light.png" alt="Layout B, light"></a><figcaption>B · Control room · light</figcaption></figure><figure><a href="shots/whiteboard-c-light.png"><img src="shots/whiteboard-c-light.png" alt="Layout C, light"></a><figcaption>C · Lanes · light</figcaption></figure></div>
+
+<h2>Focused: the yard worker in Blender</h2>
+<p class="t3">The tile clicked: the bigger live view, the replay scrubber, the step, the chat with Go to chat, and the step log. In A and C it is a 400 px panel at the right; in B it becomes the large tile.</p>
+<div class="three"><figure><a href="shots/whiteboard-a-dark-focused.png"><img src="shots/whiteboard-a-dark-focused.png" alt="Layout A focused, dark"></a><figcaption>A · focused · dark</figcaption></figure><figure><a href="shots/whiteboard-b-dark-focused.png"><img src="shots/whiteboard-b-dark-focused.png" alt="Layout B focused, dark"></a><figcaption>B · focused · dark</figcaption></figure><figure><a href="shots/whiteboard-c-dark-focused.png"><img src="shots/whiteboard-c-dark-focused.png" alt="Layout C focused, dark"></a><figcaption>C · focused · dark</figcaption></figure></div>
+<div class="three" style="margin-top:16px"><figure><a href="shots/whiteboard-a-light-focused.png"><img src="shots/whiteboard-a-light-focused.png" alt="Layout A focused, light"></a><figcaption>A · focused · light</figcaption></figure><figure><a href="shots/whiteboard-b-light-focused.png"><img src="shots/whiteboard-b-light-focused.png" alt="Layout B focused, light"></a><figcaption>B · focused · light</figcaption></figure><figure><a href="shots/whiteboard-c-light-focused.png"><img src="shots/whiteboard-c-light-focused.png" alt="Layout C focused, light"></a><figcaption>C · focused · light</figcaption></figure></div>
+
+<h2>Replay: how it was made</h2>
+<p class="t3">The scrubber at its first saved frame: "Replay · step 1 of N" replaces Live, and the step shows what that frame was. Play runs the frames at two a second; Live returns.</p>
+<div class="three"><figure><a href="shots/whiteboard-a-dark-replay.png"><img src="shots/whiteboard-a-dark-replay.png" alt="Layout A replay, dark"></a><figcaption>A · replay · dark</figcaption></figure><figure><a href="shots/whiteboard-b-dark-replay.png"><img src="shots/whiteboard-b-dark-replay.png" alt="Layout B replay, dark"></a><figcaption>B · replay · dark</figcaption></figure><figure><a href="shots/whiteboard-c-dark-replay.png"><img src="shots/whiteboard-c-dark-replay.png" alt="Layout C replay, dark"></a><figcaption>C · replay · dark</figcaption></figure></div>
+<div class="three" style="margin-top:16px"><figure><a href="shots/whiteboard-a-light-replay.png"><img src="shots/whiteboard-a-light-replay.png" alt="Layout A replay, light"></a><figcaption>A · replay · light</figcaption></figure><figure><a href="shots/whiteboard-b-light-replay.png"><img src="shots/whiteboard-b-light-replay.png" alt="Layout B replay, light"></a><figcaption>B · replay · light</figcaption></figure><figure><a href="shots/whiteboard-c-light-replay.png"><img src="shots/whiteboard-c-light-replay.png" alt="Layout C replay, light"></a><figcaption>C · replay · light</figcaption></figure></div>
+
+<h2>Not built yet</h2>
+<ul class="t3">
+<li>Durable replay (ADR 0099, proposed): today the scrubber covers the frames the board kept this session.</li>
+<li>Sound and Godot scene frames from the live channel: SuperCollider, Surge XT and Godot send no frames yet (docs-rs/whiteboard.md). Code tiles come from the new trail <code>diff</code>.</li>
+<li>Moving tiles by hand on the canvas; sections are laid out automatically.</li>
+</ul>
+</main></body></html>

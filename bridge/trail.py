@@ -249,7 +249,8 @@ class Calls:
         self._count = 0
 
     def start(self, call_id: str, name: str, arguments: object = None) -> Trail:
-        """A call the agent ``name``d with ``arguments`` has started."""
+        """A call the agent ``name``d with ``arguments`` has started. An edit's line
+        carries the text it writes (``diff``) for the running line only."""
         file, added, removed = edit_size(name, arguments)
         event = self.start_line(
             call_id,
@@ -261,6 +262,15 @@ class Calls:
         )
         if searches(name, arguments):
             self._searches.add(event.id)
+        written = edit_diff(name, arguments) if file else ""
+        if written:
+            event = event.model_copy(update={"diff": written})
+        made = work(name, arguments)
+        if made:
+            event = event.model_copy(update={"work": made})
+        plan = plan_items(name, arguments)
+        if plan:
+            event = event.model_copy(update={"todos": plan})
         return event
 
     def start_line(
@@ -302,7 +312,11 @@ class Calls:
             # A search that found nothing did its job: no matches is an answer.
             ok = True
         return started.model_copy(
-            update={"state": "done" if ok else "failed", "picture": picture(result)}
+            update={
+                "state": "done" if ok else "failed",
+                "picture": picture(result),
+                "diff": "",
+            }
         )
 
     def skip(self, call_id: str, tool: str = "", text: str = "") -> Trail | None:
@@ -318,6 +332,7 @@ class Calls:
             update={
                 "text": text or skipped_line(tool),
                 "state": "skipped",
+                "diff": "",
                 "file": "",
                 "added": 0,
                 "removed": 0,
@@ -328,11 +343,91 @@ class Calls:
     def end_all(self) -> list[Trail]:
         """Every call still open when the turn's stream ended, as done."""
         ended = [
-            call.model_copy(update={"state": "done"}) for call in self._open.values()
+            call.model_copy(update={"state": "done", "diff": ""})
+            for call in self._open.values()
         ]
         self._open.clear()
         self._searches.clear()
         return ended
+
+
+#: Joinery's own tools that change the project, and the board's tool for each.
+_JOINERY_MAKES = {"edit_scene": "godot", "blockout": "godot", "grow_level": "godot"}
+
+
+def work(name: str, arguments: object = None) -> str:
+    """What a call makes, for the app's Whiteboard (``Trail.work``): "code" for an
+    edit or a write, the app's id for a call that works in a tool, "helper" for a
+    subagent, "" for a call that only looks."""
+    args = arguments if isinstance(arguments, dict) else {}
+    key = tool_name(name).lower()
+    if key in HELPERS:
+        return "helper"
+    if key in {"call_tool", "read_tool"} and isinstance(args.get("tool"), str):
+        if key == "read_tool":
+            return ""
+        inner = args.get("arguments")
+        server = str(args.get("server", "")).removeprefix("joinery-")
+        tool = str(args["tool"])
+        if tool in {"write_file", "edit_file", "create_file"}:
+            return "code"
+        if server == "godot":
+            return "godot"
+        if (server in {"", "joinery"}) and tool in _JOINERY_MAKES:
+            return _JOINERY_MAKES[tool]
+        if server in {"", "joinery"} and tool in JOINERY:
+            return ""
+        apps = _apps(server, tool, inner if isinstance(inner, dict) else {})
+        return _board_tool(apps[0]) if apps else ""
+    server = server_name(name).removeprefix("joinery-")
+    if (
+        server
+        and server not in {"joinery", "joinery-registry", "registry"}
+        and server in APPS
+    ):
+        return _board_tool(server)
+    if key in _JOINERY_MAKES:
+        return _JOINERY_MAKES[key]
+    if key in EDITS or key in WRITES or key == "apply_patch":
+        return "code"
+    return ""
+
+
+def _board_tool(app: str) -> str:
+    """An app's id as the board's tool glyphs name it."""
+    return {"materialmaker": "material-maker"}.get(app, app)
+
+
+#: An agent's plan item's state, in the board's words.
+_PLAN_STATES = {
+    "pending": "",
+    "in_progress": "started",
+    "completed": "done",
+    "cancelled": "skipped",
+}
+
+
+def plan_items(name: str, arguments: object = None) -> tuple[dict[str, str], ...]:
+    """The plan a plan call writes (Claude's TodoWrite, Codex's update_plan, Gemini's
+    write_todos), as ``{"text", "state"}`` items; () for any other call."""
+    args = arguments if isinstance(arguments, dict) else {}
+    if tool_name(name).lower() not in PLANS:
+        return ()
+    items = args.get("todos")
+    if not isinstance(items, list):
+        items = args.get("plan")
+    if not isinstance(items, list):
+        return ()
+    out: list[dict[str, str]] = []
+    for item in items[:50]:
+        if not isinstance(item, dict):
+            continue
+        text = item.get("content") or item.get("step") or item.get("description") or ""
+        if not str(text).strip():
+            continue
+        state = str(item.get("status", "")).lower()
+        out.append({"text": short(str(text)), "state": _PLAN_STATES.get(state, "")})
+    return tuple(out)
 
 
 def searches(name: str, arguments: object = None) -> bool:
@@ -547,6 +642,79 @@ def edit_size(name: str, arguments: object = None) -> tuple[str, int, int]:
     if key in EDITS or key in WRITES:
         return _edited(_path(args), args)
     return "", 0, 0
+
+
+#: The most of an edit's diff a trail line carries: enough to watch code being
+#: written, never a whole large file.
+DIFF_LINES = 200
+DIFF_CHARS = 16_000
+
+
+def edit_diff(name: str, arguments: object = None) -> str:
+    """The text an edit call writes, as a unified diff capped at ``DIFF_LINES``
+    lines and ``DIFF_CHARS`` characters; "" for a call that edits nothing it says.
+    Built from the call's own arguments (Edit and MultiEdit old/new strings, a
+    whole file written, an ``apply_patch`` patch), so no file is read."""
+    args = arguments if isinstance(arguments, dict) else {}
+    key = tool_name(name).lower()
+    if key == "call_tool" and isinstance(args.get("arguments"), dict):
+        if str(args.get("tool", "")) not in {"write_file", "edit_file"}:
+            return ""
+        args, key = args["arguments"], "edit_file"
+    if key == "apply_patch":
+        return _cap(str(args.get("input") or args.get("patch") or "").splitlines())
+    if key not in EDITS and key not in WRITES:
+        return ""
+    path = _path(args) or "file"
+    pairs: list[tuple[str, str]] = []
+    if isinstance(args.get("edits"), list):
+        pairs = [
+            (
+                str(e.get("old_string", e.get("old", ""))),
+                str(e.get("new_string", e.get("new", ""))),
+            )
+            for e in args["edits"]
+            if isinstance(e, dict)
+        ]
+    elif isinstance(args.get("patch"), list):
+        pairs = [
+            (str(p.get("old", "")), str(p.get("new", "")))
+            for p in args["patch"]
+            if isinstance(p, dict)
+        ]
+    else:
+        old = args.get("old_string", args.get("old_str", args.get("old_text")))
+        new = args.get("new_string", args.get("new_str", args.get("new_text")))
+        if old is not None or new is not None:
+            pairs = [(str(old or ""), str(new or ""))]
+        else:
+            content = args.get("content", args.get("file_text"))
+            if isinstance(content, str):
+                pairs = [("", content)]
+    lines: list[str] = []
+    for old, new in pairs:
+        hunk = list(
+            difflib.unified_diff(
+                old.splitlines(),
+                new.splitlines(),
+                f"a/{path}",
+                f"b/{path}",
+                lineterm="",
+            )
+        )
+        lines.extend(hunk if not lines else hunk[2:])
+    return _cap(lines)
+
+
+def _cap(lines: list[str]) -> str:
+    out: list[str] = []
+    size = 0
+    for line in lines[:DIFF_LINES]:
+        size += len(line) + 1
+        if size > DIFF_CHARS:
+            break
+        out.append(line)
+    return "\n".join(out)
 
 
 def diff_size(diff: str) -> tuple[int, int]:

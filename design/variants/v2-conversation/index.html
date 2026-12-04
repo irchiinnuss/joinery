@@ -1,0 +1,538 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Joinery — v2 Conversation</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../shared/base.css">
+<style>
+  /* v2 accent: calm blue instead of violet */
+  :root { --accent: #2f6fde; --accent-hover: #2a62c6; --accent-text: #2459b8; --accent-soft: rgba(47, 111, 222, .11); --bg-sel: rgba(47, 111, 222, .08); --making: #2f6fde; }
+  [data-theme="dark"] { --accent: #3f7ff0; --accent-hover: #5590f5; --accent-text: #8db6ff; --accent-soft: rgba(77, 140, 255, .15); --bg-sel: rgba(77, 140, 255, .1); --making: #6fa0ff; }
+  .av.jm { background: linear-gradient(135deg, var(--accent), #36b3a8); }
+
+  .app { display: grid; grid-template-columns: 248px minmax(0, 1fr) 392px; height: 100vh; }
+  .app.no-insp { grid-template-columns: 248px minmax(0, 1fr); }
+
+  /* ---------- sidebar: chats first ---------- */
+  .side { background: var(--bg-side); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
+  .side-top { display: flex; align-items: center; gap: 6px; padding: 12px 10px 8px 12px; }
+  .ws { flex: 1; display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 6px; border-radius: var(--r-md); min-width: 0; transition: background var(--t-fast); }
+  .ws:hover { background: var(--bg-hover); }
+  .ws-mark { width: 20px; height: 20px; border-radius: 5px; background: #4cae5f; display: grid; place-items: center; color: #fff; font-weight: 600; font-size: 11px; flex: none; }
+  .ws-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ws .chev { width: 12px; height: 12px; color: var(--text-3); }
+  .newchat { margin: 4px 12px 12px; display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 10px; border-radius: var(--r-lg); border: 1px solid var(--line-strong); background: var(--bg-raised); box-shadow: var(--shadow-sm); font-weight: 500; transition: border-color var(--t-fast), transform var(--t-fast); }
+  .newchat:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line-strong)); }
+  .newchat:active { transform: scale(.98); }
+  .newchat .kbd { margin-left: auto; }
+  .newchat .ico { color: var(--accent-text); }
+  .sec-lbl { display: flex; align-items: center; justify-content: space-between; padding: 6px 18px 6px; font-size: 11.5px; font-weight: 500; color: var(--text-3); }
+  .threads { padding: 0 8px; display: flex; flex-direction: column; gap: 2px; }
+  .thread { display: grid; grid-template-columns: 14px 1fr auto; gap: 2px 10px; align-items: center; padding: 8px 10px; border-radius: var(--r-lg); text-align: left; width: 100%; transition: background var(--t-fast); }
+  .thread:hover { background: var(--bg-hover); }
+  .thread[aria-current="page"] { background: var(--bg-active); }
+  .thread .tt { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .thread .tl { grid-column: 2 / 4; color: var(--text-3); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .thread .badge { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--accent); color: #fff; font-size: 11px; font-weight: 600; display: grid; place-items: center; }
+  .nav { padding: 0 8px; display: flex; flex-direction: column; gap: 1px; }
+  .nav-item { display: flex; align-items: center; gap: 10px; height: 30px; padding: 0 10px; border-radius: var(--r-md); color: var(--text-2); width: 100%; text-align: left; transition: background var(--t-fast), color var(--t-fast); }
+  .nav-item .ico { color: var(--text-3); }
+  .nav-item:hover { background: var(--bg-hover); color: var(--text); }
+  .nav-item[aria-current="page"] { background: var(--bg-active); color: var(--text); }
+  .nav-item[aria-current="page"] .ico { color: var(--text); }
+  .nav-item .count { margin-left: auto; font-size: 11.5px; color: var(--pending); font-weight: 600; }
+  .side-foot { margin-top: auto; padding: 8px; border-top: 1px solid var(--line); display: flex; align-items: center; gap: 4px; }
+  .agent { flex: 1; display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 8px; border-radius: var(--r-md); font-size: 12px; color: var(--text-2); }
+  .agent:hover { background: var(--bg-hover); }
+  .agent .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 20%, transparent); }
+
+  /* ---------- centre ---------- */
+  .centre { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--bg); }
+  .bar { display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 16px 0 24px; border-bottom: 1px solid var(--line); flex: none; }
+  .bar h1 { margin: 0; font-size: 14px; font-weight: 600; }
+  .bar .sub { color: var(--text-3); font-size: 12.5px; }
+  .bar .sp { flex: 1; }
+  .pend-chip { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 9px; border-radius: 12px; font-size: 12px; font-weight: 500; color: var(--pending); background: color-mix(in srgb, var(--pending) 13%, transparent); transition: background var(--t-fast); }
+  .pend-chip:hover { background: color-mix(in srgb, var(--pending) 20%, transparent); }
+  .scroll { overflow: auto; flex: 1; min-height: 0; }
+  .read { max-width: 720px; margin: 0 auto; padding: 32px 32px 16px; display: flex; flex-direction: column; gap: 22px; }
+
+  .msg { display: flex; gap: 14px; font-size: 14.5px; line-height: 1.62; }
+  .msg .av { width: 28px; height: 28px; font-size: 11px; margin-top: 1px; }
+  .msg .who { font-weight: 600; font-size: 13px; margin-bottom: 2px; display: flex; gap: 8px; align-items: baseline; }
+  .msg .who time { color: var(--text-3); font-weight: 400; font-size: 12px; }
+  .msg .body { flex: 1; min-width: 0; }
+  .msg.me .bubble { display: inline-block; background: var(--bg-raised); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; }
+  .sel-chip { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; height: 24px; padding: 0 9px; border-radius: var(--r-md); background: var(--accent-soft); color: var(--accent-text); font-size: 12px; font-weight: 500; }
+  .indent { margin-left: 42px; display: flex; flex-direction: column; gap: 8px; }
+  .steps { background: transparent; }
+  .indent.si + .indent.si { margin-top: -14px; }
+  .steps-head { height: 36px; font-size: 13px; }
+  .live-step { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--text-2); }
+
+  .ccard { border: 1px solid var(--line-strong); border-radius: 12px; background: var(--bg-raised); overflow: hidden; display: grid; grid-template-columns: 200px 1fr; box-shadow: var(--shadow-sm); cursor: pointer; transition: border-color var(--t-fast), box-shadow var(--t-fast); }
+  .ccard:hover { box-shadow: var(--shadow-md); }
+  .ccard[aria-selected="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), var(--shadow-md); }
+  .ccard .thumbsc { position: relative; border-right: 1px solid var(--line); min-height: 120px; }
+  .ccard .thumbsc svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .ccard .thumbsc .lbl { position: absolute; left: 8px; bottom: 8px; height: 20px; padding: 0 7px; display: grid; place-items: center; font-size: 11px; font-weight: 600; border-radius: var(--r-sm); background: rgba(10,12,16,.62); color: #fff; }
+  .ccard-b { padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  .ccard-t { display: flex; gap: 8px; align-items: flex-start; font-weight: 600; font-size: 14px; line-height: 1.35; }
+  .ccard-t .st { margin-top: 3px; }
+  .ccard-m { color: var(--text-3); font-size: 12px; display: flex; gap: 10px; flex-wrap: wrap; }
+  .ccard-a { display: flex; gap: 8px; margin-top: auto; align-items: center; }
+  .verdict { display: inline-flex; gap: 6px; align-items: center; font-weight: 500; font-size: 12.5px; }
+  .verdict.accepted { color: var(--ok); } .verdict.discarded { color: var(--text-3); }
+
+  .composer-wrap { padding: 8px 32px 20px; flex: none; }
+  .composer { max-width: 720px; margin: 0 auto; border: 1px solid var(--line-strong); border-radius: 14px; background: var(--bg-raised); box-shadow: var(--shadow-md); transition: border-color var(--t-fast), box-shadow var(--t-fast); }
+  .composer:focus-within { border-color: color-mix(in srgb, var(--accent) 55%, var(--line-strong)); box-shadow: 0 0 0 3px var(--accent-soft), var(--shadow-md); }
+  .composer textarea { width: 100%; border: 0; background: transparent; resize: none; padding: 14px 16px 6px; min-height: 52px; font-size: 14.5px; line-height: 1.5; }
+  .composer textarea::placeholder { color: var(--text-3); }
+  .cbar { display: flex; align-items: center; gap: 6px; padding: 6px 8px 8px 10px; }
+  .cbar .sp { flex: 1; }
+  .send { width: 30px; height: 30px; border-radius: 9px; background: var(--accent); color: #fff; display: grid; place-items: center; transition: background var(--t-fast), transform var(--t-fast), opacity var(--t-fast); }
+  .send:hover { background: var(--accent-hover); }
+  .send:active { transform: scale(.94); }
+  .send:disabled { opacity: .4; cursor: default; }
+  .typing { display: inline-flex; gap: 3px; padding-top: 8px; }
+  .typing i { width: 5px; height: 5px; border-radius: 50%; background: var(--text-3); animation: blink 1.2s infinite; }
+  .typing i:nth-child(2) { animation-delay: .15s; } .typing i:nth-child(3) { animation-delay: .3s; }
+  @keyframes blink { 0%, 80%, 100% { opacity: .25; } 40% { opacity: 1; } }
+
+  /* review feed */
+  .feed-intro { display: flex; align-items: baseline; gap: 10px; }
+  .feed-intro h2 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.015em; }
+  .feed-intro p { margin: 0; color: var(--text-3); }
+  .feed-hint { display: flex; gap: 14px; color: var(--text-3); font-size: 12px; }
+  .feed-hint span { display: inline-flex; gap: 5px; align-items: center; }
+  .fitem { display: flex; flex-direction: column; gap: 10px; }
+  .fitem .ask { display: flex; gap: 10px; color: var(--text-2); font-size: 13.5px; line-height: 1.5; }
+  .fitem .ask .av { width: 22px; height: 22px; font-size: 10px; }
+  .fitem .ask .from { color: var(--text-3); font-size: 12px; }
+  .fitem .ccard { margin-left: 32px; }
+  .making-card { margin-left: 32px; border: 1px dashed var(--line-strong); border-radius: 12px; padding: 14px 16px; display: flex; gap: 12px; align-items: center; }
+  .making-card .mt { flex: 1; min-width: 0; }
+  .making-card .mt b { font-weight: 600; display: block; }
+  .making-card .mt span { color: var(--text-3); font-size: 12px; }
+  .making-card .progress { width: 120px; }
+  .empty { text-align: center; color: var(--text-3); padding: 48px 0; }
+  .empty h4 { margin: 8px 0 4px; color: var(--text); font-size: 15px; }
+
+  /* ---------- inspector ---------- */
+  .insp { border-left: 1px solid var(--line); background: var(--bg-raised); display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+  .insp-head { padding: 14px 16px 0; flex: none; }
+  .insp-kicker { display: flex; align-items: center; gap: 6px; color: var(--text-3); font-size: 12px; }
+  .insp-head h2 { margin: 8px 0 12px; font-size: 15px; line-height: 1.35; font-weight: 600; text-wrap: pretty; }
+  .itabs { display: flex; gap: 18px; border-bottom: 1px solid var(--line); padding: 0 16px; flex: none; position: relative; }
+  .itab { height: 34px; color: var(--text-3); font-weight: 500; font-size: 12.5px; transition: color var(--t-fast); display: inline-flex; gap: 6px; align-items: center; }
+  .itab:hover { color: var(--text); }
+  .itab[aria-selected="true"] { color: var(--text); }
+  .itab .n { color: var(--text-3); font-weight: 400; }
+  .ink { position: absolute; bottom: -1px; height: 2px; background: var(--accent); border-radius: 2px; transition: left var(--t-slow) var(--ease-io), width var(--t-slow) var(--ease-io); }
+  .insp-body { padding: 16px; display: flex; flex-direction: column; gap: 18px; }
+  .insp-body h3 { margin: 0 0 8px; font-size: 12px; font-weight: 500; color: var(--text-3); }
+  .insp-body p { margin: 0; line-height: 1.6; }
+  .checks { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: var(--r-lg); }
+  .check { display: flex; gap: 8px; align-items: center; height: 32px; padding: 0 10px; border-top: 1px solid var(--line); font-size: 12.5px; }
+  .check:first-child { border-top: 0; }
+  .check .ok { color: var(--ok); } .check .warn { color: var(--pending); }
+  .check .d { margin-left: auto; color: var(--text-3); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 60%; }
+  .file { display: flex; align-items: center; gap: 8px; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 12px; }
+  .file .p { flex: 1; min-width: 0; font-family: var(--mono); font-size: 11.5px; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .file .p b { color: var(--text); font-weight: 500; }
+  .file .k { font-size: 11px; font-weight: 500; }
+  .file .k.add { color: var(--ok); } .file .k.mod { color: var(--pending); }
+  .file .ico { color: var(--text-3); }
+  .trow { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .trow .tool-glyph { width: 22px; height: 22px; font-size: 10px; border-radius: 6px; }
+  .trow .l { flex: 1; } .trow .l b { display: block; font-weight: 500; } .trow .l span { color: var(--text-3); font-size: 12px; }
+  .opbar { height: 4px; border-radius: 2px; background: var(--bg-active); width: 80px; overflow: hidden; }
+  .opbar i { display: block; height: 100%; background: var(--text-3); }
+  .insp-foot { margin-top: auto; padding: 12px 16px; border-top: 1px solid var(--line); display: flex; gap: 8px; align-items: center; flex: none; background: var(--bg-raised); }
+  .insp-foot .btn.primary { flex: 1; justify-content: center; height: 32px; }
+  .insp-foot .btn:not(.primary) { height: 32px; }
+  .kv { display: grid; grid-template-columns: 92px 1fr; gap: 8px 12px; font-size: 12.5px; }
+  .kv dt { color: var(--text-3); } .kv dd { margin: 0; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .stage { aspect-ratio: 4 / 3; border-radius: var(--r-lg); border: 1px solid var(--line); display: grid; place-items: center; position: relative; overflow: hidden; }
+  .live { position: absolute; top: 10px; left: 10px; display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; border-radius: var(--r-sm); background: rgba(10,12,16,.6); color: #fff; font-size: 11px; font-weight: 600; }
+  .live .pulse-dot { background: #ff5b5b; }
+  .eq { display: flex; align-items: flex-end; gap: 3px; height: 56px; }
+  .eq i { width: 5px; border-radius: 2px; background: currentColor; animation: eq 1s var(--ease-io) infinite alternate; }
+  @keyframes eq { from { height: 18%; } to { height: 100%; } }
+  .mstep { display: flex; gap: 10px; align-items: center; height: 28px; font-size: 12.5px; color: var(--text-3); }
+  .mstep.done { color: var(--text-2); } .mstep.now { color: var(--text); font-weight: 500; }
+  .mstep .ico { color: var(--ok); }
+  .ring { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--line-strong); flex: none; }
+  .mstep.now .ring { border-color: var(--making); border-top-color: transparent; animation: spin 1s linear infinite; }
+
+  /* ---------- assets ---------- */
+  .afilter { display: flex; gap: 6px; flex-wrap: wrap; }
+  .agroup h3 { margin: 0 0 10px; font-size: 13px; font-weight: 600; display: flex; gap: 8px; }
+  .agroup h3 .n { color: var(--text-3); font-weight: 400; }
+  .agrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .acard { display: flex; flex-direction: column; padding: 0; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); background: var(--bg-raised); text-align: left; transition: border-color var(--t-fast), box-shadow var(--t-fast), transform var(--t-fast); }
+  .acard:hover { box-shadow: var(--shadow-md); }
+  .acard:active { transform: scale(.98); }
+  .acard[aria-selected="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+  .thumb { aspect-ratio: 4 / 3; position: relative; overflow: hidden; background: var(--bg-sunk); }
+  .thumb .shape { width: 42%; aspect-ratio: 1; border-radius: 28% 28% 40% 40%; box-shadow: inset -8px -10px 0 rgba(0,0,0,.18), 0 10px 18px rgba(0,0,0,.18); }
+  .thumb .wave { width: 64%; height: 32%; }
+  .thumb .st { position: absolute; top: 8px; right: 8px; }
+  .acard.making .thumb::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(255,255,255,.16) 50%, transparent 70%); animation: shimmer 1.8s var(--ease-io) infinite; transform: translateX(-100%); }
+  .acard .ab { padding: 8px 10px 10px; }
+  .acard .an { font-weight: 500; display: flex; gap: 6px; align-items: center; }
+  .acard .ak { color: var(--text-3); font-size: 12px; margin-top: 2px; }
+
+  /* ---------- godot ---------- */
+  .godot-split { display: grid; grid-template-rows: minmax(260px, 58%) 6px minmax(0, 1fr); flex: 1; min-height: 0; }
+  .vp-wrap { display: flex; flex-direction: column; min-height: 0; background: #1d1f24; }
+  .vp-bar { display: flex; align-items: center; gap: 4px; height: 36px; padding: 0 8px; background: var(--bg-side); border-bottom: 1px solid var(--line); flex: none; }
+  .vp-bar .sep { width: 1px; height: 18px; background: var(--line); margin: 0 4px; }
+  .vp-bar .icon-btn[aria-pressed="true"] { background: var(--bg-active); color: var(--text); }
+  .vp-bar .sp { flex: 1; }
+  .vp-bar .scene-name { font-size: 12px; color: var(--text-2); display: inline-flex; gap: 6px; align-items: center; }
+  .vp { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+  .vp svg.scene { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .vp-hud { position: absolute; left: 10px; top: 10px; display: flex; gap: 6px; }
+  .vp-hud span { height: 22px; padding: 0 8px; display: inline-flex; align-items: center; border-radius: var(--r-sm); background: rgba(14,15,18,.66); color: #dfe1e6; font-size: 11px; font-weight: 500; }
+  .grip { background: var(--bg-side); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); cursor: row-resize; display: grid; place-items: center; }
+  .grip::after { content: ""; width: 32px; height: 2px; border-radius: 2px; background: var(--line-strong); }
+  .godot-chat { display: flex; flex-direction: column; min-height: 0; }
+  .godot-chat .read { padding: 18px 32px 8px; gap: 16px; }
+  .godot-chat .msg { font-size: 13.5px; }
+  .godot-chat .composer-wrap { padding: 4px 32px 14px; }
+
+  /* timeline / settings */
+  .tl-row { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .tl-row .t { flex: 1; font-weight: 500; }
+  .tl-row .h { font-family: var(--mono); font-size: 11.5px; color: var(--text-3); }
+  .tl-row .w { color: var(--text-3); font-size: 12px; width: 84px; text-align: right; }
+  .tl-row .btn { opacity: 0; transition: opacity var(--t-fast); }
+  .tl-row:hover .btn, .tl-row .btn:focus-visible { opacity: 1; }
+  .card { border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--bg-raised); }
+  .card-row { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-top: 1px solid var(--line); }
+  .card-row:first-child { border-top: 0; }
+  .card-row .l { flex: 1; } .card-row .l b { display: block; font-weight: 500; } .card-row .l span { color: var(--text-3); font-size: 12px; }
+  .ok-txt { color: var(--ok); font-size: 12px; font-weight: 500; }
+
+  .fade-in { animation: fade-in var(--t-slow) var(--ease-out); }
+  @keyframes fade-in { from { opacity: 0; transform: translateY(3px); } }
+  .menu { position: fixed; z-index: 80; min-width: 240px; background: var(--bg-raised); border: 1px solid var(--line-strong); border-radius: 10px; box-shadow: var(--shadow-lg); padding: 4px; transform-origin: top left; animation: pop var(--t-med) var(--ease-out); }
+  @keyframes pop { from { opacity: 0; transform: scale(.95); } }
+  .menu-item { display: flex; align-items: center; gap: 10px; width: 100%; height: 36px; padding: 0 8px; border-radius: var(--r-md); text-align: left; }
+  .menu-item:hover { background: var(--bg-hover); }
+  .menu-item .ws-mark { width: 18px; height: 18px; font-size: 10px; }
+  .menu-item .sub { color: var(--text-3); font-size: 12px; margin-left: auto; }
+  .menu hr { border: 0; border-top: 1px solid var(--line); margin: 4px; }
+
+  @media (max-width: 1440px) { .app { grid-template-columns: 224px minmax(0, 1fr) 360px; } .app.no-insp { grid-template-columns: 224px minmax(0, 1fr); } .ccard { grid-template-columns: 168px 1fr; } }
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <aside class="side" aria-label="Sidebar">
+    <div class="side-top">
+      <button class="ws" id="ws" aria-haspopup="menu"><span class="ws-mark">Y</span><span class="ws-name">Yard Day</span><svg class="ico chev" viewBox="0 0 16 16"><path d="m4 6 4 4 4-4"/></svg></button>
+      <button class="icon-btn" data-act="palette" title="Search (⌘K)" id="srch"></button>
+    </div>
+    <button class="newchat" data-act="newchat"><span id="nc-i"></span>New chat<span class="kbd">C</span></button>
+    <div class="sec-lbl"><span>Chats</span></div>
+    <div class="threads" id="threads"></div>
+    <div class="sec-lbl" style="padding-top:18px"><span>Project</span></div>
+    <nav class="nav" id="nav" aria-label="Project">
+      <button class="nav-item" data-view="inbox"><span data-i="inbox"></span>Review<span class="count num" id="cnt"></span></button>
+      <button class="nav-item" data-view="assets"><span data-i="cube"></span>Assets</button>
+      <button class="nav-item" data-view="godot"><span data-i="viewport"></span>Godot</button>
+      <button class="nav-item" data-view="timeline"><span data-i="clock"></span>Timeline</button>
+    </nav>
+    <div class="side-foot">
+      <button class="agent" data-view="settings"><span class="dot"></span>Claude Code</button>
+      <button class="icon-btn" data-act="theme" data-theme-icon title="Toggle theme"></button>
+      <button class="icon-btn" data-view="settings" title="Settings" id="set-i"></button>
+    </div>
+  </aside>
+  <main class="centre" id="centre"></main>
+  <aside class="insp" id="insp" aria-label="Inspector"></aside>
+</div>
+
+<script src="../shared/data.js"></script>
+<script src="../shared/kit.js"></script>
+<script>
+(function () {
+  const { icon, status, tool, scene, compare, wireCompare, viewport, store, esc } = Kit;
+  const D = YD;
+  const $ = s => document.querySelector(s);
+  document.querySelectorAll("[data-i]").forEach(el => el.outerHTML = icon(el.dataset.i));
+  $("#srch").innerHTML = icon("search"); $("#nc-i").outerHTML = icon("plus"); $("#set-i").innerHTML = icon("settings");
+  Kit.setTheme(document.documentElement.getAttribute("data-theme"));
+
+  const v0 = Kit.qs.get("view") || "chat";
+  const S = { view: v0, chat: "c1", sel: "YD-41", itab: "change", asset: "Mower idle", tag: null, focus: "change" };
+  let mk = 3;
+
+  function findAsset(n) { for (const g of D.assetGroups) for (const a of g.items) if (a.name === n) return a; }
+  const assetChange = { "Beehive": "YD-41", "Claw hammer": "YD-41", "Bee buzz": "YD-41", "Yard ground": "YD-40", "Ember": "YD-39", "Sizzle": "YD-39", "Fence paint": "YD-38" };
+  function assetStatus(a) { return assetChange[a.name] && a.status === "pending" ? store.get(assetChange[a.name]).status : a.status; }
+
+  /* ---------- sidebar ---------- */
+  function renderSide() {
+    $("#threads").innerHTML = D.chats.map(c => `<button class="thread" data-chat="${c.id}" aria-current="${(S.view === "chat" || S.view === "godot") && S.chat === c.id ? "page" : "false"}">${status(c.status)}<span class="tt">${esc(c.title)}</span>${c.unread ? `<span class="badge num">${c.unread}</span>` : "<span></span>"}<span class="tl">${esc(c.last)}</span></button>`).join("");
+    document.querySelectorAll(".nav-item").forEach(b => b.setAttribute("aria-current", b.dataset.view === S.view ? "page" : "false"));
+    const n = store.pending().length; $("#cnt").textContent = n || "";
+  }
+
+  /* ---------- conversation ---------- */
+  function cardHTML(c, mini) {
+    const pend = c.status === "pending";
+    return `<div class="ccard" data-card="${c.id}" aria-selected="${S.focus === "change" && S.sel === c.id}" tabindex="0">
+      <div class="thumbsc">${scene(c.scene, true, "t" + c.id + (mini ? "m" : ""))}<span class="lbl">After</span></div>
+      <div class="ccard-b"><div class="ccard-t">${status(c.status)}<span>${esc(c.title)}</span></div>
+      <div class="ccard-m"><span class="num">${c.id}</span><span>${c.files.length} files</span><span>${c.tools.map(t => D.tools[t[0]].name).join(" · ")}</span></div>
+      <div class="ccard-a">${pend ? `<button class="btn primary sm" data-decide-id="${c.id}" data-v="accepted">${icon("check", "sm")}Accept</button><button class="btn sm" data-decide-id="${c.id}" data-v="discarded">Discard</button>` : `<span class="verdict ${c.status}">${status(c.status)}${c.status === "accepted" ? "Accepted and committed" : "Discarded, files restored"}</span>`}</div></div></div>`;
+  }
+  function convo(compact) {
+    const c = D.chats.find(x => x.id === S.chat);
+    if (S.chat !== "c1") {
+      const ch = D.changes.find(x => x.chat === S.chat);
+      let h = `<div class="msg me"><span class="av me">N</span><div class="body"><div class="who">You <time>13:02</time></div><div class="bubble">${esc(ch.ask)}</div></div></div><div class="msg"><span class="av jm">J</span><div class="body"><div class="who">Journeyman <time>13:20</time></div>${esc(c.last)}</div></div>`;
+      store.changes.filter(x => x.chat === S.chat && x.status !== "making").forEach(x => h += `<div class="indent">${cardHTML(x)}</div>`);
+      if (c.status === "working") h += `<div class="msg"><span class="av jm">J</span><div class="body"><div class="who">Journeyman</div><div class="live-step"><span class="ring" style="border-color:var(--making);border-top-color:transparent;animation:spin 1s linear infinite"></span>${esc(D.makingSteps[mk] || D.makingSteps[0])}</div></div></div>`;
+      return h;
+    }
+    return D.conversation.map(m => {
+      if (m.who === "me") return `<div class="msg me"><span class="av me">N</span><div class="body"><div class="who">You <time>14:31</time></div><div class="bubble">${esc(m.text)}</div><div><span class="sel-chip">${icon("target", "sm")}${esc(m.sel)}</span></div></div></div>`;
+      if (m.who === "jm") return `<div class="msg"><span class="av jm">J</span><div class="body"><div class="who">Journeyman <time>14:3${m.text.startsWith("Done") ? "8" : "1"}</time></div>${esc(m.text)}</div></div>`;
+      if (m.who === "steps") return `<div class="indent si"><div class="steps" open-state="false"><button class="steps-head">${tool(m.tool)}<span>${esc(m.title)}</span><span class="t3 num">${m.steps.length} ops</span>${icon("chevR", "sm chev")}</button><div class="steps-body"><div>${m.steps.map(([o, d]) => `<div class="step">${icon("check", "sm ck")}<span class="op">${esc(o)}</span><span class="dur num">${d}</span></div>`).join("")}</div></div></div></div>`;
+      if (m.who === "change") return `<div class="indent">${cardHTML(store.get(m.id))}</div>`;
+    }).join("");
+  }
+  function composer(ph) {
+    return `<div class="composer-wrap"><form class="composer" id="composer"><textarea rows="1" placeholder="${ph}" aria-label="Message"></textarea><div class="cbar"><button type="button" class="btn ghost sm">${icon("target", "sm")}Oak · back_yard.tscn</button><button type="button" class="icon-btn" title="Attach">${icon("paperclip")}</button><span class="sp"></span><button class="send" type="submit" aria-label="Send" disabled>${icon("send")}</button></div></form></div>`;
+  }
+  function chatBar() {
+    const c = D.chats.find(x => x.id === S.chat);
+    const n = store.changes.filter(x => x.chat === S.chat && x.status === "pending").length;
+    return `<div class="bar"><h1>${esc(c.title)}</h1><span class="sub">${c.agent} agent</span><span class="sp"></span>${n ? `<button class="pend-chip" data-view="inbox">${status("pending")}${n} to review</button>` : ""}<button class="icon-btn" title="More">${icon("more")}</button></div>`;
+  }
+  function chatView() {
+    return chatBar() + `<div class="scroll" id="convo"><div class="read">${convo()}</div></div>` + composer("Reply to Journeyman…");
+  }
+
+  /* ---------- review feed ---------- */
+  function inboxView() {
+    const pend = store.pending(); const making = store.changes.filter(c => c.status === "making");
+    const items = pend.map(c => { const ch = D.chats.find(x => x.id === c.chat); return `<div class="fitem" data-row="${c.id}"><div class="ask"><span class="av me">N</span><span><span class="from">${esc(ch.title)} · ${c.time} ago</span><br>“${esc(c.ask)}”</span></div>${cardHTML(c)}</div>`; }).join("");
+    const mking = making.map(c => `<div class="fitem"><div class="ask"><span class="av me">N</span><span><span class="from">Mower sounds · now</span><br>“${esc(c.ask)}”</span></div><div class="making-card" data-card="${c.id}">${status("making")}<div class="mt"><b>${esc(c.title)}</b><span id="mk-step">${esc(D.makingSteps[mk])}</span></div><div class="progress"><i id="mk-bar" style="width:${mk / D.makingSteps.length * 100}%"></i></div></div></div>`).join("");
+    return `<div class="bar"><h1>Review</h1><span class="sub">Every pending change, with what you asked for</span><span class="sp"></span></div>
+      <div class="scroll" id="feed"><div class="read stagger">
+        <div class="feed-intro"><h2><span class="num">${pend.length}</span> waiting for you</h2></div>
+        <div class="feed-hint"><span><span class="kbd">J</span><span class="kbd">K</span> move</span><span><span class="kbd">A</span> accept</span><span><span class="kbd">D</span> discard</span><span><span class="kbd">Z</span> undo</span></div>
+        ${items || `<div class="empty">${icon("check")}<h4>All reviewed</h4>Ask Journeyman for the next thing.</div>`}${mking}
+      </div></div>`;
+  }
+
+  /* ---------- assets ---------- */
+  function thumb(a) {
+    return `<div class="thumb">${Kit.assetArt(a)}${status(assetStatus(a))}</div>`;
+  }
+  function assetsView() {
+    const tags = [...new Set(D.assetGroups.flatMap(g => g.items.flatMap(a => a.tags)))].slice(0, 9);
+    const groups = D.assetGroups.map(g => ({ name: g.name, items: g.items.filter(a => !S.tag || a.tags.includes(S.tag)) })).filter(g => g.items.length);
+    return `<div class="bar"><h1>Assets</h1><span class="sub num">${D.assetGroups.reduce((n, g) => n + g.items.length, 0)} sources, each owned by a tool</span><span class="sp"></span><button class="btn sm">${icon("plus", "sm")}Import</button></div>
+      <div class="scroll"><div class="read" style="max-width:1040px">
+        <div class="afilter"><button class="chip" data-tag="" aria-pressed="${!S.tag}">All</button>${tags.map(t => `<button class="chip" data-tag="${t}" aria-pressed="${S.tag === t}">${t}</button>`).join("")}</div>
+        ${groups.map(g => `<div class="agroup"><h3>${g.name}<span class="n num">${g.items.length}</span></h3><div class="agrid stagger">${g.items.map(a => `<button class="acard ${assetStatus(a) === "making" ? "making" : ""}" data-asset="${esc(a.name)}" aria-selected="${S.focus === "asset" && S.asset === a.name}">${thumb(a)}<div class="ab"><div class="an">${tool(a.tool)}${esc(a.name)}</div><div class="ak">${a.kind} · ${a.tags.join(", ")}</div></div></button>`).join("")}</div></div>`).join("")}
+      </div></div>`;
+  }
+
+  /* ---------- godot ---------- */
+  function godotView() {
+    return `<div class="godot-split"><div class="vp-wrap">
+      <div class="vp-bar"><button class="icon-btn" aria-pressed="true" title="Select">${icon("cursor")}</button><button class="icon-btn" title="Move">${icon("move")}</button><button class="icon-btn" title="Rotate">${icon("rotate")}</button><button class="icon-btn" title="Scale">${icon("scale")}</button><span class="sep"></span><span class="scene-name">${icon("layers", "sm")}scenes/yard/back_yard.tscn</span><span class="sp"></span><button class="btn sm" data-act="play">${icon("play", "sm")}Play<span class="kbd">F5</span></button><button class="icon-btn" title="Undock">${icon("expand")}</button></div>
+      <div class="vp">${viewport()}<div class="vp-hud"><span>Perspective</span><span class="num">60 FPS</span><span>Godot 4.7 · docked</span></div></div></div>
+      <div class="grip" id="grip" title="Drag to resize"></div>
+      <div class="godot-chat">${chatBar()}<div class="scroll" id="convo"><div class="read">${convo(true)}</div></div>${composer("Point at something in the viewport and say what to change…")}</div></div>`;
+  }
+
+  /* ---------- timeline / settings ---------- */
+  function timelineView() {
+    const acc = store.changes.filter(c => c.status === "accepted").map(c => ({ title: c.title, time: "Just now", hash: "new", tools: c.tools.map(t => t[0]) })).concat(D.accepted);
+    return `<div class="bar"><h1>Timeline</h1><span class="sub">Accepted changes on ${D.project.branch}</span></div><div class="scroll"><div class="read stagger" style="gap:0">${acc.map(a => `<div class="tl-row">${status("accepted")}<span class="t">${esc(a.title)}</span><span style="display:flex;gap:3px">${a.tools.map(t => tool(t)).join("")}</span><span class="h">${a.hash}</span><span class="w">${a.time}</span><button class="btn sm">${icon("revert", "sm")}Revert</button></div>`).join("")}</div></div>`;
+  }
+  function settingsView() {
+    return `<div class="bar"><h1>Settings</h1></div><div class="scroll"><div class="read">
+      <div><h3 class="t3" style="font-size:12px;font-weight:500;margin:0 0 8px">Agent</h3><div class="card"><div class="card-row"><span class="tool-glyph g-code" style="width:26px;height:26px">CC</span><div class="l"><b>Claude Code</b><span>Subscription · same hook gate as every agent</span></div><span class="ok-txt">Connected</span></div><div class="card-row"><span class="tool-glyph g-code" style="width:26px;height:26px">Cx</span><div class="l"><b>Codex</b><span>Not set up</span></div><button class="btn sm">Connect</button></div></div></div>
+      <div><h3 class="t3" style="font-size:12px;font-weight:500;margin:0 0 8px">Appearance</h3><div class="card"><div class="card-row"><div class="l"><b>Theme</b><span>Dark or light</span></div><button class="btn sm" data-act="theme">Toggle theme</button></div></div></div></div></div>`;
+  }
+
+  /* ---------- inspector ---------- */
+  function stepsHTML() { return D.makingSteps.map((s, i) => `<div class="mstep ${i < mk ? "done" : i === mk ? "now" : ""}">${i < mk ? icon("check", "sm") : '<span class="ring"></span>'}<span>${esc(s)}</span></div>`).join(""); }
+  function inspChange(c) {
+    if (!c) return `<div class="empty" style="margin:auto">${icon("check")}<h4>Nothing selected</h4>Pick a change to inspect it.</div>`;
+    const making = c.status === "making";
+    const tabs = [["change", "Change"], ["files", "Files", c.files.length], ["tools", "Tools", c.tools.length]];
+    let body = "";
+    if (making) body = `<div class="stage making-shimmer" style="aspect-ratio:16/9;background:linear-gradient(135deg,#1e3a6e,#122242);color:#8db6ff"><span class="live"><span class="pulse-dot"></span>Live</span><div class="eq">${Array.from({ length: 18 }, (_, i) => `<i style="animation-delay:${(i * 73 % 600) / 1000}s"></i>`).join("")}</div></div><div><h3>Progress</h3><div class="progress" style="margin-bottom:10px"><i id="mk-bar2" style="width:${mk / D.makingSteps.length * 100}%"></i></div><div id="msteps">${stepsHTML()}</div></div><div><h3>About</h3><p>${esc(c.summary)}</p></div>`;
+    else if (S.itab === "change") body = `${compare(c.scene, "i" + c.id)}<p>${esc(c.summary)}</p><div><h3>Checks</h3><div class="checks">${c.checks.map(([n, s, d]) => `<div class="check">${s === "ok" ? icon("check", "sm ok") : icon("warn", "sm warn")}<span>${n}</span><span class="d">${esc(d)}</span></div>`).join("")}</div></div>`;
+    else if (S.itab === "files") body = `<div>${c.files.map(([p, k]) => { const i = p.lastIndexOf("/"); return `<div class="file">${icon("file", "sm")}<span class="p">${p.slice(0, i + 1)}<b>${p.slice(i + 1)}</b></span><span class="k ${k}">${k === "add" ? "Added" : "Changed"}</span></div>`; }).join("")}</div><p class="t3" style="font-size:12px">Every file has a joinery.lock entry with its recipe, so it can be rebuilt from source.</p>`;
+    else { const max = Math.max(...c.tools.map(t => t[1])); body = `<div>${c.tools.map(([k, n]) => `<div class="trow">${tool(k)}<div class="l"><b>${D.tools[k].name}</b><span class="num">${n} typed ops</span></div><span class="opbar"><i style="width:${n / max * 100}%"></i></span></div>`).join("")}</div>`; }
+    return `<div class="insp-head fade-in"><div class="insp-kicker">${status(c.status)}<span class="num">${c.id}</span><span>·</span><span>${D.chats.find(x => x.id === c.chat).title}</span></div><h2>${esc(c.title)}</h2></div>
+      ${making ? "" : `<div class="itabs" role="tablist">${tabs.map(([k, l, n]) => `<button class="itab" role="tab" data-itab="${k}" aria-selected="${S.itab === k}">${l}${n ? `<span class="n num">${n}</span>` : ""}</button>`).join("")}<span class="ink" id="ink"></span></div>`}
+      <div class="scroll"><div class="insp-body">${body}</div></div>
+      ${c.status === "pending" ? `<div class="insp-foot"><button class="btn primary" data-decide-id="${c.id}" data-v="accepted">${icon("check", "sm")}Accept<span class="kbd">A</span></button><button class="btn" data-decide-id="${c.id}" data-v="discarded">Discard<span class="kbd">D</span></button></div>`
+        : making ? "" : `<div class="insp-foot"><span class="verdict ${c.status}">${status(c.status)}${c.status === "accepted" ? "Accepted" : "Discarded"}</span><span style="flex:1"></span><button class="btn sm" data-undo-one>${icon("undo", "sm")}Undo</button></div>`}`;
+  }
+  function inspAsset() {
+    const a = findAsset(S.asset), st = assetStatus(a);
+    const stage = st === "making"
+      ? `<div class="stage making-shimmer" style="background:linear-gradient(135deg,#1e3a6e,#122242);color:#8db6ff"><span class="live"><span class="pulse-dot"></span>Being made in SuperCollider</span><div class="eq">${Array.from({ length: 18 }, (_, i) => `<i style="animation-delay:${(i * 73 % 600) / 1000}s"></i>`).join("")}</div></div><div><h3>Progress</h3><div class="progress" style="margin-bottom:10px"><i id="mk-bar2" style="width:${mk / D.makingSteps.length * 100}%"></i></div><div id="msteps">${stepsHTML()}</div></div>`
+      : `<div class="stage" style="background:var(--bg-sunk)">${Kit.assetArt(a)}</div>`;
+    return `<div class="insp-head fade-in"><div class="insp-kicker">${status(st)}<span>${a.kind}</span></div><h2>${esc(a.name)}</h2></div>
+      <div class="scroll"><div class="insp-body">${stage}<dl class="kv"><dt>Owning tool</dt><dd>${tool(a.tool, true)}</dd><dt>Origin</dt><dd>tool-created, replayable</dd><dt>Tags</dt><dd>${a.tags.map(t => `<span class="tag">${t}</span>`).join("")}</dd></dl></div></div>
+      <div class="insp-foot"><button class="btn primary" data-act="askAsset">${icon("chat", "sm")}Change this in a chat</button></div>`;
+  }
+  function renderInsp() {
+    const el = $("#insp");
+    el.innerHTML = S.focus === "asset" ? inspAsset() : inspChange(store.get(S.sel));
+    wireCompare(el); placeInk(false);
+  }
+  function placeInk(anim) {
+    const ink = $("#ink"), t = document.querySelector(".itab[aria-selected=true]"); if (!ink || !t) return;
+    if (!anim) ink.style.transition = "none";
+    ink.style.left = t.offsetLeft + "px"; ink.style.width = t.offsetWidth + "px";
+    if (!anim) requestAnimationFrame(() => ink.style.transition = "");
+  }
+
+  /* ---------- render ---------- */
+  function render(soft) {
+    renderSide();
+    const c = $("#centre");
+    if (S.view === "assets") S.focus = "asset"; else if (S.view !== "settings" && S.view !== "timeline") S.focus = "change";
+    $("#app").className = "app" + (S.view === "timeline" || S.view === "settings" ? " no-insp" : "");
+    $("#insp").hidden = S.view === "timeline" || S.view === "settings";
+    c.innerHTML = { chat: chatView, inbox: inboxView, assets: assetsView, godot: godotView, timeline: timelineView, settings: settingsView }[S.view]();
+    if (soft) c.querySelectorAll(".stagger").forEach(s => s.classList.remove("stagger"));
+    else c.querySelectorAll(".stagger").forEach(s => [...s.children].forEach((x, i) => x.style.animationDelay = Math.min(i, 12) * 30 + "ms"));
+    wireCompare(c);
+    const cv = $("#convo"); if (cv) cv.scrollTop = cv.scrollHeight;
+    const f = $("#composer"); if (f) wireComposer(f);
+    if (S.view !== "timeline" && S.view !== "settings") renderInsp();
+  }
+  function wireComposer(f) {
+    const ta = f.querySelector("textarea"), send = f.querySelector(".send");
+    ta.addEventListener("input", () => { send.disabled = !ta.value.trim(); ta.style.height = "auto"; ta.style.height = Math.min(ta.scrollHeight, 180) + "px"; });
+    ta.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); f.requestSubmit(); } });
+    f.addEventListener("submit", e => {
+      e.preventDefault(); const v = ta.value.trim(); if (!v) return;
+      const box = $("#convo .read");
+      box.insertAdjacentHTML("beforeend", `<div class="msg me fade-in"><span class="av me">N</span><div class="body"><div class="who">You <time>now</time></div><div class="bubble">${esc(v)}</div></div></div><div class="msg fade-in" id="typing"><span class="av jm">J</span><div class="body"><div class="who">Journeyman</div><span class="typing"><i></i><i></i><i></i></span></div></div>`);
+      $("#convo").scrollTop = 1e6;
+      setTimeout(() => { const t = $("#typing"); if (t) { t.removeAttribute("id"); t.querySelector(".body").innerHTML = '<div class="who">Journeyman <time>now</time></div>Got it. I\'ll open the source in its owning tool and bring back a change for you to review.'; } }, 1200);
+      ta.value = ""; send.disabled = true; ta.style.height = "auto";
+    });
+  }
+
+  setInterval(() => {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    mk = mk >= D.makingSteps.length - 1 ? 1 : mk + 1;
+    const pct = mk / D.makingSteps.length * 100 + "%";
+    ["#mk-bar", "#mk-bar2"].forEach(s => { const b = $(s); if (b) b.style.width = pct; });
+    const st = $("#mk-step"); if (st) st.textContent = D.makingSteps[mk];
+    const ms = $("#msteps"); if (ms) ms.innerHTML = stepsHTML();
+  }, 2200);
+
+  /* ---------- selection & decisions ---------- */
+  function cards() { return [...document.querySelectorAll("#centre [data-card]")].filter(el => store.get(el.dataset.card)); }
+  function select(id, scroll) {
+    S.sel = id; S.focus = "change"; S.itab = S.itab || "change";
+    document.querySelectorAll("#centre .ccard").forEach(el => el.setAttribute("aria-selected", el.dataset.card === id));
+    const el = document.querySelector(`#centre [data-card="${id}"]`); if (el && scroll) el.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    renderInsp();
+  }
+  function move(dir) {
+    const list = cards().filter(el => el.classList.contains("ccard")); if (!list.length) return;
+    let i = list.findIndex(el => el.dataset.card === S.sel);
+    i = i < 0 ? 0 : Math.max(0, Math.min(list.length - 1, i + dir));
+    select(list[i].dataset.card, true);
+  }
+  function decide(v, id) {
+    id = id || S.sel; const c = store.get(id); if (!c || c.status !== "pending") return;
+    const pend = store.pending().map(x => x.id); const i = pend.indexOf(id);
+    const row = S.view === "inbox" ? document.querySelector(`[data-row="${id}"]`) : null;
+    const go = () => { store.decide(id, v); if (S.view === "inbox") { const rest = store.pending().map(x => x.id); if (rest.length) S.sel = rest[Math.min(i, rest.length - 1)]; render(true); } };
+    if (row) { row.classList.add("leaving"); setTimeout(go, 130); } else go();
+  }
+  store.on(e => { if (S.view !== "inbox" || e.type === "undo") { if (e.type === "undo") S.sel = e.id; render(true); } });
+
+  /* ---------- events ---------- */
+  document.addEventListener("click", e => {
+    const t = e.target.closest("[data-view],[data-chat],[data-decide-id],[data-card],[data-asset],[data-tag],[data-itab],[data-act],[data-undo-one],.steps-head");
+    if (!t) return;
+    if (t.classList.contains("steps-head")) { const s = t.parentElement; s.setAttribute("open-state", s.getAttribute("open-state") !== "true"); return; }
+    if (t.dataset.decideId) { e.stopPropagation(); decide(t.dataset.v, t.dataset.decideId); return; }
+    if (t.dataset.view) { S.view = t.dataset.view; if (S.view === "inbox") { const p = store.pending(); if (p.length && !p.some(x => x.id === S.sel)) S.sel = p[0].id; } render(); }
+    else if (t.dataset.chat) { S.chat = t.dataset.chat; D.chats.find(c => c.id === S.chat).unread = 0; if (S.view !== "godot") S.view = "chat"; const ch = store.changes.find(x => x.chat === S.chat); if (ch) S.sel = ch.id; render(); }
+    else if (t.dataset.card) select(t.dataset.card);
+    else if (t.dataset.asset) { S.asset = t.dataset.asset; S.focus = "asset"; document.querySelectorAll(".acard").forEach(a => a.setAttribute("aria-selected", a.dataset.asset === S.asset)); renderInsp(); }
+    else if (t.dataset.tag !== undefined) { S.tag = t.dataset.tag || null; render(); }
+    else if (t.dataset.itab) { S.itab = t.dataset.itab; const ink = $("#ink"); const from = ink && { l: ink.style.left, w: ink.style.width }; renderInsp(); if (from) { const n = $("#ink"); n.style.transition = "none"; n.style.left = from.l; n.style.width = from.w; requestAnimationFrame(() => { n.style.transition = ""; placeInk(true); }); } }
+    else if (t.hasAttribute("data-undo-one")) store.undo();
+    else if (t.dataset.act === "theme") Kit.toggleTheme();
+    else if (t.dataset.act === "palette") Kit.openPalette();
+    else if (t.dataset.act === "newchat") newChat();
+    else if (t.dataset.act === "askAsset") { S.view = "chat"; render(); const ta = $("#composer textarea"); ta.value = `Change the ${S.asset.toLowerCase()}: `; ta.dispatchEvent(new Event("input")); ta.focus(); }
+    else if (t.dataset.act === "play") Kit.toast(`${icon("play", "sm")}<span>Running back_yard.tscn in the docked window</span>`);
+  });
+  function newChat() { S.view = "chat"; render(); setTimeout(() => $("#composer textarea").focus(), 40); }
+  $("#ws").addEventListener("click", e => {
+    e.stopPropagation(); const r = e.currentTarget.getBoundingClientRect();
+    const m = document.createElement("div"); m.className = "menu"; m.style.left = r.left + "px"; m.style.top = r.bottom + 4 + "px"; m.setAttribute("role", "menu");
+    m.innerHTML = D.projects.map(p => `<button class="menu-item" role="menuitem"><span class="ws-mark" style="background:${p.color}">${p.name[0]}</span>${p.name}<span class="sub">${p.sub}</span></button>`).join("") + `<hr><button class="menu-item" role="menuitem">${icon("plus")}New project…</button><button class="menu-item" role="menuitem">${icon("folder")}Open folder…</button>`;
+    document.body.appendChild(m);
+    const close = ev => { if (!m.contains(ev.target)) { m.remove(); document.removeEventListener("mousedown", close); } };
+    setTimeout(() => document.addEventListener("mousedown", close));
+  });
+  // resizable viewport/chat split in Godot view
+  document.addEventListener("pointerdown", e => {
+    if (e.target.id !== "grip") return;
+    const split = e.target.parentElement, r = split.getBoundingClientRect();
+    const mv = ev => { const p = Math.max(25, Math.min(80, (ev.clientY - r.top) / r.height * 100)); split.style.gridTemplateRows = `minmax(200px, ${p}%) 6px minmax(0, 1fr)`; };
+    const up = () => { document.removeEventListener("pointermove", mv); document.removeEventListener("pointerup", up); };
+    document.addEventListener("pointermove", mv); document.addEventListener("pointerup", up);
+  });
+
+  const go = v => () => { S.view = v; render(); };
+  Kit.keys({
+    j: () => move(1), k: () => move(-1), ArrowDown: () => move(1), ArrowUp: () => move(-1),
+    a: () => S.view !== "assets" && decide("accepted"), d: () => S.view !== "assets" && decide("discarded"),
+    c: newChat,
+    "1": go("chat"), "2": go("inbox"), "3": go("assets"), "4": go("godot"), "5": go("timeline"),
+    __ctx: () => S.focus === "change" && store.get(S.sel) ? `${S.sel} · ${store.get(S.sel).title}` : null
+  });
+  Kit.palette([
+    { group: "Change", label: "Accept selected change", icon: "check", keys: ["A"], run: () => decide("accepted") },
+    { group: "Change", label: "Discard selected change", icon: "x", keys: ["D"], run: () => decide("discarded") },
+    { group: "Change", label: "Undo last decision", icon: "undo", keys: ["Z"], run: () => store.undo() },
+    { group: "Go to", label: "Chat", icon: "chat", keys: ["1"], run: go("chat") },
+    { group: "Go to", label: "Review", icon: "inbox", keys: ["2"], run: go("inbox") },
+    { group: "Go to", label: "Assets", icon: "cube", keys: ["3"], run: go("assets") },
+    { group: "Go to", label: "Godot viewport", icon: "viewport", keys: ["4"], run: go("godot") },
+    { group: "Go to", label: "Timeline", icon: "clock", keys: ["5"], run: go("timeline") },
+    { group: "Go to", label: "Settings", icon: "settings", run: go("settings") },
+    ...D.chats.map(c => ({ group: "Chats", label: "Open chat: " + c.title, icon: "chat", run: () => { S.view = "chat"; S.chat = c.id; render(); } })),
+    { group: "Chats", label: "New chat", icon: "plus", keys: ["C"], run: newChat },
+    { group: "Project", label: "Switch project…", icon: "folder", run: () => $("#ws").click() },
+    { group: "Project", label: "Run game in Godot", icon: "play", keys: ["F5"], run: () => Kit.toast(`${icon("play", "sm")}<span>Running back_yard.tscn</span>`) },
+    { group: "Preferences", label: "Toggle dark / light theme", icon: "sun", run: () => Kit.toggleTheme() }
+  ]);
+  render();
+  if (Kit.qs.get("palette")) setTimeout(() => Kit.openPalette(`${S.sel} · ${store.get(S.sel).title}`), 50);
+})();
+</script>
+</body>
+</html>

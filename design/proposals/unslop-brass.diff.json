@@ -1,0 +1,151 @@
+{
+  "tokens": {
+    "colors": {
+      "added": [
+        "accent",
+        "accent-dark"
+      ],
+      "removed": [],
+      "modified": [
+        "status-pending",
+        "status-pending-text",
+        "status-pending-soft",
+        "status-pending-dark",
+        "status-pending-text-dark",
+        "status-pending-soft-dark"
+      ]
+    },
+    "typography": {
+      "added": [],
+      "removed": [],
+      "modified": [
+        "title-lg",
+        "title-md",
+        "title-sm",
+        "title-xs",
+        "body-lg",
+        "label-md",
+        "caption",
+        "glyph"
+      ]
+    },
+    "rounded": {
+      "added": [],
+      "removed": [],
+      "modified": []
+    },
+    "spacing": {
+      "added": [],
+      "removed": [],
+      "modified": []
+    },
+    "components": {
+      "added": [],
+      "removed": [],
+      "modified": [
+        "sidebar-section-label",
+        "unread-badge",
+        "tab",
+        "tab-count",
+        "view-header",
+        "view-header-subtitle",
+        "pending-chip",
+        "message",
+        "message-user-bubble",
+        "selection-chip",
+        "change-card",
+        "inspector-title",
+        "inspector-tab",
+        "inspector-tab-indicator",
+        "inspector-check-row",
+        "composer",
+        "composer-placeholder",
+        "context-chip-selection",
+        "tool-step-block",
+        "tool-step-duration",
+        "status-dot-pending",
+        "status-label-pending",
+        "status-label-accepted",
+        "status-label-discarded",
+        "status-label-failed",
+        "status-label-making",
+        "button-primary",
+        "button-secondary",
+        "button-ghost",
+        "button-large",
+        "tag",
+        "palette-group-label",
+        "menu",
+        "menu-item",
+        "toast",
+        "empty-state-title",
+        "preview-stage-hud",
+        "sidebar-section-label-dark",
+        "unread-badge-dark",
+        "tab-dark",
+        "tab-count-dark",
+        "view-header-dark",
+        "view-header-subtitle-dark",
+        "pending-chip-dark",
+        "message-dark",
+        "message-user-bubble-dark",
+        "selection-chip-dark",
+        "change-card-dark",
+        "inspector-title-dark",
+        "inspector-tab-dark",
+        "inspector-tab-indicator-dark",
+        "inspector-check-row-dark",
+        "composer-dark",
+        "composer-placeholder-dark",
+        "context-chip-selection-dark",
+        "tool-step-block-dark",
+        "tool-step-duration-dark",
+        "status-dot-pending-dark",
+        "status-label-pending-dark",
+        "status-label-accepted-dark",
+        "status-label-discarded-dark",
+        "status-label-failed-dark",
+        "status-label-making-dark",
+        "button-primary-dark",
+        "button-secondary-dark",
+        "button-ghost-dark",
+        "button-large-dark",
+        "tag-dark",
+        "palette-group-label-dark",
+        "menu-dark",
+        "menu-item-dark",
+        "toast-dark",
+        "empty-state-title-dark",
+        "preview-stage-hud-dark",
+        "thumbnail-label",
+        "avatar-user",
+        "avatar-journeyman",
+        "tool-glyph-godot",
+        "tool-glyph-blender",
+        "tool-glyph-krita",
+        "tool-glyph-material-maker",
+        "tool-glyph-supercollider",
+        "tool-glyph-surge",
+        "tool-glyph-code",
+        "tool-glyph-audio"
+      ]
+    }
+  },
+  "findings": {
+    "before": {
+      "errors": 0,
+      "warnings": 0,
+      "infos": 1
+    },
+    "after": {
+      "errors": 0,
+      "warnings": 0,
+      "infos": 1
+    },
+    "delta": {
+      "errors": 0,
+      "warnings": 0
+    }
+  },
+  "regression": false
+}

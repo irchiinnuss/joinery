@@ -1,0 +1,17 @@
+{
+ "fix_errors": "auto",
+ "auto": true,
+ "warnings": false,
+ "ignore_errors": [],
+ "totals": {
+  "seen": 55079,
+  "groups": 178,
+  "fixes": 48,
+  "ready": 6,
+  "accepted": 3,
+  "discarded": 1,
+  "failed": 12,
+  "stopped": 6,
+  "triaged": 31
+ }
+}

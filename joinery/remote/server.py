@@ -19,6 +19,16 @@ API (all JSON; mutating requests need ``X-Joinery-Remote: 1`` and a matching Ori
 * ``GET /api/projects/{id}/changes/{tx}``: the change's review; ``POST`` to
   ``/api/projects/{id}/changes/{tx}/open`` returns it too and marks it opened.
 * ``GET /api/projects/{id}/media/{tx}/{index}/{before|after}``.
+* ``GET /api/projects/{id}/assets``: the project's assets, newest first, read-only;
+  ``GET /api/projects/{id}/assets/{key}`` its details (source, tool, recipe, origin,
+  the changes that touched it, its parts); ``…/{key}/{picture|sound|waveform}`` and
+  ``…/{key}/model/{name}`` (the model, and what a ``.gltf`` names beside itself) by the
+  item's key (:mod:`joinery.remote.assets`), never by path.
+* ``POST /api/projects/{id}/forget``: take a closed project off this list.
+
+Chats and assets are read from the project's folder, so a project no host has open (one
+the always-on helper can open) shows them at once; only the live events and the actions
+need its host.
 """
 
 from __future__ import annotations
@@ -43,12 +53,13 @@ from starlette.routing import Route
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from joinery import chats
+from joinery.remote import assets as asset_list
 from joinery.remote import audit
 from joinery.remote.actions import REFUSED, Refused, admit, needs_opening
 from joinery.remote.awake import KeepAwake
 from joinery.remote.hosts import Host, HostGone, discover, request, subscribe
 from joinery.remote.media import MEDIA_TYPES, checked_media, scrub
-from joinery.remote.paths import known
+from joinery.remote.paths import forget, known
 from joinery.remote.push import (
     ALL_KINDS,
     DEFAULT_KINDS,
@@ -106,6 +117,14 @@ PAGE_FILES = (
     "js/api.js",
     "js/state.js",
     "js/view.js",
+    "js/gestures.js",
+    "js/assets.js",
+    "js/viewer.js",
+    "js/model.js",
+    "js/zoom.js",
+    # three.js with GLTFLoader and OrbitControls, pinned (joinery/remote/vendor/README.md): this
+    # page's own file, asked for only when a model is opened.
+    "vendor/three-viewer.min.js",
 )
 TYPES = {
     ".html": "text/html; charset=utf-8",
@@ -126,7 +145,9 @@ SECURITY_HEADERS = [
     (
         b"content-security-policy",
         (
+            # blob: a model's own embedded textures, read by the 3D viewer.
             b"default-src 'self'; img-src 'self' blob:; media-src 'self'; "
+            b"connect-src 'self' blob:; "
             b"frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
         ),
     ),
@@ -231,6 +252,8 @@ class RemoteServer:
         self.on_disabled: Callable[[], None] | None = None
         #: When the server next reads what `tailscale serve` serves (monotonic).
         self._tailnet_due = 0.0
+        #: Each project's assets, as a device sees them, made every few seconds.
+        self.shelf = asset_list.Shelf()
 
     # --- Checks -------------------------------------------------------------------------
 
@@ -307,6 +330,20 @@ class RemoteServer:
             if host.id == project_id:
                 return host
         raise NotFound("That project isn't open on the machine.")
+
+    def project_for(self, device: dict[str, Any], project_id: str) -> Path:
+        """The folder of a project this device may read: one a host has open, or one
+        on the known list (its chats and assets are files; no host is needed)."""
+        allowed = device.get("projects") or []
+        if allowed and project_id not in allowed:
+            raise NotFound("No such project.")
+        for host in discover(self.home):
+            if host.id == project_id:
+                return host.project
+        entry = known(self.home).get(project_id)
+        if entry is None:
+            raise NotFound("No such project.")
+        return Path(str(entry["project"]))
 
     # --- Following hosts ----------------------------------------------------------------
 
@@ -412,12 +449,20 @@ class RemoteServer:
             previews[tx] = {**previews[tx], **event, "kind": "file_preview"}
         elif kind == "file_decision" and tx:
             previews.pop(tx, None)
-        elif kind == "execution":
-            state["working"] = True
-        elif kind == "done":
-            state["working"] = False
+        elif kind == "task" and event.get("origin") == "chat":
+            # A chat's turn beside the main one: at work until its task ends.
+            beside = state.setdefault("beside", set())
+            if event.get("state") == "working":
+                beside.add(str(event.get("task_id", "")))
+            else:
+                beside.discard(str(event.get("task_id", "")))
+        elif kind == "execution" and not event.get("task_id"):
+            state["main"] = True
+        elif kind == "done" and not event.get("task_id"):
+            state["main"] = False
         elif kind == "todo":
             state["todo"] = event.get("state") == "waiting"
+        state["working"] = bool(state.get("main") or state.get("beside"))
         state["waiting"] = sorted(previews)
 
     def publish(self, notice: Notice) -> None:
@@ -542,7 +587,35 @@ class RemoteServer:
                     "last": float(entry.get("seen", 0)),
                 }
             )
+        # What is open first, then the most recently used.
+        shown.sort(
+            key=lambda project: (
+                not project.get("open"),
+                -float(project.get("last", 0) or 0),
+            )
+        )
         return JSONResponse({"projects": shown})
+
+    async def forget_project(self, request: Request) -> Response:
+        """ "Remove from this list": a closed project leaves the known list (its folder
+        is untouched; opening it in Joinery lists it again)."""
+        device = self.device(request, "chat")
+        identifier = request.path_params["project"]
+        allowed = device.get("projects") or []
+        if allowed and identifier not in allowed:
+            raise NotFound("No such project.")
+        if any(host.id == identifier for host in discover(self.home)):
+            return JSONResponse(
+                {"ok": False, "text": "It's open on your Mac. Close it there first."},
+                409,
+            )
+        gone = await asyncio.to_thread(forget, identifier, self.home)
+        audit.record(
+            "forget", "ok" if gone else "refused", device=device, home=self.home
+        )
+        if not gone:
+            raise NotFound("No such project.")
+        return JSONResponse({"ok": True})
 
     async def open_project(self, request: Request) -> Response:
         """Start a project's headless host (the always-on helper), for a phone."""
@@ -620,8 +693,8 @@ class RemoteServer:
 
     async def chat_list(self, request: Request) -> Response:
         device = self.device(request)
-        host = self.host_for(device, request.path_params["project"])
-        listing = await asyncio.to_thread(chats.listing, host.project)
+        project = self.project_for(device, request.path_params["project"])
+        listing = await asyncio.to_thread(chats.listing, project)
         keep = ("id", "title", "provider", "updated", "created", "turns", "busy")
         return JSONResponse(
             {"chats": [{k: c[k] for k in keep if k in c} for c in listing]}
@@ -630,15 +703,21 @@ class RemoteServer:
     async def chat_history(self, request: Request) -> Response:
         """A saved chat's turns ({request, reply, changes, tasks, outcome})."""
         device = self.device(request)
-        host = self.host_for(device, request.path_params["project"])
+        project = self.project_for(device, request.path_params["project"])
         try:
-            _, entries = await asyncio.to_thread(
-                chats.read, host.project, request.path_params["chat"]
+            meta, entries = await asyncio.to_thread(
+                chats.read, project, request.path_params["chat"]
             )
         except (OSError, ValueError) as exc:
             raise NotFound(str(exc) or "No such chat.") from exc
         turns = chats.turns(entries)[-HISTORY_TURNS:]
-        return JSONResponse({"turns": scrub(turns, str(host.project))})
+        return JSONResponse(
+            {
+                "title": str(meta.get("title", "")),
+                "updated": str(meta.get("updated", "")),
+                "turns": scrub(turns, str(project)),
+            }
+        )
 
     async def change(self, request: Request) -> Response:
         """A change's review. Only the POST (``…/open``, with the CSRF checks) marks
@@ -674,6 +753,71 @@ class RemoteServer:
             path,
             media_type=MEDIA_TYPES.get(path.suffix.lower(), "application/octet-stream"),
             headers={"cache-control": "private, max-age=300"},
+        )
+
+    async def assets(self, request: Request) -> Response:
+        """The project's assets, newest first (read-only: watch is enough)."""
+        device = self.device(request)
+        project = self.project_for(device, request.path_params["project"])
+        try:
+            items = await asyncio.to_thread(self.shelf.items, project)
+        except (OSError, ValueError) as exc:
+            return JSONResponse({"assets": [], "error": str(exc)[:200]})
+        return JSONResponse({"assets": [asset_list.public(item) for item in items]})
+
+    async def asset_details(self, request: Request) -> Response:
+        """One asset as the desktop's preview describes it, with its parts."""
+        device = self.device(request)
+        project = self.project_for(device, request.path_params["project"])
+
+        def read() -> dict[str, Any]:
+            item = self.shelf.find(project, request.path_params["key"])
+            return asset_list.details(project, item, self.shelf.every(project))
+
+        try:
+            return JSONResponse(await asyncio.to_thread(read))
+        except (OSError, ValueError) as exc:
+            raise NotFound(asset_list.NOT_FOUND) from exc
+
+    async def asset_media(self, request: Request) -> Response:
+        """An asset's picture, sound or waveform, by the item's key."""
+        device = self.device(request)
+        project = self.project_for(device, request.path_params["project"])
+        what = request.path_params["what"]
+        try:
+            item = await asyncio.to_thread(
+                self.shelf.find, project, request.path_params["key"]
+            )
+            if what == "waveform":
+                path, _ = asset_list.media(project, item, "sound")
+                return JSONResponse(await asyncio.to_thread(asset_list.waveform, path))
+            path, media_type = asset_list.media(project, item, what)
+        except (OSError, ValueError) as exc:
+            raise NotFound(asset_list.NOT_FOUND) from exc
+        return FileResponse(
+            path,
+            media_type=media_type,
+            headers={"cache-control": "private, max-age=60"},
+        )
+
+    async def asset_model(self, request: Request) -> Response:
+        """An asset's model (``.glb``/``.gltf``) or a file that ``.gltf`` names, by the
+        item's key and that name; the same scope and project checks as its picture."""
+        device = self.device(request)
+        project = self.project_for(device, request.path_params["project"])
+        try:
+            item = await asyncio.to_thread(
+                self.shelf.find, project, request.path_params["key"]
+            )
+            path, media_type = await asyncio.to_thread(
+                asset_list.model, project, item, request.path_params["name"]
+            )
+        except (OSError, ValueError) as exc:
+            raise NotFound(asset_list.NOT_FOUND) from exc
+        return FileResponse(
+            path,
+            media_type=media_type,
+            headers={"cache-control": "private, max-age=60"},
         )
 
     async def events(self, request: Request) -> Response:
@@ -909,6 +1053,21 @@ class RemoteServer:
             Route(
                 "/api/projects/{project}/media/{tx}/{index}/{side}",
                 guarded(self.media),
+            ),
+            Route(
+                "/api/projects/{project}/forget",
+                guarded(self.forget_project),
+                methods=["POST"],
+            ),
+            Route("/api/projects/{project}/assets", guarded(self.assets)),
+            Route("/api/projects/{project}/assets/{key}", guarded(self.asset_details)),
+            Route(
+                "/api/projects/{project}/assets/{key}/model/{name:path}",
+                guarded(self.asset_model),
+            ),
+            Route(
+                "/api/projects/{project}/assets/{key}/{what}",
+                guarded(self.asset_media),
             ),
         ]
 

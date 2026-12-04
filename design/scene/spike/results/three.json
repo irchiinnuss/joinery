@@ -1,0 +1,1517 @@
+{
+ "summary": {
+  "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+  "scenes": 79,
+  "iou >= 0.95": 61,
+  "iou 0.80-0.95": 12,
+  "iou 0.50-0.80": 4,
+  "iou < 0.50": 2,
+  "load_ms_median": 26,
+  "load_ms_max": 1205
+ },
+ "rows": {
+  "game__backyard_blockout": {
+   "iou": 0.988,
+   "godot_px": 18391,
+   "three_px": 18616,
+   "load_ms": 1205,
+   "frame_ms": 34.73,
+   "triangles": 280002,
+   "calls": 1106,
+   "stats": {
+    "nodes": 802,
+    "models": 296,
+    "primitives": 15,
+    "csg": 9,
+    "lights": 4,
+    "skipped": {
+     "Label3D": 1,
+     "mesh set by script": 3,
+     "GPUParticles3D": 3,
+     "shader material": 1
+    },
+    "failed": []
+   },
+   "full": {
+    "load_ms": 1308,
+    "frame_ms": 39.01,
+    "triangles": 280002,
+    "calls": 1106
+   }
+  },
+  "game__critters__crow": {
+   "iou": 0.968,
+   "godot_px": 9122,
+   "three_px": 9421,
+   "load_ms": 47,
+   "frame_ms": 0.24,
+   "triangles": 3312,
+   "calls": 14,
+   "stats": {
+    "nodes": 3,
+    "models": 1,
+    "primitives": 0,
+    "csg": 0,
+    "lights": 0,
+    "skipped": {},
+    "failed": []
+   }
+  },
+  "game__critters__pigeon": {
+   "iou": 0.971,
+   "godot_px": 9859,
+   "three_px": 10154,
+   "load_ms": 33,
+   "frame_ms": 0.2,
+   "triangles": 2088,
+   "calls": 10,
+   "stats": {
+    "nodes": 3,
+    "models": 1,
+    "primitives": 0,
+    "csg": 0,
+    "lights": 0,
+    "skipped": {},
+    "failed": []
+   }
+  },
+  "game__critters__pigeon_dropping": {
+   "iou": 0.971,
+   "godot_px": 8378,
+   "three_px": 8631,
+   "load_ms": 20,
+   "frame_ms": 0.17,
+   "triangles": 912,
+   "calls": 4,
+   "stats": {
+    "nodes": 2,
+    "models": 1,
+    "primitives": 0,
+    "csg": 0,
+    "lights": 0,
+    "skipped": {},
+    "failed": []
+   }
+  },
+  "game__critters__raccoon": {
+   "iou": 0.967,
+   "godot_px": 10244,
+   "three_px": 10598,
+   "load_ms": 25,
+   "frame_ms": 0.22,
+   "triangles": 4104,
+   "calls": 10,
+   "stats": {
+    "nodes": 3,
+    "models": 1,
+    "primitives": 0,
+    "csg": 0,
+    "lights": 0,
+    "skipped": {},
+    "failed": []
+   },
+   "full": {
+    "load_ms": 57,
+    "frame_ms": 0.2,
+    "triangles": 4104,
+    "calls": 10
+   }
+  },
+  "game__critters__squirrel": {
+   "iou": 0.981,
+   "godot_px": 11844,
+   "three_px": 12071,
+   "load_ms": 29,
+   "frame_ms": 0.37,
+   "triangles": 3872,
+   "calls": 12,
+   "stats": {
+    "nodes": 3,
+    "models": 1,
+    "primitives": 0,
+    "csg": 0,
+    "lights": 0,
+    "skipped": {},
+    "failed": []
+   }
+  },
+  "game__garden_bed__garden_bed": {
+   "iou": 0.974,
+   "godot_px": 13450,
+   "three_px": 13809,
+   "load_ms": 25,
+   "frame_ms": 0.22,
+   "triangles": 7880,
+   "calls": 54,
+   "stats": {
+    "nodes": 26,
+    "models": 5,
+    "primitives": 0,
+    "csg": 0,
+    "lights": 0,
+    "skipped": {},
+    "failed": []
+   },
+   "full": {
+    "load_ms": 121,
+    "frame_ms": 0.28,
+    "triangles": 7880,
+    "calls": 54
+   }
+  },
+  "game__garden_bed__garden_bed_small": {
+   "iou": 0.975,
+   "godot_px": 16124,
+   "three_px": 16537,
+   "load_ms": 26,
+   "frame_ms": 0.26,
+   "triangles": 6280,
+   "calls": 42,
+   "stats": {
+    "nodes": 21,
+    "models": 4,
+    "primitives": 0,
+    "csg": 0,
+    "lights": 0,
+    "skipped": {},
+    "failed": []
+   }
+  },
+  "game__grass__grass": {
+   "iou": 0,
+   "godot_px": 16383,
+   "three_px": 0,
+   "load_ms": 15,
+   "frame_ms": 0.04,
+   "triangles": 0,
+   "calls": 0,
+   "stats": {
+    "nodes": 1,
+    "models": 0,
+    "primitives": 0,
+    "csg": 0,
+    "lights": 0,
+    "skipped": {},
+    "failed": []
+   },
+   "full": {
+    "load_ms": 35,
+    "frame_ms": 0.03,
+    "triangles": 0,
+    "calls": 0
+   }
+  },
+  "game__grass__tall_grass": {
+   "iou": 0,
+   "godot_px": 15239,
+   "three_px": 0,
+   "load_ms": 18,
+   "frame_ms": 0.03,
+   "triangles": 0,
+   "calls": 0,
+   "stats": {
+    "nodes": 1,
+    "models": 0,
+    "primitives": 0,
+    "csg": 0,
+    "lights": 0,
+    "skipped": {},
+    "failed": []
+   }
+  },
+  "game__hangout__beer_cooler": {
+   "iou": 0.99,
+   "godot_px": 27488,
+   "three_px": 27777,
+   "load_ms": 36,
+   "frame_ms": 0.42,
+   "triangles": 2620,
+   "calls": 10,
+   "stats": {
+    "nodes": 4,
+    "models": 1,
+    "primitives": 0,
+    "csg": 0,
+    "lights": 0,
+    "skipped": {},
+    "failed": []
+   },
+   "full": {
+    "load_ms": 45,
+    "frame_ms": 0.22,
+    "triangles": 2620,
+    "calls": 10
+   }
+  },
+  "game__hangout__garden_chair": {
+   "iou": 0.964,
+   "godot_px": 18090,
+   "three_px": 18772,
+   "load_ms": 22,
+   "frame_ms": 0.22,
+   "triangles": 3856,
+   "calls": 2,
+   "stats": {
+    "nodes": 5,
+    "models": 1,
+    "primitives": 0,
+    "csg": 0,
+    "lights": 0,
+    "skipped": {},
+    "failed": []
+   }
+  },
+  "game__hangout__grill": {
+   "iou": 0.965,
+   "godot_px": 12060,
+   "three_px": 12500,
+   "load_ms": 71,
+   "frame_ms": 0.39,
+   "triangles": 4976,
+   "calls": 16,
+   "stats": {
+    "nodes": 5,
+    "models": 1,
+    "primitives": 0,
+    "csg": 0,
+    "lights": 0,
+    "skipped": {},
+    "failed": []
+   }
+  },
+  "game__hangout__held_beer": {
+   "iou": 0.991,
+   "godot_px": 26426,
+   "three_px": 26659,
+   "load_ms": 22,
+   "frame_ms": 0.19,
+   "triangles": 912,
+   "calls": 8,
+   "stats": {
+    "nodes": 2,
+    "models": 1,
+    "primitives": 0,
+    "csg": 0,
+    "lights": 0,
+    "skipped": {},
+    "failed": []
+   }
+  },
+  "game__hangout__held_cigarette": {
+   "iou": 0.971,
+   "godot_px": 4270,
+   "three_px": 4398,
+   "load_ms": 21,
+   "frame_ms": 0.17,
+   "triangles": 264,
+   "calls": 6,
+   "stats": {
+    "nodes": 2,
+    "models": 1,
+    "primitives": 0,
+    "csg": 0,
+    "lights": 0,
+    "skipped": {},
+    "failed": []
+   }
+  },
+  "game__hangout__karaoke": {
+   "iou": 0.959,
+   "godot_px": 7269,
+   "three_px": 7576,
+   "load_ms": 47,
+   "frame_ms": 0.45,
+   "triangles": 4936,
+   "calls": 26,
+   "stats": {
+    "nodes": 9,
+    "models": 2,
+    "primitives": 0,
+    "csg": 0,
+    "lights": 0,
+    "skipped": {
+     "Label3D": 1
+    },
+    "failed": []
+   }
+  },
+  "game__hangout__smokes": {
+   "iou": 0.986,
+   "godot_px": 19261,
+   "three_px": 19526,
+   "load_ms": 21,
+   "frame_ms": 0.19,
+   "triangles": 248,
+   "calls": 6,
+   "stats": {
+    "nodes": 3,
+    "models": 1,
+    "primitives": 0,
+    "csg": 0,
+    "lights": 0,
+    "skipped": {},
+    "failed": []
+   }
+  },
+  "game__hedge__hedge": {
+   "iou": 0.648,
+   "godot_px": 14808,
+   "three_px": 9631,
+   "load_ms": 36,
+   "frame_ms": 0.25,
+   "triangles": 26420,
+   "calls": 30,
+   "stats": {
+    "nodes": 8,
+    "models": 5,
+    "primitives": 0,
+    "csg": 0,
+    "lights": 0,
+    "skipped": {},
+    "failed": []
+   }
+  },
+  "game__level": {
+   "iou": 0.99,
+   "godot_px": 22858,
+   "three_px": 23084,
+   "load_ms": 16,
+   "frame_ms": 0.24,
+   "triangles": 1164,
+   "calls": 39,
+   "stats": {
+    "nodes": 42,
+    "models": 0,
+    "primitives": 9,
+    "csg": 13,
+    "lights": 1,
+    "skipped": {},
+    "failed": []
+   },
+   "full": {
+    "load_ms": 19,
+    "frame_ms": 0.24,
+    "triangles": 1164,
+    "calls": 39
+   }
+  },
+  "game__lobby__home_yard": {
+   "iou": 0.988,
+   "godot_px": 18434,
+   "three_px": 18659,
+   "load_ms": 895,
+   "frame_ms": 25.01,
+   "triangles": 102990,
+   "calls": 403,
+   "stats": {
+    "nodes": 287,
+    "models": 84,
+    "primitives": 2,
+    "csg": 21,
+    "lights": 4,
+    "skipped": {
+     "Label3D": 4
+    },
+    "failed": []
+   },
+   "full": {
+    "load_ms": 892,
+    "frame_ms": 26.17,
+    "triangles": 102990,
+    "calls": 403
+   }
+  },
+  "game__player__player": {
+   "iou": 0.967,
+   "godot_px": 9974,
+   "three_px": 10315,
+   "load_ms": 58,
+   "frame_ms": 0.26,
+   "triangles": 28304,
+   "calls": 6,
+   "stats": {
+    "nodes": 9,
+    "models": 1,
+    "primitives": 0,
+    "csg": 0,
+    "lights": 0,
+    "skipped": {},
+    "failed": []
+   }
+  },
+  "game__pool__pool": {
+   "iou": 0.942,
+   "godot_px": 23128,
+   "three_px": 22120,
+   "load_ms": 26,
+   "frame_ms": 0.27,
+   "triangles": 232,
+   "calls": 6,
+   "stats": {
+    "nodes": 11,
+    "models": 1,
+    "primitives": 1,
+    "csg": 0,
+    "lights": 0,
+    "skipped": {
+     "shader material": 1
+    },
+    "failed": []
+   },
+   "full": {
+    "load_ms": 53,
+    "frame_ms": 0.29,
+    "triangles": 232,
+    "calls": 6
+   }
+  },
+  "game__props__clippings_pile": {
+   "iou": 0.989,
+   "godot_px": 15180,
+   "three_px": 15353,
+   "load_ms": 25,
+   "frame_ms": 0.18,
+   "triangles": 1184,
+   "calls": 2,
+   "stats": {
+    "nodes": 4,
+    "models": 1,
+    "primitives": 0,
+    "csg": 0,
+    "lights": 0,
+    "skipped": {},
+    "failed": []
+   }
+  },
+  "game__props__door": {
+   "iou": 0.991,
+   "godot_px": 31748,
+   "three_px": 32026,
+   "load_ms": 22,
+   "frame_ms": 0.17,
+   "triangles": 48,
+   "calls": 4,
+   "stats": {
+    "nodes": 4,
+    "models": 0,
+    "primitives": 2,
+    "csg": 0,
+    "lights": 0,
+    "skipped": {},
+    "failed": []
+   }
+  },
+  "game__props__fence_section": {
+   "iou": 0.952,
+   "godot_px": 26142,
+   "three_px": 27452,
+   "load_ms": 84,
+   "frame_ms": 0.23,
+   "triangles": 1464,
+   "calls": 4,
+   "stats": {
+    "nodes": 3,
+    "models": 1,
+    "primitives": 0,
+    "csg": 0,
+    "lights": 0,
+    "skipped": {},
+    "failed": []
+   }
+  },
+  "game__props__garden_tap": {
+   "iou": 0.626,
+   "godot_px": 978,
+   "three_px": 1151,
+   "load_ms": 76,
+   "frame_ms": 0.19,
+   "triangles": 1208,
+   "calls": 8,
+   "stats": {
+    "nodes": 7,
+    "models": 2,
+    "primitives": 0,
+    "csg": 0,
+    "lights": 0,
+    "skipped": {
+     "mesh set by script": 1
+    },
+    "failed": []
+   }
+  },
+  "game__props__green_waste_bin": {
+   "iou": 0.991,
+   "godot_px": 30526,
+   "three_px": 30796,
+   "load_ms": 68,
+   "frame_ms": 0.37,
+   "triangles": 1856,
+   "calls": 8,
+   "stats": {
+    "nodes": 3,
+    "models": 1,
+    "primitives": 0,
+    "csg": 0,
+    "lights": 0,
+    "skipped": {},
+    "failed": []
+   }
+  },
+  "game__props__house_back_wall": {
+   "iou": 0.987,
+   "godot_px": 18348,
+   "three_px": 18596,
+   "load_ms": 57,
+   "frame_ms": 0.28,
+   "triangles": 1772,
+   "calls": 31,
+   "stats": {
+    "nodes": 3,
+    "models": 1,
+    "primitives": 0,
+    "csg": 0,
+    "lights": 0,
+    "skipped": {},
+    "failed": []
+   }
+  },
+  "game__props__switch": {
+   "iou": 0.984,
+   "godot_px": 16340,
+   "three_px": 16609,
+   "load_ms": 21,
+   "frame_ms": 0.17,
+   "triangles": 280,
+   "calls": 4,
+   "stats": {
+    "nodes": 5,
+    "models": 0,
+    "primitives": 2,
+    "csg": 0,
+    "lights": 0,
+    "skipped": {},
+    "failed": []
+   }
+  },
+  "game__props__wall_socket": {
+   "iou": 0.99,
+   "godot_px": 25246,
+   "three_px": 25506,
+   "load_ms": 26,
+   "frame_ms": 0.18,
+   "triangles": 624,
+   "calls": 8,
+   "stats": {
+    "nodes": 3,
+    "models": 1,
+    "primitives": 0,
+    "csg": 0,
+    "lights": 0,
+    "skipped": {},
+    "failed": []
+   }
+  },
+  "game__repair__fence_panel": {
+   "iou": 0.975,
+   "godot_px": 26292,
+   "three_px": 26969,
+   "load_ms": 79,
+   "frame_ms": 0.21,
+   "triangles": 1464,
+   "calls": 4,
+   "stats": {
+    "nodes": 4,
+    "models": 1,
+    "primitives": 0,
+    "csg": 0,
+    "lights": 0,
+    "skipped": {},
+    "failed": []
+   }
+  },
+  "game__repair__garden_bench": {
+   "iou": 0.96,
+   "godot_px": 18113,
+   "three_px": 18873,
+   "load_ms": 135,
+   "frame_ms": 0.2,
+   "triangles": 2640,
+   "calls": 4,
+   "stats": {
+    "nodes": 5,
+    "models": 1,
+    "primitives": 0,
+    "csg": 0,
+    "lights": 0,
+    "skipped": {},
+    "failed": []
+   }
+  },
+  "game__repair__garden_gate": {
+   "iou": 0.98,
+   "godot_px": 21477,
+   "three_px": 21913,
+   "load_ms": 68,
+   "frame_ms": 0.32,
+   "triangles": 2960,
+   "calls": 8,
+   "stats": {
+    "nodes": 5,
+    "models": 1,
+    "primitives": 0,
+    "csg": 0,
+    "lights": 0,
+    "skipped": {},
+    "failed": []
+   }
+  },
+  "game__repair__plank_pile": {
+   "iou": 1,
+   "godot_px": 0,
+   "three_px": 0,
+   "load_ms": 11,
+   "frame_ms": 0.03,
+   "triangles": 0,
+   "calls": 0,
+   "stats": {
+    "nodes": 2,
+    "models": 0,
+    "primitives": 0,
+    "csg": 0,
+    "lights": 0,
+    "skipped": {},
+    "failed": []
+   },
+   "full": {
+    "load_ms": 17,
+    "frame_ms": 0.03,
+    "triangles": 0,
+    "calls": 0
+   }
+  },
+  "game__repair__sawhorse": {
+   "iou": 1,
+   "godot_px": 0,
+   "three_px": 0,
+   "load_ms": 16,
+   "frame_ms": 0.04,
+   "triangles": 0,
+   "calls": 0,
+   "stats": {
+    "nodes": 3,
+    "models": 0,
+    "primitives": 0,
+    "csg": 0,
+    "lights": 0,
+    "skipped": {},
+    "failed": []
+   }
+  },
+  "game__tools__algaecide_bottle": {
+   "iou": 0.988,
+   "godot_px": 18193,
+   "three_px": 18419,
+   "load_ms": 20,
+   "frame_ms": 0.17,
+   "triangles": 1440,
+   "calls": 2,
+   "stats": {
+    "nodes": 3,
+    "models": 1,
+    "primitives": 0,
+    "csg": 0,
+    "lights": 0,
+    "skipped": {},
+    "failed": []
+   }
+  },
+  "game__tools__chlorine_tub": {
+   "iou": 0.992,
+   "godot_px": 26347,
+   "three_px": 26567,
+   "load_ms": 24,
+   "frame_ms": 0.17,
+   "triangles": 896,
+   "calls": 2,
+   "stats": {
+    "nodes": 3,
+    "models": 1,
+    "primitives": 0,
+    "csg": 0,
+    "lights": 0,
+    "skipped": {},
+    "failed": []
+   }
+  },
+  "game__tools__flame_weeder": {
+   "iou": 0.945,
+   "godot_px": 4501,
+   "three_px": 4761,
+   "load_ms": 46,
+   "frame_ms": 0.17,
+   "triangles": 1764,
+   "calls": 5,
+   "stats": {
+    "nodes": 7,
+    "models": 1,
+    "primitives": 0,
+    "csg": 0,
+    "lights": 1,
+    "skipped": {
+     "GPUParticles3D": 1
+    },
+    "failed": []
+   }
+  },
+  "game__tools__flower_tray": {
+   "iou": 0.99,
+   "godot_px": 24097,
+   "three_px": 24349,
+   "load_ms": 26,
+   "frame_ms": 0.24,
+   "triangles": 376,
+   "calls": 4,
+   "stats": {
+    "nodes": 3,
+    "models": 1,
+    "primitives": 0,
+    "csg": 0,
+    "lights": 0,
+    "skipped": {},
+    "failed": []
+   }
+  },
+  "game__tools__fun_rifle": {
+   "iou": 0.96,
+   "godot_px": 5356,
+   "three_px": 5581,
+   "load_ms": 31,
+   "frame_ms": 0.12,
+   "triangles": 1912,
+   "calls": 4,
+   "stats": {
+    "nodes": 11,
+    "models": 1,
+    "primitives": 3,
+    "csg": 0,
+    "lights": 1,
+    "skipped": {},
+    "failed": []
+   }
+  },
+  "game__tools__gas_can": {
+   "iou": 0.988,
+   "godot_px": 23109,
+   "three_px": 23397,
+   "load_ms": 21,
+   "frame_ms": 0.23,
+   "triangles": 1440,
+   "calls": 4,
+   "stats": {
+    "nodes": 3,
+    "models": 1,
+    "primitives": 0,
+    "csg": 0,
+    "lights": 0,
+    "skipped": {},
+    "failed": []
+   }
+  },
+  "game__tools__gas_push_mower": {
+   "iou": 0.967,
+   "godot_px": 10165,
+   "three_px": 10507,
+   "load_ms": 79,
+   "frame_ms": 0.62,
+   "triangles": 4816,
+   "calls": 54,
+   "stats": {
+    "nodes": 8,
+    "models": 2,
+    "primitives": 0,
+    "csg": 0,
+    "lights": 0,
+    "skipped": {},
+    "failed": []
+   }
+  },
+  "game__tools__grenades": {
+   "iou": 0.984,
+   "godot_px": 16746,
+   "three_px": 17010,
+   "load_ms": 20,
+   "frame_ms": 0.17,
+   "triangles": 2872,
+   "calls": 4,
+   "stats": {
+    "nodes": 3,
+    "models": 1,
+    "primitives": 0,
+    "csg": 0,
+    "lights": 0,
+    "skipped": {},
+    "failed": []
+   }
+  },
+  "game__tools__hammer": {
+   "iou": 0.964,
+   "godot_px": 4740,
+   "three_px": 4918,
+   "load_ms": 53,
+   "frame_ms": 0.18,
+   "triangles": 1800,
+   "calls": 4,
+   "stats": {
+    "nodes": 3,
+    "models": 1,
+    "primitives": 0,
+    "csg": 0,
+    "lights": 0,
+    "skipped": {},
+    "failed": []
+   }
+  },
+  "game__tools__hand_saw": {
+   "iou": 1,
+   "godot_px": 0,
+   "three_px": 0,
+   "load_ms": 16,
+   "frame_ms": 0.02,
+   "triangles": 0,
+   "calls": 0,
+   "stats": {
+    "nodes": 2,
+    "models": 0,
+    "primitives": 0,
+    "csg": 0,
+    "lights": 0,
+    "skipped": {},
+    "failed": []
+   }
+  },
+  "game__tools__hedge_trimmer": {
+   "iou": 0.966,
+   "godot_px": 7085,
+   "three_px": 7338,
+   "load_ms": 36,
+   "frame_ms": 0.25,
+   "triangles": 4440,
+   "calls": 18,
+   "stats": {
+    "nodes": 3,
+    "models": 1,
+    "primitives": 0,
+    "csg": 0,
+    "lights": 0,
+    "skipped": {},
+    "failed": []
+   }
+  },
+  "game__tools__hose_end": {
+   "iou": 0.988,
+   "godot_px": 15155,
+   "three_px": 15336,
+   "load_ms": 21,
+   "frame_ms": 0.17,
+   "triangles": 400,
+   "calls": 4,
+   "stats": {
+    "nodes": 3,
+    "models": 1,
+    "primitives": 0,
+    "csg": 0,
+    "lights": 0,
+    "skipped": {},
+    "failed": []
+   }
+  },
+  "game__tools__ladder": {
+   "iou": 0.893,
+   "godot_px": 5757,
+   "three_px": 6444,
+   "load_ms": 126,
+   "frame_ms": 0.69,
+   "triangles": 880,
+   "calls": 12,
+   "stats": {
+    "nodes": 3,
+    "models": 1,
+    "primitives": 0,
+    "csg": 0,
+    "lights": 0,
+    "skipped": {},
+    "failed": []
+   }
+  },
+  "game__tools__leaf_blower": {
+   "iou": 0.977,
+   "godot_px": 8955,
+   "three_px": 9170,
+   "load_ms": 21,
+   "frame_ms": 0.25,
+   "triangles": 2000,
+   "calls": 12,
+   "stats": {
+    "nodes": 4,
+    "models": 1,
+    "primitives": 0,
+    "csg": 0,
+    "lights": 0,
+    "skipped": {},
+    "failed": []
+   }
+  },
+  "game__tools__mulch_bag": {
+   "iou": 0.992,
+   "godot_px": 29442,
+   "three_px": 29685,
+   "load_ms": 24,
+   "frame_ms": 0.19,
+   "triangles": 720,
+   "calls": 2,
+   "stats": {
+    "nodes": 4,
+    "models": 1,
+    "primitives": 0,
+    "csg": 0,
+    "lights": 0,
+    "skipped": {
+     "GPUParticles3D": 1
+    },
+    "failed": []
+   }
+  },
+  "game__tools__paint_brush": {
+   "iou": 0.983,
+   "godot_px": 9603,
+   "three_px": 9772,
+   "load_ms": 49,
+   "frame_ms": 0.18,
+   "triangles": 392,
+   "calls": 8,
+   "stats": {
+    "nodes": 3,
+    "models": 1,
+    "primitives": 0,
+    "csg": 0,
+    "lights": 0,
+    "skipped": {},
+    "failed": []
+   }
+  },
+  "game__tools__paint_can": {
+   "iou": 0.983,
+   "godot_px": 16093,
+   "three_px": 16369,
+   "load_ms": 22,
+   "frame_ms": 0.3,
+   "triangles": 704,
+   "calls": 6,
+   "stats": {
+    "nodes": 3,
+    "models": 1,
+    "primitives": 0,
+    "csg": 0,
+    "lights": 0,
+    "skipped": {},
+    "failed": []
+   }
+  },
+  "game__tools__ph_down_tub": {
+   "iou": 0.992,
+   "godot_px": 26347,
+   "three_px": 26567,
+   "load_ms": 18,
+   "frame_ms": 0.16,
+   "triangles": 896,
+   "calls": 2,
+   "stats": {
+    "nodes": 3,
+    "models": 1,
+    "primitives": 0,
+    "csg": 0,
+    "lights": 0,
+    "skipped": {},
+    "failed": []
+   }
+  },
+  "game__tools__ph_up_tub": {
+   "iou": 0.992,
+   "godot_px": 26347,
+   "three_px": 26567,
+   "load_ms": 27,
+   "frame_ms": 0.16,
+   "triangles": 896,
+   "calls": 2,
+   "stats": {
+    "nodes": 3,
+    "models": 1,
+    "primitives": 0,
+    "csg": 0,
+    "lights": 0,
+    "skipped": {},
+    "failed": []
+   }
+  },
+  "game__tools__pistol": {
+   "iou": 0.983,
+   "godot_px": 15778,
+   "three_px": 16051,
+   "load_ms": 22,
+   "frame_ms": 0.15,
+   "triangles": 828,
+   "calls": 4,
+   "stats": {
+    "nodes": 10,
+    "models": 1,
+    "primitives": 3,
+    "csg": 0,
+    "lights": 1,
+    "skipped": {},
+    "failed": []
+   }
+  },
+  "game__tools__pool_brush": {
+   "iou": 0.866,
+   "godot_px": 921,
+   "three_px": 1063,
+   "load_ms": 29,
+   "frame_ms": 0.24,
+   "triangles": 496,
+   "calls": 6,
+   "stats": {
+    "nodes": 4,
+    "models": 1,
+    "primitives": 0,
+    "csg": 0,
+    "lights": 0,
+    "skipped": {},
+    "failed": []
+   }
+  },
+  "game__tools__pool_skimmer": {
+   "iou": 0.867,
+   "godot_px": 918,
+   "three_px": 1059,
+   "load_ms": 34,
+   "frame_ms": 0.2,
+   "triangles": 800,
+   "calls": 6,
+   "stats": {
+    "nodes": 4,
+    "models": 1,
+    "primitives": 0,
+    "csg": 0,
+    "lights": 0,
+    "skipped": {},
+    "failed": []
+   }
+  },
+  "game__tools__pool_test_kit": {
+   "iou": 1,
+   "godot_px": 0,
+   "three_px": 0,
+   "load_ms": 29,
+   "frame_ms": 0.02,
+   "triangles": 0,
+   "calls": 0,
+   "stats": {
+    "nodes": 2,
+    "models": 0,
+    "primitives": 0,
+    "csg": 0,
+    "lights": 0,
+    "skipped": {},
+    "failed": []
+   }
+  },
+  "game__tools__pressure_washer": {
+   "iou": 0.968,
+   "godot_px": 9005,
+   "three_px": 9301,
+   "load_ms": 37,
+   "frame_ms": 0.35,
+   "triangles": 5384,
+   "calls": 26,
+   "stats": {
+    "nodes": 16,
+    "models": 3,
+    "primitives": 0,
+    "csg": 0,
+    "lights": 0,
+    "skipped": {
+     "mesh set by script": 2
+    },
+    "failed": []
+   },
+   "full": {
+    "load_ms": 69,
+    "frame_ms": 0.31,
+    "triangles": 5384,
+    "calls": 26
+   }
+  },
+  "game__tools__push_mower": {
+   "iou": 0.959,
+   "godot_px": 8547,
+   "three_px": 8912,
+   "load_ms": 69,
+   "frame_ms": 0.52,
+   "triangles": 5272,
+   "calls": 50,
+   "stats": {
+    "nodes": 7,
+    "models": 2,
+    "primitives": 0,
+    "csg": 0,
+    "lights": 0,
+    "skipped": {},
+    "failed": []
+   }
+  },
+  "game__tools__rake": {
+   "iou": 0.842,
+   "godot_px": 1096,
+   "three_px": 1301,
+   "load_ms": 37,
+   "frame_ms": 0.19,
+   "triangles": 1832,
+   "calls": 4,
+   "stats": {
+    "nodes": 4,
+    "models": 1,
+    "primitives": 0,
+    "csg": 0,
+    "lights": 0,
+    "skipped": {},
+    "failed": []
+   }
+  },
+  "game__tools__ride_on_mower": {
+   "iou": 0.983,
+   "godot_px": 20632,
+   "three_px": 20980,
+   "load_ms": 125,
+   "frame_ms": 1.07,
+   "triangles": 5240,
+   "calls": 58,
+   "stats": {
+    "nodes": 6,
+    "models": 2,
+    "primitives": 0,
+    "csg": 0,
+    "lights": 0,
+    "skipped": {},
+    "failed": []
+   }
+  },
+  "game__tools__rifle_casing": {
+   "iou": 0.857,
+   "godot_px": 2912,
+   "three_px": 3071,
+   "load_ms": 17,
+   "frame_ms": 0.17,
+   "triangles": 432,
+   "calls": 2,
+   "stats": {
+    "nodes": 4,
+    "models": 1,
+    "primitives": 0,
+    "csg": 0,
+    "lights": 0,
+    "skipped": {},
+    "failed": []
+   }
+  },
+  "game__tools__robot_mower": {
+   "iou": 0.99,
+   "godot_px": 22917,
+   "three_px": 23145,
+   "load_ms": 47,
+   "frame_ms": 0.3,
+   "triangles": 2552,
+   "calls": 30,
+   "stats": {
+    "nodes": 5,
+    "models": 2,
+    "primitives": 0,
+    "csg": 0,
+    "lights": 0,
+    "skipped": {},
+    "failed": []
+   }
+  },
+  "game__tools__robot_remote": {
+   "iou": 0.98,
+   "godot_px": 14564,
+   "three_px": 14855,
+   "load_ms": 20,
+   "frame_ms": 0.21,
+   "triangles": 880,
+   "calls": 12,
+   "stats": {
+    "nodes": 3,
+    "models": 1,
+    "primitives": 0,
+    "csg": 0,
+    "lights": 0,
+    "skipped": {},
+    "failed": []
+   }
+  },
+  "game__tools__scythe": {
+   "iou": 0.865,
+   "godot_px": 1794,
+   "three_px": 2072,
+   "load_ms": 16,
+   "frame_ms": 0.19,
+   "triangles": 1240,
+   "calls": 6,
+   "stats": {
+    "nodes": 4,
+    "models": 1,
+    "primitives": 0,
+    "csg": 0,
+    "lights": 0,
+    "skipped": {},
+    "failed": []
+   }
+  },
+  "game__tools__seed_bag": {
+   "iou": 0.992,
+   "godot_px": 31005,
+   "three_px": 31264,
+   "load_ms": 17,
+   "frame_ms": 0.15,
+   "triangles": 1056,
+   "calls": 2,
+   "stats": {
+    "nodes": 4,
+    "models": 1,
+    "primitives": 0,
+    "csg": 0,
+    "lights": 0,
+    "skipped": {
+     "GPUParticles3D": 1
+    },
+    "failed": []
+   }
+  },
+  "game__tools__string_trimmer": {
+   "iou": 0.924,
+   "godot_px": 2685,
+   "three_px": 2906,
+   "load_ms": 46,
+   "frame_ms": 0.25,
+   "triangles": 2912,
+   "calls": 24,
+   "stats": {
+    "nodes": 3,
+    "models": 1,
+    "primitives": 0,
+    "csg": 0,
+    "lights": 0,
+    "skipped": {},
+    "failed": []
+   }
+  },
+  "game__tools__stump_grinder": {
+   "iou": 0.964,
+   "godot_px": 8341,
+   "three_px": 8656,
+   "load_ms": 64,
+   "frame_ms": 0.38,
+   "triangles": 2888,
+   "calls": 18,
+   "stats": {
+    "nodes": 5,
+    "models": 1,
+    "primitives": 0,
+    "csg": 0,
+    "lights": 0,
+    "skipped": {},
+    "failed": []
+   }
+  },
+  "game__tools__tree_saw": {
+   "iou": 0.972,
+   "godot_px": 9468,
+   "three_px": 9740,
+   "load_ms": 43,
+   "frame_ms": 0.2,
+   "triangles": 2968,
+   "calls": 14,
+   "stats": {
+    "nodes": 3,
+    "models": 1,
+    "primitives": 0,
+    "csg": 0,
+    "lights": 0,
+    "skipped": {},
+    "failed": []
+   }
+  },
+  "game__tools__washer_gun": {
+   "iou": 0.944,
+   "godot_px": 3009,
+   "three_px": 3188,
+   "load_ms": 30,
+   "frame_ms": 0.22,
+   "triangles": 864,
+   "calls": 8,
+   "stats": {
+    "nodes": 3,
+    "models": 1,
+    "primitives": 0,
+    "csg": 0,
+    "lights": 0,
+    "skipped": {},
+    "failed": []
+   }
+  },
+  "game__tools__washer_plug": {
+   "iou": 0.987,
+   "godot_px": 12017,
+   "three_px": 12181,
+   "load_ms": 20,
+   "frame_ms": 0.17,
+   "triangles": 408,
+   "calls": 4,
+   "stats": {
+    "nodes": 3,
+    "models": 1,
+    "primitives": 0,
+    "csg": 0,
+    "lights": 0,
+    "skipped": {},
+    "failed": []
+   }
+  },
+  "game__trees__dead_tree": {
+   "iou": 0.89,
+   "godot_px": 4271,
+   "three_px": 4797,
+   "load_ms": 24,
+   "frame_ms": 0.19,
+   "triangles": 2264,
+   "calls": 10,
+   "stats": {
+    "nodes": 6,
+    "models": 2,
+    "primitives": 0,
+    "csg": 0,
+    "lights": 0,
+    "skipped": {},
+    "failed": []
+   }
+  },
+  "game__trees__tree_stump": {
+   "iou": 0.986,
+   "godot_px": 13153,
+   "three_px": 13339,
+   "load_ms": 22,
+   "frame_ms": 0.19,
+   "triangles": 848,
+   "calls": 6,
+   "stats": {
+    "nodes": 3,
+    "models": 1,
+    "primitives": 0,
+    "csg": 0,
+    "lights": 0,
+    "skipped": {},
+    "failed": []
+   }
+  },
+  "game__trees__yard_tree": {
+   "iou": 0.976,
+   "godot_px": 11081,
+   "three_px": 11356,
+   "load_ms": 30,
+   "frame_ms": 0.24,
+   "triangles": 5248,
+   "calls": 28,
+   "stats": {
+    "nodes": 3,
+    "models": 1,
+    "primitives": 0,
+    "csg": 0,
+    "lights": 0,
+    "skipped": {},
+    "failed": []
+   }
+  },
+  "game__weeds__paving_weed": {
+   "iou": 0.922,
+   "godot_px": 9936,
+   "three_px": 10732,
+   "load_ms": 64,
+   "frame_ms": 0.16,
+   "triangles": 732,
+   "calls": 6,
+   "stats": {
+    "nodes": 3,
+    "models": 1,
+    "primitives": 0,
+    "csg": 0,
+    "lights": 0,
+    "skipped": {},
+    "failed": []
+   }
+  },
+  "game__weeds__weed": {
+   "iou": 0.517,
+   "godot_px": 4651,
+   "three_px": 8992,
+   "load_ms": 22,
+   "frame_ms": 0.18,
+   "triangles": 1600,
+   "calls": 12,
+   "stats": {
+    "nodes": 3,
+    "models": 1,
+    "primitives": 0,
+    "csg": 0,
+    "lights": 0,
+    "skipped": {},
+    "failed": []
+   }
+  },
+  "game__woody__woody_scrub": {
+   "iou": 0.799,
+   "godot_px": 2843,
+   "three_px": 3552,
+   "load_ms": 21,
+   "frame_ms": 0.36,
+   "triangles": 1820,
+   "calls": 6,
+   "stats": {
+    "nodes": 3,
+    "models": 1,
+    "primitives": 0,
+    "csg": 0,
+    "lights": 0,
+    "skipped": {},
+    "failed": []
+   }
+  },
+  "game__yardgen__generated_yard": {
+   "iou": 1,
+   "godot_px": 0,
+   "three_px": 0,
+   "load_ms": 15,
+   "frame_ms": 0.02,
+   "triangles": 0,
+   "calls": 0,
+   "stats": {
+    "nodes": 1,
+    "models": 0,
+    "primitives": 0,
+    "csg": 0,
+    "lights": 0,
+    "skipped": {},
+    "failed": []
+   }
+  }
+ }
+}

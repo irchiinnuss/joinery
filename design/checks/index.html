@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inspector Checks: sections</title>
+<style>
+:root { --bg:#fafafa; --raised:#fff; --line:#eaeaeb; --text:#1b1c22; --t3:#62646e; color-scheme: light dark; }
+@media (prefers-color-scheme: dark) { :root { --bg:#101010; --raised:#171717; --line:#2a2a2a; --text:#e8e9ed; --t3:#868893; } }
+body { margin:0; background:var(--bg); color:var(--text); font:14px/1.5 -apple-system, BlinkMacSystemFont, "Inter", system-ui, sans-serif; }
+main { max-width:900px; margin:0 auto; padding:32px 24px 64px; }
+h1 { font-size:22px; margin:0 0 4px; } h2 { font-size:18px; margin:40px 0 4px; } h3.case { font-size:13px; font-weight:500; color:var(--t3); margin:28px 0 10px; }
+.t3 { color:var(--t3); } code { font-size:12px; } a { color:inherit; }
+ul.rules { margin:12px 0 0; padding-left:18px; }
+.two { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; align-items:start; }
+figure { margin:0; } figure img { display:block; max-width:100%; height:auto; border:1px solid var(--line); border-radius:8px; }
+figcaption { text-align:center; font-size:12px; color:var(--t3); margin-top:6px; }
+@media (max-width:700px) { .two { grid-template-columns:1fr; } }
+</style></head>
+<body><main>
+<h1>Inspector Checks: sections</h1>
+<p class="t3">Chosen: layout A, sections with quiet headers and plain lists (B, a tagged list, and C, a summary line, were not taken). Shots from the Playwright harness with real yard-day changes (<code>BOARD=1 npx playwright test checksboard</code>). Proposal: <a href="../proposals/checks-a.DESIGN.md"><code>design/proposals/checks-a.DESIGN.md</code></a> (<a href="../proposals/checks-a.diff.json">diff</a>).</p>
+<ul class="rules t3">
+<li>The reviewer's verdict is one line with one icon, only when it says something.</li>
+<li>Needs your eye (amber icon) · Assumptions · Notes (no icon) · How it was kept. Empty groups are hidden.</li>
+<li>Icons sit on the first text line; text wraps at full width; identical text from two sources shows once; long groups show three and “Show all (n)”.</li>
+</ul>
+<h2>Raccoon mask (98bd3dd2)</h2>
+<div class="two"><figure><a href="chosen-dark-inspector.png"><img src="chosen-dark.png" alt="Dark"></a><figcaption>dark</figcaption></figure><figure><a href="chosen-light-inspector.png"><img src="chosen-light.png" alt="Light"></a><figcaption>light</figcaption></figure></div>
+<h2>All cases</h2>
+<h3 class="case">Cigarette (f47324e8): the reviewer ran out of time, one thing not as asked, three guesses</h3><div class="two"><figure><a href="shots/a-dark-cigarette.png"><img src="shots/a-dark-cigarette.png" alt="dark: cigarette" loading="lazy"></a><figcaption>dark</figcaption></figure><figure><a href="shots/a-light-cigarette.png"><img src="shots/a-light-cigarette.png" alt="light: cigarette" loading="lazy"></a><figcaption>light</figcaption></figure></div><h3 class="case">Raccoon mask (98bd3dd2): reviewed (no line for that), not as asked, two long reviewer notes</h3><div class="two"><figure><a href="shots/a-dark-raccoon-mask.png"><img src="shots/a-dark-raccoon-mask.png" alt="dark: raccoon-mask" loading="lazy"></a><figcaption>dark</figcaption></figure><figure><a href="shots/a-light-raccoon-mask.png"><img src="shots/a-light-raccoon-mask.png" alt="light: raccoon-mask" loading="lazy"></a><figcaption>light</figcaption></figure></div><h3 class="case">Rake raccoon and karaoke crow (11695476): out of time, two long guesses</h3><div class="two"><figure><a href="shots/a-dark-rake-raccoon.png"><img src="shots/a-dark-rake-raccoon.png" alt="dark: rake-raccoon" loading="lazy"></a><figcaption>dark</figcaption></figure><figure><a href="shots/a-light-rake-raccoon.png"><img src="shots/a-light-rake-raccoon.png" alt="light: rake-raccoon" loading="lazy"></a><figcaption>light</figcaption></figure></div><h3 class="case">Generated yards (db7f49d8): the chat stopped; the unchecked flag folds into its warning</h3><div class="two"><figure><a href="shots/a-dark-unfinished.png"><img src="shots/a-dark-unfinished.png" alt="dark: unfinished" loading="lazy"></a><figcaption>dark</figcaption></figure><figure><a href="shots/a-light-unfinished.png"><img src="shots/a-light-unfinished.png" alt="light: unfinished" loading="lazy"></a><figcaption>light</figcaption></figure></div><h3 class="case">One-handed phone (5d21f71b): one long reviewer note</h3><div class="two"><figure><a href="shots/a-dark-phone.png"><img src="shots/a-dark-phone.png" alt="dark: phone" loading="lazy"></a><figcaption>dark</figcaption></figure><figure><a href="shots/a-light-phone.png"><img src="shots/a-light-phone.png" alt="light: phone" loading="lazy"></a><figcaption>light</figcaption></figure></div><h3 class="case">Lawn dents (e056777f) kept automatically: the auto-accept notes repeat each guess as “Guessed: …”, shown once</h3><div class="two"><figure><a href="shots/a-dark-auto-kept.png"><img src="shots/a-dark-auto-kept.png" alt="dark: auto-kept" loading="lazy"></a><figcaption>dark</figcaption></figure><figure><a href="shots/a-light-auto-kept.png"><img src="shots/a-light-auto-kept.png" alt="light: auto-kept" loading="lazy"></a><figcaption>light</figcaption></figure></div><h3 class="case">Five guesses (cigarette + lawn): a long section shows three and “Show all (n)”</h3><div class="two"><figure><a href="shots/a-dark-many.png"><img src="shots/a-dark-many.png" alt="dark: many" loading="lazy"></a><figcaption>dark</figcaption></figure><figure><a href="shots/a-light-many.png"><img src="shots/a-light-many.png" alt="light: many" loading="lazy"></a><figcaption>light</figcaption></figure></div>
+</main></body></html>

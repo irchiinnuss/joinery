@@ -29,9 +29,17 @@ from bridge.protocol import (
     Trail,
     Usage,
 )
-from bridge.provider_process import offered_role, proxy_args, stop_process, turn_text
+from bridge.provider_process import (
+    endpoint_choices,
+    endpoint_for_session,
+    offered_role,
+    proxy_args,
+    stop_process,
+    turn_text,
+)
 from joinery.api_profiles import list_public, runtime
 from joinery.catalog import ROOT
+from joinery.custom_endpoint import SessionEndpoint
 from joinery.editor_ops import SCENE_TOOL, validate_edit
 from joinery.platform_support import launch_argv
 from joinery.roles import REGISTRY_TOOLS, ROLE_ENV, offered_tools
@@ -237,9 +245,12 @@ class CodexSession:
         #: The one staged change its own shell and file tools may reach ("" = none).
         self.stage = ""
         self.profile_model = ""
+        #: The project's custom model endpoint this session runs on (None = none).
+        self.endpoint: SessionEndpoint | None = None
 
     async def connect(self, project: Path, profile_id: str = "") -> None:
         require_gate(project)
+        self.endpoint = await endpoint_for_session(project, "codex", profile_id)
         executable = shutil.which("codex")
         if executable is None:
             raise ConnectError("Codex CLI is not installed.", "not_installed")
@@ -264,6 +275,9 @@ class CodexSession:
             self.profile_model = str(
                 next(p for p in list_public() if p["id"] == profile_id)["model"]
             )
+        elif self.endpoint is not None:
+            self.endpoint.apply(env)
+            args = list(self.endpoint.args)
         if self.inspection_only:
             args += ["-c", "agents.enabled=false"]
         # Older Codex had remote control as a feature flag; newer ones read the env.
@@ -348,7 +362,7 @@ class CodexSession:
                     raise ValueError(
                         "Codex hooks changed while connecting. Reconnect to review them."
                     )
-            if not profile_id:
+            if not profile_id and self.endpoint is None:
                 account = await self.request("account/read", {"refreshToken": False})
                 if account.get("account") is None:
                     raise ConnectError("Codex is not signed in.", "signed_out")
@@ -431,6 +445,8 @@ class CodexSession:
         self.thread_id = str(thread["thread"]["id"])
 
     async def models(self) -> list[ModelChoice]:
+        if self.endpoint is not None:
+            return endpoint_choices(self.endpoint)
         if self.profile_model:
             # The API profile verified this exact model with the endpoint. Do
             # not substitute subscription models returned by a fallback catalog.

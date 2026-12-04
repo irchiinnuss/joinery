@@ -41,9 +41,10 @@ MAIN_TITLE = "the main request"
 UNCLAIMED = frozenset({"joinery.lock"})
 #: Godot's "don't import this folder" marker: empty, the same in every change.
 MARKER = ".gdignore"
-#: Concurrent turns per project, the chat's own included, unless joinery.toml says.
-DEFAULT_PARALLEL = 3
-MAX_PARALLEL = 6
+#: Concurrent turns per project, the chat's own included: none by default. A
+#: project may set ``[agents] parallel = n`` to cap them (1 turns tasks off).
+NO_LIMIT = 0
+DEFAULT_PARALLEL = NO_LIMIT
 #: Apps whose document operators can't run side by side in one worker image.
 SERIAL_TOOLS = frozenset({"blender", "krita", "material-maker"})
 #: The game manifest a feature change rewrites: one claim for every game feature.
@@ -148,16 +149,19 @@ class FeatureLock:
 
 
 def parallel_limit(project: Path) -> int:
-    """``[agents] parallel`` in joinery.toml: turns at once (1 turns tasks off)."""
+    """``[agents] parallel`` in joinery.toml: turns at once, the chat's own included.
+
+    Missing, 0 or less, or not a whole number is :data:`NO_LIMIT`; 1 turns tasks off.
+    """
     try:
         raw = tomllib.loads((project / "joinery.toml").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return DEFAULT_PARALLEL
     agents = raw.get("agents", {})
     value = agents.get("parallel", DEFAULT_PARALLEL) if isinstance(agents, dict) else 0
-    if not isinstance(value, int) or isinstance(value, bool):
-        return DEFAULT_PARALLEL
-    return max(1, min(value, MAX_PARALLEL))
+    if not isinstance(value, int) or isinstance(value, bool) or value <= 0:
+        return NO_LIMIT
+    return value
 
 
 def _relative(text: str, roots: tuple[Path, ...]) -> str:

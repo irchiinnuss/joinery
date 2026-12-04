@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "example": true,
+  "id": "example.aseprite-cli",
+  "name": "Aseprite sheets",
+  "version": "0.1.0",
+  "author": { "name": "Example contributor" },
+  "homepage": "https://www.aseprite.org",
+  "licence": "MIT",
+  "kind": "tool",
+  "summary": "EXAMPLE ONLY. Export sprite sheets from your own Aseprite install.",
+  "description": "Documentation example of a local tool add-on: it runs a program already on your computer, sends nothing over the network, and records what it exports as made with your custom tool.",
+  "permissions": {
+    "network": { "hosts": [] },
+    "mcp": false,
+    "writes": ["art/sprites/**"],
+    "generative": false,
+    "imports_assets": false
+  },
+  "entry": {
+    "type": "cli",
+    "command": "aseprite",
+    "args": ["--batch"]
+  },
+  "outputs": { "origin": "custom-tool", "domains": ["2d"] }
+}
