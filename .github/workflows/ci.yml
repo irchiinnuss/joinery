@@ -166,6 +166,9 @@ jobs:
           cache-dependency-path: app/package-lock.json
       - name: Install the webview libraries the app crate links
         run: |
+          if ! grep -q "ubuntu.com" /etc/apt/sources.list /etc/apt/sources.list.d/* 2>/dev/null; then
+            printf 'Types: deb\nURIs: http://archive.ubuntu.com/ubuntu\nSuites: noble noble-updates noble-security\nComponents: main universe restricted multiverse\nSigned-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg\n' | sudo tee /etc/apt/sources.list.d/ubuntu-fallback.sources >/dev/null
+          fi
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libsoup-3.0-dev
       - name: Use stable Rust with clippy

@@ -98,12 +98,13 @@ ROOT_TAG = re.compile(rb"<(?:svg:)?svg\b[^>]*>", re.DOTALL)
 
 
 def have_image(image: str) -> bool:
-    return subprocess.run(["docker", "image", "inspect", image], capture_output=True).returncode == 0
+    return subprocess.run(["docker", "image", "inspect", image], check=False, capture_output=True).returncode == 0
 
 
 def read_from(image: str, path: str) -> bytes | None:
     r = subprocess.run(
         ["docker", "run", "--rm", "--network", "none", "--entrypoint", "cat", image, path],
+        check=False,
         capture_output=True,
     )
     return r.stdout if r.returncode == 0 and r.stdout else None

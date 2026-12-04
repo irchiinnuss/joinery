@@ -37,7 +37,7 @@ dev = [
 
 [tool.ruff]
 target-version = "py312"
-extend-exclude = ["godot_patches/godot-src"]
+extend-exclude = ["godot_patches/godot-src", "design"]
 
 [tool.mypy]
 strict = true
