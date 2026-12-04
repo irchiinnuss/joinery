@@ -18,7 +18,9 @@ jobs:
       - name: Compare harness cost with the previous commit
         run: |
           BASE="${{ github.event.pull_request.base.sha || github.event.before }}"
-          [ -n "$BASE" ] || BASE="$(git rev-parse HEAD~1)"
+          if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            BASE="$(git rev-parse HEAD~1)"
+          fi
           uv run python evals/harness_ab.py --before "$BASE" \
             --project evals/fixtures/profile-project --json > harness-ab.json
           cat harness-ab.json
@@ -37,6 +39,8 @@ jobs:
       - name: Record the profile
         run: |
           BASE="${{ github.event.pull_request.base.sha || github.event.before }}"
-          [ -n "$BASE" ] || BASE="$(git rev-parse HEAD~1)"
+          if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            BASE="$(git rev-parse HEAD~1)"
+          fi
           uv run python evals/harness_ab.py --before "$BASE" \
             --project evals/fixtures/profile-project >> "$GITHUB_STEP_SUMMARY"
