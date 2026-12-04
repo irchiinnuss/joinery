@@ -2,9 +2,9 @@
 
 **Made in the Joinery, not generated.**
 
-![Joinery 1.0 desktop app in dark theme showing the Scene Viewer beside Chat: the Yard Day 3D level is open with the Grill selected and its transform handles visible, the node tree on the left, and the Journeyman conversation on the right with scene and node chips in the message box.](docs/images/joinery-app-scene.png)
+![Joinery 1.0 desktop app showing the Scene Viewer beside Chat: a 3D level is open with the Grill selected and its transform handles visible, the node tree on the left, and the Journeyman conversation on the right with scene and node chips in the message box.](docs/images/joinery-scene-viewer.png)
 
-*Joinery 1.0: the Scene Viewer open beside Journeyman chat, with the selected Grill attached as context and ready to edit or move by hand.*
+*Joinery 1.0: the Scene Viewer open beside Journeyman chat, with the selected node attached as context and ready to edit or move by hand.*
 
 Joinery is a native desktop app and Godot 4.7 game-making environment. You pick
 something in your game—a node in a scene, a 3D model, a material, a sound, or
@@ -59,9 +59,9 @@ lightweight `project.joinery` pointer) and open directly in stock Godot.
   projects with icons, git branches and inline tool/plugin details, or start a
   new game from seven playable blueprints.
 
-![Reviewing a pending scene change in Joinery 1.0 with a picture-in-picture Before view and Discard / Accept controls overlaid on the 3D scene.](docs/images/joinery-app-review-scene.png)
+![Joinery 1.0 Whiteboard showing Blender 3D models, Krita textures, SuperCollider audio waveforms, Godot scenes, and GDScript changes being built live with Accept and Discard controls.](docs/images/joinery-whiteboard.png)
 
-*Reviewing a proposed change right over the 3D scene with a live **Before** picture-in-picture and **Discard / Accept** controls.*
+*The live Whiteboard: Blender models, Krita textures, SuperCollider audio, Godot scenes and GDScript updates side by side, each with one-click Accept or Discard.*
 
 ## How a change works
 
@@ -75,7 +75,9 @@ lightweight `project.joinery` pointer) and open directly in stock Godot.
 4. **Accept** keeps the change on the **Timeline** so it can be reverted later.
    **Discard** restores every file, even when multiple tools were involved.
 
-![The Review view in Joinery 1.0 showing pending changes waiting for Accept or Discard alongside the Change, Files and Tools inspector.](docs/images/joinery-app-review.png)
+![Joinery 1.0 Files view showing the project file tree with Scene, Code, Art, Audio and Recipe filters, syntax-highlighted GDScript with an "Add line 150 to chat" action, and the symbol Outline.](docs/images/joinery-files.png)
+
+*The Files workspace: filter by Scenes, Code, Art, Audio or Recipes, inspect code with a live Outline, and attach exact lines directly to chat.*
 
 No art or audio work starts until the game's art bible is approved. The bible
 drafted by the **New project** wizard from your answers counts as approved, so
@@ -114,8 +116,6 @@ Joinery works with **Claude Code**, **Codex**, **Gemini CLI**,
 Each agent signs in with its own login; API keys are stored in your OS keychain
 (with a private 0600 file fallback outside your projects). The same rules and
 checks apply whichever agent you use.
-
-![Joinery 1.0 start screen with an animated dot-matrix showcase and New project / Open existing project actions.](docs/images/joinery-app-start.png)
 
 ## Quick start
 
