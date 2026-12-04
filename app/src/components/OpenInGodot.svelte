@@ -2,6 +2,7 @@
   import ToolGlyph from "./ToolGlyph.svelte";
   import { godot, openInGodot, watchGodot } from "../lib/godot.svelte";
   import { shortcutLabel } from "../lib/shortcuts.svelte";
+  import { active as activeScene } from "../scene/state.svelte";
 
   /** "Open in Godot": `bar` is the compact top-bar button (Godot's icon and a dot for
    *  whether an editor is open on the project, which it keeps current); `inline` is a
@@ -9,6 +10,7 @@
   let { variant = "bar" }: { variant?: "bar" | "inline" } = $props();
   $effect(() => (variant === "bar" ? watchGodot() : undefined));
   const state = $derived(godot.running ? "Godot editor open" : "Godot editor not open");
+  const open = () => void openInGodot(activeScene() || undefined);
 </script>
 
 {#if variant === "bar"}
@@ -17,13 +19,13 @@
     aria-label="Open in Godot"
     title="Open in Godot{shortcutLabel('open-godot') ? ` (${shortcutLabel('open-godot')})` : ''} · {state}"
     disabled={godot.opening}
-    onclick={() => void openInGodot()}
+    onclick={open}
   >
     <ToolGlyph tool="godot" size="md" />
     <span class="link-dot" class:on={godot.running} data-state={godot.running ? "running" : "stopped"} aria-label={state} role="img"></span>
   </button>
 {:else}
-  <button class="btn sm godot-inline" disabled={godot.opening} onclick={() => void openInGodot()}>
+  <button class="btn sm godot-inline" disabled={godot.opening} onclick={open}>
     <ToolGlyph tool="godot" size="sm" />Open in Godot
   </button>
 {/if}

@@ -219,9 +219,20 @@ export function run(id: string, from: "key" | "menu" | "ui" = "ui") {
   fn();
 }
 
+/** Double-Shift opens/closes the Scenes quick switcher (like JetBrains Search Everywhere). */
+const DOUBLE_SHIFT_MS = 320;
+let shiftClean = false;
+let lastShiftTap = 0;
+
 /** The window's keydown, before App.svelte's list keys. True when handled. */
 export function handleKey(e: KeyboardEvent): boolean {
   if (e.defaultPrevented) return false;
+  if (e.key === "Shift") {
+    if (!e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey) shiftClean = true;
+    return false;
+  }
+  shiftClean = false;
+  lastShiftTap = 0;
   const mod = e.metaKey || e.ctrlKey;
   if (e.key === "Escape" && !mod) {
     if (escape()) {
@@ -252,6 +263,27 @@ let started = false;
 export function initShortcuts() {
   if (started) return;
   started = true;
+  if (typeof window !== "undefined") {
+    window.addEventListener("keyup", (e) => {
+      if (e.key !== "Shift" || !shiftClean) return;
+      shiftClean = false;
+      if (!app.project || app.paletteOpen || files.quickOpen || ui.sheet) {
+        lastShiftTap = 0;
+        return;
+      }
+      const now = performance.now();
+      if (now - lastShiftTap < DOUBLE_SHIFT_MS) {
+        lastShiftTap = 0;
+        run("scene-open", "key");
+      } else {
+        lastShiftTap = now;
+      }
+    });
+    window.addEventListener("pointerdown", () => {
+      shiftClean = false;
+      lastShiftTap = 0;
+    });
+  }
   void listen<string>("menu://action", (e) => run(String(e.payload), "menu")).catch(() => {});
   $effect.root(() => {
     // The menu follows the keymap and the tabs: at start, and on every change.

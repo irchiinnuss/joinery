@@ -19,6 +19,7 @@ export interface Launch {
   change: string | null;
   palette: boolean;
   preview_path: string | null;
+  empty_projects?: boolean;
 }
 
 export interface ChatSummary {

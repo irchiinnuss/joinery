@@ -7,16 +7,18 @@
   import { fileChip, nodeChip } from "../context/chips";
   import { toast } from "../lib/toast";
   import { errorText, oneLine } from "../lib/errors";
+  import { openFile } from "../files/state.svelte";
   import SceneViewport from "./SceneViewport.svelte";
   import { scenePopOut, type SceneNode } from "./api";
   import {
-    active, canRedo, canUndo, closeScene, drawn, frame, goBack, lockReason, open, openPicker, openScene, origin, pick, redoEdit, scene, sceneName, scriptOnly,
-    setMode, setNumbers, showScene, toggleDrawer, undoEdit, waiting,
+    active, canRedo, canUndo, closeScene, drawn, frame, goBack, loadScenes, lockReason, open, openPicker, openScene, origin, pick, redoEdit, scene, sceneName, scriptOnly,
+    setMode, setNumbers, showScene, toggleDrawer, toggleSceneChat, undoEdit, waiting,
   } from "./state.svelte";
 
-  /** A scene beside its chat: this chat's open scenes as pills, the node list in a drawer
-   *  that folds away, the picture, and the picked node on one line under it, where its
-   *  place can be typed. */
+  /** A scene beside its chat (or inline inside Files when `inline` is true): this chat's
+   *  open scenes as pills, the node list in a drawer that folds away, the picture, and the
+   *  picked node on one line under it, where its place can be typed. */
+  let { inline = false }: { inline?: boolean } = $props();
   const path = $derived(active());
   const tabs = $derived(open()?.tabs ?? []);
   const from = $derived(origin());
@@ -29,6 +31,29 @@
   const pending = $derived(!!waiting());
   let stage: SceneViewport | undefined = $state();
   let cameras = $state(false);
+  let sceneMenu = $state(false);
+  let nodeFilter = $state("");
+  let drawerEl: HTMLElement | undefined = $state();
+
+  const filteredNodes = $derived.by(() => {
+    const list = info?.nodes ?? [];
+    const q = nodeFilter.trim().toLowerCase();
+    if (!q) return list;
+    return list.filter((n) => n.name.toLowerCase().includes(q) || n.type.toLowerCase().includes(q));
+  });
+
+  $effect(() => {
+    const picked = scene.picked;
+    if (!picked || !drawerEl) return;
+    requestAnimationFrame(() => {
+      drawerEl?.querySelector<HTMLElement>(".node.on")?.scrollIntoView({ block: "nearest" });
+    });
+  });
+
+  function toggleSceneMenu() {
+    sceneMenu = !sceneMenu;
+    if (sceneMenu) void loadScenes();
+  }
 
   function icon(n: SceneNode): string {
     if (n.scene) return "scene";
@@ -65,10 +90,10 @@
   function keys(e: KeyboardEvent) {
     const mod = e.metaKey || e.ctrlKey;
     if (!mod || e.altKey || e.key.toLowerCase() !== "z") return;
-    const t = e.target as HTMLElement;
-    if (t.tagName === "INPUT") return; // a field's own undo
+    const t = e.target as HTMLElement | null;
+    if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
     if (!(e.shiftKey ? canRedo() : canUndo())) return;
-    // A move by hand in this scene is what ⌘Z takes back while the scene has the focus.
+    // A move by hand in this scene is what ⌘Z / Ctrl+Z takes back whenever a scene is open.
     e.preventDefault();
     e.stopPropagation();
     void (e.shiftKey ? redoEdit() : undoEdit());
@@ -88,48 +113,82 @@
   <h2 class="sr-only">{sceneName(path)}</h2>
   <header class="head" data-tauri-drag-region={scene.popped || undefined}>
     <button class="icon-btn" aria-label="Nodes" aria-pressed={scene.drawer} aria-controls="scene-nodes" class:pressed={scene.drawer} title={tip(scene.drawer ? "Hide the nodes" : "Show the nodes", "scene-nodes")} onclick={toggleDrawer} data-testid="scene-drawer-toggle"><Icon name="listTree" /></button>
-    {#if from}
-      <button class="back" title="Back to {sceneName(from.scene)}, where {from.node.split('/').pop()} places this scene" onclick={() => void goBack()} data-testid="scene-back"><Icon name="chevL" cls="sm" />{sceneName(from.scene)} › {from.node.split("/").pop()}</button>
+    {#if inline}
+      <div class="sw-wrap">
+        <button class="sw-btn" aria-haspopup="menu" aria-expanded={sceneMenu} title="Switch scene" onclick={toggleSceneMenu} data-testid="inline-scene-switcher">
+          <Icon name="scene" cls="sm" /><span class="nm">{sceneName(path)}</span><Icon name="chevD" cls="sm" />
+        </button>
+        {#if sceneMenu}
+          <div class="menu sw-menu" role="menu">
+            {#if scene.rows === null}
+              <div class="sw-empty t3">Loading scenes…</div>
+            {:else if scene.rows.length === 0}
+              <div class="sw-empty t3">No scenes found</div>
+            {:else}
+              {#each scene.rows as r (r.path)}
+                <button class="menu-item" class:on={r.path === path} role="menuitem" onclick={() => { sceneMenu = false; void openFile(r.path); }}>
+                  <Icon name="scene" cls="sm" /><span class="label">{sceneName(r.path)}</span><span class="t3 mono sw-path">{r.path}</span>
+                </button>
+              {/each}
+            {/if}
+          </div>
+        {/if}
+      </div>
+    {:else}
+      {#if from}
+        <button class="back" title="Back to {sceneName(from.scene)}, where {from.node.split('/').pop()} places this scene" onclick={() => void goBack()} data-testid="scene-back"><Icon name="chevL" cls="sm" />{sceneName(from.scene)} › {from.node.split("/").pop()}</button>
+      {/if}
+      <div class="pills" role="tablist" aria-label="This chat's scenes">
+        {#each tabs as t (t)}
+          <div class="pill" class:on={t === path}>
+            <button role="tab" aria-selected={t === path} title={t} onclick={() => void showScene(t)}><Icon name="scene" cls="sm" /><span class="nm">{sceneName(t)}</span>{#if t === path && pending}<span class="dot" title="A change is waiting on this scene"></span>{/if}</button>
+            {#if !scene.popped}<button class="x" aria-label="Close {sceneName(t)}" onclick={() => void closeScene(t)}><Icon name="x" cls="sm" /></button>{/if}
+          </div>
+        {/each}
+      </div>
+      {#if !scene.popped}<button class="icon-btn" aria-label="Open another scene" title={tip("Open a scene", "scene-open")} onclick={openPicker}><Icon name="plus" /></button>{/if}
     {/if}
-    <div class="pills" role="tablist" aria-label="This chat's scenes">
-      {#each tabs as t (t)}
-        <div class="pill" class:on={t === path}>
-          <button role="tab" aria-selected={t === path} title={t} onclick={() => void showScene(t)}><Icon name="scene" cls="sm" /><span class="nm">{sceneName(t)}</span>{#if t === path && pending}<span class="dot" title="A change is waiting on this scene"></span>{/if}</button>
-          {#if !scene.popped}<button class="x" aria-label="Close {sceneName(t)}" onclick={() => void closeScene(t)}><Icon name="x" cls="sm" /></button>{/if}
-        </div>
-      {/each}
-    </div>
-    {#if !scene.popped}<button class="icon-btn" aria-label="Open another scene" title={tip("Open a scene", "scene-open")} onclick={openPicker}><Icon name="plus" /></button>{/if}
     <span class="sp" data-tauri-drag-region={scene.popped || undefined}></span>
     {#if kind}<span class="tag kind" data-testid="scene-kind"><Icon name={kind[0]} cls="sm" />{kind[1]}{info?.kind !== "script" && dim !== kind[1] ? ` · ${dim}` : ""}</span>{/if}
     <span class="sep" aria-hidden="true"></span>
     <button class="icon-btn" aria-label="Undo your last move" title="Undo your last move (⌘Z)" disabled={!canUndo()} onclick={() => void undoEdit()} data-testid="scene-undo"><Icon name="undo" /></button>
     <button class="icon-btn" aria-label="Redo" title="Redo (⇧⌘Z)" disabled={!canRedo()} onclick={() => void redoEdit()} data-testid="scene-redo"><Icon name="redo" /></button>
-    <span class="sep" aria-hidden="true"></span>
-    <button class="icon-btn" aria-label="Open in Godot" title="Open the project in Godot" onclick={() => void openInGodot()}><Icon name="external" /></button>
-    {#if !scene.popped}
-      <button class="icon-btn" aria-label="Pop out" title="Open this scene and its chat in a window of their own" onclick={() => void popOut()} data-testid="scene-pop-out"><Icon name="popOut" /></button>
-      <button class="icon-btn" aria-label="Close the scene" title={tip("Close the scene", "close")} onclick={() => void closeScene()} data-testid="scene-close"><Icon name="panelLeft" /></button>
+    {#if !inline}
+      <span class="sep" aria-hidden="true"></span>
+      <button class="icon-btn" aria-label="Open in Godot" title="Open {sceneName(path)} in Godot" onclick={() => void openInGodot(path)} data-testid="scene-open-godot"><Icon name="external" /></button>
+      {#if !scene.popped}
+        <button class="icon-btn" aria-label="Pop out" title="Open this scene and its chat in a window of their own" onclick={() => void popOut()} data-testid="scene-pop-out"><Icon name="popOut" /></button>
+        <button class="icon-btn" class:pressed={!scene.chatCollapsed} aria-label={scene.chatCollapsed ? "Show chat" : "Hide chat"} aria-pressed={!scene.chatCollapsed} title={scene.chatCollapsed ? "Show chat" : "Hide chat"} onclick={toggleSceneChat} data-testid="scene-chat-toggle"><Icon name="panelRight" /></button>
+        <button class="icon-btn" aria-label="Close the scene" title={tip("Close the scene", "close")} onclick={() => void closeScene()} data-testid="scene-close"><Icon name="x" /></button>
+      {/if}
     {/if}
   </header>
 
   <div class="body">
     {#if scene.drawer}
-      <nav class="drawer" id="scene-nodes" aria-label="Nodes" data-testid="scene-nodes">
+      <nav class="drawer" id="scene-nodes" aria-label="Nodes" data-testid="scene-nodes" bind:this={drawerEl}>
         {#if info}
+          {#if info.nodes.length > 6}
+            <div class="nf-wrap">
+              <input class="input sm nf" bind:value={nodeFilter} placeholder="Filter {info.nodes.length} nodes" aria-label="Filter nodes" />
+              {#if nodeFilter}<button class="nf-x" aria-label="Clear filter" onclick={() => (nodeFilter = "")}><Icon name="x" cls="sm" /></button>{/if}
+            </div>
+          {/if}
           <ul role="tree">
-            {#each info.nodes as n (n.path)}
+            {#each filteredNodes as n (n.path)}
               <li role="none">
-                <div class="node" class:on={n.path === scene.picked} style:padding-left="{8 + n.depth * 14}px">
-                  <button class="pick" role="treeitem" aria-selected={n.path === scene.picked} aria-level={n.depth + 1} title="{n.path === '.' ? n.name : n.path}{n.type ? ` · ${n.type}` : ''}" onclick={() => void pick(n.path)}>
+                <div class="node" class:on={n.path === scene.picked} style:padding-left="{nodeFilter.trim() ? 8 : 8 + n.depth * 14}px">
+                  <button class="pick" role="treeitem" aria-selected={n.path === scene.picked} aria-level={n.depth + 1} title="{n.path === '.' ? n.name : n.path}{n.type ? ` · ${n.type}` : ''}" onclick={() => void pick(n.path)} ondblclick={() => { void pick(n.path).then(() => stage?.focusPicked()); }}>
                     <Icon name={icon(n)} cls="sm" /><span class="nm">{label(n)}</span>
                     {#if n.script}<span class="mark" title={n.script}><Icon name="script" cls="sm" /></span>{/if}
                   </button>
                   {#if n.scene && n.path !== "."}
-                    <button class="open" aria-label="Open {sceneName(n.scene)}" title="Open {n.scene}" onclick={() => void openScene(n.scene, { scene: path, node: n.path })}><Icon name="external" cls="sm" /></button>
+                    <button class="open" aria-label="Open {sceneName(n.scene)}" title="Open {n.scene}" onclick={() => void (inline ? openFile(n.scene) : openScene(n.scene, { scene: path, node: n.path }))}><Icon name="external" cls="sm" /></button>
                   {/if}
                 </div>
               </li>
+            {:else}
+              <p class="more">No matching nodes.</p>
             {/each}
           </ul>
           {#if info.built_by}<p class="more">More nodes when {sceneName(info.built_by)} runs.</p>{/if}
@@ -200,11 +259,17 @@
       <span class="t3">{#if info}{info.nodes.length} {info.nodes.length === 1 ? "node" : "nodes"}{#if info.placed} · {info.placed} placed here{/if} · click one to pick it{:else}Reading the scene…{/if}</span>
       <span class="sp"></span>
     {/if}
-    <button class="btn sm" title={tip("Add to chat", "add-to-chat")} onclick={() => addChip(chipFor())} data-testid="scene-add-to-chat"><Icon name="msgPlus" cls="sm" />Add to chat</button>
+    {#if !inline || pickedNode}
+      <button class="btn sm" title={tip("Add to chat", "add-to-chat")} onclick={() => addChip(chipFor())} data-testid="scene-add-to-chat"><Icon name="msgPlus" cls="sm" />Add to chat</button>
+    {/if}
   </footer>
 </section>
 
-<svelte:window onmousedown={(e) => { if (cameras && !(e.target as HTMLElement).closest(".hud")) cameras = false; }} />
+<svelte:window onkeydown={keys} onmousedown={(e) => {
+  const t = e.target as HTMLElement;
+  if (cameras && !t.closest(".hud")) cameras = false;
+  if (sceneMenu && !t.closest(".sw-wrap")) sceneMenu = false;
+}} />
 
 <style>
   /* The move, turn and size handles keep the colours every 3D tool gives the axes
@@ -227,10 +292,22 @@
   .kind { gap: 5px; white-space: nowrap; flex: none; }
   .body { display: flex; flex: 1; min-height: 0; }
   .drawer { width: 216px; flex: none; overflow: auto; background: var(--bg-side); border-right: 1px solid var(--divider); padding: 4px 4px 8px; }
+  .nf-wrap { position: relative; padding: 2px 4px 6px; }
+  .nf { width: 100%; box-sizing: border-box; padding-right: 24px; }
+  .nf-x { position: absolute; right: 8px; top: 50%; transform: translateY(calc(-50% - 2px)); width: 20px; height: 20px; display: grid; place-items: center; color: var(--text-3); border-radius: var(--r-xs); }
+  .nf-x:hover { color: var(--text); background: var(--bg-hover); }
+  .sw-wrap { position: relative; }
+  .sw-btn { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px; border-radius: var(--r-sm); color: var(--text); font-size: 13px; font-weight: 500; }
+  .sw-btn:hover { background: var(--bg-hover); }
+  .sw-menu { position: absolute; left: 0; top: calc(100% + 4px); min-width: 240px; max-height: 320px; overflow-y: auto; z-index: 30; }
+  .sw-menu .menu-item.on { background: var(--bg-active); color: var(--text); }
+  .sw-path { font-size: 11px; margin-left: auto; max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sw-empty { padding: 8px 12px; font-size: 12px; }
   .drawer ul { list-style: none; margin: 0; padding: 0; }
   .node { display: flex; align-items: center; height: 28px; border-radius: var(--r-sm); padding-right: 2px; content-visibility: auto; contain-intrinsic-size: 28px; }
   .node:hover { background: var(--bg-hover); }
-  .node.on { background: var(--bg-active); }
+  .node.on { background: var(--bg-active); box-shadow: inset 2px 0 0 var(--color-accent-dark); }
+  .node.on .pick :global(.ico) { color: var(--color-accent-dark); }
   .pick { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; height: 28px; text-align: left; color: var(--text); }
   .pick :global(.ico) { color: var(--text-2); flex: none; }
   .pick .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

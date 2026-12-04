@@ -198,7 +198,7 @@ export const onEditorAction = (fn: (event: HostEvent) => void): Promise<Unlisten
   listen<HostEvent>("editor://action", (e) => fn(e.payload));
 
 // ---------- start flow (connect, projects, new-project wizard) ----------
-import type { ConnectStatus, ProjectRow, ImportCheck, Catalogue, Loaded, NewProjectSpec, StepEvent } from "./setup-types";
+import type { ConnectStatus, ProjectRow, ProjectDetails, ImportCheck, Catalogue, Loaded, NewProjectSpec, StepEvent } from "./setup-types";
 
 export const connectOverview = () => invoke<ConnectStatus>("connect_overview");
 export const connectLogin = (agent: string) => invoke<{ started?: boolean; message?: string }>("connect_login", { agent });
@@ -206,6 +206,7 @@ export const connectUseKey = (agent: string) => invoke<{ started?: boolean; mess
 export const connectConfigure = (form: { id: string; driver: string; endpoint: string; model: string; key: string }) =>
   invoke<{ profile: Record<string, unknown> }>("connect_configure", { form });
 export const projectRows = (paths: string[]) => invoke<ProjectRow[]>("project_rows", { paths });
+export const projectDetails = (path: string) => invoke<ProjectDetails>("project_details", { path });
 export const importCheck = (path: string) => invoke<ImportCheck>("import_check", { path });
 export const wizardCatalogue = () => invoke<Catalogue>("wizard_catalogue");
 export const wizardTools = () => invoke<Loaded>("wizard_tools");
@@ -290,8 +291,11 @@ export interface GodotEditorState {
   pid: number | null;
 }
 /** Open the project in the Joinery Godot editor, or bring its open editor forward. */
-export const openProjectInGodot = (project: string) =>
-  invoke<{ action: "focused" | "opened"; pid: number | null; editor?: string; warning?: string }>("open_project_in_godot", { project });
+export const openProjectInGodot = (project: string, scene?: string) =>
+  invoke<{ action: "focused" | "opened"; pid: number | null; editor?: string; warning?: string }>(
+    "open_project_in_godot",
+    scene ? { project, scene } : { project },
+  );
 /** Settings › Advanced › Godot editor (src-tauri/src/godot_bin.rs). */
 export interface GodotEditorSetting {
   setting: string;

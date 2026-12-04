@@ -85,6 +85,12 @@ export const scene = $state({
   frames: 0,
   /** This window shows one scene and its chat only (a popped-out scene). */
   popped: false,
+  /** A .tscn shown inline inside the Files view (instead of beside the chat). */
+  inline: "",
+  /** Whether the chat column beside the scene is collapsed. */
+  chatCollapsed: (() => { try { return localStorage.getItem("joinery.sceneChatCollapsed") === "1"; } catch { return false; } })(),
+  /** Most recently closed scene path, so Chat can switch back to Scene + Chat in one click. */
+  lastClosed: "",
 });
 
 // ---------- which scenes are open, per chat ----------
@@ -136,14 +142,36 @@ function persist() {
 export function open(): ChatScenes | undefined {
   return scene.chats[key()];
 }
-/** The scene showing beside the open chat ("" for none). */
-export const active = () => open()?.active ?? "";
+/** The scene showing (inline in Files, or beside the open chat; "" for none). */
+export const active = () => (app.view === "files" && scene.inline ? scene.inline : open()?.active ?? "");
+
+/** Show a .tscn inline inside the Files view. */
+export async function showInlineScene(path: string) {
+  if (!app.project) return;
+  const rel = path.replace(/^res:\/\//, "");
+  remember();
+  if (scene.inline === rel && scene.info?.path === rel) return;
+  scene.inline = rel;
+  await load();
+}
+
+/** Leave the inline .tscn viewer in Files. */
+export function clearInlineScene() {
+  if (!scene.inline) return;
+  scene.inline = "";
+  if (!open()?.active) reset();
+}
 export const origin = (): Origin | undefined => open()?.from[active()];
 export const sceneName = (path: string) => path.split("/").pop() ?? path;
 
 export function toggleDrawer() {
   scene.drawer = !scene.drawer;
   if (app.project) write(drawerKey(app.project.path), scene.drawer ? "1" : "0");
+}
+
+export function toggleSceneChat() {
+  scene.chatCollapsed = !scene.chatCollapsed;
+  write("joinery.sceneChatCollapsed", scene.chatCollapsed ? "1" : "0");
 }
 
 // ---------- the picker's list ----------
@@ -205,6 +233,7 @@ export async function showScene(path: string) {
 export async function closeScene(path = active()) {
   const mine = open();
   if (!mine) return;
+  if (path) scene.lastClosed = path;
   const at = mine.tabs.indexOf(path);
   mine.tabs = mine.tabs.filter((t) => t !== path);
   const { [path]: _gone, ...rest } = mine.from;
@@ -213,6 +242,15 @@ export async function closeScene(path = active()) {
   persist();
   if (mine.active) await load();
   else reset();
+}
+/** Switch back from Chat-only to the last closed scene beside the chat. */
+export async function reopenScene() {
+  if (!scene.lastClosed) return;
+  if (scene.chatCollapsed) {
+    scene.chatCollapsed = false;
+    write("joinery.sceneChatCollapsed", "0");
+  }
+  await openScene(scene.lastClosed);
 }
 /** A new chat was given its id by its first request: the scenes opened in it stay with it. */
 export function adoptNewChat(chatId: string) {

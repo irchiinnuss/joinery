@@ -94,6 +94,7 @@ pub fn run() {
             setup::connect_use_key,
             setup::connect_configure,
             setup::project_rows,
+            setup::project_details,
             setup::import_check,
             setup::wizard_catalogue,
             setup::wizard_tools,

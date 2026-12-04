@@ -66,6 +66,7 @@
   import GripVertical from "@lucide/svelte/icons/grip-vertical";
   import Crosshair from "@lucide/svelte/icons/crosshair";
   import GitCommitHorizontal from "@lucide/svelte/icons/git-commit-horizontal";
+  import GitBranch from "@lucide/svelte/icons/git-branch";
   import Zap from "@lucide/svelte/icons/zap";
   // The Whiteboard prototype (src/whiteboard).
   import Minus from "@lucide/svelte/icons/minus";
@@ -175,6 +176,7 @@
     grip: GripVertical,
     crosshair: Crosshair,
     commit: GitCommitHorizontal,
+    branch: GitBranch,
     // The Whiteboard prototype.
     minus: Minus,
     fit: Scan,

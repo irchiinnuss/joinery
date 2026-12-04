@@ -140,6 +140,26 @@ test.describe("search in files", () => {
     await expect(status(page)).toContainText(`Ln ${line} of`);
     await expect(code(page).locator(`[data-line="${line}"]`)).toHaveClass(/picked/);
   });
+
+  test("the .* chip searches by regular expression and says why a pattern is wrong", async ({ app, page }) => {
+    await app.open({ view: "files" });
+    await page.keyboard.press("ControlOrMeta+Shift+f");
+    const panel = page.getByTestId("files-search");
+    const q = page.locator("[data-files-search]");
+    const re = panel.getByRole("button", { name: "Match a regular expression" });
+    await re.click();
+    await expect(re).toHaveAttribute("aria-pressed", "true");
+    await q.fill("Flam\\w+ble");
+    await expect(panel.locator(".sum")).toHaveText(/lines in 2 files/);
+    expect((await app.calls("files_search")).at(-1)!.args.regex).toBe(true);
+    await expect(panel.locator(".hit mark").first()).toHaveText(/flammable/i);
+    await q.fill("*");
+    await expect(panel.locator(".sum")).toContainText("Not a valid regular expression");
+    await re.click();
+    await expect(re).toHaveAttribute("aria-pressed", "false");
+    await q.fill("Flammable");
+    await expect(panel.locator(".sum")).toHaveText(/lines in 2 files/);
+  });
 });
 
 test.describe("viewer", () => {
@@ -168,9 +188,12 @@ test.describe("viewer", () => {
     await expect(page.getByRole("tab")).toHaveCount(2);
   });
 
-  test("a scene shows its nodes, and its text is editable", async ({ app, page }) => {
+  test("a scene opens in the visual viewer and switches to editable source", async ({ app, page }) => {
     await app.open({ view: "files" });
-    await open(page, "raccoon.tscn", "[gd_scene");
+    await quick(page, "raccoon.tscn");
+    await expect(page.getByTestId("scene-view")).toBeVisible();
+    await page.getByTestId("file-source-mode").click();
+    await expect(code(page)).toContainText("[gd_scene");
     await expect(page.getByTestId("outline").locator("button .n")).toHaveText(["Raccoon", "Model", "HitShape"]);
     await expect(status(page)).toContainText("Scene");
     await expect(status(page)).not.toContainText("Read-only");
@@ -180,7 +203,9 @@ test.describe("viewer", () => {
   test("a file Joinery or Godot writes stays read-only and says why", async ({ app, page }) => {
     const reason = "raccoon.tscn is written by Joinery or Godot; it isn't edited by hand.";
     await app.open({ view: "files", answers: { files_read: { text: "[gd_scene format=3]\n", sha256: "0".repeat(64), editable: false, reason } } });
-    await open(page, "raccoon.tscn", "[gd_scene");
+    await quick(page, "raccoon.tscn");
+    await page.getByTestId("file-source-mode").click();
+    await expect(code(page)).toContainText("[gd_scene");
     await expect(status(page).getByText("Read-only")).toHaveAttribute("title", reason);
     await expect(code(page).locator(".cm-content")).toHaveAttribute("aria-readonly", "true");
     await code(page).locator(".cm-content").click();
@@ -212,7 +237,8 @@ test.describe("history per file", () => {
 
   test("a file no change touched says so", async ({ app, page }) => {
     await app.open({ view: "files" });
-    await open(page, "raccoon.tscn", "[gd_scene");
+    await quick(page, "raccoon.tscn");
+    await page.getByTestId("file-source-mode").click();
     await expect(page.getByTestId("file-meta")).toHaveText("Not changed through Joinery yet");
   });
 });

@@ -24,17 +24,25 @@ export async function refreshGodot() {
   }
 }
 
-export async function openInGodot() {
+export async function openInGodot(scenePath?: string) {
   const project = app.project?.path;
   if (!project || godot.opening) return;
   godot.opening = true;
+  const sceneName = scenePath ? scenePath.split("/").pop() ?? scenePath : "";
   try {
-    const r = await toast.promise(api.openProjectInGodot(project), {
-      loading: "Starting Godot…",
-      success: (r) => (r.action === "focused" ? "Brought the Godot editor forward" : "Opening the project in Godot"),
+    const r = await toast.promise(api.openProjectInGodot(project, scenePath), {
+      loading: sceneName ? `Opening ${sceneName} in Godot…` : "Starting Godot…",
+      success: (r) =>
+        r.action === "focused"
+          ? sceneName
+            ? `Brought Godot forward — open ${sceneName}`
+            : "Brought the Godot editor forward"
+          : sceneName
+            ? `Opening ${sceneName} in Godot`
+            : "Opening the project in Godot",
       // One short line; the command, exit code and stderr are behind Details.
       error: "Couldn't open Godot",
-      retry: () => void openInGodot(),
+      retry: () => void openInGodot(scenePath),
     });
     godot.running = true;
     godot.project = project;

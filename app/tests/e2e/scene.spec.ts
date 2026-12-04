@@ -105,9 +105,14 @@ test.describe("opening a scene", () => {
     await expect(page.getByTestId("scene-kind")).toHaveText(/Object\s*· 3D/);
     // An object is framed whole.
     expect((await app.calls("scene_open")).at(-1)?.args).toMatchObject({ path: "game/hangout/grill.tscn", frame: "object" });
-    // Other views have no Scenes button: it belongs to the chat.
+    // The Scenes button stays reachable from other views too, and double-Shift opens it.
     await page.getByRole("navigation", { name: "Views" }).getByRole("button", { name: "Files", exact: true }).click();
-    await expect(page.getByTestId("scenes-button")).toHaveCount(0);
+    await expect(page.getByTestId("scenes-button")).toBeVisible();
+    await page.keyboard.press("Shift");
+    await page.keyboard.press("Shift");
+    await expect(picker(page)).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(picker(page)).toHaveCount(0);
   });
 
   test("the composer's @ picker has a way in too", async ({ app, page }) => {
@@ -153,6 +158,36 @@ test.describe("opening a scene", () => {
     // ⌘W closes the scene, not the window.
     await page.keyboard.press("ControlOrMeta+w");
     await expect(view(page)).toHaveCount(0);
+  });
+
+  test("scene/chat toggles: Scene viewer button is always present in Chat, collapses chat, and switches back", async ({ app, page }) => {
+    await app.open({ chat: SMALL_CHAT });
+    const reopen = page.getByTestId("scene-reopen");
+    await expect(reopen).toBeVisible();
+    await expect(reopen).toHaveText("Scene viewer");
+    // Before any scene was opened, clicking Scene viewer opens the picker.
+    await reopen.click();
+    await expect(picker(page)).toBeVisible();
+    await picker(page).locator(".cmdk-item", { hasText: "home_yard.tscn" }).click();
+    await drawn(page);
+    await expect(reopen).toHaveCount(0);
+    await expect(composer(page)).toBeVisible();
+    // Collapse chat beside scene.
+    const chatToggle = page.getByTestId("scene-chat-toggle");
+    await expect(chatToggle).toHaveAttribute("aria-pressed", "true");
+    await chatToggle.click();
+    await expect(composer(page)).toHaveCount(0);
+    await expect(chatToggle).toHaveAttribute("aria-pressed", "false");
+    // Close scene -> goes to Chat and offers the Scene viewer button to switch back.
+    await page.getByTestId("scene-close").click();
+    await expect(view(page)).toHaveCount(0);
+    await expect(composer(page)).toBeVisible();
+    await expect(reopen).toBeVisible();
+    // Clicking it switches back from Chat to Scene with Chat (chat uncollapsed).
+    await reopen.click();
+    await expect(view(page)).toHaveAttribute("data-scene", HOME);
+    await expect(composer(page)).toBeVisible();
+    await expect(reopen).toHaveCount(0);
   });
 });
 
@@ -216,13 +251,14 @@ test.describe("looking", () => {
     await page.mouse.up();
     await expect.poll(async () => (await request()).yaw).toBe(-5);
     expect((await request()).pitch).toBe(-40);
+    const panBefore = (await request()).pan[0];
     await page.keyboard.down("Shift");
     await page.mouse.move(x, y);
     await page.mouse.down();
     await page.mouse.move(x + 50, y, { steps: 3 });
     await page.mouse.up();
     await page.keyboard.up("Shift");
-    await expect.poll(async () => (await request()).pan[0]).toBeLessThan(0);
+    await expect.poll(async () => (await request()).pan[0]).toBeLessThan(panBefore);
     await page.mouse.wheel(0, 300);
     await expect.poll(async () => (await request()).dist).toBeGreaterThan(1.4);
     // Fit puts the whole scene back in view.

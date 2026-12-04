@@ -9,14 +9,16 @@
 //! `.godot/` and `.joinery/` are left out unless `show` names them.
 //!
 //! Search is ripgrep-style: every listed text file (no NUL in its first 8 KB, valid
-//! UTF-8, under 2 MB) is read once, lowered once (ASCII), and scanned for the words
-//! with a substring search; the files are split over the machine's cores and the
-//! result is one batch in path order, capped at MAX_MATCHES lines.
+//! UTF-8, under 2 MB) is read once and scanned for the words (a substring search,
+//! ASCII case-insensitive) or for a regular expression; the files are split over the
+//! machine's cores and the result is one batch in path order, capped at MAX_MATCHES
+//! lines.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Instant;
 
+use regex::{Regex, RegexBuilder};
 use serde::Serialize;
 
 use crate::commands::resolve_project;
@@ -112,8 +114,10 @@ pub struct Match {
     pub path: String,
     /// 1-based.
     pub line: usize,
-    /// Byte column of the first hit in `text`, 0-based.
+    /// Character column of the first hit in `text`, 0-based.
     pub col: usize,
+    /// Characters in the hit (the words, or what the pattern matched).
+    pub len: usize,
     pub text: String,
 }
 
@@ -126,6 +130,8 @@ pub struct SearchResult {
     /// Stopped at MAX_MATCHES.
     pub truncated: bool,
     pub elapsed_ms: u64,
+    /// Why a regular expression didn't compile; no files are searched then.
+    pub error: Option<String>,
 }
 
 fn wanted(path: &str, exts: &[String]) -> bool {
@@ -136,16 +142,57 @@ fn wanted(path: &str, exts: &[String]) -> bool {
     exts.iter().any(|e| e.trim_start_matches('.').eq_ignore_ascii_case(&ext))
 }
 
+/// What a search looks for: the words as typed (ASCII case-insensitive), or a
+/// regular expression (case-insensitive too; `(?-i)` makes it exact).
+pub enum Query {
+    Literal(String),
+    Regex(Regex),
+}
+
+impl Query {
+    fn new(query: &str, regex: bool) -> Result<Self, String> {
+        if !regex {
+            return Ok(Self::Literal(query.to_ascii_lowercase()));
+        }
+        RegexBuilder::new(query).case_insensitive(true).build().map(Self::Regex).map_err(|e| {
+            // The error's last line is the reason ("error: repetition operator missing
+            // expression"); the lines above it are the pattern with a caret.
+            let text = e.to_string();
+            let last = text.lines().last().unwrap_or("invalid pattern").trim();
+            last.strip_prefix("error: ").unwrap_or(last).to_owned()
+        })
+    }
+
+    /// Each hit in `text` as (start, end) bytes, in order; `f` stops the walk with false.
+    fn each(&self, text: &str, mut f: impl FnMut(usize, usize) -> bool) {
+        match self {
+            Self::Literal(needle) => {
+                for (pos, _) in text.to_ascii_lowercase().match_indices(needle) {
+                    if !f(pos, pos + needle.len()) {
+                        break;
+                    }
+                }
+            }
+            Self::Regex(re) => {
+                for m in re.find_iter(text) {
+                    if !f(m.start(), m.end()) {
+                        break;
+                    }
+                }
+            }
+        }
+    }
+}
+
 /// The matching lines of one file's text, at most `cap` of them.
-fn scan(path: &str, text: &str, needle: &str, cap: usize) -> Vec<Match> {
-    let lower = text.to_ascii_lowercase();
+fn scan(path: &str, text: &str, query: &Query, cap: usize) -> Vec<Match> {
     let mut out = Vec::new();
     let mut line = 1;
     let mut counted = 0; // bytes of `text` whose newlines are in `line`
     let mut next_line_start = 0;
-    for (pos, _) in lower.match_indices(needle) {
+    query.each(text, |pos, hit_end| {
         if pos < next_line_start {
-            continue; // another hit on a line already listed
+            return true; // another hit on a line already listed
         }
         line += text.as_bytes()[counted..pos].iter().filter(|b| **b == b'\n').count();
         counted = pos;
@@ -153,16 +200,20 @@ fn scan(path: &str, text: &str, needle: &str, cap: usize) -> Vec<Match> {
         let end = text[pos..].find('\n').map_or(text.len(), |i| pos + i);
         next_line_start = end + 1;
         let body = text[start..end].trim_end_matches('\r');
-        out.push(Match { path: path.to_owned(), line, col: pos - start, text: body.chars().take(MAX_LINE_CHARS).collect() });
-        if out.len() >= cap {
-            break;
-        }
-    }
+        out.push(Match {
+            path: path.to_owned(),
+            line,
+            col: text[start..pos].chars().count(),
+            len: text[pos..hit_end.min(end)].chars().count(),
+            text: body.chars().take(MAX_LINE_CHARS).collect(),
+        });
+        out.len() < cap
+    });
     out
 }
 
 /// One file's matches, or None when it isn't searchable text.
-fn search_file(dir: &Path, row: &FileRow, needle: &str) -> Option<Vec<Match>> {
+fn search_file(dir: &Path, row: &FileRow, query: &Query) -> Option<Vec<Match>> {
     if row.size > MAX_SEARCH_BYTES {
         return None;
     }
@@ -172,15 +223,18 @@ fn search_file(dir: &Path, row: &FileRow, needle: &str) -> Option<Vec<Match>> {
         return None;
     }
     let text = std::str::from_utf8(&bytes).ok()?;
-    Some(scan(&row.path, text, needle, MAX_MATCHES))
+    Some(scan(&row.path, text, query, MAX_MATCHES))
 }
 
-pub fn search(dir: &Path, query: &str, exts: &[String]) -> SearchResult {
+pub fn search(dir: &Path, word: &str, exts: &[String], regex: bool) -> SearchResult {
     let started = Instant::now();
-    let needle = query.to_ascii_lowercase();
-    if needle.trim().is_empty() {
+    if word.trim().is_empty() {
         return SearchResult::default();
     }
+    let query = match Query::new(word, regex) {
+        Ok(query) => query,
+        Err(error) => return SearchResult { error: Some(error), ..SearchResult::default() },
+    };
     let rows: Vec<FileRow> = listing(dir, &[]).into_iter().filter(|r| wanted(&r.path, exts)).collect();
     let threads = std::thread::available_parallelism().map_or(4, |n| n.get()).clamp(1, 16);
     let chunk = rows.len().div_ceil(threads).max(1);
@@ -190,12 +244,12 @@ pub fn search(dir: &Path, query: &str, exts: &[String]) -> SearchResult {
         let handles: Vec<_> = rows
             .chunks(chunk)
             .map(|part| {
-                let needle = needle.as_str();
+                let query = &query;
                 s.spawn(move || {
                     let mut searched = 0;
                     let mut found = Vec::new();
                     for row in part {
-                        if let Some(hits) = search_file(dir, row, needle) {
+                        if let Some(hits) = search_file(dir, row, query) {
                             searched += 1;
                             found.extend(hits);
                             if found.len() >= MAX_MATCHES {
@@ -235,12 +289,13 @@ pub fn search(dir: &Path, query: &str, exts: &[String]) -> SearchResult {
     result
 }
 
-/// Lines containing `query` (ASCII case-insensitive) in the project's text files with
-/// one of `exts` (all when empty), in path order, capped at MAX_MATCHES.
+/// Lines containing `query` (ASCII case-insensitive, or a case-insensitive regular
+/// expression when `regex`) in the project's text files with one of `exts` (all when
+/// empty), in path order, capped at MAX_MATCHES.
 #[tauri::command]
-pub async fn files_search(project: String, query: String, exts: Vec<String>) -> Result<SearchResult, AppError> {
+pub async fn files_search(project: String, query: String, exts: Vec<String>, regex: bool) -> Result<SearchResult, AppError> {
     let dir = resolve_project(&project)?;
-    Ok(tokio::task::spawn_blocking(move || search(&dir, &query, &exts)).await.unwrap_or_default())
+    Ok(tokio::task::spawn_blocking(move || search(&dir, &query, &exts, regex)).await.unwrap_or_default())
 }
 
 /// A project file by its project path (`res://` allowed), never outside the project.
@@ -499,20 +554,40 @@ mod tests {
     #[test]
     fn search_is_case_insensitive_one_row_per_line_and_skips_binary_and_ignored() {
         let d = project();
-        let r = search(d.path(), "speed", &[]);
-        let got: Vec<_> = r.matches.iter().map(|m| (m.path.as_str(), m.line, m.col)).collect();
-        assert_eq!(got, [("game/player.gd", 2, 4), ("game/player.gd", 4, 1)]);
+        let r = search(d.path(), "speed", &[], false);
+        let got: Vec<_> = r.matches.iter().map(|m| (m.path.as_str(), m.line, m.col, m.len)).collect();
+        assert_eq!(got, [("game/player.gd", 2, 4, 5), ("game/player.gd", 4, 1, 5)]);
         assert_eq!(r.matches[1].text, "\tspeed = speed * 2 # SPEED");
         assert_eq!((r.files_matched, r.truncated), (1, false));
         assert!(r.files_searched >= 3, "text files are searched: {}", r.files_searched);
     }
 
     #[test]
+    fn search_matches_a_regular_expression_case_insensitively() {
+        let d = project();
+        let r = search(d.path(), r"sp\w+d", &[], true);
+        assert!(r.error.is_none(), "{:?}", r.error);
+        let got: Vec<_> = r.matches.iter().map(|m| (m.line, m.col, m.len)).collect();
+        assert_eq!(got, [(2, 4, 5), (4, 1, 5)]);
+        let upper = search(d.path(), r"SP\w+D", &[], true);
+        assert_eq!(upper.matches.len(), 2, "a pattern is case-insensitive by default");
+    }
+
+    #[test]
+    fn search_says_why_a_pattern_does_not_compile() {
+        let d = project();
+        let r = search(d.path(), "*.tscn", &[], true);
+        assert!(r.matches.is_empty());
+        assert!(r.error.as_deref().is_some_and(|e| e.contains("repetition operator")), "{:?}", r.error);
+        assert!(search(d.path(), "*.tscn", &[], false).error.is_none(), "the words still work when regex is off");
+    }
+
+    #[test]
     fn search_filters_by_extension() {
         let d = project();
-        assert_eq!(search(d.path(), "level", &["tscn".into()]).matches.len(), 1);
-        assert!(search(d.path(), "speed", &[".tscn".into()]).matches.is_empty());
-        assert!(search(d.path(), "   ", &[]).matches.is_empty());
+        assert_eq!(search(d.path(), "level", &["tscn".into()], false).matches.len(), 1);
+        assert!(search(d.path(), "speed", &[".tscn".into()], false).matches.is_empty());
+        assert!(search(d.path(), "   ", &[], false).matches.is_empty());
     }
 
     #[test]
@@ -521,7 +596,7 @@ mod tests {
         let body = "hit\n".repeat(MAX_MATCHES + 10);
         write(d.path(), "a.gd", body.as_bytes());
         write(d.path(), "b.gd", body.as_bytes());
-        let r = search(d.path(), "HIT", &[]);
+        let r = search(d.path(), "HIT", &[], false);
         assert_eq!(r.matches.len(), MAX_MATCHES);
         assert!(r.truncated);
         assert_eq!(r.matches[0].path, "a.gd");
@@ -529,9 +604,18 @@ mod tests {
 
     #[test]
     fn scan_counts_lines_across_hits() {
-        let hits = scan("x", "a\nfoo foo\nb\r\nc foo\n", "foo", 10);
+        let hits = scan("x", "a\nfoo foo\nb\r\nc foo\n", &Query::new("foo", false).unwrap(), 10);
         assert_eq!(hits.iter().map(|m| (m.line, m.col)).collect::<Vec<_>>(), [(2, 0), (4, 2)]);
         assert_eq!(hits[1].text, "c foo");
+    }
+
+    #[test]
+    fn scan_columns_and_lengths_are_characters_not_bytes() {
+        let hits = scan("x", "héllo foo\n", &Query::new("foo", false).unwrap(), 10);
+        assert_eq!((hits[0].line, hits[0].col, hits[0].len), (1, 6, 3));
+        let pattern = Query::new(r"\w+$", true).unwrap();
+        let hits = scan("x", "héllo wörld", &pattern, 10);
+        assert_eq!((hits[0].col, hits[0].len), (6, 5), "the pattern matched wörld");
     }
 
     #[test]
@@ -555,7 +639,7 @@ mod tests {
         let rows = listing(dir, &[]);
         let listed = t.elapsed();
         for q in ["func _ready", "flammable", "res://art/", "zzzz-not-there"] {
-            let r = search(dir, q, &[]);
+            let r = search(dir, q, &[], false);
             println!("{q:>16}: {} lines in {} of {} files, {} ms{}", r.matches.len(), r.files_matched, r.files_searched, r.elapsed_ms, if r.truncated { " (capped)" } else { "" });
         }
         println!("listing: {} files in {} ms", rows.len(), listed.as_millis());

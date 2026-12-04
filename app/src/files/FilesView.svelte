@@ -30,6 +30,7 @@
   const meta = $derived(files.active ? lists.meta[files.active] : undefined);
   const indent = $derived(files.active && meta?.editable ? detectIndent(lists.text[files.active] ?? "", files.active).label : "");
   const problems = $derived(files.active ? (files.problems[files.active] ?? []) : []);
+  const sceneInline = $derived(!!files.active && files.active.endsWith(".tscn") && files.sceneMode === "scene");
 
 </script>
 
@@ -38,7 +39,7 @@
 
 <div class="fv">
 <h2 class="sr-only">Files</h2>
-<div class="files" class:no-outline={!files.outline || !files.active} data-testid="files-view">
+<div class="files" class:no-outline={!files.outline || !files.active || sceneInline} data-testid="files-view">
   <aside class="left" aria-label="Explorer">
     <div class="head">
       <div class="seg" role="radiogroup" aria-label="Explorer">
@@ -87,11 +88,11 @@
     {#if files.active}
       <div class="bar">
         <Breadcrumbs path={files.active} project={app.project?.name ?? ""} {sym} />
-        <FileActions path={files.active} line={top} />
+        <FileActions path={files.active} line={top} view={!sceneInline} />
       </div>
     {/if}
     <div class="body"><FileBody path={files.active} bind:top /></div>
-    {#if files.active}
+    {#if files.active && !sceneInline}
       <footer class="status">
         <FileMeta path={files.active} />
         <span class="sp"></span>
@@ -109,7 +110,7 @@
   </section>
   <EditPrompt />
 
-  {#if files.outline && files.active}
+  {#if files.outline && files.active && !sceneInline}
     <aside class="right" aria-label="Outline">
       <div class="head"><span class="title">Outline</span><span class="count num">{syms.length}</span></div>
       {#if syms.length > 8}<input class="input sm filter" bind:value={symFilter} placeholder="Filter symbols" aria-label="Filter symbols" />{/if}

@@ -9,8 +9,10 @@ export interface SearchMatch {
   path: string;
   /** 1-based. */
   line: number;
-  /** Byte column of the first hit in `text`. */
+  /** Character column of the first hit in `text`. */
   col: number;
+  /** Characters in the hit. */
+  len: number;
   text: string;
 }
 export interface SearchResult {
@@ -19,12 +21,14 @@ export interface SearchResult {
   files_matched: number;
   truncated: boolean;
   elapsed_ms: number;
+  /** Why a regular expression didn't compile; no files are searched then. */
+  error: string | null;
 }
 
 /** The project's files (.gitignore applies); `show` adds ".godot" and/or ".joinery". */
 export const listFiles = (project: string, show: string[]) => invoke<FileRow[]>("files_list", { project, show });
-/** Lines with the words (ASCII case-insensitive) in text files with one of `exts` (all when empty). */
-export const searchFiles = (project: string, query: string, exts: string[]) => invoke<SearchResult>("files_search", { project, query, exts });
+/** Lines with the words (ASCII case-insensitive), or a case-insensitive regular expression when `regex`, in text files with one of `exts` (all when empty). */
+export const searchFiles = (project: string, query: string, exts: string[], regex: boolean) => invoke<SearchResult>("files_search", { project, query, exts, regex });
 export const revealFile = (project: string, path: string) => invoke<void>("files_reveal", { project, path });
 export const openFileExternally = (project: string, path: string) => invoke<void>("files_open_external", { project, path });
 

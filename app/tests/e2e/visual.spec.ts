@@ -74,7 +74,7 @@ for (const theme of ["dark", "light"] as const) {
       await page.waitForTimeout(250); // masks and pictures decode after layout
       await expect(page).toHaveScreenshot(`connect-${theme}.png`);
       await page.getByRole("option", { name: /Claude Code/ }).click();
-      await expect(page.getByRole("heading", { name: "Make your first game" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: /Build your own/ })).toBeVisible();
       await page.waitForTimeout(250); // masks and pictures decode after layout
       await expect(page).toHaveScreenshot(`projects-empty-${theme}.png`);
     });

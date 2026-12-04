@@ -48,6 +48,23 @@ pub fn choose(root: &Path) -> Result<Choice, AppError> {
     choose_from(root, &Inputs { env, setting: setting_path(), siblings: true, home, stock: stock_godot })
 }
 
+/// The editor for "Open in Godot": respects `JOINERY_GODOT_BIN` and the user's explicit
+/// Settings override, then prefers normal stock Godot (e.g. `/Applications/Godot*.app`)
+/// over a Joinery-forked editor binary, falling back to `choose` if no stock Godot is installed.
+pub fn choose_external(root: &Path) -> Result<Choice, AppError> {
+    let env = std::env::var_os("JOINERY_GODOT_BIN").filter(|v| !v.is_empty()).map(PathBuf::from);
+    if let Some(bin) = env.as_deref().and_then(runnable) {
+        return Ok(Choice { path: bin, source: Source::Env, warning: String::new() });
+    }
+    if let Some(bin) = setting_path().as_deref().and_then(runnable) {
+        return Ok(Choice { path: bin, source: Source::Setting, warning: String::new() });
+    }
+    if let Some(bin) = stock_godot() {
+        return Ok(Choice { path: bin, source: Source::Stock, warning: String::new() });
+    }
+    choose(root)
+}
+
 /// What `choose` looks at, so tests can hand in their own.
 pub struct Inputs {
     pub env: Option<PathBuf>,

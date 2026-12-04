@@ -20,8 +20,8 @@ export interface Prompt {
   body: string;
   actions: { label: string; kind?: "primary" | "danger" | "ghost"; run: () => void | Promise<void> }[];
 }
-export type Filter = "all" | "code" | "art" | "audio" | "recipes";
-export const FILTERS: [Filter, string][] = [["all", "All"], ["code", "Code"], ["art", "Art"], ["audio", "Audio"], ["recipes", "Recipes"]];
+export type Filter = "all" | "scenes" | "code" | "art" | "audio" | "recipes";
+export const FILTERS: [Filter, string][] = [["all", "All"], ["scenes", "Scenes"], ["code", "Code"], ["art", "Art"], ["audio", "Audio"], ["recipes", "Recipes"]];
 /** The folders hidden by default, each with its own toggle. */
 export const HIDDEN = [".godot", ".joinery"] as const;
 export type Hidden = (typeof HIDDEN)[number];
@@ -45,6 +45,7 @@ export function inFilter(path: string, f: Filter): boolean {
   const ext = extOf(path);
   switch (f) {
     case "all": return true;
+    case "scenes": return ext === "tscn";
     case "code": return CODE.includes(ext);
     case "art": return ART.includes(ext);
     case "audio": return AUDIO.includes(ext);
@@ -52,7 +53,7 @@ export function inFilter(path: string, f: Filter): boolean {
   }
 }
 /** The extensions a search sends to Rust for a filter (Recipes is a folder, filtered here). */
-export const filterExts = (f: Filter): string[] => (f === "code" ? CODE : f === "art" ? ART : f === "audio" ? AUDIO : []);
+export const filterExts = (f: Filter): string[] => (f === "scenes" ? ["tscn"] : f === "code" ? CODE : f === "art" ? ART : f === "audio" ? AUDIO : []);
 
 const recentKey = (project: string) => `joinery.recentFiles:${project}`;
 
@@ -69,6 +70,8 @@ export const files = $state({
   tabs: [] as string[],
   /** The file shown. */
   active: "",
+  /** How .tscn files display in Files: visual scene viewer or raw .tscn text. */
+  sceneMode: "scene" as "scene" | "source",
   /** A line to bring into view (1-based), bumped by `seq` so the same line can be asked again. */
   line: 0,
   seq: 0,
@@ -84,12 +87,16 @@ export const files = $state({
   /** Bumped to focus the search field (⇧⌘F). */
   searchFocus: 0,
   filter: "all" as Filter,
+  /** The query is a regular expression (the .* chip), not the words as typed. */
+  regex: false,
   searching: false,
   results: [] as SearchMatch[],
   searched: 0,
   matched: 0,
   truncated: false,
   elapsed: 0,
+  /** Why the regular expression didn't compile ("" when it did). */
+  regexError: "",
   minimap: false,
   outline: true,
   /** Open files with edits not saved yet. */
@@ -403,19 +410,22 @@ export async function runSearch() {
   const project = app.project?.path;
   const query = files.query.trim();
   const seq = ++searchSeq;
-  if (!project || query.length < 2) {
-    Object.assign(files, { results: [], searched: 0, matched: 0, truncated: false, searching: false });
+  // A pattern can be one character (`\d`); the words wait for two.
+  if (!project || query.length < (files.regex ? 1 : 2)) {
+    Object.assign(files, { results: [], searched: 0, matched: 0, truncated: false, searching: false, regexError: "" });
     return;
   }
   files.searching = true;
+  files.regexError = "";
   try {
-    const r = await api.searchFiles(project, query, filterExts(files.filter));
+    const r = await api.searchFiles(project, query, filterExts(files.filter), files.regex);
     if (seq !== searchSeq) return;
     files.results = files.filter === "recipes" ? r.matches.filter((m) => inFilter(m.path, "recipes")) : r.matches;
     files.searched = r.files_searched;
     files.matched = new Set(files.results.map((m) => m.path)).size;
     files.truncated = r.truncated;
     files.elapsed = r.elapsed_ms;
+    files.regexError = r.error ?? "";
   } catch (e) {
     if (seq === searchSeq) toast.error("Search in files failed", { id: "files:search", description: String(e) });
   } finally {
@@ -490,6 +500,10 @@ export async function openExternal(path: string) {
  *  (godot_editor.rs) and says which line to go to. */
 export async function openInGodotAt(path: string, line: number) {
   const { openInGodot, godot } = await import("../lib/godot.svelte");
+  if (path.endsWith(".tscn")) {
+    await openInGodot(path);
+    return;
+  }
   await openInGodot();
   if (godot.running) toast.info(`Godot can't be sent to a line yet: open ${nameOf(path)} and go to line ${line || 1}`, { id: "files:godot-line" });
 }

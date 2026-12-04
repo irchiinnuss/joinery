@@ -32,6 +32,24 @@ export interface ProjectRow {
   name: string;
   exists: boolean;
   modified: number;
+  icon?: string | null;
+  branch?: string | null;
+}
+
+export interface ProjectDetails extends ProjectRow {
+  description?: string | null;
+  godot_version?: string | null;
+  renderer?: string | null;
+  main_scene?: string | null;
+  tools: string[];
+  plugins: string[];
+  has_joinery: boolean;
+  has_art_bible: boolean;
+  chat_count: number;
+  git_dirty?: number | null;
+  git_last_commit?: string | null;
+  git_last_commit_time?: number | null;
+  git_remote?: string | null;
 }
 
 export interface ImportCheck {

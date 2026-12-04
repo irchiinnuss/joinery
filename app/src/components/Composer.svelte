@@ -32,7 +32,7 @@
     const paste = (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "v";
     if (!paste && (e.metaKey || e.ctrlKey || e.altKey || e.key.length !== 1)) return;
     const t = e.target as HTMLElement | null;
-    if (t?.closest?.("input, textarea, select, [contenteditable], .cm-editor")) return;
+    if (t?.closest?.("input, textarea, select, [contenteditable], .cm-editor, [data-testid='scene-stage']")) return;
     // Space presses the focused control; it types only when nothing pressable has focus.
     if (e.key === " " && t?.closest?.("button, a, summary, [role='button'], [role='tab'], [role='option'], [tabindex]")) return;
     if (app.paletteOpen || app.menuOpen || document.querySelector("[role='dialog'], [aria-modal='true'], [role='menu']")) return;

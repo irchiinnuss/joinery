@@ -48,7 +48,7 @@ test.describe("macOS traffic lights", () => {
     expect(await underLights(page)).toEqual([]);
 
     await page.getByRole("option", { name: /Claude Code/ }).click();
-    await expect(page.getByRole("heading", { name: "Make your first game" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /Build your own/ })).toBeVisible();
     expect(await underLights(page)).toEqual([]);
   });
 

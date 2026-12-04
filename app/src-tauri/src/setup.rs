@@ -145,6 +145,34 @@ pub struct ProjectRow {
     pub exists: bool,
     /// Seconds since the epoch of project.godot's last change, 0 if missing.
     pub modified: u64,
+    /// Relative path to the project's icon inside the project folder, if present.
+    pub icon: Option<String>,
+    /// Current git branch (or short commit hash when detached), if inside a git repo.
+    pub branch: Option<String>,
+}
+
+/// Detailed metadata for a project in the projects list, read without opening it.
+#[derive(Debug, Serialize, PartialEq)]
+pub struct ProjectDetails {
+    pub path: String,
+    pub name: String,
+    pub exists: bool,
+    pub modified: u64,
+    pub icon: Option<String>,
+    pub branch: Option<String>,
+    pub description: Option<String>,
+    pub godot_version: Option<String>,
+    pub renderer: Option<String>,
+    pub main_scene: Option<String>,
+    pub tools: Vec<String>,
+    pub plugins: Vec<String>,
+    pub has_joinery: bool,
+    pub has_art_bible: bool,
+    pub chat_count: usize,
+    pub git_dirty: Option<usize>,
+    pub git_last_commit: Option<String>,
+    pub git_last_commit_time: Option<u64>,
+    pub git_remote: Option<String>,
 }
 
 /// What the projects list shows for each remembered path.
@@ -161,18 +189,320 @@ pub fn project_row(dir: &Path) -> ProjectRow {
         .ok()
         .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
         .map_or(0, |d| d.as_secs());
+    let text = if exists {
+        std::fs::read_to_string(&file).ok().unwrap_or_default()
+    } else {
+        String::new()
+    };
     let name = if exists {
         let n = crate::commands::project_name(dir);
         if n.is_empty() { "Unnamed Project".to_owned() } else { n }
     } else {
         dir.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()
     };
+    let icon = if exists { project_icon(dir, &text) } else { None };
+    let branch = if exists || dir.is_dir() { git_branch(dir) } else { None };
     ProjectRow {
         path: dir.to_string_lossy().into_owned(),
         name,
         exists,
         modified,
+        icon,
+        branch,
     }
+}
+
+/// Read rich metadata for a project without opening it.
+#[tauri::command]
+pub async fn project_details(path: String) -> Result<ProjectDetails, AppError> {
+    let dir = PathBuf::from(&path);
+    let row = project_row(&dir);
+    let text = if row.exists {
+        std::fs::read_to_string(dir.join("project.godot")).unwrap_or_default()
+    } else {
+        String::new()
+    };
+
+    let description = godot_string(&text, "application", "config/description");
+    let features = godot_packed_strings(&text, "application", "config/features");
+    let godot_version = features
+        .iter()
+        .find(|f| f.chars().next().is_some_and(|c| c.is_ascii_digit()))
+        .cloned();
+    let renderer = godot_string(&text, "rendering", "renderer/rendering_method")
+        .map(|m| match m.as_str() {
+            "forward_plus" => "Forward+".to_owned(),
+            "mobile" => "Mobile".to_owned(),
+            "gl_compatibility" => "Compatibility".to_owned(),
+            other => other.to_owned(),
+        })
+        .or_else(|| {
+            features
+                .iter()
+                .find(|f| !f.chars().next().is_some_and(|c| c.is_ascii_digit()))
+                .cloned()
+        });
+    let main_scene = godot_string(&text, "application", "run/main_scene");
+
+    let joinery_toml = dir.join("joinery.toml");
+    let has_joinery = joinery_toml.is_file();
+    let parsed_toml = if has_joinery {
+        std::fs::read_to_string(&joinery_toml)
+            .ok()
+            .and_then(|s| toml::from_str::<toml::Value>(&s).ok())
+    } else {
+        None
+    };
+    let tools = parsed_toml
+        .as_ref()
+        .and_then(|v| v.get("tools")?.get("enabled")?.as_array().cloned())
+        .map(|arr| {
+            arr.into_iter()
+                .filter_map(|x| x.as_str().map(str::to_owned))
+                .collect()
+        })
+        .unwrap_or_default();
+    let mut plugins = project_plugins(&dir, &text);
+    if let Some(installed) = parsed_toml
+        .as_ref()
+        .and_then(|v| v.get("addons")?.get("installed")?.as_array())
+    {
+        for entry in installed {
+            if entry.get("enabled").and_then(|v| v.as_bool()) == Some(true) {
+                let label = entry
+                    .get("name")
+                    .or_else(|| entry.get("id"))
+                    .and_then(|v| v.as_str())
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty());
+                if let Some(name) = label {
+                    if !plugins.iter().any(|p| p.eq_ignore_ascii_case(name)) {
+                        plugins.push(name.to_owned());
+                    }
+                }
+            }
+        }
+    }
+    let has_art_bible = dir.join("art/bible.md").is_file();
+    let chat_count = std::fs::read_dir(dir.join(".joinery/chats"))
+        .ok()
+        .map(|entries| {
+            entries
+                .flatten()
+                .filter(|e| e.path().extension().and_then(|x| x.to_str()) == Some("jsonl"))
+                .count()
+        })
+        .unwrap_or(0);
+
+    let (git_dirty, git_last_commit, git_last_commit_time, git_remote) = if row.branch.is_some() {
+        let (status_out, log_out, remote_out) = tokio::join!(
+            git_output(&dir, &["status", "--porcelain"]),
+            git_output(&dir, &["log", "-1", "--format=%h%x00%s%x00%ct"]),
+            git_output(&dir, &["remote", "get-url", "origin"]),
+        );
+        let dirty = status_out.map(|out| out.lines().filter(|l| !l.trim().is_empty()).count());
+        let (commit, commit_time) = match log_out {
+            Some(out) => {
+                let mut parts = out.trim().splitn(3, '\0');
+                let hash = parts.next().unwrap_or("").trim();
+                let subject = parts.next().unwrap_or("").trim();
+                let ts = parts.next().and_then(|s| s.trim().parse::<u64>().ok());
+                let summary = if !hash.is_empty() && !subject.is_empty() {
+                    Some(format!("{hash} {subject}"))
+                } else if !hash.is_empty() {
+                    Some(hash.to_owned())
+                } else {
+                    None
+                };
+                (summary, ts)
+            }
+            None => (None, None),
+        };
+        let remote = remote_out
+            .map(|s| s.trim().to_owned())
+            .filter(|s| !s.is_empty());
+        (dirty, commit, commit_time, remote)
+    } else {
+        (None, None, None, None)
+    };
+
+    Ok(ProjectDetails {
+        path: row.path,
+        name: row.name,
+        exists: row.exists,
+        modified: row.modified,
+        icon: row.icon,
+        branch: row.branch,
+        description,
+        godot_version,
+        renderer,
+        main_scene,
+        tools,
+        plugins,
+        has_joinery,
+        has_art_bible,
+        chat_count,
+        git_dirty,
+        git_last_commit,
+        git_last_commit_time,
+        git_remote,
+    })
+}
+
+async fn git_output(dir: &Path, args: &[&str]) -> Option<String> {
+    let mut cmd = tokio::process::Command::new("git");
+    cmd.arg("-C")
+        .arg(dir)
+        .args(args)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .kill_on_drop(true);
+    let output = tokio::time::timeout(Duration::from_secs(3), cmd.output())
+        .await
+        .ok()?
+        .ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    Some(String::from_utf8_lossy(&output.stdout).into_owned())
+}
+
+/// Read enabled Godot editor plugins from `project.godot` (`[editor_plugins] enabled`),
+/// resolving human-readable names from each plugin's `plugin.cfg` when present.
+pub fn project_plugins(dir: &Path, project_godot: &str) -> Vec<String> {
+    let entries = godot_packed_strings(project_godot, "editor_plugins", "enabled");
+    let mut out = Vec::new();
+    for raw in entries {
+        let rel = raw.strip_prefix("res://").unwrap_or(&raw);
+        let rel_path = Path::new(rel);
+        let safe = !rel.is_empty()
+            && rel_path.components().all(|c| matches!(c, std::path::Component::Normal(_)));
+        let cfg_name = if safe {
+            std::fs::read_to_string(dir.join(rel_path))
+                .ok()
+                .and_then(|cfg| godot_string(&cfg, "plugin", "name"))
+        } else {
+            None
+        };
+        let fallback = rel_path
+            .parent()
+            .and_then(|p| p.file_name())
+            .or_else(|| rel_path.file_stem())
+            .map(|s| s.to_string_lossy().into_owned())
+            .unwrap_or_else(|| raw.clone());
+        let name = cfg_name.unwrap_or(fallback);
+        if !name.is_empty() && !out.iter().any(|p: &String| p.eq_ignore_ascii_case(&name)) {
+            out.push(name);
+        }
+    }
+    out
+}
+
+/// Resolve a project's icon relative to `dir` from `project.godot` (`config/icon`),
+/// falling back to `icon.svg` / `icon.png` in the project root.
+pub fn project_icon(dir: &Path, project_godot: &str) -> Option<String> {
+    if let Some(raw) = godot_string(project_godot, "application", "config/icon") {
+        if let Some(rel) = raw.strip_prefix("res://") {
+            let rel_path = Path::new(rel);
+            let safe = !rel.is_empty()
+                && rel_path.components().all(|c| matches!(c, std::path::Component::Normal(_)));
+            if safe && dir.join(rel_path).is_file() {
+                return Some(rel.to_owned());
+            }
+        }
+    }
+    for fallback in ["icon.svg", "icon.png"] {
+        if dir.join(fallback).is_file() {
+            return Some(fallback.to_owned());
+        }
+    }
+    None
+}
+
+/// Read the current git branch (or short commit hash when detached) directly from `.git/HEAD`.
+pub fn git_branch(dir: &Path) -> Option<String> {
+    for ancestor in dir.ancestors() {
+        let dot_git = ancestor.join(".git");
+        let head_path = if dot_git.is_dir() {
+            dot_git.join("HEAD")
+        } else if dot_git.is_file() {
+            let content = std::fs::read_to_string(&dot_git).ok()?;
+            let gitdir = content
+                .lines()
+                .find_map(|l| l.trim().strip_prefix("gitdir:"))
+                .map(str::trim)?;
+            let resolved = Path::new(gitdir);
+            if resolved.is_absolute() {
+                resolved.join("HEAD")
+            } else {
+                ancestor.join(resolved).join("HEAD")
+            }
+        } else {
+            continue;
+        };
+        let head = std::fs::read_to_string(&head_path).ok()?;
+        let head = head.trim();
+        if let Some(branch) = head.strip_prefix("ref: refs/heads/") {
+            return if branch.is_empty() { None } else { Some(branch.to_owned()) };
+        }
+        if let Some(r) = head.strip_prefix("ref: ") {
+            return if r.is_empty() { None } else { Some(r.to_owned()) };
+        }
+        if head.len() >= 7 && head.chars().all(|c| c.is_ascii_hexdigit()) {
+            return Some(head[..7].to_owned());
+        }
+        return None;
+    }
+    None
+}
+
+fn godot_raw_value<'a>(text: &'a str, section: &str, key: &str) -> Option<&'a str> {
+    let mut current = "";
+    for line in text.lines() {
+        let t = line.trim();
+        if t.is_empty() || t.starts_with(';') {
+            continue;
+        }
+        if let Some(sec) = t.strip_prefix('[').and_then(|s| s.strip_suffix(']')) {
+            current = sec.trim();
+            continue;
+        }
+        if current == section {
+            if let Some((k, v)) = t.split_once('=') {
+                if k.trim() == key {
+                    return Some(v.trim());
+                }
+            }
+        }
+    }
+    None
+}
+
+fn godot_string(text: &str, section: &str, key: &str) -> Option<String> {
+    let raw = godot_raw_value(text, section, key)?;
+    let inner = raw.strip_prefix('"')?.strip_suffix('"')?;
+    let unescaped = inner.replace("\\\"", "\"").replace("\\\\", "\\").replace("\\n", "\n");
+    if unescaped.is_empty() { None } else { Some(unescaped) }
+}
+
+fn godot_packed_strings(text: &str, section: &str, key: &str) -> Vec<String> {
+    let Some(raw) = godot_raw_value(text, section, key) else {
+        return Vec::new();
+    };
+    let Some(inner) = raw
+        .strip_prefix("PackedStringArray(")
+        .and_then(|s| s.strip_suffix(')'))
+    else {
+        return Vec::new();
+    };
+    inner
+        .split(',')
+        .filter_map(|item| {
+            let s = item.trim().strip_prefix('"')?.strip_suffix('"')?;
+            if s.is_empty() { None } else { Some(s.to_owned()) }
+        })
+        .collect()
 }
 
 /// The Import Existing Project check (project_dialog.cpp:221-305): the project
@@ -189,13 +519,40 @@ pub fn import_check(path: String) -> ImportCheck {
     check_import(Path::new(path.trim()))
 }
 
+/// Resolve a `.joinery` launcher file to its project folder.
+/// A `.joinery` file is plain TOML sitting beside `project.godot` (optionally naming
+/// `project = "relative/path/to/project.godot"`).
+pub fn resolve_joinery_file(file: &Path) -> Option<PathBuf> {
+    if !file.extension().is_some_and(|e| e.eq_ignore_ascii_case("joinery")) {
+        return None;
+    }
+    let parent = file.parent()?;
+    if let Ok(text) = std::fs::read_to_string(file) {
+        if let Ok(val) = toml::from_str::<toml::Value>(&text) {
+            if let Some(rel) = val.get("project").and_then(|v| v.as_str()).filter(|s| !s.is_empty()) {
+                let target = parent.join(rel);
+                if target.file_name().is_some_and(|f| f == "project.godot") {
+                    if let Some(dir) = target.parent() {
+                        return Some(dir.to_path_buf());
+                    }
+                } else if target.is_dir() {
+                    return Some(target);
+                }
+            }
+        }
+    }
+    Some(parent.to_path_buf())
+}
+
 pub fn check_import(path: &Path) -> ImportCheck {
     let bad = |message: &str| ImportCheck {
         ok: false,
         message: message.to_owned(),
         folder: String::new(),
     };
-    let folder = if path.file_name().is_some_and(|f| f == "project.godot") {
+    let folder = if let Some(dir) = resolve_joinery_file(path) {
+        dir
+    } else if path.file_name().is_some_and(|f| f == "project.godot") {
         path.parent().map(Path::to_path_buf).unwrap_or_default()
     } else {
         path.to_path_buf()
@@ -210,7 +567,7 @@ pub fn check_import(path: &Path) -> ImportCheck {
             folder: folder.to_string_lossy().into_owned(),
         };
     }
-    bad("Please choose a \"project.godot\", a directory with one, or a \".zip\" file.")
+    bad("Please choose a \".joinery\" file, a \"project.godot\", a directory with one, or a \".zip\" file.")
 }
 
 // ---------------------------------------------------------------------------
@@ -720,6 +1077,10 @@ pub fn write_project_file(dir: &Path, name: &str, renderer: &str, joinery_ready:
         text += "renderer/rendering_method.mobile=\"gl_compatibility\"\n";
     }
     std::fs::write(dir.join("project.godot"), text)?;
+    let joinery_file = format!(
+        "# Joinery project file — opens this Godot project in Joinery.\n# The project itself stays a plain Godot project (project.godot).\nformat = 1\nname = \"{escaped}\"\nproject = \"project.godot\"\n"
+    );
+    std::fs::write(dir.join("project.joinery"), joinery_file)?;
     std::fs::write(dir.join("icon.svg"), include_str!("../resources/default_project_icon.svg"))?;
     std::fs::write(dir.join(".editorconfig"), "root = true\n\n[*]\ncharset = utf-8\n")?;
     Ok(())
@@ -790,13 +1151,17 @@ mod tests {
         let base = tempfile::tempdir().unwrap();
         let none = check_import(base.path());
         assert!(!none.ok);
-        assert!(none.message.starts_with("Please choose a \"project.godot\""));
+        assert!(none.message.starts_with("Please choose a \".joinery\" file"));
         std::fs::write(base.path().join("project.godot"), "").unwrap();
         let by_dir = check_import(base.path());
         assert!(by_dir.ok);
         assert_eq!(by_dir.message, "Valid project found at path.");
         let by_file = check_import(&base.path().join("project.godot"));
         assert_eq!(by_file.folder, base.path().to_string_lossy());
+        std::fs::write(base.path().join("project.joinery"), "format = 1\nproject = \"project.godot\"\n").unwrap();
+        let by_joinery = check_import(&base.path().join("project.joinery"));
+        assert!(by_joinery.ok);
+        assert_eq!(by_joinery.folder, base.path().to_string_lossy());
     }
 
     #[test]
@@ -821,5 +1186,72 @@ mod tests {
         let row = project_row(Path::new("/definitely/not/here/game"));
         assert!(!row.exists);
         assert_eq!(row.name, "game");
+        assert!(row.icon.is_none());
+        assert!(row.branch.is_none());
+    }
+
+    #[test]
+    fn project_row_reads_icon_and_git_branch() {
+        let base = tempfile::tempdir().unwrap();
+        let dir = base.path();
+        std::fs::create_dir_all(dir.join("assets")).unwrap();
+        std::fs::write(dir.join("assets/logo.png"), b"png").unwrap();
+        std::fs::write(
+            dir.join("project.godot"),
+            "[application]\nconfig/name=\"Yard Day\"\nconfig/icon=\"res://assets/logo.png\"\n",
+        )
+        .unwrap();
+        std::fs::create_dir_all(dir.join(".git")).unwrap();
+        std::fs::write(dir.join(".git/HEAD"), "ref: refs/heads/feat/yard\n").unwrap();
+
+        let row = project_row(dir);
+        assert!(row.exists);
+        assert_eq!(row.name, "Yard Day");
+        assert_eq!(row.icon.as_deref(), Some("assets/logo.png"));
+        assert_eq!(row.branch.as_deref(), Some("feat/yard"));
+
+        // Detached HEAD returns 7-char short hash.
+        std::fs::write(dir.join(".git/HEAD"), "0123456789abcdef0123456789abcdef01234567\n").unwrap();
+        assert_eq!(git_branch(dir).as_deref(), Some("0123456"));
+    }
+
+    #[tokio::test]
+    async fn project_details_reads_godot_and_joinery_metadata() {
+        let base = tempfile::tempdir().unwrap();
+        let dir = base.path();
+        write_project_file(dir, "Yard Day", "forward_plus", true).unwrap();
+        let mut pg = std::fs::read_to_string(dir.join("project.godot")).unwrap();
+        pg = pg.replace(
+            "config/name=\"Yard Day\"",
+            "config/name=\"Yard Day\"\nconfig/description=\"A cozy yard game\"\nrun/main_scene=\"res://main.tscn\"",
+        );
+        std::fs::write(dir.join("project.godot"), pg).unwrap();
+        std::fs::write(
+            dir.join("joinery.toml"),
+            "[tools]\nenabled = [\"blender\", \"godot\"]\n\n[[addons.installed]]\nid = \"kenney\"\nname = \"Kenney Assets\"\nenabled = true\n",
+        )
+        .unwrap();
+        std::fs::create_dir_all(dir.join("addons/joinery")).unwrap();
+        std::fs::write(dir.join("addons/joinery/plugin.cfg"), "[plugin]\nname=\"Joinery\"\n").unwrap();
+        std::fs::create_dir_all(dir.join("art")).unwrap();
+        std::fs::write(dir.join("art/bible.md"), "# Bible\n").unwrap();
+        std::fs::create_dir_all(dir.join(".joinery/chats")).unwrap();
+        std::fs::write(dir.join(".joinery/chats/c1.jsonl"), "{}\n").unwrap();
+        std::fs::create_dir_all(dir.join(".git")).unwrap();
+        std::fs::write(dir.join(".git/HEAD"), "ref: refs/heads/main\n").unwrap();
+
+        let details = project_details(dir.to_string_lossy().into_owned()).await.unwrap();
+        assert_eq!(details.name, "Yard Day");
+        assert_eq!(details.icon.as_deref(), Some("icon.svg"));
+        assert_eq!(details.branch.as_deref(), Some("main"));
+        assert_eq!(details.description.as_deref(), Some("A cozy yard game"));
+        assert_eq!(details.godot_version.as_deref(), Some("4.7"));
+        assert_eq!(details.renderer.as_deref(), Some("Forward+"));
+        assert_eq!(details.main_scene.as_deref(), Some("res://main.tscn"));
+        assert_eq!(details.tools, vec!["blender", "godot"]);
+        assert_eq!(details.plugins, vec!["Joinery", "Kenney Assets"]);
+        assert!(details.has_joinery);
+        assert!(details.has_art_bible);
+        assert_eq!(details.chat_count, 1);
     }
 }

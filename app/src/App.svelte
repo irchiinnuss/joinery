@@ -181,6 +181,7 @@
     void (async () => {
       const launch = await launchOptions();
       initTheme(launch.theme);
+      app.emptyProjects = !!launch.empty_projects;
       if (popped) {
         scene.popped = true;
         try {
@@ -341,16 +342,20 @@
       {#key app.view}
         <div class="view-in">
           {#if app.view === "chat"}
-            <!-- A scene open in this chat takes the left; the conversation keeps the right. -->
+            <!-- A scene open in this chat takes the left; the conversation keeps the right (collapsible). -->
             <div class="chat-split" class:with-scene={sceneShown} bind:this={splitEl} style:--chat-w="{chatW}px">
               {#if sceneShown}
                 {#await sceneView() then m}<m.default />{/await}
-                <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
-                <div class="split-edge" role="separator" aria-orientation="vertical" aria-label="Resize the chat" aria-valuenow={chatW} aria-valuemin={CHAT_MIN} aria-valuemax={900} tabindex="0" onpointerdown={resizeChat} onkeydown={chatKeys} ondblclick={() => (chatW = 432)}></div>
+                {#if !scene.chatCollapsed || scene.popped}
+                  <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+                  <div class="split-edge" role="separator" aria-orientation="vertical" aria-label="Resize the chat" aria-valuenow={chatW} aria-valuemin={CHAT_MIN} aria-valuemax={900} tabindex="0" onpointerdown={resizeChat} onkeydown={chatKeys} ondblclick={() => (chatW = 432)}></div>
+                {/if}
               {/if}
-              <div class="chat-col">
-                <ChatView />
-              </div>
+              {#if !sceneShown || !scene.chatCollapsed || scene.popped}
+                <div class="chat-col">
+                  <ChatView />
+                </div>
+              {/if}
             </div>
           {:else if app.view === "addons"}{#await lazy.addons() then m}<m.default />{/await}
           {:else if app.view === "whiteboard"}{#await lazy.whiteboard() then m}<m.default />{/await}

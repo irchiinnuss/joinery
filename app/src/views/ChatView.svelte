@@ -16,6 +16,7 @@
   import { toast } from "../lib/toast";
   // The Whiteboard's API for a chat: live work on the board, and the board on this chat.
   import { chatHasLiveWork, focusChat } from "../whiteboard/state.svelte";
+  import { active as activeScene, openPicker, reopenScene, scene, sceneName } from "../scene/state.svelte";
   import Markdown from "../components/Markdown.svelte";
   import { clock } from "../lib/format";
   import { app, txById, data, openChat } from "../lib/store.svelte";
@@ -252,6 +253,18 @@
 <div class="chat-wrap">
 <!-- The view's heading, for assistive tech and find-by-heading; it isn't drawn. -->
 <h1 class="sr-only chat-title">{chat?.title ?? "New chat"}</h1>
+{#if app.project && !activeScene()}
+  <button
+    type="button"
+    class="scene-reopen"
+    aria-label="Scene viewer"
+    title={scene.lastClosed ? `Open Scene viewer (${sceneName(scene.lastClosed)})` : "Open Scene viewer"}
+    onclick={() => (scene.lastClosed ? void reopenScene() : openPicker())}
+    data-testid="scene-reopen"
+  >
+    <Icon name="panelLeft" cls="sm" /><span>Scene viewer</span>
+  </button>
+{/if}
 {#if ui.find || onBoard}
   <div class="float-top">
     {#if onBoard}
@@ -354,6 +367,9 @@
   .chat-wrap { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
   .chat-wrap > .scroll { flex: 1; min-height: 0; }
   .float-top { position: absolute; top: 8px; right: 16px; z-index: 5; display: flex; align-items: center; gap: 8px; }
+  .scene-reopen { position: absolute; top: 10px; left: 16px; z-index: 5; display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px 0 8px; border-radius: var(--r-full); border: 1px solid var(--line); background: var(--bg-raised); box-shadow: var(--shadow-sm); color: var(--text-2); font-size: 12px; font-weight: 500; transition: background var(--t-fast), color var(--t-fast), transform var(--t-fast); }
+  .scene-reopen:hover { background: var(--bg-hover); color: var(--text); }
+  .scene-reopen:active { transform: scale(var(--press)); }
   .on-board { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px 0 8px; border-radius: var(--r-full); border: 1px solid var(--line); background: var(--bg-raised); box-shadow: var(--shadow-sm); color: var(--text-2); font-size: 12px; font-weight: 500; transition: background var(--t-fast), color var(--t-fast), transform var(--t-fast); }
   .on-board:hover { background: var(--bg-hover); color: var(--text); }
   .on-board:active { transform: scale(var(--press)); }

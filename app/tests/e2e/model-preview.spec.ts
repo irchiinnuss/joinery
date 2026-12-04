@@ -12,8 +12,8 @@ async function show(app: import("./mock").AppDriver, page: Page, path: string) {
   await expect(viewer(page)).toHaveAttribute("data-loaded", "true", { timeout: 15_000 });
 }
 
-/** Pixels in the centre band of the canvas that are near black. */
-async function darkPixels(page: Page): Promise<number> {
+/** Opaque pixels in the centre band of the canvas (shaded model fills it; transparent wireframe leaves it mostly open). */
+async function opaquePixels(page: Page): Promise<number> {
   return viewer(page).locator("canvas").evaluate(async (c: HTMLCanvasElement) => {
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
     const img = new Image();
@@ -24,20 +24,19 @@ async function darkPixels(page: Page): Promise<number> {
     g.drawImage(img, 0, 0);
     const d = g.getImageData(Math.floor(c.width * 0.3), Math.floor(c.height * 0.3), Math.floor(c.width * 0.4), Math.floor(c.height * 0.4)).data;
     let n = 0;
-    for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200 && 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2] < 50) n++;
+    for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200) n++;
     return n;
   });
 }
 
-test("wireframe draws black edges over the shaded model, not a coloured cage", async ({ app, page }) => {
+test("wireframe draws a transparent wireframe without textures, and restores shading when unchecked", async ({ app, page }) => {
   await show(app, page, "art/props/cube.glb");
-  const before = await darkPixels(page);
+  const before = await opaquePixels(page);
   await pane(page).getByLabel("Wireframe").check();
-  const after = await darkPixels(page);
-  expect(after, `dark pixels before ${before}, after ${after}`).toBeGreaterThan(before + 30);
-  // The model stays shaded under the lines: most of the centre is still its colour.
+  const after = await opaquePixels(page);
+  expect(after, `opaque pixels before ${before}, after ${after}`).toBeLessThan(before * 0.5);
   await pane(page).getByLabel("Wireframe").uncheck();
-  expect(await darkPixels(page)).toBeLessThanOrEqual(before + 5);
+  expect(await opaquePixels(page)).toBeGreaterThanOrEqual(before - 50);
 });
 
 test("Reset view eases the camera back to the fit (instant with reduced motion)", async ({ app, page }) => {

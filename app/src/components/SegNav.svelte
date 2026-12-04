@@ -58,8 +58,8 @@
     </button>
   {/each}
   <span class="sp" data-tauri-drag-region></span>
-  {#if app.view === "chat" && app.project}
-    <button class="pt" class:on={scene.picker} aria-label="Scenes" aria-haspopup="dialog" aria-expanded={scene.picker} title={tip("Open a scene beside the chat", "scene-open")} onclick={openPicker} data-testid="scenes-button"><Icon name="scene" /></button>
+  {#if app.project}
+    <button class="scn-btn" class:on={scene.picker} aria-label="Scenes" aria-haspopup="dialog" aria-expanded={scene.picker} title={tip("Open a scene", "scene-open")} onclick={openPicker} data-testid="scenes-button"><Icon name="scene" cls="sm" /><span class="scn-words">Scenes</span></button>
   {/if}
   <PlayButton />
   <OpenInGodot />
@@ -74,7 +74,7 @@
   /* Five tabs and the right-hand buttons fit at 820px with both panes open; narrower,
      the row clips rather than scroll the window sideways. */
   .segnav { min-width: 0; overflow: hidden; container-type: inline-size; }
-  @container (max-width: 900px) { .srch-words { display: none; } }
+  @container (max-width: 900px) { .srch-words, .scn-words { display: none; } }
   /* Seven tabs and more: narrower, Play keeps its icon and the tabs pack closer. */
   @container (max-width: 800px) {
     .segnav :global(.play-main .word) { display: none; }
@@ -87,7 +87,9 @@
   .segnav .pt { width: var(--titlebar-btn); padding: 0; justify-content: center; color: var(--text-3); flex: none; }
   .segnav .pt :global(.ico) { width: var(--titlebar-icon); height: var(--titlebar-icon); }
   :global(:root[data-platform="mac"]) .segnav .pt { color: var(--text-2); }
-  .segnav .pt.on { color: var(--text); background: var(--bg-active); }
+  .segnav .scn-btn { display: inline-flex; align-items: center; gap: 5px; height: var(--titlebar-btn); padding: 0 8px; border-radius: var(--r-sm); color: var(--text-2); font-size: 12.5px; font-weight: 500; flex: none; }
+  .segnav .scn-btn:hover { color: var(--text); background: var(--bg-hover); }
+  .segnav .scn-btn.on { color: var(--text); background: var(--bg-active); }
   .segnav .pt:disabled { opacity: .5; pointer-events: none; }
   .segnav .gap { width: 8px; flex: none; align-self: stretch; }
   /* The macOS traffic lights overhang the rail into this row while the sidebar is

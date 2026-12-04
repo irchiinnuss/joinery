@@ -702,7 +702,7 @@ def _write_if_changed(path: Path, data: bytes) -> bool:
     return True
 
 
-def dev_app(binary: Path, app: Path | None = None) -> Path:
+def dev_app(binary: Path, app: Path | None = None, *, copy_only: bool = False) -> Path:
     """Wrap a bare macOS editor build in Joinery.app; return the wrapped executable.
 
     macOS names a process in the Dock and app switcher after the bundle its
@@ -741,10 +741,13 @@ def dev_app(binary: Path, app: Path | None = None) -> Path:
     ):
         staged = wrapped.with_name(wrapped.name + ".new")
         staged.unlink(missing_ok=True)
-        try:
-            os.link(binary, staged)
-        except OSError:
+        if copy_only:
             shutil.copy2(binary, staged)
+        else:
+            try:
+                os.link(binary, staged)
+            except OSError:
+                shutil.copy2(binary, staged)
         os.replace(staged, wrapped)
         changed = True
     if changed:
@@ -752,7 +755,7 @@ def dev_app(binary: Path, app: Path | None = None) -> Path:
     return wrapped
 
 
-def wrapped_editor(binary: Path) -> Path:
+def wrapped_editor(binary: Path, *, copy_only: bool = False) -> Path:
     """The executable to start for ``binary``: on macOS a bare build runs from
     the dev Joinery.app; anything else (and any failure to wrap) runs as is."""
     if sys.platform != "darwin" or any(
@@ -760,7 +763,7 @@ def wrapped_editor(binary: Path) -> Path:
     ):
         return binary
     try:
-        return dev_app(binary)
+        return dev_app(binary, copy_only=copy_only)
     except OSError:
         return binary
 
@@ -787,17 +790,49 @@ def launch(project: Path | None, *, editor: bool = False) -> dict[str, Any]:
     joinery_own = (
         binary.name.startswith("godot.") and ".editor." in binary.name
     ) or "Joinery.app/Contents/MacOS/" in str(binary)
-    # Another install's editor runs as it is: nothing of that tree is linked or copied.
+    # Another install's editor is copied (never hardlinked) into the dev .app bundle on macOS
+    # so macOS gives it a Dock icon, menu bar and proper AppKit activation without touching the other tree.
     foreign = any(other in binary.parents for other in other_installs(ROOT))
-    if project is not None:
-        args = [str(binary), "--editor", "--path", str(project.resolve())]
-    else:
-        args = [str(binary), "--project-manager"]
+    editor_args = (
+        ["--editor", "--path", str(project.resolve())]
+        if project is not None
+        else ["--project-manager"]
+    )
+    scene = (os.environ.get("JOINERY_GODOT_SCENE") or "").strip()
+    if project is not None and scene:
+        res_scene = scene if scene.startswith("res://") else f"res://{scene.lstrip('/')}"
+        editor_args.append(res_scene)
+    args = [str(binary), *editor_args]
+    exe = wrapped_editor(binary, copy_only=foreign) if foreign else wrapped_editor(binary)
+    bundle = (
+        next((p for p in exe.parents if p.suffix == ".app"), None)
+        if sys.platform == "darwin"
+        else None
+    )
+    if bundle is not None and bundle.is_dir():
+        # Launch through macOS LaunchServices (`open -n -a`) so AppKit registers it as a
+        # real foreground app (Dock icon, menu bar, active window) instead of a detached
+        # background process frozen on the desktop.
+        subprocess.run(
+            ["/usr/bin/open", "-n", "-a", str(bundle), "--args", *editor_args],
+            env=env,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            check=True,
+        )
+        pid = _find_launched_pid(exe, project)
+        return {
+            "started": True,
+            "pid": pid,
+            "mode": "editor" if project else "project-manager",
+            "editor": str(binary),
+            "warning": "" if joinery_own else STOCK_WARNING,
+        }
     # argv[0] stays the real binary, so process listings that look for this
     # editor by its path see the same command line; only the image differs.
     child = subprocess.Popen(
         args,
-        executable=str(binary if foreign else wrapped_editor(binary)),
+        executable=str(exe),
         env=env,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
@@ -810,3 +845,25 @@ def launch(project: Path | None, *, editor: bool = False) -> dict[str, Any]:
         "editor": str(binary),
         "warning": "" if joinery_own else STOCK_WARNING,
     }
+
+
+def _find_launched_pid(exe: Path, project: Path | None) -> int | None:
+    """Find the PID of a macOS editor just started via `open -n -a`."""
+    needle = str(project.resolve()) if project is not None else "--project-manager"
+    try:
+        out = subprocess.check_output(["ps", "-Ao", "pid=,args="], text=True)
+    except OSError:
+        return None
+    exe_str = str(exe)
+    best: int | None = None
+    for line in out.splitlines():
+        parts = line.strip().split(None, 1)
+        if len(parts) != 2:
+            continue
+        pid_s, cmd = parts
+        if exe_str in cmd and needle in cmd:
+            try:
+                best = int(pid_s)
+            except ValueError:
+                pass
+    return best

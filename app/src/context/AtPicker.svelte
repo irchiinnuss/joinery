@@ -107,7 +107,7 @@
       <p class="none">Nothing matches “{ctx.query}”</p>
     {/each}
   </div>
-  <button type="button" class="browse" onmousedown={(e) => e.preventDefault()} onclick={() => { ctx.picker = false; openPicker(); }} data-testid="at-open-scene"><Icon name="scene" cls="sm" />Open a scene beside the chat…</button>
+  <button type="button" class="browse" onmousedown={(e) => e.preventDefault()} onclick={() => { ctx.picker = false; openPicker(); }} data-testid="at-open-scene"><Icon name="scene" cls="sm" />Open Scene viewer…</button>
   {#if onbrowse}<button type="button" class="browse" onmousedown={(e) => e.preventDefault()} onclick={onbrowse}><Icon name="folder" cls="sm" />Browse files…</button>{/if}
 </div>
 

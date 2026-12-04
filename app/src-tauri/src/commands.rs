@@ -35,9 +35,18 @@ pub struct ProjectInfo {
     pub repo_source: RepoSource,
 }
 
-/// A project folder: an existing directory holding `project.godot` or `joinery.toml`.
+/// A project folder: an existing directory holding `project.godot` or `joinery.toml`,
+/// or a `.joinery` / `project.godot` file inside one.
 pub fn resolve_project(path: &str) -> Result<PathBuf, AppError> {
-    let dir = Path::new(path)
+    let raw = Path::new(path);
+    let target = if let Some(dir) = crate::setup::resolve_joinery_file(raw) {
+        dir
+    } else if raw.file_name().is_some_and(|f| f == "project.godot") {
+        raw.parent().map(Path::to_path_buf).unwrap_or_else(|| raw.to_path_buf())
+    } else {
+        raw.to_path_buf()
+    };
+    let dir = target
         .canonicalize()
         .map_err(|e| AppError::Project(format!("{path}: {e}")))?;
     if !dir.is_dir() {
@@ -110,6 +119,8 @@ pub struct Launch {
     /// Running for tests, never taking focus (JOINERY_BACKGROUND or `--background`):
     /// no desktop notifications.
     pub background: bool,
+    /// Show the zero-projects empty state without touching saved recent projects.
+    pub empty_projects: bool,
 }
 
 fn env(name: &str) -> Option<String> {
@@ -129,6 +140,7 @@ pub fn launch_options() -> Launch {
         palette: env("JOINERY_OPEN_PALETTE").is_some(),
         preview_path: env("JOINERY_PREVIEW"),
         background: env("JOINERY_BACKGROUND").is_some() || std::env::args().any(|a| a == "--background"),
+        empty_projects: env("JOINERY_EMPTY_PROJECTS").is_some() || std::env::args().any(|a| a == "--empty-projects"),
     }
 }
 

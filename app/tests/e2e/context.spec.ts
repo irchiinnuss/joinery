@@ -280,6 +280,19 @@ test.describe("chips", () => {
     expect(JSON.parse(saved!)[CIGARETTE_CHAT].map((c: { key: string }) => c.key)).toEqual(["file:game/ui/hud.gd:328-343"]);
   });
 
+  test("opening a new chat starts with no selected files even if an earlier new chat had chips", async ({ app, page }) => {
+    await app.open({ chat: CIGARETTE_CHAT, storage: { [`joinery.contextDraft:${PROJECT}`]: JSON.stringify({ "": SEED }) } });
+    await page.getByRole("button", { name: /New chat/ }).click();
+    await expect(composer(page).locator(".ctx[data-chip]")).toHaveCount(0);
+    // Add a chip in the new chat, then click New chat again -> must be empty.
+    await page.getByRole("textbox", { name: "Message" }).click();
+    await page.keyboard.type("@hud.gd");
+    await page.keyboard.press("Enter");
+    await expect(composer(page).locator(".ctx[data-chip]")).toHaveCount(1);
+    await page.getByRole("button", { name: /New chat/ }).click();
+    await expect(composer(page).locator(".ctx[data-chip]")).toHaveCount(0);
+  });
+
   test("hovering a chip shows exactly what is sent", async ({ app, page }) => {
     await app.open(seeded);
     await chip(page, `asset:${ALLIGATOR}`).hover();

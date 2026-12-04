@@ -580,15 +580,34 @@ func _pick(slot: Slot, request: Dictionary) -> void:
 		await RenderingServer.frame_post_draw
 		var image := slot.viewport.get_texture().get_image()
 		_id_off(restore)
-		if at.x >= 0 and at.y >= 0 and at.x < image.get_width() and at.y < image.get_height():
-			var colour := image.get_pixel(int(at.x), int(at.y))
+		var cx := int(round(at.x))
+		var cy := int(round(at.y))
+		var w := image.get_width()
+		var h := image.get_height()
+		# Check the exact pixel first, then a tight expanding ring (up to 4 px) so thin/small
+		# meshes and edges are forgiving to click. Each channel uses 4-step buckets (+2 center),
+		# so integer division by 4 tolerates ±1 sRGB/tonemap rounding without mixing IDs.
+		var offsets: Array[Vector2i] = [Vector2i(0, 0)]
+		for rad: int in range(1, 5):
+			for dy: int in range(-rad, rad + 1):
+				for dx: int in range(-rad, rad + 1):
+					if absi(dx) == rad or absi(dy) == rad:
+						offsets.append(Vector2i(dx, dy))
+		for off: Vector2i in offsets:
+			var px := cx + off.x
+			var py := cy + off.y
+			if px < 0 or py < 0 or px >= w or py >= h:
+				continue
+			var colour := image.get_pixel(px, py)
 			var r := roundi(colour.r * 255.0)
 			var g := roundi(colour.g * 255.0)
 			var b := roundi(colour.b * 255.0)
-			if (r - 2) % 4 == 0 and (g - 2) % 4 == 0 and (b - 2) % 4 == 0 and r + g + b > 0:
-				var index := (r - 2) / 4 | ((g - 2) / 4) << 6 | ((b - 2) / 4) << 12
-				if index >= 1 and index <= nodes.size():
-					found = nodes[index - 1]
+			if r + g + b <= 3:
+				continue
+			var index := (r / 4) | ((g / 4) << 6) | ((b / 4) << 12)
+			if index >= 1 and index <= nodes.size():
+				found = nodes[index - 1]
+				break
 	else:
 		var point := at
 		if slot.kind == "2d":

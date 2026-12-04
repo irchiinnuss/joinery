@@ -33,8 +33,12 @@
   <span class="sep" aria-hidden="true"></span>
   <div class="grp">
     {#if isScene}
+      <div class="seg scene-mode" role="radiogroup" aria-label="Scene view">
+        <button role="radio" aria-checked={files.sceneMode === "scene"} title="Visual scene viewer" onclick={() => (files.sceneMode = "scene")} data-testid="file-scene-mode"><Icon name="scene" cls="sm" />Scene</button>
+        <button role="radio" aria-checked={files.sceneMode === "source"} title="Raw .tscn source" onclick={() => (files.sceneMode = "source")} data-testid="file-source-mode"><Icon name="fileCode" cls="sm" />Source</button>
+      </div>
       {#if labels}<button class="btn ghost" onclick={() => void openScene(path)} data-testid="open-scene"><Icon name="scene" cls="sm" />Open scene</button>
-      {:else}<button class="icon-btn" aria-label="Open scene" title="See this scene beside the chat" onclick={() => void openScene(path)} data-testid="open-scene"><Icon name="scene" cls="sm" /></button>{/if}
+      {:else}<button class="icon-btn" aria-label="Open scene beside chat" title="Open this scene beside the chat" onclick={() => void openScene(path)} data-testid="open-scene"><Icon name="panelLeft" cls="sm" /></button>{/if}
     {/if}
     {#if labels}
       <button class="btn ghost" onclick={() => void openInGodotAt(path, sel?.from ?? line)}><Icon name="viewport" cls="sm" />Open in Godot</button>
@@ -63,5 +67,7 @@
   .actions { display: inline-flex; align-items: center; gap: 8px; flex: none; }
   .grp { display: inline-flex; align-items: center; gap: 4px; }
   .sep { width: 1px; height: 16px; background: var(--line-strong); flex: none; }
+  .scene-mode { height: 26px; }
+  .scene-mode button { display: inline-flex; align-items: center; gap: 4px; padding: 0 8px; font-size: 12px; }
   .icon-btn.pressed { color: var(--text); background: var(--bg-active); }
 </style>

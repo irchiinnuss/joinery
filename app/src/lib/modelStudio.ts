@@ -62,62 +62,37 @@ export function disposeModel(root: { traverse: (fn: (o: unknown) => void) => voi
   });
 }
 
-/** The wireframe overlay's lines: black like Blender's, a little lighter in the light theme. */
+/** The wireframe's line colour: crisp light lines on the dark studio, dark lines on the light studio. */
 export function wireColour(): { color: number; opacity: number } {
   const light = typeof document !== "undefined" && document.documentElement.getAttribute("data-theme") === "light";
-  return light ? { color: 0x141414, opacity: 0.8 } : { color: 0x000000, opacity: 0.85 };
+  return light ? { color: 0x1c1c1e, opacity: 0.72 } : { color: 0xd4d8de, opacity: 0.72 };
 }
 
-/** Blender's wireframe overlay: dark edges drawn over the shaded model (not the model
- *  turned into lines). Each mesh gets a twin with a wireframe material that follows its
- *  skinning and morphs; the shaded surface is pushed back a hair (polygon offset) so the
- *  edges never flicker on it. Returns a switch; the twins are made on first use. */
+/** Transparent wireframe mode: hides the solid textured materials and draws only the
+ *  see-through wireframe edges directly on each mesh (so skinning and morphs follow
+ *  natively). Restores the original materials when turned off. */
 export function wireOverlay(THREE: Three, model: T.Object3D): (on: boolean) => void {
-  let twins: T.Mesh[] | null = null;
+  let entries: { mesh: T.Mesh; original: T.Material | T.Material[] }[] | null = null;
   let mat: T.MeshBasicMaterial | null = null;
-  const shaded: T.Material[] = [];
   return (on) => {
-    if (on && !twins) {
+    if (on && !entries) {
       const { color, opacity } = wireColour();
       mat = new THREE.MeshBasicMaterial({ color, wireframe: true, transparent: true, opacity, depthWrite: false });
-      twins = [];
-      const meshes: T.Mesh[] = [];
+      entries = [];
       model.traverse((o) => {
         const m = o as T.Mesh;
-        if (m.isMesh && !m.userData.wireTwin) meshes.push(m);
+        if (m.isMesh) entries!.push({ mesh: m, original: m.material });
       });
-      for (const m of meshes) {
-        for (const s of Array.isArray(m.material) ? m.material : [m.material]) shaded.push(s);
-        const skinned = (m as T.SkinnedMesh).isSkinnedMesh ? (m as T.SkinnedMesh) : null;
-        let twin: T.Mesh;
-        if (skinned) {
-          const s = new THREE.SkinnedMesh(m.geometry, mat);
-          s.bind(skinned.skeleton, skinned.bindMatrix);
-          twin = s;
-        } else twin = new THREE.Mesh(m.geometry, mat);
-        twin.morphTargetInfluences = m.morphTargetInfluences;
-        twin.morphTargetDictionary = m.morphTargetDictionary;
-        twin.userData.wireTwin = true;
-        twin.name = "";
-        twin.renderOrder = 1;
-        twin.raycast = () => {};
-        m.add(twin);
-        twins.push(twin);
-      }
     }
-    if (!twins) return;
-    if (mat) {
+    if (!entries || !mat) return;
+    if (on) {
       // The theme may have changed since: the lines follow it.
       const { color, opacity } = wireColour();
       mat.color.setHex(color);
       mat.opacity = opacity;
     }
-    for (const t of twins) t.visible = on;
-    for (const s of shaded) {
-      s.polygonOffset = on;
-      s.polygonOffsetFactor = on ? 1 : 0;
-      s.polygonOffsetUnits = on ? 1 : 0;
-      s.needsUpdate = true;
+    for (const e of entries) {
+      e.mesh.material = on ? mat : e.original;
     }
   };
 }

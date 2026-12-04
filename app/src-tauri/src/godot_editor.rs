@@ -218,9 +218,9 @@ pub async fn godot_editor_state(project: String) -> Result<EditorState, AppError
     Ok(EditorState { running: pid.is_some(), pid })
 }
 
-/// Open the project in the Joinery Godot editor, or bring its open editor forward.
+/// Open the project (and optionally a specific scene) in the Godot editor, or bring its open editor forward.
 #[tauri::command]
-pub async fn open_project_in_godot(project: String) -> Result<OpenResult, AppError> {
+pub async fn open_project_in_godot(project: String, scene: Option<String>) -> Result<OpenResult, AppError> {
     let dir = resolve_project(&project)?;
     let probe = dir.clone();
     let running = tauri::async_runtime::spawn_blocking(move || running_editor(&probe)).await.ok().flatten();
@@ -235,13 +235,18 @@ pub async fn open_project_in_godot(project: String) -> Result<OpenResult, AppErr
     // another install, stock Godot) and handed to the CLI, so an install with no
     // built editor of its own still opens.
     let root = repo.clone();
-    let choice = tauri::async_runtime::spawn_blocking(move || crate::godot_bin::choose(&root))
+    let choice = tauri::async_runtime::spawn_blocking(move || crate::godot_bin::choose_external(&root))
         .await
         .map_err(|e| AppError::Project(e.to_string()))??;
     let caps = crate::caps::for_repo(&repo).await;
     let argv = caps.editor_launch_args(&dir.to_string_lossy());
     let args: Vec<&str> = argv.iter().map(String::as_str).collect();
-    let out = run_json_env(&repo, &args, None, &[("JOINERY_GODOT_BIN", choice.path.as_os_str())]).await?;
+    let scene_clean = scene.as_deref().map(str::trim).filter(|s| !s.is_empty());
+    let mut env: Vec<(&str, &std::ffi::OsStr)> = vec![("JOINERY_GODOT_BIN", choice.path.as_os_str())];
+    if let Some(s) = scene_clean {
+        env.push(("JOINERY_GODOT_SCENE", std::ffi::OsStr::new(s)));
+    }
+    let out = run_json_env(&repo, &args, None, &env).await?;
     let pid = out.get("pid").and_then(serde_json::Value::as_u64).and_then(|p| u32::try_from(p).ok());
     if let Some(pid) = pid {
         write_pid(&dir, pid);

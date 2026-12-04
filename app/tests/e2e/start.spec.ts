@@ -16,13 +16,13 @@ test.describe("connect an agent", () => {
   test("choosing a signed-in agent continues to the projects and is remembered", async ({ app, page }) => {
     await app.open({ project: null });
     await page.getByRole("option", { name: /Claude Code/ }).click();
-    await expect(page.getByRole("heading", { name: "Make your first game" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "New project" })).toBeVisible();
     expect(await page.evaluate(() => localStorage.getItem("joinery.agent"))).toBe("claude");
   });
 
   test("a remembered, signed-in agent passes straight through", async ({ app, page }) => {
     await app.open({ project: null, storage: { "joinery.agent": "claude" } });
-    await expect(page.getByRole("heading", { name: "Make your first game" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "New project" })).toBeVisible();
   });
 
   test("an agent that isn't signed in starts its sign-in", async ({ app, page }) => {
@@ -54,7 +54,7 @@ test.describe("connect an agent", () => {
     await expect(page.getByRole("alert")).toContainText("The provider rejected the API key");
     await page.getByLabel("API key").fill("sk-good");
     await save.click();
-    await expect(page.getByRole("heading", { name: "Make your first game" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "New project" })).toBeVisible();
     expect((await app.calls("connect_configure"))[1].args.form).toEqual({ id: "", driver: "codex", endpoint: "https://api.openai.com/v1", model: "gpt-4.1", key: "sk-good" });
     expect(await page.evaluate(() => localStorage.getItem("joinery.agent"))).toBe("codex");
   });
@@ -81,7 +81,7 @@ test.describe("projects", () => {
   });
 
   test("double-click opens; filter narrows by name", async ({ app, page }) => {
-    await app.open({ project: null, storage: AGENT, recent: [PROJECT, "/home/dev/lantern"] });
+    await app.open({ project: null, storage: AGENT, recent: [PROJECT, "/home/dev/lantern"], previewFiles: true });
     await page.getByLabel("Filter projects").fill("lant");
     await expect(page.getByRole("option")).toHaveCount(1);
     await page.getByLabel("Filter projects").fill("");
@@ -90,7 +90,7 @@ test.describe("projects", () => {
   });
 
   test("right-click removes a project from the list (asks first)", async ({ app, page }) => {
-    await app.open({ project: null, storage: AGENT, recent: [PROJECT, "/home/dev/lantern"] });
+    await app.open({ project: null, storage: AGENT, recent: [PROJECT, "/home/dev/lantern"], previewFiles: true });
     await page.getByRole("option", { name: /lantern/ }).click({ button: "right" });
     await page.getByRole("menuitem", { name: "Remove from projects" }).click();
     await expect(page.getByText("Remove this project from the list?")).toBeVisible();
@@ -106,17 +106,46 @@ test.describe("projects", () => {
     await page.getByRole("button", { name: "Agent: Claude Code" }).click();
     await page.getByRole("menuitem", { name: "Change agent…" }).click();
     await expect(page.getByRole("heading", { name: "Connect an agent" })).toBeVisible();
+    // Can return to the projects list without switching agent.
+    await page.getByRole("button", { name: "Back to projects" }).click();
+    await expect(page.getByRole("option", { name: /Yard Day/ })).toBeVisible();
+  });
+
+  test("shows project icon, git branch, and project info drawer without opening", async ({ app, page }) => {
+    await app.open({ project: null, storage: AGENT, recent: [PROJECT, "/home/dev/lantern"], previewFiles: true });
+    const yard = page.getByRole("option", { name: /Yard Day/ });
+    await expect(yard.locator("img.picon")).toBeVisible();
+    await expect(yard.locator(".branch")).toHaveText("main");
+    const lantern = page.getByRole("option", { name: /lantern/ });
+    await expect(lantern.locator(".picon.placeholder .jmark")).toBeVisible();
+    await expect(lantern.locator(".branch")).toHaveText("feat/lantern");
+
+    const infoBtn = page.getByRole("button", { name: "Project info for Yard Day" });
+    await infoBtn.click();
+    const drawer = page.getByRole("region", { name: "Project info: Yard Day" });
+    await expect(drawer).toBeVisible();
+    await expect(drawer).toContainText("A sunny yard-care sandbox.");
+    await expect(drawer).toContainText("Godot 4.7 · Forward+");
+    await expect(drawer).toContainText("2 uncommitted changes");
+    await expect(drawer).toContainText("a1b2c3d Add hedge trimmer");
+    await expect(drawer.locator(".tools-row .tool-glyph")).toHaveCount(3);
+    await expect(drawer.locator(".plugin-chip")).toHaveCount(2);
+    await expect(drawer).toContainText("GUT");
+    await expect(drawer).not.toContainText("chats");
+    // Clicking again collapses the inline drawer.
+    await infoBtn.click();
+    await expect(drawer).toBeHidden();
   });
 
   test("open existing: the import dialog checks the folder", async ({ app, page }) => {
     await app.open({ project: null, storage: AGENT, pick: "/home/dev/notes" });
     await page.getByRole("button", { name: "Open existing project…" }).click();
     const dialog = page.getByRole("dialog", { name: "Open existing project" });
-    await expect(dialog.getByText('Please choose a "project.godot"')).toBeVisible();
+    await expect(dialog.getByText('Please choose a ".joinery" file')).toBeVisible();
     await expect(dialog.getByRole("button", { name: "Import" })).toBeDisabled();
     await dialog.getByLabel("Project folder").fill("/home/dev/old.zip");
     await expect(dialog.getByText("isn't in Joinery yet")).toBeVisible();
-    await dialog.getByLabel("Project folder").fill("/home/dev/my-game/project.godot");
+    await dialog.getByLabel("Project folder").fill("/home/dev/my-game/project.joinery");
     await expect(dialog.getByText("Valid project found at path.")).toBeVisible();
     await dialog.getByRole("button", { name: "Import" }).click();
     await expect(page.locator(".ws-name")).toHaveText("my-game");

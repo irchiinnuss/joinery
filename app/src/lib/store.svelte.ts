@@ -55,6 +55,8 @@ export const app = $state({
   autoContinue: true,
   /** The projects screen opens straight into New project / Open existing project. */
   startAction: "" as "" | "new" | "import",
+  /** Launch flag: show the zero-projects empty state without touching saved projects. */
+  emptyProjects: false,
   project: null as ProjectInfo | null,
   view: "chat" as View,
   agent: "claude",
@@ -231,6 +233,10 @@ export function connected(agent: string, method: string, profile = "") {
 export function changeAgent() {
   app.autoContinue = false;
   app.stage = "connect";
+}
+export function backToProjects() {
+  app.autoContinue = true;
+  app.stage = "projects";
 }
 /** Add a project to the top of the projects list. */
 export function rememberProject(path: string) {
@@ -418,10 +424,12 @@ export async function reloadOpenChat(chatId: string) {
 export function newChat() {
   app.chatError = null;
   app.chatId = "";
+  app.contextChange = false;
   // A new chat of its own, even while another new chat is still at work.
   app.newKey = newKey();
   data.items = [];
   app.view = "chat";
+  requestHooks.newChat();
   if (app.project) writeStore(lastChatKey(app.project.path), "");
 }
 
@@ -689,6 +697,7 @@ export const requestHooks = {
   lines: (): string[] => [],
   targets: (): Record<string, string>[] => [],
   sent: () => {},
+  newChat: () => {},
 };
 
 /** The request as sent: the user's words, then the context and tool choice they set. */

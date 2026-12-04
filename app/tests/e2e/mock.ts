@@ -559,12 +559,45 @@ function backend(data: {
         return { profile: { id: "api_feedfacecafebeef", name: f.model, driver: f.driver, endpoint: f.endpoint, model: f.model, method: `API: ${f.model}` } };
       }
       case "project_rows":
-        return (args.paths as string[]).map((p) => ({ path: p, name: p === data.project ? "Yard Day" : p.split("/").pop(), exists: !p.includes("missing"), modified: p.includes("missing") ? 0 : 1795900000 }));
+        return (args.paths as string[]).map((p) => ({
+          path: p,
+          name: p === data.project ? "Yard Day" : p.split("/").pop(),
+          exists: !p.includes("missing"),
+          modified: p.includes("missing") ? 0 : 1795900000,
+          icon: p === data.project ? "texture.png" : null,
+          branch: p.includes("missing") ? null : p === data.project ? "main" : "feat/lantern",
+        }));
+      case "project_details": {
+        const p = String(args.path);
+        const missing = p.includes("missing");
+        const isYard = p === data.project;
+        return {
+          path: p,
+          name: isYard ? "Yard Day" : p.split("/").pop(),
+          exists: !missing,
+          modified: missing ? 0 : 1795900000,
+          icon: isYard ? "texture.png" : null,
+          branch: missing ? null : isYard ? "main" : "feat/lantern",
+          description: isYard ? "A sunny yard-care sandbox." : null,
+          godot_version: missing ? null : "4.7",
+          renderer: missing ? null : "Forward+",
+          main_scene: isYard ? "res://game/yard.tscn" : null,
+          tools: isYard ? ["blender", "godot", "krita"] : [],
+          plugins: isYard ? ["Joinery", "GUT"] : [],
+          has_joinery: !missing,
+          has_art_bible: isYard,
+          chat_count: isYard ? 3 : 0,
+          git_dirty: missing ? null : isYard ? 2 : 0,
+          git_last_commit: missing ? null : "a1b2c3d Add hedge trimmer",
+          git_last_commit_time: missing ? null : 1795899000,
+          git_remote: isYard ? "https://github.com/example/yard-day.git" : null,
+        };
+      }
       case "import_check": {
         const p = String(args.path);
-        const folder = p.replace(/\/project\.godot$/, "");
+        const folder = p.replace(/\/(project\.godot|[^/]+\.joinery)$/, "");
         if (p.endsWith(".zip")) return { ok: false, message: "Opening a game from a \".zip\" file isn't in Joinery yet. Unzip it, then choose its folder.", folder: "" };
-        return folder.includes("game") || folder === data.project ? { ok: true, message: "Valid project found at path.", folder } : { ok: false, message: "Please choose a \"project.godot\", a directory with one, or a \".zip\" file.", folder: "" };
+        return folder.includes("game") || folder === data.project ? { ok: true, message: "Valid project found at path.", folder } : { ok: false, message: "Please choose a \".joinery\" file, a \"project.godot\", a directory with one, or a \".zip\" file.", folder: "" };
       }
       case "wizard_catalogue": {
         const part = (k: string) => {
@@ -676,17 +709,26 @@ function backend(data: {
       }
       case "files_search": {
         const index = (await (await fetch("/tests/fixtures/yard-files/index.json")).json()) as string[];
-        const q = String(args.query).toLowerCase();
+        const q = String(args.query);
         const exts = (args.exts as string[]) ?? [];
-        const matches: { path: string; line: number; col: number; text: string }[] = [];
+        const matches: { path: string; line: number; col: number; len: number; text: string }[] = [];
         let searched = 0;
+        let re: RegExp | undefined;
+        if (args.regex) {
+          try {
+            re = new RegExp(q, "iu");
+          } catch (e) {
+            return { matches: [], files_searched: 0, files_matched: 0, truncated: false, elapsed_ms: 1, error: String((e as Error).message).replace(/^Invalid regular expression: [^:]+: /, "") };
+          }
+        }
         for (const path of index.sort()) {
           if (exts.length && !exts.includes(path.split(".").pop() ?? "")) continue;
           searched++;
           const text = await (await fetch(`/tests/fixtures/yard-files/${path}`)).text();
           text.split("\n").forEach((line, i) => {
-            const col = line.toLowerCase().indexOf(q);
-            if (col >= 0) matches.push({ path, line: i + 1, col, text: line });
+            const m = re?.exec(line);
+            const col = m ? m.index : line.toLowerCase().indexOf(q.toLowerCase());
+            if (col >= 0) matches.push({ path, line: i + 1, col, len: m ? m[0].length : q.length, text: line });
           });
         }
         return { matches, files_searched: searched, files_matched: new Set(matches.map((m) => m.path)).size, truncated: false, elapsed_ms: 3 };

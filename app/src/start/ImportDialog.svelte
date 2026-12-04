@@ -15,7 +15,7 @@
     void importCheck(p).then((c) => { if (p === path) check = c; });
   });
   async function browse() {
-    const [picked] = await pickPaths("Open a game", "Godot project", ["godot", "zip"], false);
+    const [picked] = await pickPaths("Open a game", "Joinery or Godot project", ["joinery", "godot", "zip"], false);
     if (picked) path = picked;
   }
 </script>

@@ -4,7 +4,7 @@
   import StartTitle from "./StartTitle.svelte";
   import ApiKeyForm from "./ApiKeyForm.svelte";
   import { connectLogin, connectOverview, openExternal } from "../lib/api";
-  import { app, connected, globalAgent, toggleTheme } from "../lib/store.svelte";
+  import { app, backToProjects, connected, globalAgent, toggleTheme } from "../lib/store.svelte";
   import type { AgentRow, ConnectStatus } from "../lib/setup-types";
   import { AGENTS, ICONS } from "./providers";
 
@@ -135,6 +135,15 @@
     });
   }
 
+  const canGoBack = $derived(!app.autoContinue && !!globalAgent());
+
+  function onkey(e: KeyboardEvent) {
+    if (e.key === "Escape" && page === "list" && canGoBack && !busy) {
+      e.preventDefault();
+      backToProjects();
+    }
+  }
+
   onMount(() => {
     void refresh();
     timer = setInterval(() => {
@@ -144,12 +153,17 @@
   onDestroy(() => clearInterval(timer));
 </script>
 
+<svelte:window onkeydown={onkey} />
+
 <div class="start">
   <StartTitle><button class="icon-btn" title="Toggle theme" aria-label="Toggle theme" onclick={toggleTheme}><Icon name={app.theme === "dark" ? "sun" : "moon"} /></button></StartTitle>
   <div class="column">
     {#if page === "api"}
       <ApiKeyForm {status} selectedAgent={selected} onback={() => (page = "list")} onsaved={onSaved} />
     {:else}
+      {#if canGoBack}
+        <button class="back" title="Back to projects" onclick={backToProjects}><Icon name="chevL" cls="sm" />Back to projects</button>
+      {/if}
       <h1>Connect an agent</h1>
       <div class="cards" role="listbox" aria-label="Agents">
         {#each listed as r (r.id)}
@@ -204,6 +218,8 @@
   /* The short stack sits at the window's optical centre, a little above the middle. */
   .column { width: min(480px, calc(100vw - 32px)); margin: auto; padding: 32px 0 12vh; display: flex; flex-direction: column; gap: 8px; }
   h1 { margin: 0 0 8px; font-size: 20px; font-weight: 500; }
+  .back { align-self: flex-start; display: inline-flex; gap: 4px; align-items: center; color: var(--text-2); margin-bottom: 4px; transition: color var(--t-fast); }
+  .back:hover { color: var(--text); }
   .cards { display: flex; flex-direction: column; gap: 8px; }
   .card { display: flex; align-items: center; gap: 12px; height: 48px; padding: 0 16px; border: 1px solid var(--line-strong); border-radius: var(--r-lg); background: var(--bg-raised); text-align: left; transition: border-color var(--t-fast), background var(--t-fast), transform var(--t-fast); }
   .card:hover:not(:disabled) { background: var(--bg-hover); }

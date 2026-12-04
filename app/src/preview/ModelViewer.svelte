@@ -233,7 +233,7 @@
     <label class="toggle"><FormCheck bind:checked={wire} aria-label="Wireframe" />Wireframe</label>
     <button class="btn sm" onclick={() => reset()}>Reset view</button>
   </div>
-  {#if stats}<p class="stats">{stats}</p>{/if}
+  {#if stats}<p class="stats" class:has-anim={anim.clips.length > 0}>{stats}</p>{/if}
   {#if status === ""}<div class="animbar"><AnimationBar state={anim} anim={animator} /></div>{/if}
 </div>
 
@@ -258,5 +258,6 @@
   /* The animation row along the bottom; the stats sit above it. */
   .animbar { position: absolute; left: 8px; right: 8px; bottom: 8px; display: flex; justify-content: flex-start; }
   .animbar :global(.anim) { flex: 1; }
-  .stats { position: absolute; left: 8px; bottom: 48px; margin: 0; font-size: 12px; color: var(--on-viewport); background: color-mix(in srgb, var(--overlay) 70%, transparent); padding: 2px 8px; border-radius: var(--r-xs); }
+  .stats { position: absolute; left: 8px; bottom: 40px; margin: 0; font-size: 12px; color: var(--on-viewport); background: color-mix(in srgb, var(--overlay) 70%, transparent); padding: 2px 8px; border-radius: var(--r-xs); }
+  .stats.has-anim { bottom: 68px; }
 </style>

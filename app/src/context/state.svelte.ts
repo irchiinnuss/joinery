@@ -58,13 +58,15 @@ const keyOf = (project: string, chat: string) => `${project}\u0000${chat}`;
 /** The open chat's chips (the draft), without the selected change. */
 export function chips(): Chip[] {
   const project = app.project?.path ?? "";
+  // Unsent new-chat drafts (chatId === "") are never loaded from localStorage so opening a new chat starts clean.
+  if (!app.chatId) return ctx.drafts[keyOf(project, "")] ?? [];
   return ctx.drafts[keyOf(project, app.chatId)] ?? storedFor(project)[app.chatId] ?? [];
 }
 function setChips(list: Chip[]) {
   const project = app.project?.path ?? "";
   ctx.drafts = { ...ctx.drafts, [keyOf(project, app.chatId)]: list };
   const all = storedFor(project);
-  if (list.length) all[app.chatId] = list;
+  if (list.length && app.chatId) all[app.chatId] = list;
   else delete all[app.chatId];
   if (project) write(draftKey(project), JSON.stringify(all));
 }
@@ -127,3 +129,4 @@ export function addSelection(): boolean {
 requestHooks.lines = lines;
 requestHooks.targets = targets;
 requestHooks.sent = clearChips;
+requestHooks.newChat = clearChips;

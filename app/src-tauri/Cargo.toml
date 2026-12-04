@@ -31,6 +31,8 @@ image = { version = "0.25.10", default-features = false, features = ["png", "jpe
 joinery-protocol = { workspace = true, features = ["async"] }
 # Line and word diffs for the diff view (src/diff.rs); exact version, no default features but text.
 similar = { version = "=3.2.1", default-features = false, features = ["std", "text"] }
+# Regular-expression search in files (src/files.rs).
+regex.workspace = true
 
 # Voice input (src/voice.rs): Apple's Speech framework, on-device only, and the
 # AVAudioEngine input tap that feeds it. Exact versions, the objc2 line tauri uses.
