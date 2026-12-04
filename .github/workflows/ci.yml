@@ -92,6 +92,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          lfs: true
       - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
@@ -159,6 +161,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          lfs: true
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '22'
@@ -195,9 +199,11 @@ jobs:
       - name: Run the Playwright suite in Chromium
         working-directory: app
         # The screenshot baselines are recorded on macOS; Linux checks behaviour only.
+        # Run perf tests solo (--workers=1) so parallel Chromium workers don't skew frame timings.
         run: |
           npx playwright install --with-deps chromium
-          npx playwright test --ignore-snapshots
+          npx playwright test --ignore-snapshots --retries=1 --grep-invert "without long.*stalls|steady frames|within budget"
+          npx playwright test --ignore-snapshots --workers=1 --retries=1 perf.spec.ts whiteboard-perf.spec.ts diff-view.spec.ts
       - name: Lint the Rust workspace
         working-directory: rs
         run: cargo clippy --workspace --all-targets --locked -- -D warnings

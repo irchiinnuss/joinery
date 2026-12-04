@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from joinery import desktop
+from joinery import desktop, distribution
 from joinery.recipe import load_recipe, record
 from joinery.workspace import index, open_asset, watch_stamp
 from tests.test_recipe import FakeRunner
@@ -35,6 +35,7 @@ def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setattr(desktop.shutil, "which", lambda name: f"/apps/{name}")
     # Programs come from PATH here, not from apps this machine has installed.
     monkeypatch.setattr(desktop, "mac_app", lambda tool, spec: None)
+    monkeypatch.setattr(distribution, "stock_godot", lambda: None)
     return tmp_path
 
 
