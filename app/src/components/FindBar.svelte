@@ -34,17 +34,17 @@
 
   function search(q: string) {
     ranges = [];
-    const needle = q.toLowerCase();
-    if (root && needle) {
+    if (root && q) {
+      // Take UTF-16 offsets directly from the original text so they match DOM Range.
+      const needle = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "giu");
       const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
         acceptNode: (n) => (n.parentElement?.closest("button, time, [aria-hidden='true']") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
       });
       for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-        const text = (n.nodeValue ?? "").toLowerCase();
-        for (let i = text.indexOf(needle); i >= 0; i = text.indexOf(needle, i + needle.length)) {
+        for (const match of (n.nodeValue ?? "").matchAll(needle)) {
           const r = new Range();
-          r.setStart(n, i);
-          r.setEnd(n, i + needle.length);
+          r.setStart(n, match.index);
+          r.setEnd(n, match.index + match[0].length);
           ranges.push(r);
         }
       }

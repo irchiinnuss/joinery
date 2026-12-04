@@ -2197,7 +2197,7 @@ dependencies = [
 
 [[package]]
 name = "joinery"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "anyhow",
  "joinery-policy",
@@ -2210,7 +2210,7 @@ dependencies = [
 
 [[package]]
 name = "joinery-app"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "block2",
  "hex",
@@ -2237,7 +2237,7 @@ dependencies = [
 
 [[package]]
 name = "joinery-policy"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "anyhow",
  "fancy-regex",
@@ -2252,7 +2252,7 @@ dependencies = [
 
 [[package]]
 name = "joinery-protocol"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "criterion",
  "serde",
@@ -2263,7 +2263,7 @@ dependencies = [
 
 [[package]]
 name = "joinery-tx"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "anyhow",
  "filetime",

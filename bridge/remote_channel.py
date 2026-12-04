@@ -37,7 +37,7 @@ from pathlib import Path
 from typing import Any
 
 from joinery.platform_support import private_directory
-from joinery.remote.actions import Refused, admit, route
+from joinery.remote.actions import Refused, admit, needs_opening, route
 from joinery.remote.media import checked_media, scrub
 from joinery.remote.paths import hosts_dir, project_id, remember, write_private_json
 
@@ -59,6 +59,8 @@ NO_EDITOR_ANSWER = "The editor didn't answer. Look at the machine."
 PENDING = "The editor hasn't answered yet. What it does will show here."
 #: What starts work, refused once an editor takes the project over.
 STARTS = frozenset({"prompt", "chat_task", "todo_go", "provider_switch"})
+CHANGE_MISSING = "That change isn't waiting."
+OPEN_CHANGE = "Open the change first: it has notes to read."
 TAKING_OVER = (
     "The editor on your Mac is taking this project over. Carry on there, or stop "
     "the running request."
@@ -114,6 +116,16 @@ class RemoteChannel:
         self.inbox: asyncio.Queue[tuple[dict[str, Any], Origin]] = asyncio.Queue()
         self.seq = 0
         self.ring: deque[tuple[int, dict[str, Any]]] = deque(maxlen=RING)
+        # Current host state also survives when its original events leave the ring.
+        self.previews: dict[str, dict[str, Any]] = {}
+        self.opened: dict[str, dict[str, int]] = {}
+        self.todo: dict[str, Any] | None = None
+        self.main_chat = ""
+        self.main_working = False
+        self.main_step = ""
+        self.chat_tasks: dict[str, dict[str, Any]] = {}
+        self.focused = False
+        self.last_event = 0.0
         #: The newest media list of each change, as the host sent it (with paths).
         self.media: dict[str, list[dict[str, Any]]] = {}
         self._token = secrets.token_urlsafe(32)
@@ -217,6 +229,7 @@ class RemoteChannel:
         if shown is None:
             return
         self.seq += 1
+        self._track(shown)
         item = (self.seq, shown)
         self.ring.append(item)
         for queue in [*self._subscribers]:
@@ -228,6 +241,68 @@ class RemoteChannel:
                 with contextlib.suppress(asyncio.QueueEmpty):
                     queue.get_nowait()
                 queue.put_nowait(None)
+
+    def _track(self, event: dict[str, Any]) -> None:
+        kind = event.get("kind")
+        tx = str(event.get("transaction_id") or "")
+        task = str(event.get("task_id") or "")
+        if kind == "presence":
+            self.focused = bool(event.get("focused"))
+            return
+        self.last_event = time.time()
+        if kind == "file_preview" and tx:
+            self.opened.pop(tx, None)
+            event["revision"] = self.seq
+            chat = self.chat_tasks.get(task, {}).get("chat_id") or self.main_chat
+            if not event.get("chat_id") and chat:
+                event["chat_id"] = chat
+            self.previews[tx] = event
+        elif kind in {"review_media", "review_notes"} and tx in self.previews:
+            if kind == "review_notes":
+                self.opened.pop(tx, None)
+                event["revision"] = self.seq
+            else:
+                event["media_pending"] = False
+            self.previews[tx] = {**self.previews[tx], **event, "kind": "file_preview"}
+        elif kind == "file_decision":
+            self.previews.pop(tx, None)
+            self.opened.pop(tx, None)
+        elif kind == "todo":
+            if event.get("state") in {"dropped", "cancelled", "done", "passed", "failed"}:
+                if self.todo and self.todo.get("todo_id") == event.get("todo_id"):
+                    self.todo = None
+            elif self.todo and self.todo.get("todo_id") == event.get("todo_id"):
+                self.todo = {**self.todo, **event}
+            elif event.get("steps"):
+                self.todo = event
+        elif task:
+            if kind == "task" and event.get("origin") == "chat":
+                if event.get("state") in {"in_review", "accepted", "discarded", "done", "failed", "stopped", "cancelled"}:
+                    self.chat_tasks.pop(task, None)
+                else:
+                    self.chat_tasks[task] = {**self.chat_tasks.get(task, {}), **event}
+        elif kind in {"chat", "request"} and event.get("chat_id"):
+            self.main_chat = str(event["chat_id"])
+        elif kind == "execution" or (kind == "turn_state" and event.get("state") == "working"):
+            self.main_working = True
+            self.main_step = "Thinking…"
+        elif kind == "progress" or (kind == "trail" and event.get("state") == "running" and event.get("note") != "thought"):
+            self.main_step = str(event.get("text") or "")
+        elif kind == "done":
+            self.main_working = False
+            self.main_step = ""
+
+    def snapshot(self) -> dict[str, Any]:
+        return {
+            "previews": list(self.previews.values()),
+            "todo": self.todo,
+            "main_chat": self.main_chat,
+            "main_working": self.main_working,
+            "main_step": self.main_step,
+            "chat_tasks": list(self.chat_tasks.values()),
+            "focused": self.focused,
+            "last": self.last_event,
+        }
 
     def projected(self, event: dict[str, Any]) -> dict[str, Any] | None:
         """``event`` as a device sees it: None for the editor's bookkeeping; media named
@@ -242,7 +317,9 @@ class RemoteChannel:
         if isinstance(media, list) and identifier:
             self.media[identifier] = [m for m in media if isinstance(m, dict)]
             if len(self.media) > 50:
-                self.media.pop(next(iter(self.media)))
+                old = next((tx for tx in self.media if tx != identifier and tx not in self.previews), None)
+                if old is not None:
+                    self.media.pop(old)
             shown["media"] = [
                 _media_item(item, identifier, index)
                 for index, item in enumerate(self.media[identifier])
@@ -355,8 +432,9 @@ class RemoteChannel:
         )
         hello = self.hello()
         # Asked from further back than the ring holds: the device reads the chat again.
-        # From 0, the ring is the device's catch-up: what waits now is in it.
         hello["gap"] = since + 1 < int(hello["oldest"])
+        if hello["gap"]:
+            hello["snapshot"] = self.snapshot()
         backlog = [item for item in self.ring if item[0] > since]
         self._subscribers.add(queue)
         try:
@@ -383,6 +461,15 @@ class RemoteChannel:
                 str(request.get("side", "")),
             )
             return {"ok": True, "path": str(path)}
+        if op == "review":
+            tx = str(request.get("transaction_id", ""))
+            preview = self.previews.get(tx)
+            if preview is None:
+                return {"ok": False, "text": CHANGE_MISSING}
+            device_id = request.get("open_for")
+            if isinstance(device_id, str) and device_id:
+                self.opened.setdefault(tx, {})[device_id] = preview["revision"]
+            return {"ok": True, "preview": {**preview, "needs_opening": needs_opening(preview)}}
         if op == "state":
             return {"ok": True, **self.hello()}
         if op == "release":
@@ -410,6 +497,15 @@ class RemoteChannel:
             action = admit(request.get("action"), origin.scopes)
         except Refused as exc:
             return {"ok": False, "refused": True, "text": str(exc)}
+        if action["kind"] == "decision" and action["accept"] and (
+            self.seq > 0 or action["transaction_id"] in self.previews
+        ):
+            tx = action["transaction_id"]
+            preview = self.previews.get(tx)
+            if preview is None:
+                return {"ok": False, "refused": True, "text": CHANGE_MISSING}
+            if needs_opening(preview) and self.opened.get(tx, {}).get(origin.device_id) != preview["revision"]:
+                return {"ok": False, "refused": True, "text": OPEN_CHANGE}
         if self.releasing and action["kind"] in STARTS:
             # The editor is taking this project over: Stop, Accept and Discard still
             # work here, but nothing new starts that would keep it waiting.

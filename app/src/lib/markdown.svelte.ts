@@ -266,15 +266,55 @@ export function settle(src: string): string {
 
 const cache = new Map<string, { html: string; waiting: boolean }>();
 
+/** Incremental lexer state for the currently streaming reply so only the
+ *  mutable tail block is re-lexed on each delta (PERF-04). */
+let streamLex: { stableText: string; stableTokens: Token[] } = { stableText: "", stableTokens: [] };
+
+function lexIncremental(text: string, streaming: boolean): Token[] {
+  if (!streaming) {
+    streamLex = { stableText: "", stableTokens: [] };
+    return marked.lexer(text);
+  }
+  const canReuse = streamLex.stableText.length > 0 && text.startsWith(streamLex.stableText);
+  const tailRaw = canReuse ? text.slice(streamLex.stableText.length) : text;
+  const settledTail = settle(tailRaw);
+  const tailTokens = marked.lexer(settledTail);
+  // Reference link definitions can alter earlier blocks, so fall back to a full lex if one appears.
+  if (tailTokens.some((t) => t.type === "def")) {
+    streamLex = { stableText: "", stableTokens: [] };
+    return marked.lexer(settle(text));
+  }
+  const combined = canReuse ? [...streamLex.stableTokens, ...tailTokens] : tailTokens;
+  // Advance the stable prefix only across complete raw tokens before the final mutable token.
+  if (tailTokens.length >= 2) {
+    let advance = 0;
+    const newlyStable: Token[] = [];
+    for (let i = 0; i < tailTokens.length - 1; i++) {
+      const tok = tailTokens[i];
+      if (!tailRaw.startsWith(tok.raw, advance)) break;
+      advance += tok.raw.length;
+      newlyStable.push(tok);
+    }
+    if (advance > 0) {
+      streamLex = {
+        stableText: (canReuse ? streamLex.stableText : "") + tailRaw.slice(0, advance),
+        stableTokens: canReuse ? [...streamLex.stableTokens, ...newlyStable] : newlyStable,
+      };
+    }
+  } else if (!canReuse) {
+    streamLex = { stableText: "", stableTokens: [] };
+  }
+  return combined;
+}
+
 /** A reply as its blocks. `streaming`: it is still being written. */
 export function renderBlocks(text: string, streaming = false): Block[] {
   // Read so replies draw again when the code colours or KaTeX arrive.
   void loaded.gen;
-  const src = streaming ? settle(text) : text;
   run.streaming = streaming;
   let tokens: Token[];
   try {
-    tokens = marked.lexer(src);
+    tokens = lexIncremental(text, streaming);
   } catch {
     return [{ type: "paragraph", html: `<p>${escapeHtml(text)}</p>` }];
   }

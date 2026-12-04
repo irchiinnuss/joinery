@@ -14,6 +14,7 @@
 //! machine's cores and the result is one batch in path order, capped at MAX_MATCHES
 //! lines.
 
+use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Instant;
@@ -92,10 +93,18 @@ pub fn listing(dir: &Path, show: &[String]) -> Vec<FileRow> {
     }
     paths.sort();
     paths.dedup();
+    let root = dir.canonicalize().ok();
     paths
         .into_iter()
         .filter_map(|path| {
-            let meta = std::fs::metadata(dir.join(&path)).ok()?;
+            let full = dir.join(&path);
+            if let Some(ref root) = root {
+                let canon = std::fs::canonicalize(&full).ok()?;
+                if !canon.starts_with(root) {
+                    return None;
+                }
+            }
+            let meta = std::fs::metadata(&full).ok()?;
             meta.is_file().then_some(FileRow { size: meta.len(), path })
         })
         .collect()
@@ -213,11 +222,18 @@ fn scan(path: &str, text: &str, query: &Query, cap: usize) -> Vec<Match> {
 }
 
 /// One file's matches, or None when it isn't searchable text.
-fn search_file(dir: &Path, row: &FileRow, query: &Query) -> Option<Vec<Match>> {
+fn search_file(dir: &Path, root: Option<&Path>, row: &FileRow, query: &Query) -> Option<Vec<Match>> {
     if row.size > MAX_SEARCH_BYTES {
         return None;
     }
-    let bytes = std::fs::read(dir.join(&row.path)).ok()?;
+    let full = dir.join(&row.path);
+    if let Some(root) = root {
+        let canon = std::fs::canonicalize(&full).ok()?;
+        if !canon.starts_with(root) {
+            return None;
+        }
+    }
+    let bytes = std::fs::read(&full).ok()?;
     // Binary files (a NUL in the first 8 KB) are skipped, as ripgrep does.
     if bytes[..bytes.len().min(8192)].contains(&0) {
         return None;
@@ -235,12 +251,14 @@ pub fn search(dir: &Path, word: &str, exts: &[String], regex: bool) -> SearchRes
         Ok(query) => query,
         Err(error) => return SearchResult { error: Some(error), ..SearchResult::default() },
     };
+    let root = dir.canonicalize().ok();
     let rows: Vec<FileRow> = listing(dir, &[]).into_iter().filter(|r| wanted(&r.path, exts)).collect();
     let threads = std::thread::available_parallelism().map_or(4, |n| n.get()).clamp(1, 16);
     let chunk = rows.len().div_ceil(threads).max(1);
     // Each worker takes a contiguous run of the sorted list, so joining them in
     // order keeps the result in path order.
     let parts: Vec<(usize, Vec<Match>)> = std::thread::scope(|s| {
+        let root_ref = root.as_deref();
         let handles: Vec<_> = rows
             .chunks(chunk)
             .map(|part| {
@@ -249,7 +267,7 @@ pub fn search(dir: &Path, word: &str, exts: &[String], regex: bool) -> SearchRes
                     let mut searched = 0;
                     let mut found = Vec::new();
                     for row in part {
-                        if let Some(hits) = search_file(dir, row, query) {
+                        if let Some(hits) = search_file(dir, root_ref, row, query) {
                             searched += 1;
                             found.extend(hits);
                             if found.len() >= MAX_MATCHES {
@@ -374,6 +392,17 @@ pub fn files_open_external(project: String, path: String) -> Result<(), AppError
 
 /// The most the editor opens for editing; a bigger file is shown, read-only.
 pub const MAX_EDIT_BYTES: usize = 8 * 1024 * 1024;
+/// Maximum bytes read into a read-only preview when a file exceeds `MAX_EDIT_BYTES`
+/// or isn't plain UTF-8 text.
+const MAX_READONLY_PREVIEW_BYTES: usize = 400_000;
+
+/// Read at most `limit` bytes from `full` without allocating for the full file size.
+fn read_prefix(full: &Path, limit: usize) -> Result<Vec<u8>, AppError> {
+    let file = std::fs::File::open(full).map_err(|e| AppError::Project(e.to_string()))?;
+    let mut buf = Vec::new();
+    file.take(limit as u64).read_to_end(&mut buf).map_err(|e| AppError::Project(e.to_string()))?;
+    Ok(buf)
+}
 
 /// A file as the editor opens it: its text, its hash (to tell on save whether it
 /// changed on disk meanwhile), and whether the user may edit it.
@@ -406,16 +435,28 @@ pub fn read_only_reason(rel: &str) -> String {
 }
 
 pub fn read_for_edit(full: &Path, rel: &str) -> Result<FileText, AppError> {
+    let meta = std::fs::metadata(full).map_err(|e| AppError::Project(e.to_string()))?;
+    if meta.len() > MAX_EDIT_BYTES as u64 {
+        let prefix = read_prefix(full, MAX_READONLY_PREVIEW_BYTES)?;
+        let binary = prefix[..prefix.len().min(8192)].contains(&0);
+        let text = String::from_utf8_lossy(&prefix).into_owned();
+        let reason = if binary {
+            "This file isn't plain text; it is shown, not edited.".to_owned()
+        } else {
+            "This file is too big to edit here.".to_owned()
+        };
+        return Ok(FileText { text, sha256: String::new(), editable: false, reason });
+    }
     let bytes = std::fs::read(full).map_err(|e| AppError::Project(e.to_string()))?;
     let sha256 = sha256_hex(&bytes);
     let binary = bytes[..bytes.len().min(8192)].contains(&0);
     let (text, mut reason) = match std::str::from_utf8(&bytes) {
         Ok(t) if !binary => (t.to_owned(), String::new()),
-        _ => (String::from_utf8_lossy(&bytes[..bytes.len().min(400_000)]).into_owned(), "This file isn't plain text; it is shown, not edited.".to_owned()),
+        _ => (
+            String::from_utf8_lossy(&bytes[..bytes.len().min(MAX_READONLY_PREVIEW_BYTES)]).into_owned(),
+            "This file isn't plain text; it is shown, not edited.".to_owned(),
+        ),
     };
-    if reason.is_empty() && bytes.len() > MAX_EDIT_BYTES {
-        reason = "This file is too big to edit here.".to_owned();
-    }
     if reason.is_empty() {
         reason = read_only_reason(rel);
     }
@@ -424,10 +465,13 @@ pub fn read_for_edit(full: &Path, rel: &str) -> Result<FileText, AppError> {
 
 /// A project file's whole text for the editor, with its hash and whether it may be edited.
 #[tauri::command]
-pub fn files_read(project: String, path: String) -> Result<FileText, AppError> {
+pub async fn files_read(project: String, path: String) -> Result<FileText, AppError> {
     let dir = resolve_project(&project)?;
     let rel = path.trim_start_matches("res://").to_owned();
-    read_for_edit(&inside(&dir, &rel)?, &rel)
+    let full = inside(&dir, &rel)?;
+    tokio::task::spawn_blocking(move || read_for_edit(&full, &rel))
+        .await
+        .map_err(|e| AppError::Project(e.to_string()))?
 }
 
 /// Save the user's edit: `joinery edit save`, the text on stdin, refused when the file

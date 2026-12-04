@@ -240,8 +240,8 @@ class RemoteServer:
         #: What the server follows of each host: its pending reviews and its state.
         self.previews: dict[str, dict[str, dict[str, Any]]] = {}
         self.states: dict[str, dict[str, Any]] = {}
-        #: Changes a device has opened, which may then be accepted from it.
-        self.opened: dict[str, set[str]] = {}
+        #: Changes a device has opened (per host + transaction -> revision), which may then be accepted from it.
+        self.opened: dict[str, dict[tuple[str, str], int]] = {}
         self._watchers: dict[str, asyncio.Task[None]] = {}
         self._listeners: set[asyncio.Queue[Notice]] = set()
         self._discovery: asyncio.Task[None] | None = None
@@ -419,6 +419,9 @@ class RemoteServer:
             async for item in subscribe(host, 0):
                 if item.get("kind") == "hello":
                     replayed = int(item.get("seq", 0) or 0)
+                    snapshot = item.get("snapshot")
+                    if isinstance(snapshot, dict):
+                        self._apply_snapshot(previews, state, snapshot)
                     continue
                 event = item.get("event")
                 if not isinstance(event, dict):
@@ -430,6 +433,35 @@ class RemoteServer:
                     self.publish(notice)
         except (HostGone, OSError, ValueError):
             pass
+
+    def _apply_snapshot(
+        self,
+        previews: dict[str, dict[str, Any]],
+        state: dict[str, Any],
+        snapshot: dict[str, Any],
+    ) -> None:
+        previews.clear()
+        for raw in snapshot.get("previews") or ():
+            if isinstance(raw, dict):
+                tx = str(raw.get("transaction_id", ""))
+                if tx:
+                    previews[tx] = {**raw, "revision": int(raw.get("revision") or 1)}
+        state["focused"] = bool(snapshot.get("focused"))
+        state["main"] = bool(snapshot.get("main_working"))
+        beside = {
+            str(task.get("task_id", ""))
+            for task in (snapshot.get("chat_tasks") or ())
+            if isinstance(task, dict) and task.get("state") == "working"
+        }
+        beside.discard("")
+        state["beside"] = beside
+        todo = snapshot.get("todo")
+        state["todo"] = isinstance(todo, dict) and todo.get("state") == "waiting"
+        last = snapshot.get("last")
+        if isinstance(last, (int, float)) and last > 0:
+            state["last"] = float(last)
+        state["working"] = bool(state.get("main") or state.get("beside"))
+        state["waiting"] = sorted(previews)
 
     def _track(
         self,
@@ -444,9 +476,18 @@ class RemoteServer:
             return
         state["last"] = time.time()
         if kind == "file_preview" and tx:
-            previews[tx] = event
+            rev = int(event.get("revision") or 1)
+            previews[tx] = {**event, "revision": rev}
         elif kind in {"review_media", "review_notes"} and tx in previews:
-            previews[tx] = {**previews[tx], **event, "kind": "file_preview"}
+            prev = previews[tx]
+            prev_rev = int(prev.get("revision") or 1)
+            if kind == "review_notes":
+                rev = int(event.get("revision") or (prev_rev + 1))
+                if rev <= prev_rev:
+                    rev = prev_rev + 1
+            else:
+                rev = int(event.get("revision") or prev_rev)
+            previews[tx] = {**prev, **event, "kind": "file_preview", "revision": rev}
         elif kind == "file_decision" and tx:
             previews.pop(tx, None)
         elif kind == "task" and event.get("origin") == "chat":
@@ -677,9 +718,22 @@ class RemoteServer:
                 "push", "refused", device=device, home=self.home, reason=str(exc)
             )
             return JSONResponse({"ok": False, "text": str(exc)}, 400)
-        kinds = [k for k in body.get("kinds", DEFAULT_KINDS) if k in ALL_KINDS] or list(
-            DEFAULT_KINDS
-        )
+        raw_kinds = body.get("kinds", list(DEFAULT_KINDS))
+        if not isinstance(raw_kinds, list) or any(
+            not isinstance(k, str) for k in raw_kinds
+        ):
+            audit.record(
+                "push",
+                "refused",
+                device=device,
+                home=self.home,
+                reason="invalid notification kinds",
+            )
+            return JSONResponse(
+                {"ok": False, "text": "Notification kinds must be a list of names."},
+                400,
+            )
+        kinds = [k for k in raw_kinds if k in ALL_KINDS] or list(DEFAULT_KINDS)
         self.store.add_push(str(device["id"]), subscription, kinds)
         audit.record("push", "ok", device=device, home=self.home, step="on")
         return JSONResponse({"ok": True, "kinds": kinds})
@@ -727,9 +781,34 @@ class RemoteServer:
         tx = request.path_params["tx"]
         preview = self.previews.get(host.id, {}).get(tx)
         if preview is None:
+            with contextlib.suppress(HostGone, OSError, ValueError):
+                answer = await request_host(
+                    host,
+                    {
+                        "op": "review",
+                        "transaction_id": tx,
+                        "open_for": str(device["id"])
+                        if request.method == "POST"
+                        else "",
+                    },
+                )
+                if answer.get("ok") and isinstance(answer.get("preview"), dict):
+                    preview = answer["preview"]
+                    self.previews.setdefault(host.id, {})[tx] = preview
+        if preview is None:
             raise NotFound("That change isn't waiting.")
+        rev = int(preview.get("revision") or 1)
         if request.method == "POST":
-            self.opened.setdefault(str(device["id"]), set()).add(tx)
+            self.opened.setdefault(str(device["id"]), {})[(host.id, tx)] = rev
+            with contextlib.suppress(HostGone, OSError, ValueError):
+                await request_host(
+                    host,
+                    {
+                        "op": "review",
+                        "transaction_id": tx,
+                        "open_for": str(device["id"]),
+                    },
+                )
         return JSONResponse({**preview, "needs_opening": needs_opening(preview)})
 
     async def media(self, request: Request) -> Response:
@@ -929,8 +1008,31 @@ class RemoteServer:
         tx = str(action.get("transaction_id", ""))
         if action["kind"] == "decision" and action.get("accept"):
             preview = self.previews.get(host.id, {}).get(tx)
-            opened = tx in self.opened.get(str(device["id"]), set())
-            if preview is not None and needs_opening(preview) and not opened:
+            if preview is None:
+                with contextlib.suppress(HostGone, OSError, ValueError):
+                    answer = await request_host(
+                        host, {"op": "review", "transaction_id": tx}
+                    )
+                    if answer.get("ok") and isinstance(answer.get("preview"), dict):
+                        preview = answer["preview"]
+                        self.previews.setdefault(host.id, {})[tx] = preview
+            if preview is None:
+                audit.record(
+                    "decision",
+                    "refused",
+                    device=device,
+                    project=host.project,
+                    home=self.home,
+                    transaction_id=tx,
+                    reason="change missing",
+                )
+                return JSONResponse(
+                    {"ok": False, "text": "That change isn't waiting."},
+                    409,
+                )
+            rev = int(preview.get("revision") or 1)
+            opened_rev = self.opened.get(str(device["id"]), {}).get((host.id, tx))
+            if needs_opening(preview) and opened_rev != rev:
                 audit.record(
                     "decision",
                     "refused",

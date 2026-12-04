@@ -16,6 +16,9 @@
    *  system file picker for files the listing doesn't have. */
   let { onpick, onbrowse }: { onpick?: (c: Chip) => void; onbrowse?: () => void } = $props();
   let sel = $state(0);
+  // If the user hits Enter/Tab before the async file or asset listing arrives,
+  // complete the pick as soon as the first matching row loads.
+  let pendingPick = $state(false);
   // Assets come from the workspace listing, files and scenes from the Files listing.
   onMount(() => {
     void loadFiles();
@@ -73,13 +76,24 @@
   $effect(() => {
     void ctx.query;
     sel = 0;
+    pendingPick = false;
+  });
+  $effect(() => {
+    if (pendingPick && shown.length > 0) {
+      pendingPick = false;
+      pick(shown[Math.min(sel, shown.length - 1)]);
+    }
   });
   export function key(e: KeyboardEvent): boolean {
     if (e.key === "ArrowDown") sel = (sel + 1) % Math.max(1, shown.length);
     else if (e.key === "ArrowUp") sel = (sel - 1 + shown.length) % Math.max(1, shown.length);
-    else if (e.key === "Enter" || e.key === "Tab") pick(shown[sel]);
-    else if (e.key === "Escape") ctx.picker = false;
-    else return false;
+    else if (e.key === "Enter" || e.key === "Tab") {
+      if (shown[sel]) pick(shown[sel]);
+      else if (app.assetsLoading || lists.rows.length === 0) pendingPick = true;
+    } else if (e.key === "Escape") {
+      pendingPick = false;
+      ctx.picker = false;
+    } else return false;
     e.preventDefault();
     return true;
   }

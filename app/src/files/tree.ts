@@ -21,6 +21,8 @@ export interface Row {
   size?: number;
 }
 
+const byName = new Intl.Collator(undefined, { sensitivity: "base", numeric: true }).compare;
+
 export function buildTree(rows: FileRow[]): Tree {
   const tree: Tree = new Map([["", { path: "", dirs: [], files: [], count: 0 }]]);
   const dir = (path: string): Dir => {
@@ -45,7 +47,6 @@ export function buildTree(rows: FileRow[]): Tree {
       p = c < 0 ? "" : p.slice(0, c);
     }
   }
-  const byName = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: "base", numeric: true });
   for (const d of tree.values()) {
     d.dirs.sort(byName);
     d.files.sort((a, b) => byName(a.path, b.path));

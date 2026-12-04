@@ -5,7 +5,7 @@
   import Icon from "../components/Icon.svelte";
   import { gltfBase } from "../lib/modelThumb";
   import { addFloorGrid, addStudioLights, disposeModel, easeView, fittedView, placeFitted, wireOverlay } from "../lib/modelStudio";
-  import { animState, createAnimator, frameClock, type Animator } from "../lib/modelAnim";
+  import { animState, createAnimator, type Animator } from "../lib/modelAnim";
   import { reduced } from "../lib/motion";
   import AnimationBar from "../components/AnimationBar.svelte";
 
@@ -57,32 +57,61 @@
         const f = (v: { x: number; y: number; z: number }) => [v.x, v.y, v.z].map((n) => n.toFixed(4)).join(",");
         host.dataset.camera = `${f(camera.position)};${f(controls.target)}`;
       };
-      controls.addEventListener("change", showCamera);
+      let frame = 0;
+      let lastFrame: number | undefined;
+      let onScreen = true;
+      const requestDraw = () => {
+        if (dead || !onScreen || document.hidden || frame) return;
+        frame = requestAnimationFrame(draw);
+      };
+      const draw = (time: number) => {
+        const playing = animator?.tick(lastFrame === undefined ? 0 : (time - lastFrame) / 1000) ?? false;
+        const moving = controls.update();
+        renderer.render(scene, camera);
+        frame = 0;
+        lastFrame = playing ? time : undefined;
+        if (playing || moving) requestDraw();
+      };
+      const onChange = () => {
+        showCamera();
+        requestDraw();
+      };
+      controls.addEventListener("change", onChange);
       const resize = () => {
         if (!host) return;
         const w = host.clientWidth, h = host.clientHeight;
         renderer.setSize(w, h, false);
         camera.aspect = w / Math.max(1, h);
         camera.updateProjectionMatrix();
+        requestDraw();
       };
       const ro = new ResizeObserver(resize);
       ro.observe(host);
-      resize();
-      let frame = 0;
-      const delta = frameClock();
-      const loop = () => {
-        animator?.tick(delta());
-        controls.update();
-        renderer.render(scene, camera);
-        frame = requestAnimationFrame(loop);
+      const updateVisibility = () => {
+        if (onScreen && !document.hidden) requestDraw();
+        else {
+          cancelAnimationFrame(frame);
+          frame = 0;
+          lastFrame = undefined;
+        }
       };
+      const io = new IntersectionObserver(([entry]) => {
+        onScreen = entry.isIntersecting;
+        updateVisibility();
+      });
+      io.observe(host);
+      document.addEventListener("visibilitychange", updateVisibility);
+      resize();
       const dispose = disposeModel;
       stop = () => {
         cancelAnimationFrame(frame);
         cancelEase();
+        stopPick();
         animator?.dispose();
         ro.disconnect();
-        controls.removeEventListener("change", showCamera);
+        io.disconnect();
+        document.removeEventListener("visibilitychange", updateVisibility);
+        controls.removeEventListener("change", onChange);
         controls.dispose();
         dispose(scene);
         renderer.dispose();
@@ -116,6 +145,7 @@
           cancelEase = easeView(camera, controls.target, to, () => {
             controls.update();
             showCamera();
+            requestDraw();
             if (camera.position.distanceTo(to.position) < 1e-6 && host) delete host.dataset.resetting;
           }, 300, reduced());
         };
@@ -140,9 +170,14 @@
           }
         });
         void materials;
-        setWire = wireOverlay(THREE, model);
+        const toggleWire = wireOverlay(THREE, model);
+        setWire = (on) => {
+          toggleWire(on);
+          requestDraw();
+        };
+        setWire(wire);
         // Its animations: the first clip, paused at frame 0.
-        const a = createAnimator(THREE, anim, () => {});
+        const a = createAnimator(THREE, anim, requestDraw);
         a.attach(model, gltf.animations ?? []);
         animator = a;
         // ---- part picking ----
@@ -151,17 +186,40 @@
         const nameOf = (o: Object3D) => String((o.userData as { joinery_name?: string }).joinery_name ?? o.name ?? "");
         /** The object a mesh belongs to: a glTF node with several primitives is a group of meshes. */
         const objectOf = (m: Mesh): Object3D => (m.parent && m.parent !== model && m.parent.type === "Group" ? m.parent : m);
-        let lit: { mesh: Mesh; was: Material | Material[] }[] = [];
-        const unlight = () => { for (const l of lit) l.mesh.material = l.was; lit = []; };
-        const light = (meshes: Mesh[]) => {
+        let target: Object3D | null = null;
+        let singleMesh = false;
+        const lit = new Map<Mesh, { was: Material | Material[]; glow: Material }>();
+        const unlight = () => {
+          if (!target) return;
+          for (const [mesh, { was, glow }] of lit) {
+            mesh.material = was;
+            glow.dispose();
+          }
+          lit.clear();
+          target = null;
+          requestDraw();
+        };
+        const light = (next: Object3D, single: boolean) => {
+          if (target === next && single === singleMesh) return;
           unlight();
-          for (const mesh of meshes) {
+          target = next;
+          singleMesh = single;
+          const apply = (o: Object3D) => {
+            const mesh = o as Mesh;
+            if (!mesh.isMesh || mesh.userData.wireTwin) return;
             const was = mesh.material;
             const glow = (Array.isArray(was) ? was[0] : was).clone() as MeshStandardMaterial;
             if (glow.emissive) { glow.emissive.set(0xc8a050); glow.emissiveIntensity = 0.75; }
-            lit.push({ mesh, was });
+            lit.set(mesh, { was, glow });
             mesh.material = glow;
-          }
+          };
+          if (single) apply(next);
+          else next.traverse(apply);
+          requestDraw();
+        };
+        const materialOf = (mesh: Mesh) => {
+          const material = lit.get(mesh)?.was ?? mesh.material;
+          return Array.isArray(material) ? material[0] : material;
         };
         const hit = (e: PointerEvent) => {
           const rect = renderer.domElement.getBoundingClientRect();
@@ -176,10 +234,8 @@
           const h = hit(e);
           if (!h) { unlight(); hovered = null; return; }
           const obj = objectOf(h.mesh);
-          const mat = (Array.isArray(h.mesh.material) ? h.mesh.material[0] : h.mesh.material) as Material;
-          const meshes: Mesh[] = [];
-          obj.traverse((o) => { const m = o as Mesh; if (m.isMesh && !m.userData.wireTwin && (by === "object" || m === h.mesh)) meshes.push(m); });
-          light(meshes);
+          const mat = materialOf(h.mesh);
+          light(by === "object" ? obj : h.mesh, by === "material");
           const px = e.clientX - h.rect.left;
           hovered = { object: nameOf(obj) || "Object", material: by === "material" ? mat.name || "Material" : undefined, x: Math.max(0, Math.min(px, h.rect.width - 240)), y: e.clientY - h.rect.top };
           host!.dataset.hover = hovered.material ? `${hovered.object}/${hovered.material}` : hovered.object;
@@ -190,7 +246,7 @@
           const h = hit(e);
           if (!h) return;
           const obj = objectOf(h.mesh);
-          const mat = (Array.isArray(h.mesh.material) ? h.mesh.material[0] : h.mesh.material) as Material;
+          const mat = materialOf(h.mesh);
           const slot = obj === h.mesh ? 0 : obj.children.filter((c) => (c as Mesh).isMesh).indexOf(h.mesh);
           pick?.(nameOf(obj) || "Object", by === "material" ? mat.name || "Material" : undefined, by === "material" ? slot : undefined);
         };
@@ -207,7 +263,7 @@
         if (dead) return;
         status = `The model couldn't be shown: ${e instanceof Error ? e.message : e}`;
       }
-      loop();
+      requestDraw();
     })();
     return () => {
       dead = true;

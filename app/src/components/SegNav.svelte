@@ -4,7 +4,7 @@
   import OpenInGodot from "./OpenInGodot.svelte";
   import PlayButton from "./PlayButton.svelte";
   import { app, go, pendingTxs } from "../lib/store.svelte";
-  import { chatNav, run, tip } from "../lib/shortcuts.svelte";
+  import { chatNav, run, shortcutHooks, tip } from "../lib/shortcuts.svelte";
   import { visibleTabs } from "../lib/tabs.svelte";
   // The Team tab's count: pulls, reviews asked of you and choices waiting.
   import { teamBadge } from "../lib/team.svelte";
@@ -20,6 +20,12 @@
    *  Settings opens from the sidebar's cog. */
   // The tabs come from lib/tabs.svelte.ts: ⌘1–⌘8 and ⌘9 (the last) follow their order.
   const tabs = $derived(visibleTabs());
+  let tabStrip: HTMLDivElement | undefined = $state();
+  $effect(() => {
+    void app.view;
+    void tabs;
+    tabStrip?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  });
   /** A tab's shortcut: its place, or ⌘9 for the last one past the numbered eight. */
   const tabTip = (label: string, i: number) => tip(label, i < 8 ? `tab-${i + 1}` : i === tabs.length - 1 ? "tab-last" : "");
   const pending = $derived(pendingTxs().length);
@@ -52,18 +58,20 @@
   <button class="pt" aria-label="Previous chat" title={tip("Previous chat", "chat-back")} disabled={!chatNav.back} onclick={() => run("chat-back")}><Icon name="chevL" /></button>
   <button class="pt" aria-label="Next chat" title={tip("Next chat", "chat-forward")} disabled={!chatNav.forward} onclick={() => run("chat-forward")}><Icon name="chevR" /></button>
   <span class="gap" aria-hidden="true" data-tauri-drag-region></span>
-  {#each tabs as { view, label }, i (label)}
+  <div class="view-tabs" bind:this={tabStrip}>
+    {#each tabs as { view, label }, i (label)}
     <button aria-current={app.view === view ? "page" : "false"} title={tabTip(label, i)} onclick={() => go(view)}>
       {label}{#if view === "team" && teamBadge()}<span class="odo num"><span class="n">{teamBadge()}</span></span>{/if}{#if view === "review" && pending}<span class="odo num" class:up={dir > 0} class:down={dir < 0}>{#key pending}<span class="n" out:rollOut={{ dir }}>{pending}</span>{/key}</span>{/if}
     </button>
-  {/each}
+    {/each}
+  </div>
   <span class="sp" data-tauri-drag-region></span>
   {#if app.project}
     <button class="scn-btn" class:on={scene.picker} aria-label="Scenes" aria-haspopup="dialog" aria-expanded={scene.picker} title={tip("Open a scene", "scene-open")} onclick={openPicker} data-testid="scenes-button"><Icon name="scene" cls="sm" /><span class="scn-words">Scenes</span></button>
   {/if}
   <PlayButton />
   <OpenInGodot />
-  <button class="srch" aria-label="Search" title={tip("Search", "palette")} onclick={() => (app.paletteOpen = true)}><Icon name="search" cls="sm" /><span class="srch-words">Search</span></button>
+  <button class="srch" aria-label="Search" aria-haspopup="dialog" title={tip("Search", "palette")} onclick={shortcutHooks.openPalette}><Icon name="search" cls="sm" /><span class="srch-words">Search</span></button>
   <!-- The right pane's toggle: the view's own right-hand panel when it has one (the Whiteboard's focus panel); hidden in a view with no right pane. -->
   {#if panes.rightAvailable}
     <button class="pt" data-pane-toggle="right" aria-label="Toggle right pane" aria-expanded={panes.rightOpen} aria-controls={panes.rightOwned ? "view-right" : "right-pane"} title={tip(`${panes.rightOpen ? "Hide" : "Show"} right pane`, "toggle-right-pane")} onclick={() => togglePane("right")}><Icon name="panelRight" /></button>
@@ -71,17 +79,19 @@
 </nav>
 
 <style>
-  /* Five tabs and the right-hand buttons fit at 820px with both panes open; narrower,
-     the row clips rather than scroll the window sideways. */
-  .segnav { min-width: 0; overflow: hidden; container-type: inline-size; }
+  .segnav { min-width: 0; container-type: inline-size; }
+  .view-tabs {
+    display: flex; align-items: center; gap: 2px; min-width: 0; padding-block: 2px;
+    overflow: auto hidden; overscroll-behavior-inline: contain; scrollbar-width: thin;
+  }
+  .view-tabs > button, .segnav .srch { flex: none; white-space: nowrap; }
   @container (max-width: 900px) { .srch-words, .scn-words { display: none; } }
   /* Seven tabs and more: narrower, Play keeps its icon and the tabs pack closer. */
   @container (max-width: 800px) {
     .segnav :global(.play-main .word) { display: none; }
-    .segnav > button[aria-current] { padding-inline: 5px; }
+    .view-tabs > button { padding-inline: 5px; }
   }
-  /* Narrowest (820px window, sidebar open): the chat's Scenes button still fits beside Play. */
-  @container (max-width: 700px) { .segnav > button[aria-current] { padding-inline: 3px; } }
+  @container (max-width: 700px) { .view-tabs > button { padding-inline: 3px; } }
   /* Icon buttons in the row: square, the row's control size (28px; 32px with 18px icons
      on macOS, beside the traffic lights, in text-2 like the system's own). */
   .segnav .pt { width: var(--titlebar-btn); padding: 0; justify-content: center; color: var(--text-3); flex: none; }

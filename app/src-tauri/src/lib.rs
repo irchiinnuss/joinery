@@ -61,7 +61,14 @@ pub mod scene_view;
 use tauri::{Manager, RunEvent};
 
 pub fn run() {
-    let app = tauri::Builder::default()
+    let mut builder = tauri::Builder::default();
+    if std::env::var_os("JOINERY_PERF_LOG").is_some() {
+        let diagnostics = tauri::plugin::Builder::<_, ()>::new("startup-diagnostics")
+            .js_init_script(include_str!("../../perf/startup-diagnostics.js"))
+            .build();
+        builder = builder.plugin(diagnostics);
+    }
+    let app = builder
         .plugin(tauri_plugin_dialog::init())
         // Desktop notifications (src/lib/notifier.svelte.ts).
         .plugin(tauri_plugin_notification::init())

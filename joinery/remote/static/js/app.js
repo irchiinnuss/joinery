@@ -452,6 +452,14 @@ function openProject(project) {
         ui.state = emptyProject();
         ui.details = "";
       }
+      if (hello.snapshot && typeof hello.snapshot === "object") {
+        for (const preview of hello.snapshot.previews || []) {
+          if (preview && typeof preview === "object") apply(ui.state, preview);
+        }
+        if (hello.snapshot.todo && typeof hello.snapshot.todo === "object") {
+          apply(ui.state, hello.snapshot.todo);
+        }
+      }
       ui.editor = !!hello.editor;
       if (hello.agent) ui.agent = hello.agent;
       ui.lastSeen = Date.now() / 1000;

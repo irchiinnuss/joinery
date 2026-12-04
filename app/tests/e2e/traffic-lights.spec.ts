@@ -74,7 +74,7 @@ test.describe("macOS traffic lights", () => {
     await page.keyboard.press("ControlOrMeta+b");
     expect(await underLights(page)).toEqual([]);
     await page.keyboard.press("ControlOrMeta+k");
-    await expect(page.locator(".cmdk-scrim.open")).toBeVisible();
+    await expect(page.locator("dialog.palette[open]")).toBeVisible();
     expect(await underLights(page)).toEqual([]);
     await page.keyboard.press("Escape");
     await page.keyboard.press("ControlOrMeta+/");

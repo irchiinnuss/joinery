@@ -1,0 +1,181 @@
+{
+  "schema": 1,
+  "id": "joinery.asset-factory",
+  "name": "Joinery Asset Factory",
+  "version": "0.1.0",
+  "author": {
+    "name": "Joinery Contributors",
+    "url": "https://github.com/irchiinnuss/joinery"
+  },
+  "homepage": "https://github.com/irchiinnuss/joinery",
+  "licence": "AGPL-3.0-or-later",
+  "kind": "generative",
+  "summary": "Optional generative 2D, 3D, rigging, animation and audio pipeline running on your own Google Colab GPU runtime.",
+  "description": "Connects Journeyman to a user-managed Google Colab GPU runtime running open-weight pipelines (FLUX via ComfyUI, TRELLIS.2, UniRig, UniMate/Mesh2Motion, ACE-Step, Stable Audio Open) with persistent Google Drive model caching, GPU VRAM compatibility checks, local GLB/image/audio validation, and full provenance and commercial-licence tracking. Installing this add-on grants generation permission only for this project while enabled; disabling or removing it revokes generation immediately while keeping accepted assets usable offline.",
+  "icon": "icon.svg",
+  "permissions": {
+    "network": {
+      "hosts": [
+        "colab.research.google.com",
+        "trycloudflare.com",
+        "ngrok-free.app"
+      ]
+    },
+    "mcp": true,
+    "writes": [
+      "art/generated/asset-factory/**",
+      "audio/generated/asset-factory/**"
+    ],
+    "generative": true,
+    "imports_assets": false
+  },
+  "generative": {
+    "sends": "Text prompts, art-bible style constraints, reference images, meshes or skeletons you attach, and generation parameters.",
+    "to": "Your own Google Colab GPU runtime (via your configured authenticated HTTPS endpoint).",
+    "cost": {
+      "model": "credits",
+      "note": "Uses your own Google Colab compute units (or free tier when available); no separate third-party API billing."
+    },
+    "retention": "Outputs and cached weights stay in your own Google Drive / Colab runtime under Google's terms (https://research.google.com/colaboratory/faq.html).",
+    "tools": [
+      "generate_image",
+      "generate_texture",
+      "generate_mesh",
+      "rig_character",
+      "generate_animation",
+      "generate_music",
+      "generate_sfx",
+      "refine_asset"
+    ]
+  },
+  "entry": {
+    "type": "mcp",
+    "server": "asset-factory",
+    "command": "uv",
+    "args": [
+      "run",
+      "--frozen",
+      "python",
+      "-m",
+      "addons.asset_factory.server"
+    ]
+  },
+  "config": [
+    {
+      "key": "endpoint_url",
+      "label": "Colab worker URL",
+      "kind": "text",
+      "required": true,
+      "env": "ASSET_FACTORY_ENDPOINT_URL",
+      "help": "HTTPS URL printed by your running Joinery Asset Factory Colab notebook."
+    },
+    {
+      "key": "auth_token",
+      "label": "Colab session token",
+      "kind": "secret",
+      "required": true,
+      "env": "ASSET_FACTORY_AUTH_TOKEN",
+      "help": "Bearer token printed by your Colab notebook. Stored in your OS keychain, never in joinery.toml."
+    },
+    {
+      "key": "image_backend",
+      "label": "Image / texture model",
+      "kind": "choice",
+      "choices": [
+        "flux-schnell",
+        "flux-dev",
+        "sdxl-turbo"
+      ],
+      "default": "flux-schnell",
+      "env": "ASSET_FACTORY_IMAGE_BACKEND",
+      "help": "flux-schnell (Apache-2.0, commercial-safe) is recommended by default."
+    },
+    {
+      "key": "mesh_backend",
+      "label": "3D mesh model",
+      "kind": "choice",
+      "choices": [
+        "trellis-2",
+        "hunyuan3d-2",
+        "triposr"
+      ],
+      "default": "trellis-2",
+      "env": "ASSET_FACTORY_MESH_BACKEND",
+      "help": "TRELLIS.2 requires 24 GB+ VRAM (L4/A100); TripoSR fits on T4 (16 GB)."
+    },
+    {
+      "key": "rig_backend",
+      "label": "Rigging backend",
+      "kind": "choice",
+      "choices": [
+        "unirig",
+        "mesh2motion",
+        "rigify"
+      ],
+      "default": "unirig",
+      "env": "ASSET_FACTORY_RIG_BACKEND",
+      "help": "UniRig supports quadrupeds, birds and custom creatures; Rigify/Mesh2Motion provide conventional fallbacks."
+    },
+    {
+      "key": "animation_backend",
+      "label": "Animation backend",
+      "kind": "choice",
+      "choices": [
+        "mesh2motion",
+        "unimate"
+      ],
+      "default": "mesh2motion",
+      "env": "ASSET_FACTORY_ANIMATION_BACKEND",
+      "help": "Mesh2Motion (MIT) provides reusable clips; UniMate is experimental generative motion."
+    },
+    {
+      "key": "music_backend",
+      "label": "Music model",
+      "kind": "choice",
+      "choices": [
+        "ace-step",
+        "musicgen-medium"
+      ],
+      "default": "ace-step",
+      "env": "ASSET_FACTORY_MUSIC_BACKEND",
+      "help": "ACE-Step (Apache-2.0) supports looping soundtrack generation."
+    },
+    {
+      "key": "sfx_backend",
+      "label": "Sound effects model",
+      "kind": "choice",
+      "choices": [
+        "stable-audio-open",
+        "audiogen-medium"
+      ],
+      "default": "stable-audio-open",
+      "env": "ASSET_FACTORY_SFX_BACKEND",
+      "help": "Check licence thresholds before commercial release."
+    },
+    {
+      "key": "max_jobs_per_session",
+      "label": "Max jobs per session",
+      "kind": "text",
+      "default": "20",
+      "env": "ASSET_FACTORY_MAX_JOBS",
+      "help": "Guardrail against uncontrolled compute consumption in a single session."
+    },
+    {
+      "key": "require_commercial_safe",
+      "label": "Require commercial-safe models",
+      "kind": "bool",
+      "default": false,
+      "env": "ASSET_FACTORY_COMMERCIAL_ONLY",
+      "help": "When enabled, refuses models whose weights are non-commercial or unverified."
+    }
+  ],
+  "outputs": {
+    "origin": "custom-tool",
+    "domains": [
+      "3d",
+      "materials",
+      "2d",
+      "audio"
+    ]
+  }
+}

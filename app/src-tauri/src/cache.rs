@@ -48,12 +48,19 @@ pub fn put(kind: &str, project: &Path, value: &Value) {
 
 /// A small JPEG of a project image for the Assets grid: at most 320 px wide,
 /// made once and kept in the cache while the source is unchanged.
-/// A stable key for a file's current content: its path and change time.
+/// A stable key for a file's current content: its path, change time (with
+/// subsecond precision), and byte length.
 pub fn file_key(source: &Path) -> Option<u64> {
     let meta = std::fs::metadata(source).ok()?;
-    let stamp = meta.modified().ok()?.duration_since(std::time::UNIX_EPOCH).ok()?.as_secs();
+    let dur = meta.modified().ok()?.duration_since(std::time::UNIX_EPOCH).ok()?;
     let mut h: u64 = 0xcbf2_9ce4_8422_2325;
-    for b in source.to_string_lossy().bytes().chain(stamp.to_le_bytes()) {
+    for b in source
+        .to_string_lossy()
+        .bytes()
+        .chain(dur.as_secs().to_le_bytes())
+        .chain(dur.subsec_nanos().to_le_bytes())
+        .chain(meta.len().to_le_bytes())
+    {
         h ^= u64::from(b);
         h = h.wrapping_mul(0x0100_0000_01b3);
     }

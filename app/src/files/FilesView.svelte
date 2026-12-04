@@ -23,9 +23,33 @@
   let top = $state(1);
   let symFilter = $state("");
   let showMenu = $state(false);
-  const syms = $derived(files.active ? outline(lists.text[files.active] ?? "", files.active) : []);
+  const activeText = $derived(lists.text[files.active] ?? "");
+  let largeOutline = $state.raw<{ path: string; symbols: ReturnType<typeof outline> } | null>(null);
+  const deferOutline = $derived(activeText.length >= 100_000);
+  $effect(() => {
+    const path = files.active;
+    const text = activeText;
+    if (!path || !deferOutline) return;
+    const worker = new Worker(new URL("./outline.worker.ts", import.meta.url), { type: "module" });
+    const timer = setTimeout(() => worker.postMessage({ path, text }), 150);
+    worker.onmessage = ({ data }: MessageEvent<ReturnType<typeof outline>>) => {
+      largeOutline = { path, symbols: data };
+      worker.terminate();
+    };
+    return () => {
+      clearTimeout(timer);
+      worker.terminate();
+    };
+  });
+  const syms = $derived(!files.active ? [] : deferOutline
+    ? largeOutline?.path === files.active ? largeOutline.symbols : []
+    : outline(activeText, files.active));
   const sym = $derived(symbolAt(syms, top));
-  const lineCount = $derived((lists.text[files.active] ?? "").split("\n").length);
+  const lineCount = $derived.by(() => {
+    let count = 1;
+    for (let i = activeText.indexOf("\n"); i >= 0; i = activeText.indexOf("\n", i + 1)) count++;
+    return count;
+  });
   const waiting = $derived(pendingPaths());
   const meta = $derived(files.active ? lists.meta[files.active] : undefined);
   const indent = $derived(files.active && meta?.editable ? detectIndent(lists.text[files.active] ?? "", files.active).label : "");

@@ -1069,8 +1069,10 @@ pub fn asset_info(project: String, path: String) -> Result<Value, AppError> {
 /// A text file for the preview (scenes, scripts, materials), at most 400 KB.
 #[tauri::command]
 pub fn read_text(project: String, path: String) -> Result<String, AppError> {
+    use std::io::Read;
     let full = project_file(&project, &path)?;
-    let bytes = std::fs::read(&full).map_err(|e| AppError::Project(e.to_string()))?;
-    let cut = &bytes[..bytes.len().min(400_000)];
-    Ok(String::from_utf8_lossy(cut).into_owned())
+    let file = std::fs::File::open(&full).map_err(|e| AppError::Project(e.to_string()))?;
+    let mut bytes = Vec::new();
+    file.take(400_000).read_to_end(&mut bytes).map_err(|e| AppError::Project(e.to_string()))?;
+    Ok(String::from_utf8_lossy(&bytes).into_owned())
 }

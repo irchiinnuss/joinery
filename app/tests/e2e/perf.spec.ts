@@ -27,7 +27,7 @@ async function latency(page: import("@playwright/test").Page, key: string, check
 test.describe("perf", () => {
   test("palette opens fast", async ({ app, page }) => {
     await app.open({ chat: CIGARETTE_CHAT });
-    const ms = await latency(page, "Meta+k", ".cmdk-scrim");
+    const ms = await latency(page, "Meta+k", "dialog.palette[open]");
     report("palette-open", ms);
     expect(ms).toBeLessThan(100);
   });
