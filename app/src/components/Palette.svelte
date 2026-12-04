@@ -80,7 +80,7 @@
     <input bind:this={input} bind:value={query} oninput={() => (sel = 0)} type="text" placeholder="Search" aria-label="Command"
       role="combobox" aria-autocomplete="list" aria-expanded="true" aria-controls={listId}
       aria-activedescendant={active >= 0 ? optionId(active) : undefined} />
-    <div class="cmdk-list" id={listId} bind:this={list} role="listbox" aria-label="Commands">
+    <div class="cmdk-list" id={listId} bind:this={list} role="listbox" aria-label="Results">
       {#each filtered as c, i (c.group + c.label)}
         {#if !query.trim() && (i === 0 || filtered[i - 1].group !== c.group)}<div class="cmdk-group">{c.group}</div>{/if}
         <div class="cmdk-item" id={optionId(i)} role="option" tabindex="-1" aria-selected={i === active} onmousemove={() => (sel = i)} onclick={() => run(c)} onkeydown={() => {}}>
