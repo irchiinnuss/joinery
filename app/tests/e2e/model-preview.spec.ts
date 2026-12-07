@@ -125,3 +125,45 @@ test("the inspector's 3D view has the same animation controls", async ({ app, pa
   await bar.getByRole("button", { name: "Play" }).click();
   await expect.poll(async () => Number(await bar.getByLabel("Animation time").inputValue())).toBeGreaterThan(0);
 });
+
+// Draws are counted at the WebGL context (docs/audit-2026-12-04-performance.md PERF-02/03).
+async function countDraws(page: Page) {
+  await page.addInitScript(() => {
+    const w = window as unknown as { __draws: number };
+    w.__draws = 0;
+    for (const proto of [WebGLRenderingContext.prototype, WebGL2RenderingContext.prototype]) {
+      for (const name of ["drawElements", "drawArrays"] as const) {
+        const original = proto[name] as (...a: unknown[]) => void;
+        (proto as unknown as Record<string, unknown>)[name] = function (this: unknown, ...a: unknown[]) {
+          w.__draws++;
+          return original.apply(this, a);
+        };
+      }
+    }
+  });
+}
+const draws = (page: Page) => page.evaluate(() => (window as unknown as { __draws: number }).__draws);
+
+test("a paused model stops drawing once it has settled", async ({ app, page }) => {
+  await countDraws(page);
+  await show(app, page, "art/props/walker.glb");
+  await page.waitForTimeout(600);
+  const settled = await draws(page);
+  await page.waitForTimeout(1000);
+  expect(await draws(page)).toBe(settled);
+});
+
+test("hovering one part while picking draws once, not on every move", async ({ app, page }) => {
+  await countDraws(page);
+  await show(app, page, "art/props/cube.glb");
+  await viewer(page).getByRole("button", { name: "Pick a part" }).click();
+  const box = (await viewer(page).boundingBox())!;
+  const cx = box.x + box.width / 2, cy = box.y + box.height / 2;
+  await page.mouse.move(cx, cy, { steps: 2 });
+  await expect(viewer(page)).toHaveAttribute("data-hover", "Cube");
+  await page.waitForTimeout(300);
+  const lit = await draws(page);
+  for (let i = 0; i < 40; i++) await page.mouse.move(cx + (i % 5), cy + (i % 3));
+  await page.waitForTimeout(300);
+  expect(await draws(page)).toBe(lit);
+});
