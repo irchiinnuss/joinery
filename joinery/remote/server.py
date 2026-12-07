@@ -870,7 +870,7 @@ class RemoteServer:
         project = self.project_for(device, request.path_params["project"])
         try:
             items = await asyncio.to_thread(self.shelf.items, project)
-        except (OSError, ValueError) as exc:
+        except (OSError, ValueError, RecursionError) as exc:
             return JSONResponse({"assets": [], "error": str(exc)[:200]})
         return JSONResponse({"assets": [asset_list.public(item) for item in items]})
 
@@ -885,7 +885,7 @@ class RemoteServer:
 
         try:
             return JSONResponse(await asyncio.to_thread(read))
-        except (OSError, ValueError) as exc:
+        except (OSError, ValueError, RecursionError) as exc:
             raise NotFound(asset_list.NOT_FOUND) from exc
 
     async def asset_media(self, request: Request) -> Response:
@@ -901,7 +901,7 @@ class RemoteServer:
                 path, _ = asset_list.media(project, item, "sound")
                 return JSONResponse(await asyncio.to_thread(asset_list.waveform, path))
             path, media_type = asset_list.media(project, item, what)
-        except (OSError, ValueError) as exc:
+        except (OSError, ValueError, RecursionError) as exc:
             raise NotFound(asset_list.NOT_FOUND) from exc
         return FileResponse(
             path,
@@ -921,7 +921,7 @@ class RemoteServer:
             path, media_type = await asyncio.to_thread(
                 asset_list.model, project, item, request.path_params["name"]
             )
-        except (OSError, ValueError) as exc:
+        except (OSError, ValueError, RecursionError) as exc:
             raise NotFound(asset_list.NOT_FOUND) from exc
         return FileResponse(
             path,
