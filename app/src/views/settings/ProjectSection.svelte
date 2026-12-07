@@ -12,7 +12,7 @@
   type Policy = { keep: number; max_mb: number; preset: string; label: string };
   const timeline = new CliSetting<{ state: string; message: string; auto_commit: boolean }>("timeline", "timeline");
   const history = new CliSetting<{ total_bytes: number; restore_bytes: number; policy: Policy }>("history", "history");
-  let bible = $state<{ state?: string; by?: string } | null | undefined>(undefined);
+  let bible = $state<{ state?: string; by?: string; reason?: string } | null | undefined>(undefined);
 
   onMount(() => {
     void timeline.load(project);
@@ -210,11 +210,15 @@
         <b>Art direction</b>
         {#if bible === undefined}<span class="skel" aria-label="Checking"></span>
         {:else if bible?.state === "approved"}<span>Approved{bible.by ? ` by ${bible.by}` : ""}</span>
-        {:else if bible?.state === "needs_approval"}<span>Waiting for your approval</span>
+        {:else if bible?.state === "needs_approval"}<span>{bible.reason === "never" ? "Not approved yet" : bible.reason === "change" ? "A change edits it: waiting for your approval" : "Edited since approved: waiting for your approval"}</span>
         {:else if bible?.state === "missing"}<span>No art direction yet</span>
         {:else}<span>Unknown</span>{/if}
       </div>
-      <button class="btn sm" onclick={() => void openLook()}>Review the look</button>
+      {#if bible?.state === "needs_approval"}
+        <button class="btn primary sm" onclick={() => void openLook()}>Review and approve</button>
+      {:else}
+        <button class="btn sm" onclick={() => void openLook()}>Review the look</button>
+      {/if}
     </div>
   </div>
 

@@ -1,18 +1,19 @@
 <script lang="ts">
   import { fileUrl } from "../lib/api";
-  import { dropHeld, openLook } from "../lib/look.svelte";
+  import { openLook } from "../lib/look.svelte";
   import { app } from "../lib/store.svelte";
-  import type { Session } from "../lib/sessions.svelte";
+  import type { GateLook } from "../lib/sessions.svelte";
 
-  /** Asset work stopped at the art gate: a miniature of the look, why it waits, and
-   *  "Review the look". Once the look is approved the held request goes again by
-   *  itself (lib/look.svelte.ts), so nothing has to be asked twice. */
-  let { s }: { s: Session } = $props();
-  const gate = $derived(s.gate!);
+  /** The look waits for the user's approval: a miniature of it, why it waits, and
+   *  "Review the look" (components/LookSheet.svelte, its one Approve). Shown for the art
+   *  gate (the request is held and goes again by itself once approved, lib/look.svelte.ts),
+   *  for a change that edits the look, and wherever the chat asks in its own words
+   *  (lib/asks.ts) while the look really waits. */
+  let { gate, dismiss }: { gate: { text: string; message: string; look: GateLook }; dismiss: () => void } = $props();
   const palette = $derived((gate.look.palette ?? []).filter((p) => p.hex).slice(0, 8));
   const pictures = $derived((gate.look.references ?? []).filter((r) => r.file).slice(0, 3));
   const project = $derived(app.project?.path ?? "");
-  const note = $derived(gate.look.note || gate.message);
+  const note = $derived(gate.message || gate.look.note || "Asset work waits until you approve the look (art/bible.md) as it is now.");
 </script>
 
 <div class="gate" role="group" aria-label="Approve the look first">
@@ -24,12 +25,12 @@
   {/if}
   <div class="words">
     <b>Approve the look first</b>
-    {#if note}<span>{note}</span>{/if}
+    <span>{note}</span>
     {#if gate.text}<span class="t3">Your request picks up again by itself once it's approved.</span>{/if}
   </div>
   <div class="actions">
     <button class="btn primary sm" onclick={() => void openLook()}>Review the look</button>
-    <button class="btn ghost sm" onclick={() => dropHeld(s)}>Not now</button>
+    <button class="btn ghost sm" onclick={dismiss}>Not now</button>
   </div>
 </div>
 

@@ -244,6 +244,7 @@ export function ingest(event: HostEvent) {
     return;
   }
   if (event.kind === "art_gate") holdForLook(s, event);
+  if (event.kind === "file_decision") askForLook(s, event);
   applyEvent(s.live, event);
   // A lane's events (the lead's tasks) are part of the turn's work, not its news.
   if (own || !isSideEvent(event)) collect(s.facts, task && own ? { ...event, task_id: "" } : event);
@@ -253,10 +254,21 @@ export function ingest(event: HostEvent) {
 /** The art gate held `s`'s request: it goes again as it was once the look is approved. */
 function holdForLook(s: Session, event: HostEvent) {
   const ask = s.live.findLast((i) => i.kind === "user");
-  const text = (ask?.kind === "user" ? ask.text : "") || s.firstAsk || (typeof event.resume === "string" ? event.resume : "");
+  // Shown with a review (`held: false`) the request isn't held: nothing to send again.
+  const held = event.held !== false;
+  const text = held ? (ask?.kind === "user" ? ask.text : "") || s.firstAsk || (typeof event.resume === "string" ? event.resume : "") : "";
   const message = typeof event.message === "string" ? event.message : "";
   const look = (event.look && typeof event.look === "object" ? event.look : {}) as GateLook;
   s.gate = { text, message, look };
+}
+
+/** A decision that saved the look unapproved (a change editing art/bible.md was
+ *  accepted) asks for its approval: the same card, with nothing held. */
+function askForLook(s: Session, event: HostEvent) {
+  const review = event.art_review as { approved?: boolean; palette?: GateLook["palette"]; references?: GateLook["references"] } | undefined;
+  if (!review || typeof review !== "object" || review.approved) return;
+  const message = typeof event.message === "string" ? event.message : "";
+  s.gate = { text: "", message, look: { palette: review.palette, references: review.references } };
 }
 
 function end(s: Session, ok: boolean, _event: HostEvent) {

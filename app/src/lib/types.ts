@@ -83,7 +83,7 @@ export interface Transaction {
 
 export interface TransactionList {
   transactions: Transaction[];
-  art_bible?: { state?: string; by?: string } | null;
+  art_bible?: { state?: string; by?: string; reason?: string; transaction_id?: string; from?: string } | null;
 }
 
 export interface TimelineEntry {

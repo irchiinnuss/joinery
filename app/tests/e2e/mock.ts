@@ -80,6 +80,8 @@ export interface MockOptions {
   /** The Add-ons hub (src-tauri/src/addons.rs): installed rows, `info` answers by id or
    *  file, local manifest files, settings fields, library items; commands that fail. */
   addons?: AddonsMock;
+  /** The look's approval as the listing says it (art_approval.status): default approved. */
+  artBible?: Record<string, unknown>;
 }
 
 export interface AddonsMock {
@@ -486,7 +488,7 @@ function backend(data: {
         return h;
       }
       case "list_transactions":
-        return { transactions: opts.empty ? [] : txs, art_bible: { state: "approved", by: "you" }, team_documents: [] };
+        return { transactions: opts.empty ? [] : txs, art_bible: (w as unknown as { __artBible?: unknown }).__artBible ?? opts.artBible ?? { state: "approved", by: "you" }, team_documents: [] };
       case "list_timeline":
         return opts.empty ? { state: "ready", entries: [], more: false } : data.timeline;
       case "list_assets":
@@ -878,7 +880,22 @@ function backend(data: {
       case "references_add":
         return { ok: true, text: args.plan ? "Would add 1 reference." : "Added 1 reference.", command: "joinery references add" };
       case "art_approve":
+        (w as unknown as { __artBible?: unknown }).__artBible = { state: "approved", by: "you" };
         later(20, () => w.__emit("host://event", { kind: "art_approved", sha256: args.sha256 }));
+        return null;
+      // Files with no recorded origin (joinery/origin_record.py): window.__origin replaces the list.
+      case "origin_review":
+        later(20, () => w.__emit("host://event", (w as unknown as { __origin?: unknown }).__origin ?? {
+          kind: "origin_review", count: 3, cut: false, sha256: "b".repeat(64),
+          files: [
+            { path: "art/newart/Gemini_Generated_Image_2g6y.jpg", bytes: 812000, folder: "art/newart" },
+            { path: "art/newart/Gemini_Generated_Image_5a7n.jpg", bytes: 790000, folder: "art/newart" },
+            { path: "art/reference/extracted/fold/crow.png", bytes: 41000, folder: "art/reference/extracted/fold" },
+          ],
+        }));
+        return null;
+      case "origin_record":
+        later(20, () => w.__emit("host://event", { kind: "origin_recorded", recorded: (args.paths as string[]).length, paths: args.paths, left: 0, reference: args.reference }));
         return null;
       case "parallel_read":
         return { parallel: (w as unknown as { __parallel?: number }).__parallel ?? 0, default: 0 };

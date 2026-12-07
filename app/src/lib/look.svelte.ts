@@ -19,6 +19,44 @@ export interface LookReview {
   references?: { id?: string; reference?: string; kind?: string; take?: string; avoid?: string; file?: string }[];
   gaps?: { section: string; heading: string; required: boolean }[];
   suggestions?: string[];
+  /** Whose version this is: the project's file, or a change that edits it ("change"). */
+  source?: string;
+  /** Why it waits: "edited" since approved, "never" approved, a "change" edits it. */
+  reason?: string;
+  approved_by?: string;
+  approved_from?: string;
+  by_teammate?: string;
+  transaction_id?: string;
+  summary?: string;
+  /** Approving keeps the change that edits the look (the art gate held it). */
+  keep?: boolean;
+  /** What changed since the last approved version. `known` false: nothing approved before. */
+  diff?: { known: boolean; added: number; removed: number; lines: [string, string][]; cut?: boolean };
+}
+
+/** The look's approval as the asset gate judges it (`list_transactions`' `art_bible`):
+ *  what a chat's words about approval are checked against before a card is shown. */
+export const lookStatus = $state({ state: "", reason: "", project: "" });
+
+/** Read the look's approval for the open project again. */
+export async function refreshLookStatus() {
+  const project = app.project?.path;
+  if (!project) return;
+  listen();
+  try {
+    const list = await api.listTransactions(project);
+    if (app.project?.path !== project) return;
+    lookStatus.state = list.art_bible?.state ?? "";
+    lookStatus.reason = list.art_bible?.reason ?? "";
+    lookStatus.project = project;
+  } catch {
+    // Unknown: words alone show no card.
+  }
+}
+
+/** The look waits for the user's approval in the open project. */
+export function lookWaits(): boolean {
+  return !!app.project && lookStatus.project === app.project.path && lookStatus.state === "needs_approval";
 }
 
 export const look = $state({
@@ -44,6 +82,8 @@ function listen() {
         look.error = "";
       } else if (event.kind === "art_approved") {
         approved();
+      } else if (event.kind === "file_decision" || event.kind === "art_gate") {
+        void refreshLookStatus();
       } else if (look.approving && event.kind === "message" && event.level === "warn" && typeof event.text === "string") {
         // The host said why it couldn't approve (an open section, a changed file).
         look.approving = false;
@@ -74,8 +114,9 @@ export function closeLook() {
   look.approving = false;
 }
 
-/** The user's "Approve look", bound to the bytes on screen. */
-export async function approveLook() {
+/** The user's "Approve look", bound to the bytes on screen. `allowOpen`: the user
+ *  approves it with sections still open (the host refuses only template text). */
+export async function approveLook(allowOpen = false) {
   const sha = look.review?.sha256;
   if (!sha || look.approving) return;
   listen();
@@ -83,7 +124,7 @@ export async function approveLook() {
   look.error = "";
   try {
     await ensureHost();
-    await api.artApprove(sha);
+    await api.artApprove(sha, allowOpen);
     clearTimeout(approveTimer);
     approveTimer = setTimeout(() => {
       if (!look.approving) return;
@@ -101,7 +142,12 @@ function approved() {
   look.approving = false;
   look.open = false;
   if (look.review) look.review = { ...look.review, approved: true };
+  lookStatus.state = "approved";
+  lookStatus.reason = "";
+  // A card that only showed the gate's words (nothing held) goes with the approval.
+  for (const s of Object.values(sessions)) if (s.gate && !s.gate.text) s.gate = null;
   const held = Object.values(sessions).filter((s) => s.gate);
+  void refreshLookStatus();
   toast.success(held.length ? "Look approved. Picking up where it stopped." : "Look approved");
   for (const s of held) resume(s);
 }

@@ -49,6 +49,8 @@
   import ShortcutsSheet from "./components/ShortcutsSheet.svelte";
   import LookSheet from "./components/LookSheet.svelte";
   import { look } from "./lib/look.svelte";
+  import OriginSheet from "./components/OriginSheet.svelte";
+  import { origin } from "./lib/origin.svelte";
   import SetupSheet from "./components/SetupSheet.svelte";
   import { setup } from "./lib/commands.svelte";
   // The diff sheet, opened from the inspector's Files tab (src/diff); its own chunk.
@@ -398,6 +400,7 @@
 {#if look.open && app.project}<LookSheet />{/if}
 {#if setup.open && app.project}<SetupSheet />{/if}
 {#if details.open}<ErrorDetails />{/if}
+{#if origin.open && app.project}<OriginSheet />{/if}
 {#if team.shareOpen && app.project}{#await lazy.shareDialog() then m}<m.default />{/await}{/if}
 <LockPrompt />
 <Toasts />

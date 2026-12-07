@@ -15,6 +15,19 @@
   // The bible's notes for whoever edits it are HTML comments: not part of the look.
   const body = $derived((r?.text ?? "").replace(/<!--[\s\S]*?-->\s*/g, "").trim());
   const project = $derived(app.project?.path ?? "");
+  /** Why it waits, in the user's words. */
+  const reason = $derived.by(() => {
+    if (!r || r.approved) return "";
+    switch (r.reason) {
+      case "never": return "Not approved yet: asset work waits until you approve it.";
+      case "change": return `Journeyman's change edits the look${r.summary ? ` (“${r.summary}”)` : ""}: approving keeps the change and lets asset work go on with it.`;
+      case "teammate": return `${r.by_teammate || "A teammate"} changed it: it needs your own approval.`;
+      case "edited": return `Edited since you approved it${r.approved_by ? ` (approved by ${r.approved_by}${r.approved_from ? ` from ${r.approved_from}` : ""})` : ""}: the new version needs your approval.`;
+      default: return "Waiting for your approval.";
+    }
+  });
+  const diff = $derived(r && !r.approved && r.diff?.known && r.diff.lines?.length ? r.diff : null);
+  const approveLabel = $derived(r?.keep ? "Approve and keep" : open.length ? "Approve with open sections" : "Approve look");
 
   function finish() {
     const names = open.map((g) => g.heading || g.section).join(", ");
@@ -39,6 +52,18 @@
       {#if look.loading && !r}
         <div class="skel-block" aria-label="Loading the look"><span class="skel"></span><span class="skel"></span><span class="skel short"></span></div>
       {:else if r}
+        {#if reason}<p class="why">{reason}</p>{/if}
+        {#if diff}
+          <section aria-label="Changes">
+            <h3>What changed <span class="t3 num">+{diff.added} −{diff.removed}</span></h3>
+            <ul class="diff mono" aria-label="What changed">
+              {#each diff.lines as [op, line], i (i)}
+                <li class={op === "+" ? "add" : op === "-" ? "del" : op === "@" ? "gap" : ""}><span class="op" aria-hidden="true">{op === "@" ? "…" : op}</span>{op === "@" ? "" : line}{#if op === "+"}<span class="sr">added</span>{:else if op === "-"}<span class="sr">removed</span>{/if}</li>
+              {/each}
+            </ul>
+            {#if diff.cut}<p class="t3">Only part of the change is shown; the whole look is below.</p>{/if}
+          </section>
+        {/if}
         {#if palette.length}
           <section aria-label="Palette">
             <div class="palette">
@@ -83,8 +108,8 @@
         <button class="btn" onclick={closeLook}>Close</button>
       {:else}
         <button class="btn ghost" onclick={closeLook}>Not now</button>
-        <button class="btn primary" disabled={!r || look.loading || look.approving || open.length > 0} title={open.length ? "Fill the open sections first" : ""} onclick={() => void approveLook()}>
-          {look.approving ? "Approving…" : "Approve look"}
+        <button class="btn primary" disabled={!r || look.loading || look.approving} title={open.length ? "Approve it with these sections still to fill" : ""} onclick={() => void approveLook(open.length > 0)}>
+          {look.approving ? "Approving…" : approveLabel}
         </button>
       {/if}
     </footer>
@@ -109,6 +134,15 @@
   img, .noimg { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: var(--r-sm); background: var(--bg-sunk); }
   .noimg { display: grid; place-items: center; color: var(--text-3); }
   figcaption { font-size: 12px; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .why { margin: 0; font-size: 13px; color: var(--text); }
+  h3 { margin: 0 0 6px; font-size: 12px; font-weight: 500; color: var(--text-2); }
+  .diff { margin: 0; padding: 8px 0; list-style: none; font-size: 12px; border-radius: var(--r-sm); background: var(--bg-sunk); max-height: 240px; overflow: auto; }
+  .diff li { padding: 0 10px; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text-2); }
+  .diff .op { display: inline-block; width: 1.5em; color: var(--text-3); }
+  .diff .add { background: var(--ok-bg, color-mix(in srgb, var(--ok-text) 12%, transparent)); color: var(--text); }
+  .diff .del { background: var(--bad-bg, color-mix(in srgb, var(--bad-text) 12%, transparent)); color: var(--text); }
+  .diff .gap { color: var(--text-3); }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .gaps { margin: 0; font-size: 13px; color: var(--text-2); }
   .text { font-size: 13px; color: var(--text-2); border-top: 1px solid var(--line); padding-top: 16px; }
   footer { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }

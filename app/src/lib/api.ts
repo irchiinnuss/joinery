@@ -124,7 +124,14 @@ export const referencesAdd = (project: string, references: { path: string; note:
 /** Ask the host for the look; it answers with an `art_review` event. */
 export const artReview = () => invoke<void>("art_review");
 /** The user's "Approve look" for the bytes with this hash; the host answers `art_approved`. */
-export const artApprove = (sha256: string) => invoke<void>("art_approve", { sha256 });
+export const artApprove = (sha256: string, allowOpen = false) =>
+  invoke<void>("art_approve", allowOpen ? { sha256, allowOpen } : { sha256 });
+/** Ask the host for the files with no recorded origin; it answers with `origin_review`. */
+export const originReview = () => invoke<void>("origin_review");
+/** The user's record of where these files came from, bound to the listing's hash; the
+ *  host answers `origin_recorded`. */
+export const originRecord = (paths: string[], sha256: string, note: string, reference: boolean) =>
+  invoke<void>("origin_record", { paths, sha256, note, reference });
 /** Chats written by another process (src-tauri/src/chats.rs): `open` is a request without an end yet. */
 export interface ChatsChanged {
   project: string;

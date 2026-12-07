@@ -50,7 +50,9 @@
     revoke: "Revoked",
     scopes: "Changed what it may do",
     push: "Notifications",
-    art_approval: "Tried to approve the art direction",
+    art_approval: "Approve the look",
+    origin_review: "Read the files with no recorded origin",
+    origin_record: "Record where files came from",
     auto_accept: "Tried to change automatic Accept",
     remote_on: "Remote turned on",
     remote_off: "Remote turned off",
@@ -345,7 +347,7 @@
             {/if}
           </div>
           <div class="ctl">
-            <select class="input" aria-label={`What ${d.name} may do`} title="Everything includes Accept and Discard" value={scopeOf(d)} disabled={status.busy} onchange={(e) => void setScopes(d, e.currentTarget.value)}>
+            <select class="input" aria-label={`What ${d.name} may do`} title="Everything includes Accept and Discard, approving the look, and recording where files came from" value={scopeOf(d)} disabled={status.busy} onchange={(e) => void setScopes(d, e.currentTarget.value)}>
               {#each SCOPES as [label, value] (value)}<option {value}>{label}</option>{/each}
             </select>
             <button class="btn" aria-label={`Revoke ${d.name}`} disabled={status.busy} onclick={() => void revoke(d)}>Revoke</button>

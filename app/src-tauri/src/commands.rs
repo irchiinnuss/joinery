@@ -597,11 +597,36 @@ pub async fn handover_stop(state: State<'_, AppState>) -> Result<(), AppError> {
 
 /// The look's approval as the host reads it (bridge/stdio.py `art_approval`): bound to
 /// the exact bytes the user saw, by their hash. Only the user's click sends it.
-pub fn art_approval_message(sha256: &str) -> Result<UiMessage, AppError> {
+pub fn art_approval_message(sha256: &str, allow_open: bool) -> Result<UiMessage, AppError> {
     if sha256.len() != 64 || !sha256.chars().all(|c| c.is_ascii_hexdigit()) {
         return Err(AppError::Host("Review the look before approving it.".into()));
     }
-    Ok(UiMessage::Raw(serde_json::json!({"kind": "art_approval", "sha256": sha256.to_ascii_lowercase()})))
+    let mut line = serde_json::json!({"kind": "art_approval", "sha256": sha256.to_ascii_lowercase()});
+    if allow_open {
+        // The user chose to approve it with sections still open (the sheet lists them).
+        line["allow_open"] = Value::Bool(true);
+    }
+    Ok(UiMessage::Raw(line))
+}
+
+/// The user's record of where files with no recorded origin came from
+/// (joinery/origin_record.py): the files they confirmed, the list's hash, a note.
+pub fn origin_record_message(paths: &[String], sha256: &str, note: &str, reference: bool) -> Result<UiMessage, AppError> {
+    let bad = |p: &String| p.is_empty() || p.len() > 1000 || p.starts_with('/') || p.split('/').any(|part| part == "..");
+    if paths.is_empty() || paths.len() > 1000 || paths.iter().any(bad) {
+        return Err(AppError::Host("Choose the files to record.".into()));
+    }
+    if sha256.len() != 64 || !sha256.chars().all(|c| c.is_ascii_hexdigit()) {
+        return Err(AppError::Host("Look at the list of files again before recording them.".into()));
+    }
+    let note: String = note.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(300).collect();
+    Ok(UiMessage::Raw(serde_json::json!({
+        "kind": "origin_record",
+        "paths": paths,
+        "sha256": sha256.to_ascii_lowercase(),
+        "note": note,
+        "reference": reference,
+    })))
 }
 
 /// Ask the host for the look as it is now: it answers with an `art_review` event.
@@ -616,8 +641,35 @@ pub async fn art_review(state: State<'_, AppState>) -> Result<(), AppError> {
 
 /// "Approve look": the host records the approval and answers `art_approved`.
 #[tauri::command]
-pub async fn art_approve(state: State<'_, AppState>, sha256: String) -> Result<(), AppError> {
-    let message = art_approval_message(&sha256)?;
+pub async fn art_approve(state: State<'_, AppState>, sha256: String, allow_open: Option<bool>) -> Result<(), AppError> {
+    let message = art_approval_message(&sha256, allow_open.unwrap_or(false))?;
+    let host = state.host.lock().await;
+    let host = host
+        .as_ref()
+        .ok_or_else(|| AppError::Host("Connect to the chat host first.".into()))?;
+    host.send(&message)
+}
+
+/// The files under art/ or audio/ with no recorded origin: the host answers `origin_review`.
+#[tauri::command]
+pub async fn origin_review(state: State<'_, AppState>) -> Result<(), AppError> {
+    let host = state.host.lock().await;
+    let host = host
+        .as_ref()
+        .ok_or_else(|| AppError::Host("Connect to the chat host first.".into()))?;
+    host.send(&UiMessage::Raw(serde_json::json!({"kind": "origin_review"})))
+}
+
+/// "Record": the host records the files as the user's import and answers `origin_recorded`.
+#[tauri::command]
+pub async fn origin_record(
+    state: State<'_, AppState>,
+    paths: Vec<String>,
+    sha256: String,
+    note: Option<String>,
+    reference: Option<bool>,
+) -> Result<(), AppError> {
+    let message = origin_record_message(&paths, &sha256, note.as_deref().unwrap_or(""), reference.unwrap_or(true))?;
     let host = state.host.lock().await;
     let host = host
         .as_ref()
@@ -864,11 +916,22 @@ mod tests {
     #[test]
     fn a_look_approval_names_the_hash_it_was_shown() {
         let sha = "AB".repeat(32);
-        let line = serde_json::to_value(art_approval_message(&sha).unwrap()).unwrap();
+        let line = serde_json::to_value(art_approval_message(&sha, false).unwrap()).unwrap();
         assert_eq!(line, serde_json::json!({"kind": "art_approval", "sha256": "ab".repeat(32)}));
-        assert!(art_approval_message("").is_err());
-        assert!(art_approval_message(&"g".repeat(64)).is_err());
-        assert!(art_approval_message(&"a".repeat(63)).is_err());
+        assert!(art_approval_message("", false).is_err());
+        assert!(art_approval_message(&"g".repeat(64), false).is_err());
+        assert!(art_approval_message(&"a".repeat(63), false).is_err());
+        let open = serde_json::to_value(art_approval_message(&sha, true).unwrap()).unwrap();
+        assert_eq!(open["allow_open"], true);
+        // Origins: the files named, bound to the list's hash; nothing outside the project.
+        let files = vec!["art/newart/a.jpg".to_string()];
+        let line = serde_json::to_value(origin_record_message(&files, &sha, "  made  with\nGemini ", true).unwrap()).unwrap();
+        assert_eq!(line["kind"], "origin_record");
+        assert_eq!(line["note"], "made with Gemini");
+        assert!(origin_record_message(&[], &sha, "", true).is_err());
+        assert!(origin_record_message(&["/etc/passwd".to_string()], &sha, "", true).is_err());
+        assert!(origin_record_message(&["art/../x".to_string()], &sha, "", true).is_err());
+        assert!(origin_record_message(&files, "x", "", true).is_err());
     }
 
     #[test]

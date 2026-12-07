@@ -169,6 +169,8 @@ pub fn run() {
             slash_cli::feature_apply,
             slash_cli::references_add,
             chats::chats_watch,
+            commands::origin_review,
+            commands::origin_record,
             // Settings → Agent: chats at once, and a custom endpoint.
             agent_config::parallel_read,
             agent_config::parallel_write,

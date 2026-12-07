@@ -6,6 +6,11 @@
   import Helper from "../components/Helper.svelte";
   import ChangeCard from "../components/ChangeCard.svelte";
   import ArtGateCard from "../components/ArtGateCard.svelte";
+  import OriginCard from "../components/OriginCard.svelte";
+  import GenerationStopCard from "../components/GenerationStopCard.svelte";
+  import { asksForLook, asksForOrigin, generationTarget } from "../lib/asks";
+  import { dropHeld, lookWaits, refreshLookStatus } from "../lib/look.svelte";
+  import { origin } from "../lib/origin.svelte";
   import ReportCard from "../components/ReportCard.svelte";
   import Composer from "../components/Composer.svelte";
   import FindBar from "../components/FindBar.svelte";
@@ -40,6 +45,27 @@
   const gated = $derived.by(() => {
     const s = session(openKey());
     return s?.gate ? s : undefined;
+  });
+  /** What the latest turn asks of the user in its own words (lib/asks.ts), each with its
+   *  action: the look's approval while it really waits, the files' origin, and a Rule
+   *  Zero stop's terminal command. "Not now" puts a card down until the chat asks again. */
+  let putDown = $state({ look: -1, origin: -1 });
+  let originSeen = $state(0);
+  const lastAsk = $derived(all.findLastIndex((i) => i.kind === "user"));
+  const asksLook = $derived(!gated && lookWaits() && asksForLook(all) && putDown.look !== lastAsk);
+  const asksOrigin = $derived(asksForOrigin(all) && putDown.origin !== lastAsk && origin.recorded <= originSeen);
+  const stopTarget = $derived(generationTarget(all));
+  $effect(() => {
+    // A new turn's ask shows again after an earlier record.
+    void lastAsk;
+    originSeen = untrack(() => origin.recorded);
+  });
+  // The look's approval for this project and chat, read when either opens and after each turn.
+  $effect(() => {
+    void app.project?.path;
+    void app.chatId;
+    void app.busy;
+    void refreshLookStatus();
   });
   /** Long chats draw their latest part first; earlier parts on request. */
   const WINDOW = 120;
@@ -317,7 +343,10 @@
         {#each t.items as item, j (j)}{@render entry(item)}{/each}
       </section>
     {/each}
-    {#if gated}<div class="block"><ArtGateCard s={gated} /></div>{/if}
+    {#if gated?.gate}<div class="block"><ArtGateCard gate={gated.gate} dismiss={() => dropHeld(gated)} /></div>
+    {:else if asksLook}<div class="block"><ArtGateCard gate={{ text: "", message: "", look: {} }} dismiss={() => (putDown.look = lastAsk)} /></div>{/if}
+    {#if asksOrigin}<div class="block"><OriginCard dismiss={() => (putDown.origin = lastAsk)} /></div>{/if}
+    {#if stopTarget}<div class="block"><GenerationStopCard target={stopTarget} /></div>{/if}
     {#if app.busy && app.live.at(-1)?.kind !== "agent"}
       <div class="reply"><span class="typing" aria-label="Journeyman is working"><i></i><i></i><i></i></span></div>
     {/if}
