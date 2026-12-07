@@ -142,3 +142,27 @@ def test_edits_of_the_same_source_share_one_content_named_preimage(
     stored = [p.name for p in (stage / "recipes/inputs").iterdir()]
     assert sorted(stored) == [".gdignore", name]
     assert (stage / "recipes/inputs" / name).read_bytes() == document
+
+
+def test_blender_is_not_started_while_the_lock_would_refuse_its_model(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Images under art/ that nothing made and only the user can declare refuse
+    every model's save: the refusal comes before Blender runs, not after."""
+    stage = _stage(tmp_path, '"blender"')
+    (stage / "art/newart").mkdir(parents=True)
+    (stage / "art/newart/sheet.jpg").write_bytes(b"\xff\xd8\xff picture")
+    # An unclaimed map in the model's own texture folder may be remade: not refused.
+    (stage / "art/textures/door").mkdir(parents=True)
+    (stage / "art/textures/door/wood.png").write_bytes(b"png")
+    run = AsyncMock(return_value=Result(True, "", "", 0.1))
+    monkeypatch.setattr("joinery.authoring.run_offline", run)
+    with pytest.raises(ValueError, match="Provenance recording failed") as refused:
+        asyncio.run(
+            edit_document(
+                stage, "blender", "art/sources/door.blend", "pass", ["art/door.glb"]
+            )
+        )
+    assert "art/newart/sheet.jpg" in str(refused.value)
+    assert "wood.png" not in str(refused.value)
+    run.assert_not_awaited()

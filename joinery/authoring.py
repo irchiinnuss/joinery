@@ -16,7 +16,7 @@ from typing import Any
 from joinery import asset_progress, docker_cli, failure_log, tools, worker_platform
 from joinery.catalog import load_catalog, load_project_tools, selection_ids
 from joinery.lockfile import GLTF_SUFFIXES, LOCK_NAME
-from joinery.locking import write_lock
+from joinery.locking import record_lock, write_lock
 from joinery.mcp_runtime import validate_arguments
 from joinery.recipe import (
     HISTORY_DIR,
@@ -330,6 +330,8 @@ async def edit_document(
         textures = _textures(project, source)
     _refuse_dropping_audio_edits(project, source, (source, *exports))
     _replacements(project, (source, *exports, *textures))
+    if tool == "blender":
+        _refuse_unowned(project, (source, *exports, *inputs), texture_dir(source))
     identifier = uuid.uuid4().hex
     recipe_dir = project / "recipes"
     recipe_dir.mkdir(exist_ok=True)
@@ -563,6 +565,11 @@ async def edit_document_steps(
     textures = _textures(project, source)
     _refuse_dropping_audio_edits(project, source, (source, *exports))
     _replacements(project, (source, *exports, *textures))
+    _refuse_unowned(
+        project,
+        (source, *exports, *(extra for step in steps for extra in step.inputs)),
+        texture_dir(source),
+    )
     for step in steps:
         for extra in step.inputs:
             if not confined(project, extra).is_file():
@@ -961,6 +968,28 @@ def _replacements(
                 )
             replacements.append(previous)
     return replacements
+
+
+def _refuse_unowned(project: Path, outputs: tuple[str, ...], folder: str) -> None:
+    """Refuse before the app runs when the lock would refuse after it: files under
+    art/ or audio/ that no recipe makes, which this operation doesn't make either
+    (not its outputs, not in ``folder``, where it writes its maps). Only the user
+    can declare those; without this the model was built (17-80 s in Blender) and
+    then refused with the same words. Blender's only: its operation's outputs are
+    known before it runs."""
+    _text, problems = record_lock(project)
+    made = set(outputs)
+    prefix = folder.rstrip("/") + "/" if folder else ""
+    unowned = []
+    for problem in problems:
+        rel, _sep, why = problem.partition(": ")
+        if not why.startswith("no recipe produces this file") or rel in made:
+            continue
+        if prefix and rel.startswith(prefix):
+            continue
+        unowned.append(problem)
+    if unowned:
+        raise ValueError("Provenance recording failed: " + "; ".join(unowned))
 
 
 def _fingerprint_runner() -> Runner:
