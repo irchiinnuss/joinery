@@ -506,6 +506,7 @@ class Harness:
         self.actions: list[dict[str, Any]] = []
         self.loop = asyncio.new_event_loop()
         self.channel: RemoteChannel | None = None
+        self._host_task: asyncio.Task[None] | None = None
         self.web: Any = None
         self.streaming: asyncio.Task[None] | None = None
         self.decisions = 0
@@ -551,10 +552,16 @@ class Harness:
         await self.channel.start()
         for event in session(self.project):
             self.channel.publish(event)
-        self.loop.create_task(self._host())
+        self._host_task = self.loop.create_task(self._host())
         await self._start_web()
 
     async def _close_channel(self) -> None:
+        # The scripted host waits on the channel: settle it before the loop stops,
+        # or the loop is torn down with the task still pending.
+        if self._host_task is not None:
+            self._host_task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await self._host_task
         if self.channel is not None:
             await self.channel.close()
 
