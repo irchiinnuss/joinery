@@ -1122,6 +1122,10 @@ pub fn export_reveal(path: String) -> Result<(), AppError> {
 }
 
 #[cfg(test)]
+#[path = "fuzz/export.rs"]
+mod fuzz;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::export_presets::Op;
