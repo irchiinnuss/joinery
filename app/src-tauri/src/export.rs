@@ -776,7 +776,12 @@ fn prepare_folder(project: &Path, output: &Path) -> Result<(), String> {
     // The topmost folder that isn't there yet.
     let created = folder.ancestors().take_while(|a| !a.exists()).last().map(Path::to_path_buf);
     std::fs::create_dir_all(folder).map_err(|e| format!("Couldn't make {}: {e}", folder.display()))?;
-    if let Some(top) = created.filter(|t| t.starts_with(project) && t != project) {
+    // Inside by where it really is, not by its name: `build/../../x` starts with the project's path.
+    let inside = |t: &PathBuf| match (t.canonicalize(), project.canonicalize()) {
+        (Ok(t), Ok(p)) => t.starts_with(&p) && t != p,
+        _ => false,
+    };
+    if let Some(top) = created.filter(inside) {
         let _ = std::fs::write(top.join(".gdignore"), "");
         let _ = std::fs::write(top.join(".gitignore"), "*\n");
     }
@@ -1317,6 +1322,19 @@ mod tests {
                 assert_eq!(refused(&[job("Linux", mode, Some(folder))]), "Linux needs a file name to export to.", "{folder}");
             }
         }
+    }
+
+    #[test]
+    fn a_build_folder_outside_the_project_gets_no_markers() {
+        let d = tempfile::tempdir().unwrap();
+        let p = d.path().join("game");
+        std::fs::create_dir_all(p.join("build")).unwrap();
+        // By its name it starts with the project's path; it is beside it.
+        prepare_folder(&p, &p.join("build/../../beside/x.zip")).unwrap();
+        assert!(d.path().join("beside").is_dir());
+        assert!(!d.path().join("beside/.gitignore").exists() && !d.path().join("beside/.gdignore").exists());
+        prepare_folder(&p, &p.join("out/linux/x.zip")).unwrap();
+        assert!(p.join("out/.gitignore").is_file() && p.join("out/.gdignore").is_file());
     }
 
     #[test]
