@@ -20,7 +20,7 @@ from joinery.policy import (
 from joinery.shell_words import invocations
 
 DENY = load_denylist()
-PACKAGE = sorted(p for p in DENY.packages if not p.startswith("@"))[0]
+PACKAGE = min(p for p in DENY.packages if not p.startswith("@"))
 
 
 @pytest.mark.parametrize(
@@ -35,7 +35,9 @@ PACKAGE = sorted(p for p in DENY.packages if not p.startswith("@"))[0]
         "pip install '{p};python_version>\"3\"'",
     ],
 )
-def test_an_installer_by_path_or_version_installs_the_same_package(command: str) -> None:
+def test_an_installer_by_path_or_version_installs_the_same_package(
+    command: str,
+) -> None:
     verdict = command_violation(command.format(p=PACKAGE), DENY)
     assert verdict is not None and verdict.severity is Severity.STOP
 
