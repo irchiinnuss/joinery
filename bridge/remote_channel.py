@@ -574,9 +574,10 @@ class Inputs:
                 waiting.add(self._remote)
             await asyncio.wait(waiting, return_when=asyncio.FIRST_COMPLETED)
             if self._editor.done():
-                line = self._editor.result()
-                self._editor = None
-                return line, None
+                # Let go of it first: a read that failed (a line over the size limit)
+                # raises once, and the next call reads the next line.
+                editor, self._editor = self._editor, None
+                return editor.result(), None
             remote = self._remote
             if remote is None or not remote.done():
                 continue  # Remote was turned on or off meanwhile.

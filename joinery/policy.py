@@ -23,10 +23,11 @@ import itertools
 import re
 import shlex
 import tomllib
+import unicodedata
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import unquote, urlparse
 
 from joinery.catalog import ROOT
 from joinery.shell_words import ShellParseError, invocations, program_name
@@ -69,7 +70,18 @@ _INSTALLERS = re.compile(
     r"|npm\s+(?:i|install|add)|pnpm\s+(?:i|install|add)|yarn\s+add|npx"
     r"|pipx\s+(?:install|run)|brew\s+install|conda\s+install)\b"
 )
-_VERSION_SUFFIX = re.compile(r"(?<=.)(?:[=<>!~]=?|@).*$")
+#: What follows a package's name in a requirement: a version, extras (``x[a]``), a
+#: marker. ``@`` only after the first character (``@scope/pkg`` is one npm name).
+_VERSION_SUFFIX = re.compile(r"(?<=.)(?:[=<>!~]=?|[@\[\s;,]).*$", re.DOTALL)
+#: A versioned installer's own name: ``pip3.12``, ``python3.12``.
+_VERSIONED = re.compile(r"^(pip|python|pipx)\d+(?:\.\d+)*$")
+
+
+def _as_run(argv: tuple[str, ...]) -> str:
+    """``argv`` as the installer check reads it: the program by its bare name
+    (``/usr/local/bin/pip`` and ``pip3.12`` are pip)."""
+    name = _VERSIONED.sub(r"\1", program_name(argv[0]))
+    return shlex.join((name, *argv[1:]))
 
 
 def normalise(package: str) -> str:
@@ -120,70 +132,85 @@ def asset_names(denylist: Denylist) -> frozenset[str]:
     return frozenset(normalise(h.split(".", 1)[0]) for h in denylist.assets)
 
 
+def _after(rest: str, program: str = r"\bjoinery") -> re.Pattern[str]:
+    """``program``, whitespace, then ``rest`` somewhere after: for ``.match`` on a line.
+
+    These guard the raw text of a line that doesn't parse as shell, which an agent
+    writes and may make long. Searched freely, ``joinery`` followed by any words
+    costs cubic time on a line of many "joinery" words, past the hook's time-out,
+    and a timed-out hook lets the call run. Every guard here allows any words
+    between ``program`` and ``rest``, so the first ``program`` before whitespace
+    matches whenever a later one would: the atomic group commits to it, and the
+    rest commits likewise to the first word it needs. Linear in the line's length.
+    """
+    return re.compile(rf"(?>.*?{program}(?=\s)){rest}", re.DOTALL)
+
+
 #: `joinery timeline restore` and `start` are the user's own choices in the
 #: Timeline tab: an agent asks for a change and the user reviews it instead.
-_USER_ONLY = re.compile(r"\bjoinery\b(?:\s+\S+)*?\s+timeline\s+(?:restore|start)\b")
+_USER_ONLY = _after(r".*\stimeline\s+(?:restore|start)\b")
 
 
 #: Adding reference images and design documents records them as the user's own
 #: import (`human-import`), so only the user does it: in the new-project wizard
 #: or Project apps (/setup), never an agent's shell command.
-_USER_IMPORT = re.compile(
-    r"\bjoinery\b(?:\s+\S+)*?\s+(?:references\s+add\b|.*\s--(?:reference|design-doc)\b)"
+_USER_IMPORT = _after(
+    r"(?:.*\sreferences\s+add\b|\s.*\s--(?:reference|design-doc)\b)"
 )
 
 
 #: Publishing a game is the user's own act: the Share page's Publish button, or
 #: their terminal. An agent never runs `joinery share itch`, nor butler itself.
 _USER_PUBLISH = re.compile(
-    r"\bjoinery\b(?:\s+\S+)*?\s+share\s+itch\b"
-    r"|(?:^|[\s/\\\"'])butler(?:\.exe)?[\"']?\s+(?:\S+\s+)*?(?:push|login|logout|upgrade)\b",
-    re.IGNORECASE,
+    _after(r".*\sshare\s+itch\b").pattern
+    + r"|(?>.*?(?:^|(?<=[\s/\\\"']))butler(?:\.exe)?[\"']?(?=\s))"
+    r".*\s(?:push|login|logout|upgrade)\b",
+    re.IGNORECASE | re.DOTALL,
 )
 
 
 #: Sharing kits between projects is the user's own act: Export kit… and Import
 #: kit… in the Kits section, or their terminal. Agents use imported kits only.
-_USER_KITS = re.compile(
-    r"\bjoinery(?:[\\/]cli\.py|\.cli)?\b(?:\s+\S+)*?\s+kit\s+(?:import|export|remove)\b"
+_USER_KITS = _after(
+    r".*\skit\s+(?:import|export|remove)\b",
+    program=r"\bjoinery(?:[\\/]cli\.py|\.cli)?",
 )
 
 
 #: `joinery tidy` reads freely; removing (or accepting a removal at once), the keep
 #: list and clearing caches are the user's. An agent removes with tidy_remove, which
 #: stages a reviewed change.
-_USER_TIDY = re.compile(
-    r"\bjoinery\b(?:\s+\S+)*?\s+tidy\b(?:\s+\S+)*?\s+"
-    r"--(?:remove|yes|keep|unkeep|clear-caches)\b"
+_USER_TIDY = _after(
+    r"(?>.*?\stidy\s)(?:.*\s)?--(?:remove|yes|keep|unkeep|clear-caches)\b"
 )
 
 
 #: The wizard's answers given at creation draft the look, which is then approved as
 #: the user's own (art_approval): only the user passes them, never an agent.
-_USER_ANSWERS = re.compile(r"\bjoinery\b(?:\s+\S+)*?\s+new\b.*\s--answers\b")
+_USER_ANSWERS = _after(r"(?>.*?\snew\b).*\s--answers\b")
 
 
 #: Approving a stopped generative call is the user's own act, from their own
 #: terminal (`running_agent` refuses it too): the agent asks, the user decides.
-_USER_APPROVE = re.compile(r"\bjoinery\b(?:\s+\S+)*?\s+approve\s+generation\b")
+_USER_APPROVE = _after(r".*\sapprove\s+generation\b")
 
 
 #: Approving the look (art/bible.md) is the user's own act: Approve in /art, the
 #: chat's Review the look, or their paired phone (art_approval). `joinery bible
 #: --approve` in an agent's shell is refused, like the generative approval above.
-_USER_LOOK = re.compile(r"\bjoinery\b(?:\s+\S+)*?\s+bible\b.*\s--approve\b")
+_USER_LOOK = _after(r"(?>.*?\sbible\b).*\s--approve\b")
 
 
 #: Recording where files with no recorded origin came from is the user's own
 #: declaration (joinery.origin_record): the app, their phone or their terminal.
-_USER_ORIGIN = re.compile(r"\bjoinery\b(?:\s+\S+)*?\s+origin\s+record\b")
+_USER_ORIGIN = _after(r".*\sorigin\s+record\b")
 
 
 #: Pairing a device with Joinery Remote, and widening what one may do or reach, is
 #: the user's (ADR 0093): a device with the decide scope approves the look and
 #: records origins, so an agent never pairs, confirms or re-scopes one.
-_USER_REMOTE = re.compile(
-    r"\bjoinery\b(?:\s+\S+)*?\s+remote\s+(?:pair|confirm|scopes|projects|owner|expiry)\b"
+_USER_REMOTE = _after(
+    r".*\sremote\s+(?:pair|confirm|scopes|projects|owner|expiry)\b"
 )
 _REMOTE_GRANTS = frozenset({"pair", "confirm", "scopes", "projects", "owner", "expiry"})
 
@@ -191,8 +218,8 @@ _REMOTE_GRANTS = frozenset({"pair", "confirm", "scopes", "projects", "owner", "e
 #: Installing, enabling, disabling, configuring and removing an add-on is the
 #: user's own act (joinery.addons): the Add-ons hub or their terminal. Listing
 #: and reading one stay open, so an agent may say an installed add-on exists.
-_USER_ADDONS = re.compile(
-    r"\bjoinery\b(?:\s+\S+)*?\s+addons\s+(?:install|remove|enable|disable|configure)\b"
+_USER_ADDONS = _after(
+    r".*\saddons\s+(?:install|remove|enable|disable|configure)\b"
 )
 _ADDON_ACTS = frozenset({"install", "remove", "enable", "disable", "configure"})
 
@@ -200,13 +227,13 @@ _ADDON_ACTS = frozenset({"install", "remove", "enable", "disable", "configure"})
 #: Saving a file edited by hand is the user's own act, in the Files view (joinery.
 #: user_edit): it is accepted at once. An agent changes files with its own tools, as
 #: a change the user reviews; `joinery edit check` only reads.
-_USER_EDIT = re.compile(r"\bjoinery\b(?:\s+\S+)*?\s+edit\s+save\b")
+_USER_EDIT = _after(r".*\sedit\s+save\b")
 
 
 #: A playtest is the user's choice (joinery.playtest_gate): an agent asked for one
 #: calls the gated ``playtest`` tool, never ``joinery playtest`` in its shell. Reading
 #: the recent runs' heatmap plays nothing.
-_USER_PLAYTEST = re.compile(r"\bjoinery\b(?:\s+\S+)*?\s+playtest\b(?!.*--heatmap\b)")
+_USER_PLAYTEST = _after(r"(?>.*\splaytest\b)(?!.*--heatmap\b)")
 
 
 _TIDY_FLAGS = ("--remove", "--yes", "--keep", "--unkeep", "--clear-caches")
@@ -214,12 +241,17 @@ _IMPORT_FLAGS = ("--reference", "--design-doc")
 
 
 def _flag(args: tuple[str, ...], flags: tuple[str, ...]) -> bool:
-    """A flag given as ``--flag``, ``--flag=value`` (or a longer ``--flag-…``)."""
-    return any(
-        arg == flag or arg.startswith((flag + "=", flag + "-"))
-        for arg in args
-        for flag in flags
-    )
+    """A flag given as ``--flag``, ``--flag=value`` (or a longer ``--flag-…``), or
+    shortened: the command line reads ``--appr`` as ``--approve`` (argparse takes
+    any prefix of one option alone), so any ``--x…`` a flag starts with counts."""
+    for arg in args:
+        name = arg.split("=", 1)[0]
+        for flag in flags:
+            if arg.startswith(flag + "-"):
+                return True
+            if len(name) > 2 and name.startswith("--") and flag.startswith(name):
+                return True
+    return False
 
 
 def _follows(args: tuple[str, ...], word: str, then: frozenset[str]) -> bool:
@@ -359,7 +391,7 @@ def _guard_text(segment: str) -> str | None:
         ("addons", _USER_ADDONS),
         ("edit", _USER_EDIT),
     ):
-        if pattern.search(segment):
+        if pattern.match(segment):  # Each looks along the line itself (_after).
             return name
     return None
 
@@ -401,8 +433,31 @@ def native_violation(native: str) -> Verdict | None:
     )
 
 
+#: Dots a fetcher reads as ".": the ideographic and full-width full stops (IDNA).
+_DOTS = str.maketrans({"。": ".", "．": ".", "｡": "."})
+
+
+def host_text(text: str) -> str:
+    """``text`` with host names spelt as a resolver reads them: percent-escapes
+    decoded, compatibility forms folded (NFKC: full-width letters and dots), every
+    kind of full stop a dot, lower case. Judged beside the text as written, so this
+    only ever finds more."""
+    decoded = unquote(text, errors="replace")
+    return unicodedata.normalize("NFKC", decoded).translate(_DOTS).lower()
+
+
+def url_host(url: str) -> str:
+    """The host ``url`` reaches, as a resolver reads it (:func:`host_text`), without
+    the root's trailing dot (``host.`` is ``host``)."""
+    return host_text(urlparse(url).hostname or "").rstrip(".")
+
+
 def url_violation(url: str, denylist: Denylist) -> Verdict | None:
-    host = (urlparse(url).hostname or "").lower()
+    host = url_host(url)
+    if not host:
+        # No scheme ("host/v1"), or a fetch tool's prompt that holds the address
+        # (Gemini CLI's web_fetch): judged as text, like a command.
+        return _named_host(url, denylist)
     for denied in denylist.hosts:
         if _host_matches(host, denied):
             return Verdict(
@@ -417,21 +472,37 @@ def url_violation(url: str, denylist: Denylist) -> Verdict | None:
     return None
 
 
-def command_violation(command: str, denylist: Denylist) -> Verdict | None:
-    lowered = command.lower()
+def _named_host(text: str, denylist: Denylist) -> Verdict | None:
+    """The stop for a denied host or asset site ``text`` names, if it names one:
+    as written, or as a resolver reads it (:func:`host_text`)."""
+    spellings = (text.lower(), host_text(text))
     for denied in denylist.hosts:
-        if _mentions(lowered, denied):
+        if any(_mentions(lowered, denied) for lowered in spellings):
             return Verdict(
                 Severity.STOP, f"{denied} is a blocked generative host", denied
             )
     for denied in denylist.assets:
-        if _mentions(lowered, denied):
+        if any(_mentions(lowered, denied) for lowered in spellings):
             return Verdict(
                 Severity.STOP, f"{denied} is an asset site: assets are never fetched"
             )
+    return None
+
+
+def command_violation(command: str, denylist: Denylist) -> Verdict | None:
     try:
-        segments = [shlex.join(argv) for argv in invocations(command)]
+        runs: list[tuple[str, ...]] | None = invocations(command)
     except ShellParseError:
+        runs = None
+    # The words as the shell passes them too: quotes and backslashes taken out, so
+    # a host spelt ``ho""st`` or ``ho\st`` is the host it reaches.
+    words = " ".join(" ".join(argv) for argv in runs or ())
+    named = _named_host(command, denylist) or _named_host(words, denylist)
+    if named is not None:
+        return named
+    if runs is not None:
+        segments = [_as_run(argv) for argv in runs]
+    else:
         segments = [segment.strip() for segment in _SEGMENTS.split(command)]
     for segment in segments:
         if not _INSTALLERS.match(segment):

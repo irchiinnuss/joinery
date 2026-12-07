@@ -35,6 +35,7 @@ import asyncio
 import json
 import os
 import re
+import shlex
 import subprocess
 import sys
 from collections.abc import Mapping
@@ -63,6 +64,7 @@ from joinery.policy import (
     mentions_host,
     native_violation,
     normalise,
+    url_host,
     url_violation,
     user_only_violation,
 )
@@ -245,18 +247,29 @@ def normalise_event(raw: dict[str, Any]) -> Event:
             "mcp", server, tool, "", "", project_dir, tool_input, native=tool_name
         )
     if lowered in _SHELL_TOOLS:
-        command = str(_command_of(tool_input))
+        command = _command_of(tool_input)
         return Event("bash", "", "", command, "", project_dir, native=tool_name)
     if lowered in _FETCH_TOOLS:
-        url = str(tool_input.get("url") or tool_input.get("Url") or "")
+        # Gemini CLI's web_fetch takes the address inside a ``prompt``.
+        url = str(
+            tool_input.get("url")
+            or tool_input.get("Url")
+            or tool_input.get("prompt")
+            or ""
+        )
         return Event("fetch", "", "", "", url, project_dir, native=tool_name)
     return Event("other", "", "", "", "", project_dir, native=tool_name)
 
 
-def _command_of(values: Mapping[str, Any]) -> object:
+def _command_of(values: Mapping[str, Any]) -> str:
     """A shell tool's command: ``command`` (Claude Code, Gemini CLI, opencode),
-    ``cmd`` (Codex) or ``CommandLine`` (Antigravity CLI)."""
-    return values.get("command") or values.get("cmd") or values.get("CommandLine") or ""
+    ``cmd`` (Codex) or ``CommandLine`` (Antigravity CLI). An argument list (``["bash",
+    "-lc", "..."]``) is the line that runs exactly it, so every check reads the
+    command it runs rather than the list's Python spelling."""
+    command = values.get("command") or values.get("cmd") or values.get("CommandLine")
+    if isinstance(command, list):
+        return shlex.join(str(part) for part in command)
+    return str(command or "")
 
 
 def mcp_violation(
@@ -362,9 +375,7 @@ def without_addon_hosts(command: str, project: Path) -> str:
 
 def addon_allows_url(url: str, project: Path) -> bool:
     """The URL's host is exactly a host an active generative add-on declares."""
-    from urllib.parse import urlparse
-
-    host = (urlparse(url).hostname or "").lower()
+    host = url_host(url)
     return bool(host) and host in addons.allowed_generative_hosts(project)
 
 
@@ -380,11 +391,9 @@ def addon_host_violation(event: Event) -> Verdict | None:
     """
     if event.kind not in {"bash", "fetch"}:
         return None
-    from urllib.parse import urlparse
-
     project = event.project_dir
     if event.kind == "fetch":
-        host = (urlparse(event.url).hostname or "").lower()
+        host = url_host(event.url)
 
         def hit(candidate: str) -> bool:
             return host == candidate or host.endswith("." + candidate)
@@ -678,9 +687,6 @@ def shell_search(arguments: object, place: ShellPlace | None = None) -> bool:
     if not isinstance(arguments, Mapping):
         return False
     command = _command_of(arguments)
-    if isinstance(command, list):
-        command = " ".join(str(part) for part in command)
-    command = str(command)
     if not command.strip() or not read_only_command(command, place):
         return False
     return (
