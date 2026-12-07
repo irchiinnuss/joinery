@@ -15,8 +15,10 @@ need a person to decide.
 
 from __future__ import annotations
 
+import functools
 import hashlib
 import json
+import os
 import struct
 import tomllib
 from collections.abc import Iterable
@@ -32,14 +34,77 @@ def _sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def _signature_line(path: Path) -> list[str]:
-    """The ``signature`` line for a model, whose exported bytes vary run to run."""
-    if path.suffix.lower() not in GLTF_SUFFIXES:
-        return []
+#: Where a project keeps the models' measured signatures, by the bytes they came from.
+SIGNATURE_CACHE = ".joinery/cache/gltf-signatures.json"
+
+
+@functools.cache
+def _signature_version() -> str:
+    """The signature code's own fingerprint: a cache made by other code is not used."""
+    return hashlib.sha256(Path(gltf_signature.__file__).read_bytes()).hexdigest()[:16]
+
+
+class _Signatures:
+    """Each model's signature, by the sha256 of its bytes. A signature decompresses
+    every texture the model embeds (about 6 s for a project of 120 models), and the
+    lock is written on every operation: the same bytes always measure the same, so
+    each is measured once. Kept in the owning project's ``.joinery/cache`` (a
+    change's stage leaves ``.joinery`` out), and never read back from the lock,
+    which may be hand-edited: the lock only ever gets measured values."""
+
+    def __init__(self, project: Path) -> None:
+        from joinery.art_approval import owner
+
+        self.path = owner(project) / SIGNATURE_CACHE
+        self.known: dict[str, str] = {}
+        self.used: set[str] = set()
+        self.added = False
+        try:
+            data = json.loads(self.path.read_text())
+        except (OSError, ValueError):
+            return
+        if isinstance(data, dict) and data.get("version") == _signature_version():
+            known = data.get("signatures")
+            if isinstance(known, dict):
+                self.known = {
+                    str(k): str(v) for k, v in known.items() if isinstance(v, str)
+                }
+
+    def line(self, path: Path, sha256: str) -> list[str]:
+        """The ``signature`` line for a model, whose exported bytes vary run to run."""
+        if path.suffix.lower() not in GLTF_SUFFIXES:
+            return []
+        self.used.add(sha256)
+        measured = self.known.get(sha256)
+        if measured is None:
+            measured = _measure(path)
+            self.known[sha256] = measured
+            self.added = True
+        return [f'signature = "{measured}"'] if measured else []
+
+    def save(self) -> None:
+        """Keep what was measured; a cache that can't be written is only slower.
+        Models no longer in the project go once they are most of it."""
+        stale = len(self.known) > 2 * len(self.used) + 64
+        if not (self.added or stale):
+            return
+        kept = {sha: self.known[sha] for sha in sorted(self.used)}
+        payload = {"version": _signature_version(), "signatures": kept}
+        try:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            spare = self.path.with_name(f"{self.path.name}.{os.getpid()}.tmp")
+            spare.write_text(json.dumps(payload, sort_keys=True))
+            os.replace(spare, self.path)
+        except OSError:
+            pass
+
+
+def _measure(path: Path) -> str:
+    """A model's signature, or "" for a file that is not a readable model."""
     try:
-        return [f'signature = "{gltf_signature.signature(path)}"']
+        return gltf_signature.signature(path)
     except (ValueError, KeyError, IndexError, struct.error):
-        return []  # not a readable model: the byte hash alone still guards it
+        return ""  # not a readable model: the byte hash alone still guards it
 
 
 def claimed_outputs(project: Path) -> dict[str, tuple[str, str]]:
@@ -76,6 +141,7 @@ def record_lock(project: Path) -> tuple[str, list[str]]:
         "# import the user declared. Hashes are measured, never written by hand.",
         "version = 1",
     ]
+    signatures = _Signatures(project)
     for rel in files:
         claim = claims.get(rel)
         kit = retained.get(rel, {})
@@ -109,16 +175,18 @@ def record_lock(project: Path) -> tuple[str, list[str]]:
             )
             continue
         tool, recipe = claim
+        sha256 = _sha256(project / rel)
         lines += [
             "",
             "[[asset]]",
             f'path = "{rel}"',
-            f'sha256 = "{_sha256(project / rel)}"',
-            *_signature_line(project / rel),
+            f'sha256 = "{sha256}"',
+            *signatures.line(project / rel, sha256),
             'origin = "tool-created"',
             f'tool = "{tool}"',
             f'recipe = "{recipe}"',
         ]
+    signatures.save()
     unmade = sorted(set(claims) - set(files))
     problems += [f"{rel}: {UNMADE}" for rel in unmade]
     return "\n".join(lines) + "\n", problems

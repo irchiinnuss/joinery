@@ -6,6 +6,8 @@ import hashlib
 import tomllib
 from pathlib import Path
 
+import pytest
+
 from joinery.catalog import load_catalog
 from joinery.lockfile import check_assets
 from joinery.locking import claimed_outputs, record_lock, write_lock
@@ -121,3 +123,40 @@ def test_unclaimed_or_non_model_outputs_get_no_import_settings(tmp_path: Path) -
     project = project_with(tmp_path, asset="art/props/crate.blend", claimed=True)
     write_lock(project)
     assert not list(project.rglob("*.import"))
+
+
+def test_a_models_signature_is_measured_once_per_bytes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from joinery import gltf_signature, locking
+
+    measured: list[Path] = []
+
+    def signature(path: Path) -> str:
+        measured.append(path)
+        return "glb:" + hashlib.sha256(path.read_bytes()).hexdigest()
+
+    monkeypatch.setattr(gltf_signature, "signature", signature)
+    project = project_with(tmp_path, asset="art/door.glb", claimed=True)
+    first, _ = record_lock(project)
+    assert len(measured) == 1 and 'signature = "glb:' in first
+    # The same bytes again: the measurement is reused, and the lock is the same.
+    assert record_lock(project)[0] == first
+    assert len(measured) == 1
+    # New bytes are measured again.
+    (project / "art/door.glb").write_bytes(b"other bytes")
+    changed, _ = record_lock(project)
+    assert len(measured) == 2 and changed != first
+    # A change's stage uses its project's measurements (the stage has no .joinery).
+    stage = project / ".joinery/transactions/abc/stage"
+    (stage / "art").mkdir(parents=True)
+    (stage / "recipes").mkdir()
+    for rel in ("art/door.glb", "recipes/make.toml", "recipes/make.py"):
+        (stage / rel).write_bytes((project / rel).read_bytes())
+    assert record_lock(stage)[0] == changed
+    assert len(measured) == 2
+    # Measurements made by other signature code are not used.
+    cache = project / locking.SIGNATURE_CACHE
+    cache.write_text(cache.read_text().replace(locking._signature_version(), "old"))
+    record_lock(project)
+    assert len(measured) == 3
