@@ -85,7 +85,7 @@ def read_json(path: Path) -> Any:
     """``path`` as JSON, or None when it is missing or not JSON."""
     try:
         return json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except (OSError, ValueError, RecursionError):
         return None
 
 
@@ -171,12 +171,21 @@ def known(home: Path | None = None) -> dict[str, dict[str, Any]]:
     if not isinstance(data, dict):
         return {}
     return {
-        k: v
+        k: {**v, "seen": v.get("seen") if _finite(v.get("seen")) else 0.0}
         for k, v in data.items()
         if isinstance(v, dict)
         and isinstance(v.get("project"), str)
+        and "\0" not in v["project"]
         and listable(Path(v["project"]), home)
     }
+
+
+def _finite(value: Any) -> bool:
+    return (
+        isinstance(value, (int, float))
+        and not isinstance(value, bool)
+        and abs(value) < float("inf")
+    )
 
 
 def forget(identifier: str, home: Path | None = None) -> bool:
