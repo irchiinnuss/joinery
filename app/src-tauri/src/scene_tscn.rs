@@ -481,9 +481,17 @@ pub fn set_props(text: &str, node: &str, props: &[(String, Option<String>)]) -> 
                 end -= count;
             }
             (None, Some(v)) => {
+                // After Node's own properties, each taken whole (an editor_description
+                // can run over several lines).
                 let mut at = section.header + 1;
                 while at < end && BEFORE.iter().any(|b| out[at].starts_with(&format!("{b} = "))) {
+                    let (mut depth, mut in_string) = (0, false);
+                    scan(out[at].trim_end_matches('\r'), &mut depth, &mut in_string);
                     at += 1;
+                    while (depth > 0 || in_string) && at < end {
+                        scan(out[at].trim_end_matches('\r'), &mut depth, &mut in_string);
+                        at += 1;
+                    }
                 }
                 out.insert(at, format!("{prefix}{v}{ending}"));
                 end += 1;
@@ -603,6 +611,15 @@ mod tests {
         assert_eq!(note_lines[27], "unique_name_in_owner = true");
         assert_eq!(note_lines[28], format!("transform = {moved}"));
         assert_eq!(note_lines[29], "text = \"a");
+    }
+
+    #[test]
+    fn a_new_line_goes_after_a_description_over_several_lines() {
+        let text = "[gd_scene format=3]\n\n[node name=\"A\" type=\"Node3D\"]\neditor_description = \"two\nlines\"\nvisible = false\n";
+        let moved = "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 0, 0)";
+        let after = set_props(text, ".", &set("transform", Some(moved))).unwrap();
+        assert_eq!(after, text.replace("lines\"\n", &format!("lines\"\ntransform = {moved}\n")));
+        assert_eq!(set_props(&after, ".", &set("transform", None)).unwrap(), text);
     }
 
     #[test]
