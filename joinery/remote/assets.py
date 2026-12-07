@@ -236,9 +236,10 @@ def public(item: dict[str, Any]) -> dict[str, Any]:
 def _lock_entry(project: Path, path: str) -> dict[str, Any]:
     try:
         lock = tomllib.loads((project / "joinery.lock").read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except (OSError, ValueError, RecursionError):
         return {}
-    for entry in lock.get("asset") or []:
+    entries = lock.get("asset")
+    for entry in entries if isinstance(entries, list) else []:
         if isinstance(entry, dict) and entry.get("path") == path:
             return entry
     return {}
@@ -264,7 +265,8 @@ def _journals(project: Path) -> list[dict[str, Any]]:
             continue
         try:
             data = json.loads(journal.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
+        except (OSError, ValueError, RecursionError):
+            # RecursionError: any agent can write a file nested thousands deep.
             continue
         if not isinstance(data, dict):
             continue
@@ -274,7 +276,7 @@ def _journals(project: Path) -> list[dict[str, Any]]:
                 "id": str(data.get("id", journal.parent.name)),
                 "summary": str(data.get("summary", "") or "Change"),
                 "state": str(data.get("state", "")),
-                "when": float(data.get("decided") or data.get("created") or 0),
+                "when": _when(data.get("decided") or data.get("created")),
                 "paths": {
                     str(change.get("path", ""))
                     for change in (changes if isinstance(changes, list) else [])
@@ -287,6 +289,13 @@ def _journals(project: Path) -> list[dict[str, Any]]:
         _touched.clear()
     _touched[os.fspath(project)] = (stamp, found)
     return found
+
+
+def _when(value: Any) -> float:
+    """A journal's time, 0 when it isn't a finite number."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return 0.0
+    return float(value) if abs(value) < float("inf") else 0.0
 
 
 def touched(project: Path, paths: list[str]) -> list[dict[str, Any]]:
@@ -330,7 +339,7 @@ def _gltf_names(path: Path) -> set[str]:
         raise ValueError(NOT_FOUND)
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError) as exc:
+    except (OSError, ValueError, RecursionError) as exc:
         raise ValueError(NOT_FOUND) from exc
     names: set[str] = set()
     if not isinstance(data, dict):

@@ -84,6 +84,27 @@ def test_the_page_in_a_browser(tmp_path: Path) -> None:
     assert len(seen["checks"]) >= 28
 
 
+def test_the_page_shows_hostile_text_as_text(tmp_path: Path) -> None:
+    """Markup, script URLs and attribute breakouts in a project's name, chats, a
+    change, a to-do and asset names, and events with fields of the wrong type
+    (tests/remote_page/xss.py, headless Chrome): all shown as text, nothing run,
+    no CSP violation, no uncaught error."""
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location(
+        "remote_xss", ROOT / "tests/remote_page/xss.py"
+    )
+    assert spec is not None and spec.loader is not None
+    xss = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(xss)
+    if not xss.chrome() or shutil.which("node") is None:
+        pytest.skip("needs Chrome and node")
+    seen = xss.run(tmp_path)
+    failed = [c["what"] for c in seen.get("checks", []) if not c["ok"]]
+    assert not failed and not seen.get("error"), (failed, seen.get("error"))
+    assert len(seen["checks"]) >= 16
+
+
 def test_the_3d_viewer_is_the_apps_pinned_three_js_and_this_pages_own_file() -> None:
     """Vendored, never fetched from elsewhere: the bundle names the version the desktop
     app pins, is loaded only by a dynamic import in model.js, and evaluates no text."""

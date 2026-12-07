@@ -195,6 +195,10 @@ def test_open_sections_are_approved_only_when_the_user_says_so(game: Path) -> No
         "uv run joinery bible --project . --approve=Ada",
         "joinery origin record art/a.png --by Ada",
         "joinery remote pair --local",
+        # argparse reads a bare `--` as nothing: `remote -- pair` pairs.
+        "joinery remote -- pair --local",
+        "uv run joinery -- remote -- confirm r1 --allow",
+        "joinery origin -- record art/a.png --by Ada",
         "uv run joinery remote confirm r1 --allow",
         "joinery remote scopes d1 watch,chat,decide",
     ],

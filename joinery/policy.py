@@ -223,7 +223,9 @@ def _flag(args: tuple[str, ...], flags: tuple[str, ...]) -> bool:
 
 
 def _follows(args: tuple[str, ...], word: str, then: frozenset[str]) -> bool:
-    return any(a == word and b in then for a, b in itertools.pairwise(args))
+    # argparse reads `remote -- pair` as `remote pair`: a bare `--` joins nothing apart.
+    words = [a for a in args if a != "--"]
+    return any(a == word and b in then for a, b in itertools.pairwise(words))
 
 
 def _is_joinery(word: str) -> bool:

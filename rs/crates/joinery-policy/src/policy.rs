@@ -200,8 +200,11 @@ fn flag(args: &[String], flags: &[&str]) -> bool {
 }
 
 fn follows(args: &[String], word: &str, then: &[&str]) -> bool {
-    args.windows(2)
-        .any(|pair| pair[0] == word && then.contains(&pair[1].as_str()))
+    // argparse reads `remote -- pair` as `remote pair`: a bare `--` joins nothing apart.
+    let words: Vec<&String> = args.iter().filter(|a| a.as_str() != "--").collect();
+    words
+        .windows(2)
+        .any(|pair| *pair[0] == word && then.contains(&pair[1].as_str()))
 }
 
 fn is_joinery(word: &str) -> bool {
@@ -585,6 +588,9 @@ mod tests {
             .contains("Only the user says"));
         assert!(deny("joinery origin list --json").is_none());
         assert!(deny("joinery remote pair --local").is_some());
+        assert!(deny("joinery remote -- pair --local").is_some());
+        assert!(deny("uv run joinery -- remote -- confirm r1 --allow").is_some());
+        assert!(deny("joinery origin -- record art/a.png").is_some());
         assert!(deny("joinery remote scopes d1 watch,chat,decide").is_some());
         assert!(deny("joinery remote status").is_none());
     }

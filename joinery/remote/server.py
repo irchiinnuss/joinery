@@ -48,7 +48,8 @@ from urllib.parse import urlsplit
 from sse_starlette import EventSourceResponse
 from starlette.applications import Starlette
 from starlette.requests import Request
-from starlette.responses import FileResponse, JSONResponse, Response
+from starlette.responses import FileResponse, Response
+from starlette.responses import JSONResponse as _JSONResponse
 from starlette.routing import Route
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
@@ -93,6 +94,8 @@ LOGIN_HEADER = "tailscale-user-login"
 PAIR_PER_MINUTE = 10
 #: Pairing status polls one peer may make a minute (the page polls every 2 s).
 STATUS_PER_MINUTE = 60
+#: Peers the rate limits remember before the idle ones are dropped.
+PEERS_KEPT = 1024
 #: How often the server looks for hosts, and a stream checks its device is still allowed.
 DISCOVER_SECONDS = 2.0
 #: An open stream looks at the device file this often, and asks again at once whenever
@@ -160,6 +163,29 @@ SECURITY_HEADERS = [
 ]
 
 
+class JSONResponse(_JSONResponse):
+    """Starlette's, but text read from files (a chat, a host's advertisement, the known
+    list) with a lone surrogate or a NaN in it is sent as U+FFFD or null, not a 500."""
+
+    def render(self, content: Any) -> bytes:
+        try:
+            return super().render(content)
+        except (ValueError, UnicodeEncodeError):
+            return super().render(_sendable(content))
+
+
+def _sendable(value: Any) -> Any:
+    if isinstance(value, str):
+        return value.encode("utf-8", "surrogatepass").decode("utf-8", "replace")
+    if isinstance(value, float):
+        return value if abs(value) < float("inf") else None
+    if isinstance(value, (list, tuple)):
+        return [_sendable(item) for item in value]
+    if isinstance(value, dict):
+        return {str(_sendable(k)): _sendable(v) for k, v in value.items()}
+    return value
+
+
 class Guard:
     """Every request: a Host this server is for (no DNS rebinding), security headers on
     every answer, and for anything that changes state, a matching Origin and the
@@ -173,7 +199,11 @@ class Guard:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
-        headers = {k.decode().lower(): v.decode() for k, v in scope["headers"]}
+        # Latin-1, as HTTP (and Starlette) reads them: a header may carry any byte.
+        headers = {
+            k.decode("latin-1").lower(): v.decode("latin-1")
+            for k, v in scope["headers"]
+        }
         refusal = self.server.refuse_request(str(scope.get("method", "GET")), headers)
 
         async def secured(message: Message) -> None:
@@ -213,7 +243,9 @@ def _too_long(headers: dict[str, str]) -> tuple[int, str] | None:
     length = headers.get("content-length")
     if length is None:
         return None
-    if not length.strip().isdigit() or int(length) > BODY_LIMIT:
+    length = length.strip()
+    # ASCII digits only: "²" is a digit to str.isdigit, but not to int().
+    if not (length.isascii() and length.isdigit()) or int(length) > BODY_LIMIT:
         return (413, TOO_LONG)
     return None
 
@@ -445,7 +477,10 @@ class RemoteServer:
             if isinstance(raw, dict):
                 tx = str(raw.get("transaction_id", ""))
                 if tx:
-                    previews[tx] = {**raw, "revision": int(raw.get("revision") or 1)}
+                    previews[tx] = {
+                        **raw,
+                        "revision": _revision(raw.get("revision"), 1),
+                    }
         state["focused"] = bool(snapshot.get("focused"))
         state["main"] = bool(snapshot.get("main_working"))
         beside = {
@@ -476,17 +511,17 @@ class RemoteServer:
             return
         state["last"] = time.time()
         if kind == "file_preview" and tx:
-            rev = int(event.get("revision") or 1)
+            rev = _revision(event.get("revision"), 1)
             previews[tx] = {**event, "revision": rev}
         elif kind in {"review_media", "review_notes"} and tx in previews:
             prev = previews[tx]
-            prev_rev = int(prev.get("revision") or 1)
+            prev_rev = _revision(prev.get("revision"), 1)
             if kind == "review_notes":
-                rev = int(event.get("revision") or (prev_rev + 1))
+                rev = _revision(event.get("revision"), prev_rev + 1)
                 if rev <= prev_rev:
                     rev = prev_rev + 1
             else:
-                rev = int(event.get("revision") or prev_rev)
+                rev = _revision(event.get("revision"), prev_rev)
             previews[tx] = {**prev, **event, "kind": "file_preview", "revision": rev}
         elif kind == "file_decision" and tx:
             previews.pop(tx, None)
@@ -522,6 +557,11 @@ class RemoteServer:
         book = self._pair_posts if book is None else book
         limit = limit or PAIR_PER_MINUTE
         now = time.time()
+        if len(book) > PEERS_KEPT:
+            # Any local process may name itself (LOGIN_HEADER): peers that posted
+            # nothing this minute are forgotten, so the book can't grow without end.
+            for gone in [p for p, q in book.items() if not q or q[-1] < now - 60]:
+                del book[gone]
         posts = book.setdefault(peer, deque(maxlen=limit))
         while posts and posts[0] < now - 60:
             posts.popleft()
@@ -681,7 +721,13 @@ class RemoteServer:
             audit.record(
                 "open", "error", device=device, home=self.home, reason=str(exc)
             )
-            return JSONResponse({"ok": False, "text": str(exc)}, 409)
+            # An OSError's own text names a path on this machine: the audit keeps it.
+            text = (
+                "Joinery couldn't start this project's chat."
+                if isinstance(exc, OSError)
+                else str(exc)
+            )
+            return JSONResponse({"ok": False, "text": text}, 409)
         audit.record(
             "open",
             "ok",
@@ -762,7 +808,10 @@ class RemoteServer:
             meta, entries = await asyncio.to_thread(
                 chats.read, project, request.path_params["chat"]
             )
-        except (OSError, ValueError) as exc:
+        except OSError as exc:
+            # The system's text names the file's path on this machine.
+            raise NotFound("That chat can't be read.") from exc
+        except ValueError as exc:
             raise NotFound(str(exc) or "No such chat.") from exc
         turns = chats.turns(entries)[-HISTORY_TURNS:]
         return JSONResponse(
@@ -797,7 +846,7 @@ class RemoteServer:
                     self.previews.setdefault(host.id, {})[tx] = preview
         if preview is None:
             raise NotFound("That change isn't waiting.")
-        rev = int(preview.get("revision") or 1)
+        rev = _revision(preview.get("revision"), 1)
         if request.method == "POST":
             self.opened.setdefault(str(device["id"]), {})[(host.id, tx)] = rev
             with contextlib.suppress(HostGone, OSError, ValueError):
@@ -840,8 +889,11 @@ class RemoteServer:
         project = self.project_for(device, request.path_params["project"])
         try:
             items = await asyncio.to_thread(self.shelf.items, project)
-        except (OSError, ValueError) as exc:
-            return JSONResponse({"assets": [], "error": str(exc)[:200]})
+        except (OSError, ValueError, RecursionError):
+            # Never the error's own text: an OSError's names a path on this machine.
+            return JSONResponse(
+                {"assets": [], "error": "The project's assets can't be read."}
+            )
         return JSONResponse({"assets": [asset_list.public(item) for item in items]})
 
     async def asset_details(self, request: Request) -> Response:
@@ -855,7 +907,7 @@ class RemoteServer:
 
         try:
             return JSONResponse(await asyncio.to_thread(read))
-        except (OSError, ValueError) as exc:
+        except (OSError, ValueError, RecursionError) as exc:
             raise NotFound(asset_list.NOT_FOUND) from exc
 
     async def asset_media(self, request: Request) -> Response:
@@ -871,7 +923,7 @@ class RemoteServer:
                 path, _ = asset_list.media(project, item, "sound")
                 return JSONResponse(await asyncio.to_thread(asset_list.waveform, path))
             path, media_type = asset_list.media(project, item, what)
-        except (OSError, ValueError) as exc:
+        except (OSError, ValueError, RecursionError) as exc:
             raise NotFound(asset_list.NOT_FOUND) from exc
         return FileResponse(
             path,
@@ -891,7 +943,7 @@ class RemoteServer:
             path, media_type = await asyncio.to_thread(
                 asset_list.model, project, item, request.path_params["name"]
             )
-        except (OSError, ValueError) as exc:
+        except (OSError, ValueError, RecursionError) as exc:
             raise NotFound(asset_list.NOT_FOUND) from exc
         return FileResponse(
             path,
@@ -1030,7 +1082,7 @@ class RemoteServer:
                     {"ok": False, "text": "That change isn't waiting."},
                     409,
                 )
-            rev = int(preview.get("revision") or 1)
+            rev = _revision(preview.get("revision"), 1)
             opened_rev = self.opened.get(str(device["id"]), {}).get((host.id, tx))
             if needs_opening(preview) and opened_rev != rev:
                 audit.record(
@@ -1217,13 +1269,31 @@ class TooLong(Problem):
     status = 413
 
 
+def _revision(value: Any, default: int) -> int:
+    """A review's revision as the host sent it, or ``default`` when it is missing or no
+    whole number (a host's malformed event is never a 500)."""
+    if isinstance(value, bool):
+        return default
+    if isinstance(value, int) and value > 0:
+        return value
+    if (
+        isinstance(value, str)
+        and value.isascii()
+        and value.isdigit()
+        and len(value) < 19
+    ):
+        return int(value) or default
+    return default
+
+
 async def _body(request: Request) -> dict[str, Any]:
     raw = await request.body()
     if len(raw) > BODY_LIMIT:
         raise TooLong(TOO_LONG)
     try:
         data = json.loads(raw or b"{}")
-    except ValueError:
+    except (ValueError, RecursionError):
+        # RecursionError: "[[[[…" nested thousands deep fits well inside BODY_LIMIT.
         raise Problem("Send JSON.") from None
     if not isinstance(data, dict):
         raise Problem("Send a JSON object.")

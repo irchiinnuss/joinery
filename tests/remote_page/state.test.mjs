@@ -7,8 +7,22 @@ import {
   apply, chatStatus, checksLine, diffLines, emptyProject, facts, fromHistory, liveOf, mergeHistory,
   needsOpening, notesWorstFirst, titleOf, waitingChanges, workingChats,
   approveLabel, asksForLook, asksForOrigin, asksOfUser, byFolder, lookDiff, lookReason, openSections,
-  originBinding,
+  originBinding, listed,
 } from "../../joinery/remote/static/js/state.js";
+
+test("a malformed to-do or change reads its lists as lists", () => {
+  const state = play(
+    { kind: "todo", todo_id: "t1", state: "waiting", steps: "abc", step_states: 5, done_when: [null, { text: "x" }] },
+    { kind: "file_preview", transaction_id: "tx", review_notes: "x", media: { a: 1 }, failed_checks: "abc", changes: null },
+  );
+  assert.deepEqual(state.todo.steps, []);
+  assert.deepEqual(state.todo.step_states, []);
+  assert.deepEqual(state.todo.done_when, [{ text: "x" }]);
+  const change = state.changes.tx;
+  assert.deepEqual([change.review_notes, change.media, change.failed_checks, change.changes], [[], [], [], []]);
+  const fine = { kind: "todo", steps: ["a"] };
+  assert.equal(listed(fine), fine);
+});
 
 function play(...events) {
   const state = emptyProject();

@@ -9,7 +9,7 @@ import { AssetsPanel } from "./assets.js";
 import { Panels } from "./gestures.js";
 import {
   POLICY_STOP, ago, apply, approveLabel, asksOfUser, byFolder, chatStatus, checksLine, clock,
-  diffLines, emptyProject, facts, filterChats, fromHistory, greeting, isUnread, lookDiff,
+  diffLines, emptyProject, facts, filterChats, fromHistory, greeting, isUnread, listed, lookDiff,
   lookReason, markSeen, mergeHistory, needsOpening, notesWorstFirst, openSections,
   originBinding, provider, titleOf, waitingChanges, withContext, workingChats,
 } from "./state.js";
@@ -1539,7 +1539,7 @@ async function openChange(tx) {
   }
   ui.state.opened.add(tx);
   const known = ui.state.changes[tx];
-  if (known) ui.state.changes[tx] = { ...known, ...answer.data, chat: known.chat };
+  if (known) ui.state.changes[tx] = { ...known, ...listed(answer.data || {}), chat: known.chat };
   ui.details = tx;
   render();
 }
