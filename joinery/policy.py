@@ -240,12 +240,17 @@ _IMPORT_FLAGS = ("--reference", "--design-doc")
 
 
 def _flag(args: tuple[str, ...], flags: tuple[str, ...]) -> bool:
-    """A flag given as ``--flag``, ``--flag=value`` (or a longer ``--flag-…``)."""
-    return any(
-        arg == flag or arg.startswith((flag + "=", flag + "-"))
-        for arg in args
-        for flag in flags
-    )
+    """A flag given as ``--flag``, ``--flag=value`` (or a longer ``--flag-…``), or
+    shortened: the command line reads ``--appr`` as ``--approve`` (argparse takes
+    any prefix of one option alone), so any ``--x…`` a flag starts with counts."""
+    for arg in args:
+        name = arg.split("=", 1)[0]
+        for flag in flags:
+            if arg.startswith(flag + "-"):
+                return True
+            if len(name) > 2 and name.startswith("--") and flag.startswith(name):
+                return True
+    return False
 
 
 def _follows(args: tuple[str, ...], word: str, then: frozenset[str]) -> bool:

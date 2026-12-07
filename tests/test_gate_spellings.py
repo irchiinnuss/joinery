@@ -85,6 +85,35 @@ def test_gemini_web_fetch_is_judged_on_the_prompt_that_holds_its_address(
     assert violation(call) is None
 
 
+@pytest.mark.parametrize(
+    "command",
+    [
+        "joinery bible --project p --appr me",
+        "joinery bible --project p --ap=me",
+        "joinery new game --answ answers.json",
+        "joinery tidy --rem a.png",
+        "joinery tidy --clear-c",
+        "joinery bible --project p --design notes.md",
+    ],
+)
+def test_a_shortened_user_only_flag_is_the_flag_the_cli_reads(command: str) -> None:
+    from joinery.cli import _parse
+
+    words = command.split()[1:]
+    if words[0] == "bible" and "--appr" in words:
+        assert _parse(words).approve == "me"  # argparse takes the prefix.
+    verdict = user_only_violation(command)
+    assert verdict is not None and verdict.severity is Severity.DENY
+
+
+@pytest.mark.parametrize(
+    "command",
+    ["joinery bible --project p --questions", "joinery playtest --heatmap"],
+)
+def test_other_flags_stay_open(command: str) -> None:
+    assert user_only_violation(command) is None
+
+
 @pytest.mark.parametrize("key", ["command", "cmd"])
 def test_a_shell_given_an_argument_list_is_judged_on_what_it_runs(
     key: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
