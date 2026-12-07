@@ -140,6 +140,24 @@ test.describe("perf", () => {
     report("assets-dom-cards", await page.locator(".acard").count(), "count");
   });
 
+  // Building the tree is part of what the user waits for: a kind filter and back rebuild
+  // it from the whole listing (src/files/tree.ts sorts a folder only when it is shown).
+  test("a 50,000-file tree rebuilds for a kind filter without a long stall", async ({ app, page }) => {
+    await app.open({ view: "files", bigTree: 50_000 });
+    const tree = page.getByTestId("file-tree");
+    await expect(tree.getByRole("treeitem").first()).toBeVisible();
+    const chips = page.locator(".chip");
+    await page.evaluate(() => ((window as unknown as { __long: number[] }).__long.length = 0));
+    for (const label of ["Code", "All", "Code", "All"]) {
+      await chips.filter({ hasText: new RegExp(`^${label}$`) }).click();
+      await expect(chips.filter({ hasText: new RegExp(`^${label}$`) })).toHaveAttribute("aria-pressed", "true");
+      await expect(tree.getByRole("treeitem").first()).toBeVisible();
+    }
+    const stalls = await long(page);
+    report("files-tree-rebuild-long-task-max", Math.max(0, ...stalls));
+    expect(Math.max(0, ...stalls)).toBeLessThan(150);
+  });
+
   // The Files view: a 50,000-file tree and a 20,000-line script, both drawn only where
   // you look (src/files/FileTree.svelte, CodeView.svelte).
   test("a big tree and a 20,000-line file open and scroll without long stalls", async ({ app, page }) => {

@@ -1,5 +1,7 @@
 // The file tree as flat rows: built once per listing, flattened per open folders,
-// so the view only ever draws the rows in sight (FileTree.svelte).
+// so the view only ever draws the rows in sight (FileTree.svelte). Building is one
+// linear pass; a folder's contents are sorted only when it is first shown, so a big
+// project with its folders closed costs a few sorts, not one per folder.
 import type { FileRow } from "./state.svelte";
 
 export interface Dir {
@@ -8,6 +10,8 @@ export interface Dir {
   files: FileRow[];
   /** Files under it, at any depth. */
   count: number;
+  /** `dirs` and `files` are in name order (sorted on first use: `sorted()`). */
+  sorted?: boolean;
 }
 export type Tree = Map<string, Dir>;
 
@@ -47,19 +51,26 @@ export function buildTree(rows: FileRow[]): Tree {
       p = c < 0 ? "" : p.slice(0, c);
     }
   }
-  for (const d of tree.values()) {
+  return tree;
+}
+
+/** The folder with its contents in name order, sorting them the first time. */
+export function sorted(d: Dir): Dir {
+  if (!d.sorted) {
     d.dirs.sort(byName);
     d.files.sort((a, b) => byName(a.path, b.path));
+    d.sorted = true;
   }
-  return tree;
+  return d;
 }
 
 /** The rows in sight: folders first, then files, open folders' contents below them. */
 export function flatten(tree: Tree, open: Set<string>, root = ""): Row[] {
   const out: Row[] = [];
   const walk = (path: string, depth: number) => {
-    const d = tree.get(path);
-    if (!d) return;
+    const found = tree.get(path);
+    if (!found) return;
+    const d = sorted(found);
     for (const sub of d.dirs) {
       const isOpen = open.has(sub);
       out.push({ path: sub, name: sub.slice(sub.lastIndexOf("/") + 1), depth, dir: true, open: isOpen, count: tree.get(sub)?.count ?? 0 });
