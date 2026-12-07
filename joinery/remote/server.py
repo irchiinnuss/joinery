@@ -711,7 +711,13 @@ class RemoteServer:
             audit.record(
                 "open", "error", device=device, home=self.home, reason=str(exc)
             )
-            return JSONResponse({"ok": False, "text": str(exc)}, 409)
+            # An OSError's own text names a path on this machine: the audit keeps it.
+            text = (
+                "Joinery couldn't start this project's chat."
+                if isinstance(exc, OSError)
+                else str(exc)
+            )
+            return JSONResponse({"ok": False, "text": text}, 409)
         audit.record(
             "open",
             "ok",
