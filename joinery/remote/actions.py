@@ -129,13 +129,15 @@ def admit(action: Any, scopes: tuple[str, ...] | list[str]) -> dict[str, Any]:
                 or not value
                 or len(value) > LIST_LIMIT
                 or not all(
-                    isinstance(item, str) and 0 < len(item) <= PATH_LIMIT
+                    isinstance(item, str)
+                    and 0 < len(item) <= PATH_LIMIT
+                    and _utf8(item)
                     for item in value
                 )
             ):
                 raise Refused(f"{name} is a list of up to {LIST_LIMIT} names.")
             value = list(value)
-        elif not isinstance(value, str):
+        elif not isinstance(value, str) or not _utf8(value):
             raise Refused(f"{name} is text.")
         elif len(value) > (TEXT_LIMIT if name == "text" else ID_LIMIT):
             raise Refused(f"{name} is too long.")
@@ -143,6 +145,16 @@ def admit(action: Any, scopes: tuple[str, ...] | list[str]) -> dict[str, Any]:
     if "text" in rule.fields and not str(clean.get("text", "")).strip():
         raise Refused("Write a message first.")
     return clean
+
+
+def _utf8(text: str) -> bool:
+    """Text a chat file can hold: JSON may carry a lone surrogate ("\\ud800"), which
+    UTF-8 can't, and the chat's record would fail on it."""
+    try:
+        text.encode("utf-8")
+    except UnicodeEncodeError:
+        return False
+    return True
 
 
 def route(action: dict[str, Any]) -> Route:
