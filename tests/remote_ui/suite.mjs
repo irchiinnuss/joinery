@@ -1024,6 +1024,100 @@ async function main() {
     ok(list.length === 1 && list[0] === "Harbour", `still listed: ${list}`);
   });
 
+  // --- The user's own acts: the look and the files' origins ---------------------------
+  await test("look: a follow-only phone is told where to approve, with no Approve", async () => {
+    await signIn("watch");
+    await openChat();
+    await ctl("publish", { events: [{ kind: "art_gate" }] });
+    ok(await b.until(`!!document.querySelector(".user-act")`), "no card for the waiting look");
+    ok(!(await b.ev(`!!${byText(".user-act button", "Review and approve")}`)), "Review and approve offered without decide");
+    ok(await b.ev(`document.querySelector(".user-act").textContent.includes("Only a device allowed to decide can approve; ask on the Mac.")`), "no line saying where");
+  });
+
+  await test("look: Review and approve shows why and what changed, then asks to confirm", async () => {
+    await signIn("full");
+    await ctl("look", { look: { keep: false, gaps: [{ section: "lighting", heading: "Lighting", required: true }] } });
+    await openChat();
+    ok(await b.until(`!!${byText(".user-act button", "Review and approve")}`), "no Review and approve");
+    await b.tap(byText(".user-act button", "Review and approve"));
+    ok(await b.until(`!!document.querySelector('dialog[open][aria-label="The look"] .look-diff')`, 6000), "no diff in the sheet");
+    ok(await b.ev(`document.querySelector(".look-reason").textContent.includes("Journeyman's change edits the look")`), "no reason");
+    ok(await b.ev(`[...document.querySelectorAll(".look-diff .add")].some((n) => n.textContent.includes("Brick"))`), "no added line");
+    ok(await b.ev(`[...document.querySelectorAll(".look-diff .remove")].some((n) => n.textContent.includes("#5E8F2A"))`), "no removed line");
+    ok(await b.ev(`document.querySelector("dialog[open]").textContent.includes("Lighting")`), "open section not named");
+    await sleep(400);
+    await a11y("the look");
+    await shot("look");
+    await b.tap(byText("dialog[open] button", "Approve…"));
+    ok(await b.until(`!!document.querySelector("dialog[open] .confirm-row")`), "no confirmation");
+    ok(await b.until(`!!document.activeElement?.closest(".confirm-row") && document.activeElement.textContent.includes("Cancel")`), "Cancel not focused");
+    ok(await b.ev(`document.querySelector(".confirm-row").textContent.includes("Approve this look for")`), "no question");
+    ok(!(await actions("art_approval")).length, "approved before the confirmation");
+    await b.ev(`document.querySelector(".confirm-row").scrollIntoView({ block: "end" })`);
+    await sleep(200);
+    await shot("look-confirm");
+    await b.tap(byText("dialog[open] .confirm-row button", "Approve with open sections"));
+    ok(await b.until(`!document.querySelector("dialog[open]")`, 4000), "the sheet stayed");
+    const sent = await actions("art_approval");
+    ok(sent.length === 1 && sent[0].sha256 === "a".repeat(64) && sent[0].allow_open === true, JSON.stringify(sent));
+    ok(await b.until(`!document.querySelector(".user-act")`, 4000), "the card stayed after the approval");
+  });
+
+  await test("look: Journeyman asking in words offers the same Approve", async () => {
+    await ctl("look", { look: { keep: false, gaps: [] } });
+    await ctl("publish", { events: [{ kind: "message", text: "The art bible changed in this change. Please approve the look in /art before I save the models." }] });
+    const before = (await actions("art_approval")).length;
+    ok(await b.until(`!!${byText(".user-act button", "Review and approve")}`), "no Review and approve for the ask in words");
+    await b.tap(byText(".user-act button", "Review and approve"));
+    ok(await b.until(`!!document.querySelector('dialog[open][aria-label="The look"] .look-reason')`, 6000), "no sheet");
+    await b.tap(byText("dialog[open] button", "Approve…"));
+    ok(await b.until(`!!${byText("dialog[open] .confirm-row button", "Approve")}`), "no plain Approve");
+    await b.tap(byText("dialog[open] .confirm-row button", "Cancel"));
+    ok(await b.until(`!document.querySelector("dialog[open] .confirm-row")`), "confirmation stayed");
+    ok((await actions("art_approval")).length === before, "Cancel approved");
+    await b.key("Escape", "Escape", 27);
+    await b.until(`!document.querySelector("dialog[open]")`, 3000);
+  });
+
+  await test("origin: the files are listed by folder, a note is kept, then confirmed", async () => {
+    await ctl("publish", { events: [{ kind: "notice", level: "warn", text: "4 files under art/ have no recorded origin, so Joinery won't save the model." }] });
+    ok(await b.until(`!!${byText(".user-act button", "Record where they came from")}`), "no Record where they came from");
+    await b.tap(byText(".user-act button", "Record where they came from"));
+    ok(await b.until(`document.querySelectorAll('dialog[open][aria-label="Files with no recorded origin"] .origin-group').length === 2`, 6000), "no folders");
+    ok(await b.ev(`document.querySelector("#origin-reference").checked`), "references not the default");
+    ok(!(await b.ev(`/\\bnull\\b|undefined/.test(document.querySelector("dialog[open]").textContent)`)), "null or undefined shown as text");
+    ok(await b.ev(`[...document.querySelectorAll(".origin-folder input")].every((box) => box.checked)`), "not every folder chosen");
+    await b.tap(el("#origin-note"));
+    await b.type("made with Gemini");
+    await b.ev(`document.activeElement.blur()`);
+    await sleep(400);
+    await a11y("origins");
+    await shot("origin");
+    await b.tap(el('.origin-folder input[aria-label="Record art/reference/extracted/fold"]'));
+    ok(await b.until(`document.querySelector("dialog[open]").textContent.includes("3 of 4 chosen")`), "count not updated");
+    await b.tap(byText("dialog[open] button", "Record…"));
+    ok(await b.until(`!!document.activeElement?.closest(".confirm-row") && document.activeElement.textContent.includes("Cancel")`), "Cancel not focused");
+    ok(await b.ev(`document.querySelector(".confirm-row").textContent.includes("Record 3 files as your import? Only you can say where they came from.")`), "no question");
+    ok(!(await actions("origin_record")).length, "recorded before the confirmation");
+    await b.tap(byText("dialog[open] .confirm-row button", "Record"));
+    ok(await b.until(`!document.querySelector("dialog[open]")`, 4000), "the sheet stayed");
+    const [sent] = await actions("origin_record");
+    ok(sent && sent.paths.length === 3 && sent.paths.every((p) => p.startsWith("art/newart/")), JSON.stringify(sent));
+    ok(sent.sha256 === "subset" && sent.note === "made with Gemini" && sent.reference === true, JSON.stringify(sent));
+  });
+
+  await test("stop: a Rule Zero stop names the user's own terminal command, with no Approve", async () => {
+    // A made-up target: never a real blocked host in a test.
+    await ctl("publish", { events: [{ kind: "message", level: "warn", text: "Stopped by project policy: example-gen.invalid is a blocked generative host. Ask them to approve this one call themselves: joinery approve generation example-gen.invalid --by <name>. Agents never approve." }] });
+    ok(await b.until(`!!document.querySelector(".stop-card .stop-command")`, 4000), "no command on the stop card");
+    ok(await b.ev(`document.querySelector(".stop-card .stop-command").textContent === "joinery approve generation example-gen.invalid --by <your name>"`), "not the exact command");
+    ok(await b.ev(`document.querySelector(".stop-card").textContent.includes("own terminal on the Mac")`), "doesn't say where to run it");
+    ok(!(await b.ev(`[...document.querySelectorAll(".stop-card button")].some((x) => /approve/i.test(x.textContent))`)), "an Approve button on the stop");
+    await shot("stop");
+    await b.tap(byText(".stop-card button", "I've read it"));
+    ok(await b.until(`!document.querySelector(".stop-card")`, 3000), "the stop card stayed");
+  });
+
   // --- Scopes -------------------------------------------------------------------------
   await ctl("change", { tx: "tx3", summary: "Lamp posts along the quay" });
   await test("scopes: follow only hides the message box, the decision and Ask about this", async () => {

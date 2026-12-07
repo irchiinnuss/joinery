@@ -299,7 +299,7 @@ window.__ui = (() => {
         if (!name) bad.push(el.outerHTML.slice(0, 80));
       }
       for (const el of document.querySelectorAll("input, textarea, select")) {
-        if (!shown(el) && !(el.type === "checkbox" && shown(el.closest("label") || el))) continue;
+        if (!shown(el) && !((el.type === "checkbox" || el.type === "radio") && shown(el.closest("label") || el))) continue;
         if (!(el.labels && el.labels.length) && !el.getAttribute("aria-label") && !el.getAttribute("aria-labelledby")) bad.push(el.outerHTML.slice(0, 80));
       }
       return bad;
@@ -307,7 +307,7 @@ window.__ui = (() => {
     targets(min = 44) {
       const bad = [];
       for (const el of document.querySelectorAll("button, [role=button], a[href], summary, input, textarea")) {
-        const target = el.type === "checkbox" ? el.closest("label") || el : el;
+        const target = el.type === "checkbox" || el.type === "radio" ? el.closest("label") || el : el;
         if (!shown(target)) continue;
         const r = target.getBoundingClientRect();
         if (Math.round(r.height) < min || Math.round(r.width) < min) bad.push(describe(el) + " " + Math.round(r.width) + "x" + Math.round(r.height));

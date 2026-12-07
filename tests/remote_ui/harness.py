@@ -504,6 +504,8 @@ class Harness:
             )
             self.store.answer(asked["id"], True)
         self.actions: list[dict[str, Any]] = []
+        #: What art_review answers (a case may give the look open sections).
+        self.look: dict[str, Any] = dict(LOOK)
         self.loop = asyncio.new_event_loop()
         self.channel: RemoteChannel | None = None
         self._host_task: asyncio.Task[None] | None = None
@@ -548,6 +550,10 @@ class Harness:
             editor=False,
             to_editor=lambda e: None,
             home=self.home,
+            replies={
+                "art_review": lambda: dict(self.look),
+                "origin_review": lambda: dict(ORIGINS),
+            },
         )
         await self.channel.start()
         for event in session(self.project):
@@ -637,6 +643,25 @@ class Harness:
                             notes=False,
                         )
                     )
+            elif kind == "art_approval":
+                # The user's Approve from the phone: the look as shown, by its hash.
+                channel.publish(
+                    {
+                        "kind": "art_approved",
+                        "sha256": action["sha256"],
+                        "from": origin.device_name,
+                    }
+                )
+            elif kind == "origin_record":
+                channel.publish(
+                    {
+                        "kind": "origin_recorded",
+                        "recorded": len(action["paths"]),
+                        "paths": action["paths"],
+                        "left": ORIGINS["count"] - len(action["paths"]),
+                        "from": origin.device_name,
+                    }
+                )
             elif kind == "todo_go":
                 channel.publish(
                     {"kind": "todo", "todo_id": action["todo_id"], "state": "done"}
@@ -798,6 +823,9 @@ class Harness:
             return event["transaction_id"]
         if op == "actions":
             return self.actions
+        if op == "look":
+            self.look = {**LOOK, **asked.get("look", {})}
+            return True
         if op == "idle":
             # The scripted host's reply, if one is still streaming, has ended.
             for _ in range(300):
@@ -830,6 +858,58 @@ class Harness:
                 self.store.answer(request["id"], True)
             return len(waiting)
         raise ValueError(f"Unknown op {op!r}")
+
+
+#: The look as the scripted host's art_review answers it: a change edits it.
+LOOK: dict[str, Any] = {
+    "kind": "art_review",
+    "text": "# Look\n\nSun-bleached suburban yard.\n\n## Palette\n\n| Grass | #6E9F3A |\n| Brick | #B5523B |\n",
+    "sha256": "a" * 64,
+    "approved": False,
+    "source": "change",
+    "reason": "change",
+    "transaction_id": "tx-look",
+    "summary": "Bible rows for the newart sheets",
+    "keep": True,
+    "approved_by": "ninjacornix",
+    "diff": {
+        "known": True,
+        "added": 2,
+        "removed": 1,
+        "lines": [
+            [" ", "## Palette"],
+            ["-", "| Grass | #5E8F2A |"],
+            ["+", "| Grass | #6E9F3A |"],
+            ["+", "| Brick | #B5523B |"],
+            ["@", ""],
+            [" ", "## Shapes"],
+        ],
+        "cut": False,
+    },
+    "gaps": [],
+}
+#: The files with no recorded origin, as origin_review answers.
+ORIGINS: dict[str, Any] = {
+    "kind": "origin_review",
+    "files": [
+        {
+            "path": f"art/newart/Gemini_Generated_Image_{i}.jpg",
+            "bytes": 1000,
+            "folder": "art/newart",
+        }
+        for i in range(1, 4)
+    ]
+    + [
+        {
+            "path": "art/reference/extracted/fold/crow.png",
+            "bytes": 500,
+            "folder": "art/reference/extracted/fold",
+        }
+    ],
+    "count": 4,
+    "cut": False,
+    "sha256": "c" * 64,
+}
 
 
 def free_port() -> int:

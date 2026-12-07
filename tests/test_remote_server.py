@@ -289,14 +289,15 @@ def test_scopes_and_refusals_are_audited(tmp_path: Path) -> None:
         )
         assert denied.status == 403
         full = f.device()
+        chatter = f.device(("watch", "chat"))
         approve = await call(
             f.app,
             "POST",
             path,
             body={"kind": "art_approval", "sha256": "x"},
-            token=full,
+            token=chatter,
         )
-        assert approve.status == 403 and "/art" in approve.json()["text"]
+        assert approve.status == 403 and "decide" in approve.json()["text"]
         shell = await call(
             f.app, "POST", path, body={"kind": "shell", "cmd": "ls"}, token=full
         )
@@ -614,5 +615,60 @@ def test_a_pending_action_is_not_called_a_failure(
         assert answer.json() == {"ok": False, "pending": True, "text": "Not yet."}
         [entry] = audit.entries(project=f.project)
         assert entry["result"] == "pending"
+
+    run(tmp_path, test)
+
+
+def test_only_a_paired_device_with_decide_approves_or_records_origins(
+    tmp_path: Path,
+) -> None:
+    """The look's approval and the record of files' origins are the user's own acts:
+    from a phone, only a paired device session with the decide scope reaches the host,
+    and the host hears which device it was (so the record names it)."""
+
+    async def test(f: Fixture) -> None:
+        path = f"/api/projects/{f.pid}/actions"
+        approve = {"kind": "art_approval", "sha256": "a" * 64}
+        record = {
+            "kind": "origin_record",
+            "paths": ["art/newart/a.jpg"],
+            "sha256": "b" * 64,
+            "note": "made with Gemini",
+        }
+        # Not paired: no device session at all, or a made-up token.
+        for token in ("", "tok-made-up"):
+            for body in (approve, record):
+                answer = await call(f.app, "POST", path, body=body, token=token)
+                assert answer.status == 401
+        # Paired, but without the decide scope.
+        for scopes in (("watch",), ("watch", "chat")):
+            token = f.device(scopes)
+            for body in (approve, record):
+                answer = await call(f.app, "POST", path, body=body, token=token)
+                assert answer.status == 403 and "decide" in answer.json()["text"]
+        # A page without the Remote header (another site's form) is refused too.
+        full = f.device()
+        forged = await call(
+            f.app, "POST", path, body=approve, token=full,
+            headers={"x-joinery-remote": None},  # type: ignore[dict-item]
+        )
+        assert forged.status == 403
+        assert f.actions == []
+        # The user's paired phone with decide: it reaches the host, named.
+        for body in (approve, record):
+            answer = await call(f.app, "POST", path, body=body, token=full)
+            assert answer.status == 200, answer.json()
+        assert [(a["kind"], a["from"]) for a in f.actions] == [
+            ("art_approval", "Ana's iPhone"),
+            ("origin_record", "Ana's iPhone"),
+        ]
+        assert f.actions[1]["paths"] == ["art/newart/a.jpg"]
+        entries = [
+            (e["action"], e["result"])
+            for e in audit.entries(project=f.project)
+            if e["action"] in {"art_approval", "origin_record"}
+        ]
+        assert entries[-2:] == [("art_approval", "ok"), ("origin_record", "ok")]
+        assert entries.count(("art_approval", "refused")) == 2
 
     run(tmp_path, test)

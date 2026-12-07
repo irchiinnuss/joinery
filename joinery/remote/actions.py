@@ -26,10 +26,13 @@ REFUSED = "Not available remotely. Use the editor."
 TEXT_LIMIT = 32_000
 #: Longest id or short field (transaction, to-do, chat, task, agent ids).
 ID_LIMIT = 200
+#: Most entries in a list field (the files an origin record names).
+LIST_LIMIT = 1000
+#: Longest path in a list field.
+PATH_LIMIT = 1000
 
 #: Things that stay at the editor, with where to do them.
 EDITOR_ONLY = {
-    "art_approval": "Approve the art direction at the editor (/art → Approve).",
     "auto_accept": "Turn automatic Accept on or off in the editor's Settings.",
     "errors_mode": "Change how errors are fixed in the editor's Settings.",
     "mixer_save": "Save the mix in the editor.",
@@ -73,8 +76,28 @@ ACTIONS: dict[str, Rule] = {
     ),
     # "Continue with <agent>" after a provider limit (ADR 0080); "" declines.
     "provider_switch": Rule("chat", {"agent": (str, False)}, "direct"),
-    # Read the art direction (never approve it).
+    # Read the art direction: the version the asset gate judges, with its diff.
     "art_review": Rule("watch", {}, "reply"),
+    # The user's own Approve of the look they read, bound to its hash (the phone
+    # shows the diff and asks to confirm first). Decide: it lets asset work start.
+    "art_approval": Rule(
+        "decide",
+        {"sha256": (str, True), "allow_open": (bool, False)},
+        "direct",
+    ),
+    # The files under art/ or audio/ with no recorded origin (read only).
+    "origin_review": Rule("watch", {}, "reply"),
+    # The user's record of where those files came from, bound to the list's hash.
+    "origin_record": Rule(
+        "decide",
+        {
+            "paths": (list, True),
+            "sha256": (str, True),
+            "note": (str, False),
+            "reference": (bool, False),
+        },
+        "direct",
+    ),
 }
 
 
@@ -100,6 +123,18 @@ def admit(action: Any, scopes: tuple[str, ...] | list[str]) -> dict[str, Any]:
         if kind_of is bool:
             if not isinstance(value, bool):
                 raise Refused(f"{name} is true or false.")
+        elif kind_of is list:
+            if (
+                not isinstance(value, list)
+                or not value
+                or len(value) > LIST_LIMIT
+                or not all(
+                    isinstance(item, str) and 0 < len(item) <= PATH_LIMIT
+                    for item in value
+                )
+            ):
+                raise Refused(f"{name} is a list of up to {LIST_LIMIT} names.")
+            value = list(value)
         elif not isinstance(value, str):
             raise Refused(f"{name} is text.")
         elif len(value) > (TEXT_LIMIT if name == "text" else ID_LIMIT):

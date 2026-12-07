@@ -164,14 +164,17 @@ def test_actions_are_checked_then_queued(tmp_path: Path) -> None:
         channel, _ = make(tmp_path)
         await channel.start()
         [host] = hosts.discover(tmp_path / "home")
-        refused = await hosts.request(
-            host, act({"kind": "art_approval", "sha256": "x"})
-        )
+        refused = await hosts.request(host, act({"kind": "auto_accept"}))
         assert refused == {
             "ok": False,
             "refused": True,
-            "text": "Approve the art direction at the editor (/art → Approve).",
+            "text": "Turn automatic Accept on or off in the editor's Settings.",
         }
+        # Approving the look takes the decide scope, checked here as well.
+        unscoped = await hosts.request(
+            host, act({"kind": "art_approval", "sha256": "x"}, ["watch", "chat"])
+        )
+        assert unscoped["refused"] and "decide" in unscoped["text"]
         scoped = await hosts.request(
             host,
             act({"kind": "decision", "transaction_id": "t", "accept": True}, ["watch"]),

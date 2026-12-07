@@ -49,6 +49,9 @@ cover two of the four agents.
    | Accept / Discard | `decision` {transaction_id, accept} | decide | relay for the sidebar's review, else direct |
    | continue with another agent after a limit | `provider_switch` {agent?} | chat | direct |
    | read the art direction | `art_review` | watch | reply to the device only |
+   | approve the look | `art_approval` {sha256, allow_open?} | decide | direct |
+   | list files with no recorded origin | `origin_review` | watch | reply to the device only |
+   | record where files came from | `origin_record` {paths, sha256, note?, reference?} | decide | direct |
 
    Everything else is refused with "Not available remotely. Use the editor." and audited.
    Editor-only kinds say where to do them.
@@ -124,7 +127,7 @@ cover two of the four agents.
      its parts, or the copy a waiting change keeps), inside the project, with no symlink
      along it, and only an image or WAV/OGG (`joinery.remote.assets`).
    - There is no file browser, no shell and no settings endpoint.
-8. **Editor-only.** Art bible and brief approval, auto-accept and every other setting,
+8. **Editor-only.** Brief approval, auto-accept and every other setting,
    pairing, tool setup, and anything that answers the editor (`editor_result`, `mixer_save`,
    `cut_write`, `tidy_remove`, `shutdown`).
 9. **Record.** Every action, refusal, pairing and revoke goes to `<remote home>/audit.jsonl`,
@@ -394,3 +397,39 @@ host happened to have, a new one after every restart. What changed:
 - A real push through Apple's, Google's or Mozilla's service, a real `tailscale serve`, and
   loading the login item: none was run on the development machine. The encryption, the
   signature, the subscription checks and the login item files are tested.
+
+## Amendment: the user's own acts from a paired device
+
+The user is often away from the Mac when the chat asks for one of the two things only they
+may do: approve the look (the art bible) after an edit, and say where files with no
+recorded origin came from. Both are now actions a paired device does as the user.
+
+- **Scope.** Both need `decide`, the scope that already accepts changes. A new scope would
+  have to be granted at the Mac, which is the one place the user can't reach; `decide`
+  already means "this device acts as me". A device with watch or chat sees the card and the
+  line "Only a device allowed to decide can approve; ask on the Mac", never a button.
+- **Bound to what was shown.** `art_approval` carries the sha256 of the bytes the phone
+  showed (`art_review`, with the diff against the last approved version and why it waits:
+  edited, never approved, or a waiting change that edits it). The host approves only those
+  bytes, so an edit made after the phone read it is never approved unseen. Open sections
+  are approved only with `allow_open` (the user's "Approve with open sections"); template
+  placeholders never are. When the waiting version is a change's (the art gate kept it),
+  approving it keeps the change.
+- `origin_record` carries the paths and the sha256 of the listing shown, or `subset` when
+  the user unticked some (each file is still checked to have no recorded origin now). The
+  files are recorded `origin: human-import` with the user's note, as references not shipped
+  (the default) or as the user's own, in a transaction of their own.
+- **Confirmation.** Each opens a sheet with the diff or the file list, then a confirm row
+  with Cancel focused.
+- **Who.** The host records the device: the approval's `approved_by` is
+  `<user> (from <device name>)`, with `approved_via: remote:<device id>` and
+  `approved_from: <device name>`; an origin record's `imported_by` is the same
+  `<user> (from <device name>)`. Both go to the audit.
+- **Only the user's device.** The server admits these only for a paired device's session
+  (cookie or bearer, `Origin`, `X-Joinery-Remote`), with `decide`; the host checks the
+  scope again. An agent can't reach them: its shell's `joinery bible --approve`,
+  `joinery origin record` and `joinery remote pair|confirm|scopes` are refused by the
+  `joinery hook` gate (`joinery/policy.py`, `rs/crates/joinery-policy`), for every wired
+  agent.
+- **Not here.** Rule Zero's generation approval stays at the user's own terminal (ADR 0095);
+  the phone and the app show the exact command with Copy and no button.

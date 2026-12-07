@@ -6,6 +6,8 @@ import test from "node:test";
 import {
   apply, chatStatus, checksLine, diffLines, emptyProject, facts, fromHistory, liveOf, mergeHistory,
   needsOpening, notesWorstFirst, titleOf, waitingChanges, workingChats,
+  approveLabel, asksForLook, asksForOrigin, asksOfUser, byFolder, lookDiff, lookReason, openSections,
+  originBinding,
 } from "../../joinery/remote/static/js/state.js";
 
 function play(...events) {
@@ -195,4 +197,70 @@ test("a saved chat as transcript items", () => {
   const items = fromHistory([{ request: "Hi", reply: ["Hello"], changes: [{ summary: "Door" }], outcome: "cancelled" }]);
   assert.deepEqual(items.map((item) => item.type), ["you", "reply", "step", "notice"]);
   assert.equal(items[3].text, "Stopped");
+});
+
+test("the look waiting: an art gate until approved, and asks in words until then", () => {
+  const state = play({ kind: "art_gate" });
+  assert.equal(state.artGate, true);
+  apply(state, { kind: "message", text: "Please approve the look in /art first." });
+  assert.equal(asksOfUser(liveOf(state, "").items).look, true);
+  apply(state, { kind: "art_approved", sha256: "a", from: "Ana's iPhone" });
+  assert.equal(state.artGate, false);
+  assert.equal(state.lookApproved, 1);
+  assert.equal(liveOf(state, "").items.at(-1).text, "You approved the look from Ana's iPhone.");
+  // The approval settles the earlier ask; a new ask counts again.
+  assert.equal(asksOfUser(liveOf(state, "").items).look, false);
+  apply(state, { kind: "message", text: "The art bible changed again: it needs your approval." });
+  assert.equal(asksOfUser(liveOf(state, "").items).look, true);
+});
+
+test("asking in words: the look and files with no recorded origin", () => {
+  assert.ok(asksForLook("Approve the art direction in /art"));
+  assert.ok(asksForLook("bible.md waits for approval"));
+  assert.ok(!asksForLook("Approve the change to the gate"));
+  assert.ok(!asksForLook("Nice look!"));
+  assert.ok(asksForOrigin("12 files have no recorded origin"));
+  assert.ok(!asksForOrigin("Saved the crate"));
+  assert.deepEqual(asksOfUser([{ type: "you", text: "approve the look" }]), { look: false, origin: false });
+});
+
+test("files with no recorded origin: a notice sets it, recording all clears it", () => {
+  const state = play({ kind: "notice", level: "warn", text: "3 files under art/ have no recorded origin." });
+  assert.equal(state.originGate, true);
+  apply(state, { kind: "origin_recorded", recorded: 1, paths: ["art/a.png"], left: 2 });
+  assert.equal(state.originGate, true);
+  assert.equal(asksOfUser(liveOf(state, "").items).origin, true);
+  apply(state, { kind: "origin_recorded", recorded: 2, paths: ["art/b.png", "art/c.png"], left: 0 });
+  assert.equal(state.originGate, false);
+  assert.equal(asksOfUser(liveOf(state, "").items).origin, false);
+});
+
+test("the look's review: reason, diff, open sections and the Approve label", () => {
+  assert.equal(lookReason({ reason: "change" }), "Journeyman's change edits the look: approve the new version first.");
+  assert.equal(lookReason({ reason: "never" }), "Never approved: asset work waits until you approve it.");
+  assert.equal(lookReason({ approved: true, reason: "change" }), "Approved. Nothing waits.");
+  assert.deepEqual(lookDiff({ lines: [["@", ""], ["+", "a"], ["-", "b"], [" ", "c"]] }), [
+    { kind: "gap", text: "…" }, { kind: "add", text: "+ a" }, { kind: "remove", text: "- b" }, { kind: "context", text: "  c" },
+  ]);
+  const gaps = [{ heading: "Lighting", required: true }, { heading: "Notes", required: false }];
+  assert.deepEqual(openSections({ gaps }).map((gap) => gap.heading), ["Lighting"]);
+  assert.equal(approveLabel({ gaps }), "Approve with open sections");
+  assert.equal(approveLabel({ gaps: [], keep: true }), "Approve and keep");
+  assert.equal(approveLabel({ gaps: [] }), "Approve");
+});
+
+test("origin records: grouped by folder, bound to the list or to a subset", () => {
+  const files = [
+    { path: "art/newart/a.jpg", folder: "art/newart" },
+    { path: "art/ref/b.png", folder: "art/ref" },
+    { path: "art/newart/c.jpg", folder: "art/newart" },
+  ];
+  assert.deepEqual(byFolder(files), [
+    { folder: "art/newart", files: ["art/newart/a.jpg", "art/newart/c.jpg"] },
+    { folder: "art/ref", files: ["art/ref/b.png"] },
+  ]);
+  const listing = { files, sha256: "h", cut: false };
+  assert.equal(originBinding(listing, files.map((file) => file.path)), "h");
+  assert.equal(originBinding(listing, ["art/ref/b.png"]), "subset");
+  assert.equal(originBinding({ ...listing, cut: true }, files.map((file) => file.path)), "subset");
 });

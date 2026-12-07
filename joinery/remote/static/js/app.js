@@ -8,9 +8,10 @@ import { Offline, Stream, get, post } from "./api.js";
 import { AssetsPanel } from "./assets.js";
 import { Panels } from "./gestures.js";
 import {
-  POLICY_STOP, ago, apply, chatStatus, checksLine, clock, diffLines, emptyProject, facts,
-  filterChats, fromHistory, greeting, isUnread, markSeen, mergeHistory, needsOpening,
-  notesWorstFirst, provider, titleOf, waitingChanges, withContext, workingChats,
+  POLICY_STOP, ago, apply, approveLabel, asksOfUser, byFolder, chatStatus, checksLine, clock,
+  diffLines, emptyProject, facts, filterChats, fromHistory, greeting, isUnread, lookDiff,
+  lookReason, markSeen, mergeHistory, needsOpening, notesWorstFirst, openSections,
+  originBinding, provider, titleOf, waitingChanges, withContext, workingChats,
 } from "./state.js";
 import {
   button, compare, confirmSheet, h, icon, iconButton, mark, reconcile, rich, sheet, single,
@@ -1200,10 +1201,12 @@ function tailView() {
   const live = liveNow();
   const nodes = [];
   if (state.stop) nodes.push(slot("stop", state.stop, () => stopCard(state.stop)));
-  if (state.artGate) {
-    nodes.push(slot("art", true, () => h("div", { class: "card note-card", role: "note" }, badge("alert"),
-      h("p", { text: "Waiting for the art direction to be approved at the editor (/art → Approve)." }))));
-  }
+  // The user's own acts, wherever the chat says they wait: the art gate, a change held
+  // by it, or a line of Journeyman's or Joinery's asking for them.
+  const asks = asksOfUser(itemsOnScreen());
+  const lookWaits = state.artGate || asks.look || waitingChanges(state).some((change) => change.art_gate);
+  if (lookWaits) nodes.push(slot("art", [can("decide"), state.lookApproved || 0], () => userActCard("look")));
+  if (state.originGate || asks.origin) nodes.push(slot("origin", [can("decide"), state.originRecorded || 0], () => userActCard("origin")));
   if (live && live.working) nodes.push(workingRow(live.step || "Working…"));
   for (const task of Object.values(state.tasks)) nodes.push(slot(`task:${task.task_id}`, JSON.stringify(task), () => taskCard(task)));
   if (state.offer) nodes.push(slot("offer", [state.offer], () => offerCard(state.offer)));
@@ -1220,6 +1223,162 @@ function tailView() {
   reconcile(layout.tail, nodes);
 }
 
+// "Review and approve" / "Record where they came from": only a device allowed to decide
+// does the user's own acts; any other says where they are done.
+function userActCard(what) {
+  const look = what === "look";
+  const title = look ? "The look waits for your approval" : "Files with no recorded origin";
+  const text = look
+    ? "Asset work waits until you approve the look (the art bible) as it is now."
+    : "Joinery won't save a model while files under art/ have no recorded origin. Only you can say where they came from.";
+  const action = !can("decide")
+    ? h("p", { class: "muted small", text: "Only a device allowed to decide can approve; ask on the Mac." })
+    : h("div", { class: "actions" }, look
+      ? button("Review and approve", () => lookSheet(), "primary", { trailing: "next" })
+      : button("Record where they came from", () => originSheet(), "primary", { trailing: "next" }));
+  return h("section", { class: "card stack user-act", "aria-label": title },
+    h("div", { class: "card-head" }, badge("alert"), h("h2", { text: title })),
+    h("p", { text }),
+    action);
+}
+
+// A confirm row in a sheet: [question] with Cancel (focused) and [yes].
+function confirmRow(question, yes, onyes, oncancel) {
+  const cancel = button("Cancel", () => { row.remove(); oncancel(); }, "secondary");
+  const row = h("div", { class: "confirm-row", role: "group", "aria-label": "Confirm" },
+    h("p", { text: question }),
+    h("div", { class: "sheet-actions" }, button(yes, onyes, "primary wide", { glyph: "check" }), cancel));
+  requestAnimationFrame(() => cancel.focus());
+  return row;
+}
+
+// The look as the asset gate judges it: why it waits, what changed, then Approve… and a
+// confirmation. The approval is bound to the hash shown (the host checks it again).
+async function lookSheet() {
+  const made = sheet("The look", { label: "The look" });
+  made.body.append(skeleton(4));
+  const answer = await act({ kind: "art_review" });
+  const review = answer && answer.event;
+  if (!review || !review.sha256) {
+    made.body.replaceChildren(h("p", { class: "muted", text: (answer && answer.text) || "The look couldn't be read. Try again." }));
+    return;
+  }
+  const lines = lookDiff(review.diff);
+  const gaps = openSections(review);
+  const status = h("p", { class: "status", role: "status" });
+  const foot = h("div", { class: "sheet-actions" });
+  const parts = [
+    h("p", { class: "look-reason", text: lookReason(review) }),
+    review.source === "change" && review.summary ? h("p", { class: "muted small", text: `In “${review.summary}”.` }) : null,
+  ];
+  if (review.diff && review.diff.known === false) {
+    parts.push(h("p", { class: "muted small", text: "Nothing approved before: the whole look is new." }));
+  } else if (lines.length) {
+    parts.push(h("div", { class: "subsection" },
+      h("h3", { text: `What changed · ${review.diff.added} added, ${review.diff.removed} removed` }),
+      h("pre", { class: "diff look-diff", tabindex: "0", "aria-label": "What changed in the look" },
+        lines.map((line) => h("span", { class: line.kind, text: line.text + "\n" })))));
+  }
+  if (gaps.length) {
+    parts.push(h("div", { class: "subsection" }, h("h3", { text: "Still to fill" }),
+      h("ul", { class: "plain" }, gaps.map((gap) => h("li", { text: gap.heading || gap.section })))));
+  }
+  parts.push(h("details", { class: "look-text" }, h("summary", { text: "The whole look" }),
+    h("div", { class: "prose" }, rich(String(review.text || "").replace(/<!--[\s\S]*?-->\s*/g, "")))));
+  if (review.approved) {
+    foot.append(button("Close", () => made.close(), "secondary wide"));
+  } else {
+    const yes = approveLabel(review);
+    const ask = button("Approve…", () => {
+      ask.hidden = true;
+      foot.append(confirmRow(`Approve this look for ${ui.project.name}? Asset work starts with it.`, yes, async () => {
+        status.textContent = "Approving…";
+        const sent = { kind: "art_approval", sha256: review.sha256 };
+        if (gaps.length) sent.allow_open = true;
+        const done = await act(sent);
+        if (done && done.ok) {
+          ui.state.artGate = false;
+          toast("Approved from this phone", "success");
+          made.close();
+          render();
+        } else {
+          status.textContent = (done && done.text) || "It wasn't approved.";
+          ask.hidden = false;
+          foot.querySelector(".confirm-row")?.remove();
+        }
+      }, () => { ask.hidden = false; }));
+    }, "primary wide", { glyph: "check" });
+    foot.append(ask);
+  }
+  made.body.replaceChildren(...parts.filter(Boolean), status, foot);
+}
+
+// The files with no recorded origin: chosen by folder, recorded as references (never
+// shipped) or the user's own, with their note; then a confirmation.
+async function originSheet() {
+  const made = sheet("Files with no recorded origin", { label: "Files with no recorded origin" });
+  made.body.append(skeleton(4));
+  const answer = await act({ kind: "origin_review" });
+  const listing = answer && answer.event;
+  if (!listing || !Array.isArray(listing.files)) {
+    made.body.replaceChildren(h("p", { class: "muted", text: (answer && answer.text) || "The list couldn't be read. Try again." }));
+    return;
+  }
+  if (!listing.files.length) {
+    made.body.replaceChildren(h("p", { class: "muted", text: "Every file has a recorded origin." }));
+    return;
+  }
+  const chosen = new Set(listing.files.map((file) => file.path));
+  const status = h("p", { class: "status", role: "status" });
+  const groups = byFolder(listing.files).map((group) => {
+    const box = h("input", { type: "checkbox", checked: true, "aria-label": `Record ${group.folder}` });
+    box.addEventListener("change", () => {
+      for (const path of group.files) if (box.checked) chosen.add(path); else chosen.delete(path);
+      count.textContent = `${chosen.size} of ${listing.count} chosen`;
+    });
+    return h("li", { class: "origin-group" },
+      h("label", { class: "origin-folder" }, box, h("span", { class: "mono", text: `${group.folder}/` }), h("span", { class: "chip", text: String(group.files.length) })),
+      h("ul", { class: "origin-files" }, group.files.slice(0, 50).map((path) => h("li", { class: "mono small", text: path.split("/").pop() })),
+        group.files.length > 50 ? h("li", { class: "muted small", text: `and ${group.files.length - 50} more` }) : null));
+  });
+  const count = h("p", { class: "muted small", text: `${chosen.size} of ${listing.count} chosen` });
+  const reference = h("input", { type: "radio", name: "origin-as", value: "reference", checked: true, id: "origin-reference" });
+  const own = h("input", { type: "radio", name: "origin-as", value: "own", id: "origin-own" });
+  const note = h("input", { id: "origin-note", maxlength: "300", autocomplete: "off", placeholder: "e.g. made with Gemini" });
+  const foot = h("div", { class: "sheet-actions" });
+  const ask = button("Record…", () => {
+    if (!chosen.size) { status.textContent = "Choose at least one folder."; return; }
+    ask.hidden = true;
+    const n = chosen.size;
+    foot.append(confirmRow(`Record ${n} file${n === 1 ? "" : "s"} as your import? Only you can say where they came from.`, "Record", async () => {
+      status.textContent = "Recording…";
+      const paths = [...chosen];
+      const done = await act({ kind: "origin_record", paths, sha256: originBinding(listing, paths), note: note.value.trim(), reference: reference.checked });
+      if (done && done.ok) {
+        if (!(listing.count - n)) ui.state.originGate = false;
+        toast(`Recorded ${n} file${n === 1 ? "" : "s"} from this phone`, "success");
+        made.close();
+        render();
+      } else {
+        status.textContent = (done && done.text) || "Nothing was recorded.";
+        ask.hidden = false;
+        foot.querySelector(".confirm-row")?.remove();
+      }
+    }, () => { ask.hidden = false; }));
+  }, "primary wide");
+  foot.append(ask);
+  made.body.replaceChildren(
+    h("p", { class: "muted", text: "Only you can say where these came from. Recorded, they stop holding Journeyman's saves." }),
+    count,
+    h("ul", { class: "origin-groups", "aria-label": "Files by folder" }, groups),
+    ...(listing.cut ? [h("p", { class: "muted small", text: `Showing the first ${listing.files.length} of ${listing.count}.` })] : []),
+    h("fieldset", { class: "origin-as" }, h("legend", { text: "Record them" }),
+      h("label", { for: "origin-reference" }, reference, h("span", { text: "As references (not shipped)" })),
+      h("label", { for: "origin-own" }, own, h("span", { text: "As my own files" }))),
+    h("div", { class: "field" }, h("label", { for: "origin-note", text: "Where did they come from? (optional)" }), note),
+    status, foot);
+}
+
 function workingRow(text) {
   if (!layout.working) {
     const label = h("span", { class: "working-text" });
@@ -1229,11 +1388,19 @@ function workingRow(text) {
   return layout.working.node;
 }
 
+// A Rule Zero stop: the user's own approval is a command in their own terminal at the Mac
+// (ADR 0095), never a button here, so the card names it exactly.
 function stopCard(text) {
+  const found = /joinery approve generation\s+([^\s`'"]+)/i.exec(text);
+  const target = found && found[1] !== "<target>" ? found[1].replace(/[.,;:)]+$/, "") : "";
   return h("section", { class: "card stop-card", role: "alert" },
     h("div", { class: "card-head" }, badge("shield", "danger"), h("h2", { text: "Stopped by project policy" })),
     h("p", { text: text.replace(/^Stopped by project policy:\s*/, "") }),
-    h("p", { class: "muted small", text: "No tool here can do it? The command above is the user's own approval — only they can run it." }),
+    target
+      ? h("div", { class: "stack" },
+        h("p", { class: "muted small", text: "Only you can allow this one call, for a day, by running this in your own terminal on the Mac. This phone can't approve it, and neither can Journeyman." }),
+        h("code", { class: "stop-command", text: `joinery approve generation ${target} --by <your name>` }))
+      : h("p", { class: "muted small", text: "No tool here can do it? The command above is the user's own approval — only they can run it." }),
     h("div", { class: "actions" }, button("I've read it", () => { ui.state.stop = ""; render(); }, "secondary")));
 }
 

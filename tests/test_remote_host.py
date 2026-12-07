@@ -195,9 +195,7 @@ def test_headless_host_takes_device_actions(tmp_path: Path, agent: str) -> None:
                 "a device's refusal is not the sidebar's warning"
             )
             # Never reaches the loop at all.
-            refused = await hosts.request(
-                channel, act({"kind": "art_approval", "sha256": "x"})
-            )
+            refused = await hosts.request(channel, act({"kind": "auto_accept"}))
             assert refused["refused"]
             # A Rule Zero stop is mirrored to the device as it is.
             await hosts.request(

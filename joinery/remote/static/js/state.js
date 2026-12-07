@@ -28,6 +28,8 @@ export function emptyProject() {
     // A Rule Zero stop that must be read before it goes.
     stop: "",
     artGate: false,
+    // Files under art/ or audio/ with no recorded origin hold Journeyman's saves.
+    originGate: false,
     // "Continue with <agent>" after a provider limit: {to, to_name, message} or null.
     offer: null,
     // The last notices worth a badge, newest last.
@@ -266,6 +268,7 @@ export function apply(state, event) {
     }
     case "notice":
       if (event.text) push(live, { type: "notice", level: event.level === "warn" ? "warn" : "info", text: String(event.text) });
+      if (asksForOrigin(event.text)) state.originGate = true;
       break;
     case "todo":
       if (DONE_STATES.has(event.state) && (!state.todo || state.todo.todo_id === event.todo_id)) {
@@ -280,7 +283,15 @@ export function apply(state, event) {
       alert(state, "needs_you", "Waiting for the art direction to be approved.");
       break;
     case "art_approved":
+      // Said in the transcript, and it settles any earlier ask for approval of the look.
+      push(live, { type: "notice", level: "info", settles: "look", text: `You approved the look${event.from ? ` from ${event.from}` : ""}.` });
       state.artGate = false;
+      state.lookApproved = (state.lookApproved || 0) + 1;
+      break;
+    case "origin_recorded":
+      if (event.recorded) push(live, { type: "notice", level: "info", settles: event.left ? "" : "origin", text: `You recorded where ${event.recorded} file${event.recorded === 1 ? "" : "s"} came from${event.from ? ` (from ${event.from})` : ""}.` });
+      if (!event.left) state.originGate = false;
+      state.originRecorded = (state.originRecorded || 0) + 1;
       break;
     case "provider_switch":
       state.offer = event.state === "offer" ? { ...event } : null;
@@ -394,6 +405,84 @@ export function diffLines(diff) {
       : text.startsWith("+") ? "add"
       : text.startsWith("-") ? "remove" : "context",
   }));
+}
+
+// --- The user's own acts: the look's approval and the files' origin --------------------
+
+// A line that says the look (art bible, art direction) waits for the user's approval.
+export function asksForLook(text) {
+  const words = String(text || "");
+  return /approv/i.test(words) && /(\blook\b|art bible|art direction|bible\.md|\/art\b)/i.test(words);
+}
+
+// A line that says files have no recorded origin (the asset gate's refusal).
+export function asksForOrigin(text) {
+  return /no recorded origin|have no record of where|recorded origin/i.test(String(text || ""));
+}
+
+// What the chat's last few lines ask of the user: {look, origin}.
+export function asksOfUser(items, last = 6) {
+  const recent = (items || []).slice(-last);
+  // Only what was asked after the user last did it (an approval settles earlier asks).
+  const since = (what) => recent.slice(recent.findLastIndex((item) => item && item.settles === what) + 1)
+    .filter((item) => item && !item.settles && (item.type === "reply" || item.type === "notice"));
+  return {
+    look: since("look").some((item) => asksForLook(item.text)),
+    origin: since("origin").some((item) => asksForOrigin(item.text)),
+  };
+}
+
+// Why the look waits, in plain words, from the host's art_review.
+export function lookReason(review) {
+  if (!review) return "";
+  if (review.approved) return "Approved. Nothing waits.";
+  switch (review.reason) {
+    case "never": return "Never approved: asset work waits until you approve it.";
+    case "edited": return "Edited since you approved it: the new version needs your approval.";
+    case "change": return "Journeyman's change edits the look: approve the new version first.";
+    case "teammate": return `A teammate${review.by_teammate ? ` (${review.by_teammate})` : ""} changed it: it needs your own approval.`;
+    default: return "Waiting for your approval.";
+  }
+}
+
+// The look's diff lines as {kind, text}: add, remove, gap, context.
+export function lookDiff(diff) {
+  return ((diff && diff.lines) || []).map(([op, text]) => ({
+    kind: op === "+" ? "add" : op === "-" ? "remove" : op === "@" ? "gap" : "context",
+    text: op === "@" ? "…" : `${op === " " ? " " : op} ${text}`,
+  }));
+}
+
+// What the Approve button says: kept edit, open sections, or plain.
+export function approveLabel(review) {
+  if (review && review.keep) return "Approve and keep";
+  if (openSections(review).length) return "Approve with open sections";
+  return "Approve";
+}
+
+// The sections still to fill that the host requires.
+export function openSections(review) {
+  return ((review && review.gaps) || []).filter((gap) => gap && gap.required);
+}
+
+// Files grouped by folder, in order: [{folder, files: [path]}].
+export function byFolder(files) {
+  const groups = new Map();
+  for (const file of files || []) {
+    const folder = file.folder || String(file.path || "").split("/").slice(0, -1).join("/") || ".";
+    if (!groups.has(folder)) groups.set(folder, []);
+    groups.get(folder).push(file.path);
+  }
+  return [...groups].map(([folder, paths]) => ({ folder, files: paths }));
+}
+
+// The binding an origin record sends: the listing's hash when every file is chosen,
+// "subset" otherwise (the host still checks each file is unrecorded now).
+export function originBinding(listing, chosen) {
+  const all = ((listing && listing.files) || []).map((file) => file.path);
+  const picked = new Set(chosen || []);
+  return all.length && all.every((path) => picked.has(path)) && picked.size === all.length && !listing.cut
+    ? listing.sha256 : "subset";
 }
 
 // --- The drawer and the assets panel (pure, tested in tests/remote_page/state.test.mjs) ---

@@ -32,6 +32,15 @@ VALID = {
     "decision": {"kind": "decision", "transaction_id": "tx1", "accept": True},
     "provider_switch": {"kind": "provider_switch", "agent": "codex"},
     "art_review": {"kind": "art_review"},
+    "art_approval": {"kind": "art_approval", "sha256": "a" * 64},
+    "origin_review": {"kind": "origin_review"},
+    "origin_record": {
+        "kind": "origin_record",
+        "paths": ["art/newart/a.jpg"],
+        "sha256": "b" * 64,
+        "note": "made with Gemini",
+        "reference": True,
+    },
 }
 
 
@@ -50,18 +59,56 @@ def test_every_listed_action_is_admitted() -> None:
 def test_every_other_host_kind_is_refused() -> None:
     others = host_kinds() - set(ACTIONS)
     # The loop's own kinds are found (the test would pass vacuously otherwise).
-    assert {"art_approval", "shutdown", "editor_result", "mixer_save"} <= others
+    assert {"shutdown", "editor_result", "mixer_save"} <= others
     for kind in others:
         with pytest.raises(Refused):
             admit({"kind": kind}, ALL)
 
 
 def test_editor_only_things_say_where_to_do_them() -> None:
-    with pytest.raises(Refused, match="/art"):
-        admit({"kind": "art_approval", "sha256": "x"}, ALL)
+    with pytest.raises(Refused, match="Settings"):
+        admit({"kind": "auto_accept"}, ALL)
     with pytest.raises(Refused, match=re.escape(REFUSED)):
         admit({"kind": "rm -rf /"}, ALL)
-    assert "art_approval" in EDITOR_ONLY
+    assert "auto_accept" in EDITOR_ONLY
+
+
+@pytest.mark.parametrize("kind", ["art_approval", "origin_record"])
+def test_the_users_own_acts_need_the_decide_scope(kind: str) -> None:
+    # Approving the look and recording origins are the user's own acts: a paired
+    # device may do them only with the decide scope, never with watch or chat.
+    for scopes in (["watch"], ["watch", "chat"]):
+        with pytest.raises(Refused, match="decide is not allowed"):
+            admit(VALID[kind], scopes)
+    assert admit(VALID[kind], ["watch", "chat", "decide"])["kind"] == kind
+    assert route(admit(VALID[kind], ALL)) == "direct"
+
+
+def test_an_approval_is_bound_to_what_was_shown() -> None:
+    with pytest.raises(Refused, match="Missing sha256"):
+        admit({"kind": "art_approval"}, ALL)
+    with pytest.raises(Refused, match="Missing sha256"):
+        admit({"kind": "origin_record", "paths": ["art/a.png"]}, ALL)
+    # A device can't name who approved or slip in other fields.
+    cleaned = admit(
+        {
+            "kind": "art_approval",
+            "sha256": "a" * 64,
+            "approved_by": "spoofed",
+            "via": "editor",
+            "keep": True,
+        },
+        ALL,
+    )
+    assert cleaned == {"kind": "art_approval", "sha256": "a" * 64}
+
+
+@pytest.mark.parametrize(
+    "paths", [[], "art/a.png", [3], [""], ["x" * 1001], ["a"] * 1001]
+)
+def test_an_origin_record_names_a_short_list_of_files(paths: object) -> None:
+    with pytest.raises(Refused):
+        admit({"kind": "origin_record", "paths": paths, "sha256": "b" * 64}, ALL)
 
 
 @pytest.mark.parametrize("bad", [None, [], "prompt", {"text": "hi"}, {"kind": 3}])
