@@ -217,7 +217,9 @@ def _too_long(headers: dict[str, str]) -> tuple[int, str] | None:
     length = headers.get("content-length")
     if length is None:
         return None
-    if not length.strip().isdigit() or int(length) > BODY_LIMIT:
+    length = length.strip()
+    # ASCII digits only: "²" is a digit to str.isdigit, but not to int().
+    if not (length.isascii() and length.isdigit()) or int(length) > BODY_LIMIT:
         return (413, TOO_LONG)
     return None
 
