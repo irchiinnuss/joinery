@@ -305,17 +305,24 @@ function lexIncremental(text: string, streaming: boolean): Token[] {
   const combined = [...state.stableTokens, ...tailTokens];
   // Every token before the last one with words (which may still grow, and blank lines
   // after which a list or quote may still go on) is settled, as long as its raw text is
-  // exactly the next part of the tail (settle() only touches the end).
+  // exactly the next part of the tail (settle() only touches the end). The settled part
+  // ends at a blank line: settle() reads the paragraph the end is in, and the tail
+  // alone must read it as the whole text would (a heading's next line isn't a table's first row).
   let growing = tailTokens.length - 1;
   while (growing > 0 && tailTokens[growing].type === "space") growing--;
-  let advance = 0;
+  const blankAt = (n: number) => n >= 2 ? tailRaw[n - 1] === "\n" && tailRaw[n - 2] === "\n" : tailRaw[0] === "\n" && state.stableText.endsWith("\n");
+  let advance = 0, safe = 0, settled = 0;
   for (let i = 0; i < growing; i++) {
     const tok = tailTokens[i];
     if (!tailRaw.startsWith(tok.raw, advance)) break;
     advance += tok.raw.length;
-    state.stableTokens.push(tok);
+    if (blankAt(advance)) {
+      safe = advance;
+      settled = i + 1;
+    }
   }
-  state.stableText += tailRaw.slice(0, advance);
+  state.stableTokens.push(...tailTokens.slice(0, settled));
+  state.stableText += tailRaw.slice(0, safe);
   return combined;
 }
 
