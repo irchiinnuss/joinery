@@ -227,7 +227,12 @@ pub fn normalise_event(raw: &Map<String, Value>, env: &dyn Env) -> Result<Event,
         ));
     }
     if FETCH_TOOLS.contains(&lowered.as_str()) {
-        let url = str_or(&[tool_input.get("url")]);
+        // Antigravity CLI's `Url`; Gemini CLI's web_fetch takes it inside a `prompt`.
+        let url = str_or(&[
+            tool_input.get("url"),
+            tool_input.get("Url"),
+            tool_input.get("prompt"),
+        ]);
         return Ok(event(
             Kind::Fetch,
             String::new(),

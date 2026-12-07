@@ -310,10 +310,7 @@ lazy_re!(
     user_look,
     r"\bjoinery\b(?:\s+\S+)*?\s+bible\b.*\s--approve\b"
 );
-lazy_re!(
-    user_origin,
-    r"\bjoinery\b(?:\s+\S+)*?\s+origin\s+record\b"
-);
+lazy_re!(user_origin, r"\bjoinery\b(?:\s+\S+)*?\s+origin\s+record\b");
 lazy_re!(
     user_remote,
     r"\bjoinery\b(?:\s+\S+)*?\s+remote\s+(?:pair|confirm|scopes|projects|owner|expiry)\b"
@@ -382,9 +379,77 @@ pub fn user_only_violation(command: &str) -> Result<Option<Verdict>, String> {
     Ok(hit.map(|(_, message)| Verdict::deny(*message)))
 }
 
+/// `unquote(text, errors="replace")`: percent-escapes decoded as UTF-8.
+fn unquote(text: &str) -> String {
+    let bytes = text.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        let hex = |b: u8| (b as char).to_digit(16);
+        if bytes[i] == b'%' && i + 2 < bytes.len() {
+            if let (Some(h), Some(l)) = (hex(bytes[i + 1]), hex(bytes[i + 2])) {
+                out.push((h * 16 + l) as u8);
+                i += 3;
+                continue;
+            }
+        }
+        out.push(bytes[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+/// `host_text(text)`: host names spelt as a resolver reads them. Percent-escapes
+/// decoded, compatibility forms folded (NFKC), every kind of full stop a dot, lower
+/// case. Judged beside the text as written, so it only ever finds more.
+pub fn host_text(text: &str) -> String {
+    use unicode_normalization::UnicodeNormalization;
+    unquote(text)
+        .nfkc()
+        .map(|c| match c {
+            '\u{3002}' | '\u{FF0E}' | '\u{FF61}' => '.',
+            c => c,
+        })
+        .collect::<String>()
+        .to_lowercase()
+}
+
+/// `url_host(url)`: the host `url` reaches, without the root's trailing dot.
+pub fn url_host(url: &str) -> Result<String, String> {
+    let host = urlparse::hostname(url)?.unwrap_or_default();
+    Ok(host_text(&host).trim_end_matches('.').to_string())
+}
+
+/// `_named_host(text, denylist)`: a denied host or asset site the text names, as
+/// written or as a resolver reads it.
+fn named_host(text: &str, denylist: &Denylist) -> Option<Verdict> {
+    let spellings = [text.to_lowercase(), host_text(text)];
+    for denied in &denylist.hosts {
+        if spellings.iter().any(|s| mentions(s, denied)) {
+            return Some(Verdict::stop(
+                format!("{denied} is a blocked generative host"),
+                denied.clone(),
+            ));
+        }
+    }
+    for denied in &denylist.assets {
+        if spellings.iter().any(|s| mentions(s, denied)) {
+            return Some(Verdict::new(
+                Severity::Stop,
+                format!("{denied} is an asset site: assets are never fetched"),
+            ));
+        }
+    }
+    None
+}
+
 /// `url_violation(url, denylist)`; `Err` where `urlparse` raises.
 pub fn url_violation(url: &str, denylist: &Denylist) -> Result<Option<Verdict>, String> {
-    let host = urlparse::hostname(url)?.unwrap_or_default().to_lowercase();
+    let host = url_host(url)?;
+    if host.is_empty() {
+        // No scheme ("host/v1"), or a fetch prompt holding the address: as text.
+        return Ok(named_host(url, denylist));
+    }
     for denied in &denylist.hosts {
         if host_matches(&host, denied) {
             return Ok(Some(Verdict::stop(
@@ -437,22 +502,8 @@ lazy_re!(version_suffix, r"(?<=.)(?:[=<>!~]=?|@).*(?=\n?\z)");
 
 /// `command_violation(command, denylist)`.
 pub fn command_violation(command: &str, denylist: &Denylist) -> Result<Option<Verdict>, String> {
-    let lowered = command.to_lowercase();
-    for denied in &denylist.hosts {
-        if mentions(&lowered, denied) {
-            return Ok(Some(Verdict::stop(
-                format!("{denied} is a blocked generative host"),
-                denied.clone(),
-            )));
-        }
-    }
-    for denied in &denylist.assets {
-        if mentions(&lowered, denied) {
-            return Ok(Some(Verdict::new(
-                Severity::Stop,
-                format!("{denied} is an asset site: assets are never fetched"),
-            )));
-        }
+    if let Some(verdict) = named_host(command, denylist) {
+        return Ok(Some(verdict));
     }
     let segs: Vec<String> = match invocations(command) {
         Ok(argvs) => argvs.iter().map(|a| shlex::join(a)).collect(),
@@ -487,6 +538,48 @@ mod tests {
 
     fn denylist() -> Denylist {
         load_denylist().expect("the engine's denylist")
+    }
+
+    /// A denied host as a resolver still reads it (no blocked name is written here).
+    fn spellings(host: &str) -> Vec<String> {
+        let pct: String = host.bytes().map(|b| format!("%{b:02X}")).collect();
+        let wide: String = host
+            .chars()
+            .map(|c| {
+                if c.is_ascii_lowercase() {
+                    char::from_u32(c as u32 + 0xFEE0).unwrap()
+                } else {
+                    c
+                }
+            })
+            .collect();
+        vec![
+            format!("{host}."),
+            host.replace('.', "\u{3002}"),
+            host.replace('.', "\u{FF0E}"),
+            format!("{}.", host.replace('.', "\u{FF61}")),
+            pct,
+            wide,
+        ]
+    }
+
+    #[test]
+    fn a_host_is_judged_as_a_resolver_reads_it() {
+        let d = denylist();
+        for host in d.hosts.iter().chain(&d.assets) {
+            for spelt in spellings(host) {
+                for url in [format!("https://{spelt}/v1"), format!("{spelt}/v1")] {
+                    let v = url_violation(&url, &d).unwrap();
+                    assert!(v.is_some_and(|v| v.severity == Severity::Stop), "{url}");
+                }
+                let command = format!("curl -s https://{spelt}/v1");
+                let v = command_violation(&command, &d).unwrap();
+                assert!(v.is_some_and(|v| v.severity == Severity::Stop), "{command}");
+            }
+            let pct: String = host.bytes().map(|b| format!("%{b:02X}")).collect();
+            let query = format!("https://docs.example.org/?q={pct}");
+            assert!(url_violation(&query, &d).unwrap().is_none());
+        }
     }
 
     #[test]
