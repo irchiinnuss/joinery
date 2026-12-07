@@ -688,6 +688,69 @@ def test_media_answers_from_the_host_stay_in_the_change(
     run(tmp_path, test)
 
 
+def test_any_review_a_host_answers_is_no_500_and_no_skipped_open(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Whatever a host answers for a change's review (fields of the wrong type, a
+    revision that isn't a number), reading, opening and accepting it answer, and an
+    Accept of a change with notes never reaches the host before it is opened."""
+    rng = random.Random(11)
+
+    async def test(f: Fixture) -> None:
+        token, _ = pair(f.store, "phone", SCOPE_SETS["decide"])
+        post = [
+            (b"host", LOCAL.encode()),
+            (b"origin", ORIGIN.encode()),
+            (b"x-joinery-remote", b"1"),
+            (b"cookie", f"{COOKIE}={token}".encode()),
+        ]
+        preview: dict[str, Any] = {}
+        reached: list[dict[str, Any]] = []
+
+        async def host(_host: Any, payload: dict[str, Any]) -> dict[str, Any]:
+            if payload.get("op") == "review":
+                return {"ok": True, "preview": preview}
+            reached.append(payload["action"])
+            return {"ok": True, "text": ""}
+
+        monkeypatch.setattr(server_module, "request_host", host)
+        accept = json.dumps(
+            {"kind": "decision", "transaction_id": "tx1", "accept": True}
+        ).encode()
+        for round_ in range(150):
+            preview = {
+                "kind": "file_preview",
+                "transaction_id": "tx1",
+                "revision": rng.choice([1, 2, "3", "abc", None, 1.5, [], 2**70]),
+                "review_notes": rng.choice(
+                    [[{"severity": "warn", "text": "x"}], value(rng), []]
+                ),
+                "done_when": value(rng),
+                "failed_checks": value(rng),
+            }
+            f.server.previews.clear()
+            f.server.opened.clear()
+            base = f"/api/projects/{f.pid}/changes/tx1"
+            for method, path, body in (
+                ("GET", base, b""),
+                ("POST", f"/api/projects/{f.pid}/actions", accept),
+                ("POST", base + "/open", b"{}"),
+                ("POST", f"/api/projects/{f.pid}/actions", accept),
+            ):
+                before = len(reached)
+                sent = await raw(f.app, method, path, headers=post, body=body)
+                assert not sent.crashed and sent.status < 500, (round_, preview, sent)
+                if path.endswith("actions") and len(reached) > before:
+                    from joinery.remote.actions import needs_opening
+
+                    assert not needs_opening(preview) or f.server.opened, (
+                        round_,
+                        preview,
+                    )
+
+    run(tmp_path, test)
+
+
 def test_models_name_only_their_own_files(tmp_path: Path) -> None:
     """A ``.gltf`` that names ``..``, an escaped ``..`` or an absolute path serves none
     of them, however the name is sent."""
