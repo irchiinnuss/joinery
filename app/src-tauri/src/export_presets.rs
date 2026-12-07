@@ -201,7 +201,9 @@ pub fn encode(value: &Value) -> Result<String, String> {
         }
         Value::String(s) => Ok(quote(s)),
         Value::Bool(b) => Ok(b.to_string()),
-        Value::Number(n) if n.is_i64() || n.is_u64() => Ok(n.to_string()),
+        // Godot's int is 64-bit signed: a bigger whole number would read back as another.
+        Value::Number(n) if n.is_i64() => Ok(n.to_string()),
+        Value::Number(n) if n.is_u64() => Err("That number is too big for Godot.".into()),
         Value::Number(n) => {
             let text = n.to_string();
             Ok(if text.contains(['.', 'e', 'E']) { text } else { format!("{text}.0") })
@@ -1119,6 +1121,9 @@ kept=true
         assert!(encode(&json!(["a", 1])).is_err());
         assert_eq!(decode("\"tab\\there\\u0041\""), Some(json!("tab\thereA")));
         assert!(encode(&json!(null)).is_err());
+        // Whole numbers are Godot's 64-bit int: the largest goes, one more is refused.
+        assert_eq!(encode(&json!(i64::MAX)).unwrap(), "9223372036854775807");
+        assert!(encode(&json!(u64::MAX)).is_err());
     }
 
     #[test]
