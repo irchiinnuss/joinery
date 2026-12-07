@@ -330,11 +330,15 @@ export function renderBlocks(text: string, streaming = false): Block[] {
   } catch {
     return [{ type: "paragraph", html: `<p>${escapeHtml(text)}</p>` }];
   }
+  // A reference link ("[x][r]") takes its address from the reply's definitions, so the same
+  // block's HTML is only the same under the same definitions.
+  const links = (tokens as Token[] & { links?: Record<string, unknown> }).links;
+  const defs = links && Object.keys(links).length ? `\u0000${JSON.stringify(links)}` : "";
   const out: Block[] = [];
   for (const token of tokens) {
     if (token.type === "space" || token.type === "def") continue;
     const pending = token.type === "mathBlock" && (token as Tokens.Generic).pending;
-    const id = `${pending ? "~" : ""}${token.type}\u0000${token.raw}`;
+    const id = `${pending ? "~" : ""}${token.type}\u0000${token.raw}${defs}`;
     let hit = cache.get(id);
     if (!hit || (hit.waiting && ((highlighter && asked.code) || (katex && asked.math)))) {
       if (cache.size > 4000) cache.clear();
