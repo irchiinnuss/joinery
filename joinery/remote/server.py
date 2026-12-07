@@ -477,7 +477,10 @@ class RemoteServer:
             if isinstance(raw, dict):
                 tx = str(raw.get("transaction_id", ""))
                 if tx:
-                    previews[tx] = {**raw, "revision": int(raw.get("revision") or 1)}
+                    previews[tx] = {
+                        **raw,
+                        "revision": _revision(raw.get("revision"), 1),
+                    }
         state["focused"] = bool(snapshot.get("focused"))
         state["main"] = bool(snapshot.get("main_working"))
         beside = {
@@ -508,17 +511,17 @@ class RemoteServer:
             return
         state["last"] = time.time()
         if kind == "file_preview" and tx:
-            rev = int(event.get("revision") or 1)
+            rev = _revision(event.get("revision"), 1)
             previews[tx] = {**event, "revision": rev}
         elif kind in {"review_media", "review_notes"} and tx in previews:
             prev = previews[tx]
-            prev_rev = int(prev.get("revision") or 1)
+            prev_rev = _revision(prev.get("revision"), 1)
             if kind == "review_notes":
-                rev = int(event.get("revision") or (prev_rev + 1))
+                rev = _revision(event.get("revision"), prev_rev + 1)
                 if rev <= prev_rev:
                     rev = prev_rev + 1
             else:
-                rev = int(event.get("revision") or prev_rev)
+                rev = _revision(event.get("revision"), prev_rev)
             previews[tx] = {**prev, **event, "kind": "file_preview", "revision": rev}
         elif kind == "file_decision" and tx:
             previews.pop(tx, None)
@@ -843,7 +846,7 @@ class RemoteServer:
                     self.previews.setdefault(host.id, {})[tx] = preview
         if preview is None:
             raise NotFound("That change isn't waiting.")
-        rev = int(preview.get("revision") or 1)
+        rev = _revision(preview.get("revision"), 1)
         if request.method == "POST":
             self.opened.setdefault(str(device["id"]), {})[(host.id, tx)] = rev
             with contextlib.suppress(HostGone, OSError, ValueError):
@@ -1079,7 +1082,7 @@ class RemoteServer:
                     {"ok": False, "text": "That change isn't waiting."},
                     409,
                 )
-            rev = int(preview.get("revision") or 1)
+            rev = _revision(preview.get("revision"), 1)
             opened_rev = self.opened.get(str(device["id"]), {}).get((host.id, tx))
             if needs_opening(preview) and opened_rev != rev:
                 audit.record(
@@ -1264,6 +1267,23 @@ class NotFound(Problem):
 
 class TooLong(Problem):
     status = 413
+
+
+def _revision(value: Any, default: int) -> int:
+    """A review's revision as the host sent it, or ``default`` when it is missing or no
+    whole number (a host's malformed event is never a 500)."""
+    if isinstance(value, bool):
+        return default
+    if isinstance(value, int) and value > 0:
+        return value
+    if (
+        isinstance(value, str)
+        and value.isascii()
+        and value.isdigit()
+        and len(value) < 19
+    ):
+        return int(value) or default
+    return default
 
 
 async def _body(request: Request) -> dict[str, Any]:
