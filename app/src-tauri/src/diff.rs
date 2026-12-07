@@ -698,6 +698,10 @@ pub async fn file_diff(project: String, transaction_id: String, path: String) ->
 }
 
 #[cfg(test)]
+#[path = "fuzz/diff.rs"]
+mod fuzz;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
