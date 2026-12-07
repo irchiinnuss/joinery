@@ -223,6 +223,24 @@ function renderToken(token: Token): { html: string; waiting: boolean } {
 
 // ---------- a reply still being written ----------
 
+/** `line` with its first "[words](address" that runs to the end unclosed (an image's
+ *  "![" too) as just its words: what /!?\[([^\]]*)\]\([^)]*$/ replaces with "$1", in one
+ *  pass (that pattern takes seconds on a long line of "[").
+ */
+function unfinishedLink(line: string): string {
+  const lastParen = line.lastIndexOf(")");
+  let close = -1;
+  for (let p = line.indexOf("["); p >= 0; p = line.indexOf("[", p + 1)) {
+    if (close < p) close = line.indexOf("]", p);
+    if (close < 0) break;
+    if (line[close + 1] === "(" && lastParen < close + 2) {
+      const start = p > 0 && line[p - 1] === "!" ? p - 1 : p;
+      return line.slice(0, start) + line.slice(p + 1, close);
+    }
+  }
+  return line;
+}
+
 /** The text with its unfinished end made whole, so what is half-written shows as what
  *  it is becoming (bold, code, a table) and not as stray marks that jump when it closes. */
 export function settle(src: string): string {
@@ -248,12 +266,12 @@ export function settle(src: string): string {
     // A table's first row: its rule line comes next, so it is a table from the start.
     return `${head}${last}\n|${" --- |".repeat(Math.max(1, cells(last)))}`;
   }
-  if (/^\s*\|.*\n$/.test(para) && para.trim().split("\n").length === 1 && /^\s*\|?[\s:|-]*$/.test(last)) {
+  if (/^\s*\|.*\n$/.test(para) && para.trim().split("\n").length === 1 && /^[\s:|-]*$/.test(last)) {
     // …and that rule line while it is being written.
     return `${head}|${" --- |".repeat(Math.max(1, cells(para)))}`;
   }
   // A link whose address hasn't finished: its words.
-  last = last.replace(/!?\[([^\]]*)\]\([^)]*$/, "$1");
+  last = unfinishedLink(last);
   const plain = last.replace(/`[^`]*`/g, "");
   // An opening mark with no words yet is left out; one with words is closed.
   if ((plain.match(/`/g)?.length ?? 0) % 2) return head + (last.endsWith("`") ? last.slice(0, -1) : `${last}\``);
