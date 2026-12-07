@@ -94,7 +94,10 @@ async function go(page: Page, where: Where) {
 
 /** What focus is on, as type-anywhere must judge it. */
 function state(page: Page) {
-  return page.evaluate(() => {
+  return page.evaluate(async () => {
+    // Let a key's effects settle first (Space on a button can open a picker a frame later).
+    for (let i = 0; i < 2; i++) await new Promise((r) => requestAnimationFrame(r));
+    await new Promise((r) => setTimeout(r, 0));
     const box = document.querySelector<HTMLTextAreaElement>("textarea[aria-label='Message']")!;
     const a = document.activeElement as HTMLElement | null;
     const editable = !!a?.closest?.("input, textarea, select, [contenteditable], .cm-editor");
