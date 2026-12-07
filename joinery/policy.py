@@ -425,8 +425,22 @@ def native_violation(native: str) -> Verdict | None:
     )
 
 
+#: Dots a fetcher reads as ".": the ideographic and full-width full stops (IDNA).
+_DOTS = str.maketrans({"。": ".", "．": ".", "｡": "."})
+
+
+def url_host(url: str) -> str:
+    """The host ``url`` reaches, as a resolver reads it: lower case, every kind of
+    dot a dot, without the root's trailing dot (``host.`` is ``host``)."""
+    return (urlparse(url).hostname or "").translate(_DOTS).lower().rstrip(".")
+
+
 def url_violation(url: str, denylist: Denylist) -> Verdict | None:
-    host = (urlparse(url).hostname or "").lower()
+    host = url_host(url)
+    if not host:
+        # No scheme ("host/v1"), or a fetch tool's prompt that holds the address
+        # (Gemini CLI's web_fetch): judged as text, like a command.
+        return _named_host(url.translate(_DOTS), denylist)
     for denied in denylist.hosts:
         if _host_matches(host, denied):
             return Verdict(
@@ -441,25 +455,33 @@ def url_violation(url: str, denylist: Denylist) -> Verdict | None:
     return None
 
 
+def _named_host(text: str, denylist: Denylist) -> Verdict | None:
+    """The stop for a denied host or asset site ``text`` names, if it names one."""
+    lowered = text.lower()
+    for denied in denylist.hosts:
+        if _mentions(lowered, denied):
+            return Verdict(
+                Severity.STOP, f"{denied} is a blocked generative host", denied
+            )
+    for denied in denylist.assets:
+        if _mentions(lowered, denied):
+            return Verdict(
+                Severity.STOP, f"{denied} is an asset site: assets are never fetched"
+            )
+    return None
+
+
 def command_violation(command: str, denylist: Denylist) -> Verdict | None:
     try:
         runs: list[tuple[str, ...]] | None = invocations(command)
     except ShellParseError:
         runs = None
-    lowered = command.lower()
     # The words as the shell passes them too: quotes and backslashes taken out, so
     # a host spelt ``ho""st`` or ``ho\st`` is the host it reaches.
-    words = " ".join(" ".join(argv) for argv in runs or ()).lower()
-    for denied in denylist.hosts:
-        if _mentions(lowered, denied) or _mentions(words, denied):
-            return Verdict(
-                Severity.STOP, f"{denied} is a blocked generative host", denied
-            )
-    for denied in denylist.assets:
-        if _mentions(lowered, denied) or _mentions(words, denied):
-            return Verdict(
-                Severity.STOP, f"{denied} is an asset site: assets are never fetched"
-            )
+    words = " ".join(" ".join(argv) for argv in runs or ())
+    named = _named_host(command, denylist) or _named_host(words, denylist)
+    if named is not None:
+        return named
     if runs is not None:
         segments = [_as_run(argv) for argv in runs]
     else:

@@ -63,6 +63,7 @@ from joinery.policy import (
     mentions_host,
     native_violation,
     normalise,
+    url_host,
     url_violation,
     user_only_violation,
 )
@@ -248,7 +249,13 @@ def normalise_event(raw: dict[str, Any]) -> Event:
         command = str(_command_of(tool_input))
         return Event("bash", "", "", command, "", project_dir, native=tool_name)
     if lowered in _FETCH_TOOLS:
-        url = str(tool_input.get("url") or tool_input.get("Url") or "")
+        # Gemini CLI's web_fetch takes the address inside a ``prompt``.
+        url = str(
+            tool_input.get("url")
+            or tool_input.get("Url")
+            or tool_input.get("prompt")
+            or ""
+        )
         return Event("fetch", "", "", "", url, project_dir, native=tool_name)
     return Event("other", "", "", "", "", project_dir, native=tool_name)
 
@@ -362,9 +369,7 @@ def without_addon_hosts(command: str, project: Path) -> str:
 
 def addon_allows_url(url: str, project: Path) -> bool:
     """The URL's host is exactly a host an active generative add-on declares."""
-    from urllib.parse import urlparse
-
-    host = (urlparse(url).hostname or "").lower()
+    host = url_host(url)
     return bool(host) and host in addons.allowed_generative_hosts(project)
 
 
@@ -380,11 +385,9 @@ def addon_host_violation(event: Event) -> Verdict | None:
     """
     if event.kind not in {"bash", "fetch"}:
         return None
-    from urllib.parse import urlparse
-
     project = event.project_dir
     if event.kind == "fetch":
-        host = (urlparse(event.url).hostname or "").lower()
+        host = url_host(event.url)
 
         def hit(candidate: str) -> bool:
             return host == candidate or host.endswith("." + candidate)

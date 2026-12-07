@@ -5,12 +5,16 @@ No blocked name is written here: each test reads the denylist at run time.
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
+from joinery.hook import violation
 from joinery.policy import (
     Severity,
     command_violation,
     load_denylist,
+    url_violation,
     user_only_violation,
 )
 from joinery.shell_words import invocations
@@ -46,6 +50,39 @@ def test_a_host_split_by_quotes_is_the_host_the_shell_reaches(
         command = wrapper.format(c=f"curl -s https://{spelt}/v1")
         verdict = command_violation(command, DENY)
         assert verdict is not None and verdict.severity is Severity.STOP
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://{h}./v1",
+        "https://{H}../v1",
+        "https://{fw}/v1",
+        "{h}/v1",
+        "Summarize https://{h}/v1 for me",
+    ],
+)
+def test_a_fetched_host_is_the_host_a_resolver_reaches(url: str) -> None:
+    for host in (*DENY.hosts, *DENY.assets):
+        spelt = url.format(h=host, H=host.upper(), fw=host.replace(".", "。"))
+        verdict = url_violation(spelt, DENY)
+        assert verdict is not None and verdict.severity is Severity.STOP, spelt
+
+
+def test_gemini_web_fetch_is_judged_on_the_prompt_that_holds_its_address(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("CLAUDE_PROJECT_DIR", str(tmp_path))
+    host = DENY.hosts[0]
+    call = {
+        "hook_event_name": "BeforeTool",
+        "tool_name": "web_fetch",
+        "tool_input": {"prompt": f"Summarize https://{host}/docs"},
+    }
+    verdict = violation(call)
+    assert verdict is not None and verdict.severity is Severity.STOP
+    call["tool_input"] = {"prompt": "Summarize https://example.org/docs"}
+    assert violation(call) is None
 
 
 @pytest.mark.parametrize(
