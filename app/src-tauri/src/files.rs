@@ -231,7 +231,11 @@ fn search_file(dir: &Path, root: &Path, row: &FileRow, query: &Query) -> Option<
     if !full.starts_with(root) {
         return None;
     }
-    let bytes = std::fs::read(&full).ok()?;
+    // Never more than the cap, even if the file grew since it was listed.
+    let bytes = read_prefix(&full, MAX_SEARCH_BYTES as usize + 1).ok()?;
+    if bytes.len() as u64 > MAX_SEARCH_BYTES {
+        return None;
+    }
     // Binary files (a NUL in the first 8 KB) are skipped, as ripgrep does.
     if bytes[..bytes.len().min(8192)].contains(&0) {
         return None;
@@ -395,11 +399,23 @@ pub const MAX_EDIT_BYTES: usize = 8 * 1024 * 1024;
 const MAX_READONLY_PREVIEW_BYTES: usize = 400_000;
 
 /// Read at most `limit` bytes from `full` without allocating for the full file size.
+/// Only a regular file is opened: a FIFO or device in the project would block or never end.
 fn read_prefix(full: &Path, limit: usize) -> Result<Vec<u8>, AppError> {
+    regular(full)?;
     let file = std::fs::File::open(full).map_err(|e| AppError::Project(e.to_string()))?;
     let mut buf = Vec::new();
     file.take(limit as u64).read_to_end(&mut buf).map_err(|e| AppError::Project(e.to_string()))?;
     Ok(buf)
+}
+
+/// Err unless `full` is a regular file (a link is followed).
+fn regular(full: &Path) -> Result<(), AppError> {
+    let meta = std::fs::metadata(full).map_err(|e| AppError::Project(e.to_string()))?;
+    if meta.is_file() {
+        Ok(())
+    } else {
+        Err(AppError::Project(format!("{} isn't a file.", full.file_name().map_or_else(|| full.display().to_string(), |n| n.to_string_lossy().into_owned()))))
+    }
 }
 
 /// A file as the editor opens it: its text, its hash (to tell on save whether it
@@ -445,6 +461,7 @@ fn too_big(full: &Path) -> Result<FileText, AppError> {
 }
 
 pub fn read_for_edit(full: &Path, rel: &str) -> Result<FileText, AppError> {
+    regular(full)?;
     let meta = std::fs::metadata(full).map_err(|e| AppError::Project(e.to_string()))?;
     if meta.len() > MAX_EDIT_BYTES as u64 {
         return too_big(full);
@@ -499,6 +516,7 @@ pub async fn save_as_user(project: String, path: String, text: String, base: Str
     if !reason.is_empty() {
         return Err(AppError::Project(reason));
     }
+    regular(&full)?;
     let now = sha256_hex(&std::fs::read(&full).map_err(|e| AppError::Project(e.to_string()))?);
     if !base.is_empty() && now != base {
         return Ok(serde_json::json!({ "conflict": true, "sha256": now }));
@@ -720,6 +738,27 @@ fn reads_text_for_editing_with_its_hash() {
     assert!(f.text.starts_with("extends Node"));
     assert_eq!(f.sha256, sha256_hex(&std::fs::read(&full).unwrap()));
     assert_eq!(f.sha256.len(), 64);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_fifo_in_the_project_is_refused_not_waited_on() {
+    let d = project();
+    let fifo = d.path().join("game/pipe.gd");
+    if !Command::new("mkfifo").arg(&fifo).status().is_ok_and(|s| s.success()) {
+        return;
+    }
+    let (tx, rx) = std::sync::mpsc::channel();
+    let path = fifo.clone();
+    std::thread::spawn(move || {
+        let _ = tx.send(read_for_edit(&path, "game/pipe.gd").is_err());
+    });
+    let refused = rx.recv_timeout(std::time::Duration::from_secs(5));
+    if refused.is_err() {
+        // Let the blocked reader go before failing.
+        let _ = std::fs::OpenOptions::new().write(true).open(&fifo);
+    }
+    assert_eq!(refused, Ok(true), "reading a FIFO must be refused at once");
 }
 
 #[test]
