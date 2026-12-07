@@ -93,16 +93,15 @@ pub fn listing(dir: &Path, show: &[String]) -> Vec<FileRow> {
     }
     paths.sort();
     paths.dedup();
-    let root = dir.canonicalize().ok();
+    // Only files that resolve inside the project: a link out of it is never listed,
+    // so never searched (and nothing is listed when the root can't be resolved).
+    let Ok(root) = dir.canonicalize() else { return Vec::new() };
     paths
         .into_iter()
         .filter_map(|path| {
             let full = dir.join(&path);
-            if let Some(ref root) = root {
-                let canon = std::fs::canonicalize(&full).ok()?;
-                if !canon.starts_with(root) {
-                    return None;
-                }
+            if !std::fs::canonicalize(&full).ok()?.starts_with(&root) {
+                return None;
             }
             let meta = std::fs::metadata(&full).ok()?;
             meta.is_file().then_some(FileRow { size: meta.len(), path })
@@ -222,16 +221,15 @@ fn scan(path: &str, text: &str, query: &Query, cap: usize) -> Vec<Match> {
 }
 
 /// One file's matches, or None when it isn't searchable text.
-fn search_file(dir: &Path, root: Option<&Path>, row: &FileRow, query: &Query) -> Option<Vec<Match>> {
+fn search_file(dir: &Path, root: &Path, row: &FileRow, query: &Query) -> Option<Vec<Match>> {
     if row.size > MAX_SEARCH_BYTES {
         return None;
     }
-    let full = dir.join(&row.path);
-    if let Some(root) = root {
-        let canon = std::fs::canonicalize(&full).ok()?;
-        if !canon.starts_with(root) {
-            return None;
-        }
+    // Checked again here (the link may have changed since the listing), and the
+    // resolved path is the one read.
+    let full = std::fs::canonicalize(dir.join(&row.path)).ok()?;
+    if !full.starts_with(root) {
+        return None;
     }
     let bytes = std::fs::read(&full).ok()?;
     // Binary files (a NUL in the first 8 KB) are skipped, as ripgrep does.
@@ -251,14 +249,14 @@ pub fn search(dir: &Path, word: &str, exts: &[String], regex: bool) -> SearchRes
         Ok(query) => query,
         Err(error) => return SearchResult { error: Some(error), ..SearchResult::default() },
     };
-    let root = dir.canonicalize().ok();
+    let Ok(root) = dir.canonicalize() else { return SearchResult::default() };
     let rows: Vec<FileRow> = listing(dir, &[]).into_iter().filter(|r| wanted(&r.path, exts)).collect();
     let threads = std::thread::available_parallelism().map_or(4, |n| n.get()).clamp(1, 16);
     let chunk = rows.len().div_ceil(threads).max(1);
     // Each worker takes a contiguous run of the sorted list, so joining them in
     // order keeps the result in path order.
     let parts: Vec<(usize, Vec<Match>)> = std::thread::scope(|s| {
-        let root_ref = root.as_deref();
+        let root_ref = root.as_path();
         let handles: Vec<_> = rows
             .chunks(chunk)
             .map(|part| {
@@ -434,20 +432,28 @@ pub fn read_only_reason(rel: &str) -> String {
     String::new()
 }
 
+fn too_big(full: &Path) -> Result<FileText, AppError> {
+    let prefix = read_prefix(full, MAX_READONLY_PREVIEW_BYTES)?;
+    let binary = prefix[..prefix.len().min(8192)].contains(&0);
+    let text = String::from_utf8_lossy(&prefix).into_owned();
+    let reason = if binary {
+        "This file isn't plain text; it is shown, not edited.".to_owned()
+    } else {
+        "This file is too big to edit here.".to_owned()
+    };
+    Ok(FileText { text, sha256: String::new(), editable: false, reason })
+}
+
 pub fn read_for_edit(full: &Path, rel: &str) -> Result<FileText, AppError> {
     let meta = std::fs::metadata(full).map_err(|e| AppError::Project(e.to_string()))?;
     if meta.len() > MAX_EDIT_BYTES as u64 {
-        let prefix = read_prefix(full, MAX_READONLY_PREVIEW_BYTES)?;
-        let binary = prefix[..prefix.len().min(8192)].contains(&0);
-        let text = String::from_utf8_lossy(&prefix).into_owned();
-        let reason = if binary {
-            "This file isn't plain text; it is shown, not edited.".to_owned()
-        } else {
-            "This file is too big to edit here.".to_owned()
-        };
-        return Ok(FileText { text, sha256: String::new(), editable: false, reason });
+        return too_big(full);
     }
-    let bytes = std::fs::read(full).map_err(|e| AppError::Project(e.to_string()))?;
+    // Bounded even when the file grows after the size check.
+    let bytes = read_prefix(full, MAX_EDIT_BYTES + 1)?;
+    if bytes.len() > MAX_EDIT_BYTES {
+        return too_big(full);
+    }
     let sha256 = sha256_hex(&bytes);
     let binary = bytes[..bytes.len().min(8192)].contains(&0);
     let (text, mut reason) = match std::str::from_utf8(&bytes) {

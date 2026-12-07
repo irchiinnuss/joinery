@@ -3,7 +3,7 @@
   import Thumb from "../components/Thumb.svelte";
   import { app, data, loadAssets } from "../lib/store.svelte";
   import { itemsOf, partsOf, type WorkspaceAsset } from "../lib/assetItems";
-  import { lists, loadFiles } from "../files/state.svelte";
+  import { files, lists, loadFiles } from "../files/state.svelte";
   import { onMount } from "svelte";
   import { assetChip, changeChip, fileChip, kindWord, type Chip } from "./chips";
   import { addChip, chips, ctx } from "./state.svelte";
@@ -16,8 +16,8 @@
    *  system file picker for files the listing doesn't have. */
   let { onpick, onbrowse }: { onpick?: (c: Chip) => void; onbrowse?: () => void } = $props();
   let sel = $state(0);
-  // If the user hits Enter/Tab before the async file or asset listing arrives,
-  // complete the pick as soon as the first matching row loads.
+  // Enter/Tab before both listings (assets, files) have arrived waits for them and then
+  // takes the best match, so a fast "@hud.gd ↵" never takes a half-loaded list's guess.
   let pendingPick = $state(false);
   // Assets come from the workspace listing, files and scenes from the Files listing.
   onMount(() => {
@@ -78,8 +78,10 @@
     sel = 0;
     pendingPick = false;
   });
+  /** A listing the picker reads is still on its way. */
+  const loading = $derived(app.assetsLoading || files.loading || (lists.rows.length === 0 && !files.error));
   $effect(() => {
-    if (pendingPick && shown.length > 0) {
+    if (pendingPick && !loading) {
       pendingPick = false;
       pick(shown[Math.min(sel, shown.length - 1)]);
     }
@@ -88,8 +90,8 @@
     if (e.key === "ArrowDown") sel = (sel + 1) % Math.max(1, shown.length);
     else if (e.key === "ArrowUp") sel = (sel - 1 + shown.length) % Math.max(1, shown.length);
     else if (e.key === "Enter" || e.key === "Tab") {
-      if (shown[sel]) pick(shown[sel]);
-      else if (app.assetsLoading || lists.rows.length === 0) pendingPick = true;
+      if (loading) pendingPick = true;
+      else pick(shown[sel]);
     } else if (e.key === "Escape") {
       pendingPick = false;
       ctx.picker = false;
