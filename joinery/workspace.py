@@ -232,6 +232,8 @@ class Asset:
     family: str = ""
     #: Automatic tags (asset_tags.auto_tags): kind, folders, family, app.
     tags: list[str] = field(default_factory=list)
+    #: Human-readable generative add-on + model label when produced by a generative add-on.
+    generated_by: str = ""
 
 
 #: Model files a scene can load; ones outside art/ are still listed when a scene uses them.
@@ -403,6 +405,29 @@ def _readiness(entry: Mapping[str, Any] | None) -> dict[str, Any]:
     }
 
 
+def _provenance_info(path: Path) -> tuple[str, str]:
+    """What a generative add-on's ``<asset>.provenance.json`` sidecar names: the
+    add-on's tool id and an "add-on · model" label. Display only."""
+    sidecar = path.with_name(f"{path.name}.provenance.json")
+    if not sidecar.is_file():
+        return "", ""
+    try:
+        raw = json.loads(sidecar.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return "", ""
+    if not isinstance(raw, dict):
+        return "", ""
+    raw_addon = raw.get("addon")
+    raw_model = raw.get("model")
+    addon: dict[str, Any] = raw_addon if isinstance(raw_addon, dict) else {}
+    model: dict[str, Any] = raw_model if isinstance(raw_model, dict) else {}
+    addon_id = str(addon.get("id", "")).removeprefix("joinery.")
+    model_name = str(model.get("name") or model.get("id") or "")
+    if addon_id and model_name:
+        return addon_id, f"{addon_id} · {model_name}"
+    return addon_id, model_name or addon_id
+
+
 def index(project: Path) -> dict[str, Any]:
     catalog = load_catalog()
     config = project / "joinery.toml"
@@ -466,6 +491,8 @@ def index(project: Path) -> dict[str, Any]:
         return found
 
     for rel in sorted(paths):
+        if rel.endswith(".provenance.json"):
+            continue
         try:
             path = project_file(rel)
         except ValueError as exc:
@@ -474,9 +501,15 @@ def index(project: Path) -> dict[str, Any]:
         entry = locked.get(rel)
         recipe_rel = getattr(entry, "recipe", None) or claims.get(rel, "")
         recipe = recipes.get(recipe_rel)
-        tool = getattr(entry, "tool", "") or (recipe.tool if recipe else "")
+        # The origin is joinery.lock's alone; a sidecar only names what made it.
+        prov_tool, prov_label = _provenance_info(path)
+        tool = getattr(entry, "tool", "") or (recipe.tool if recipe else "") or prov_tool
         asset = Asset(
-            rel, tool, entry.origin if entry else "unrecorded", recipe=recipe_rel
+            rel,
+            tool,
+            entry.origin if entry else "unrecorded",
+            recipe=recipe_rel,
+            generated_by=prov_label,
         )
         if rel in pending:
             change, app = pending[rel]

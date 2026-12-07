@@ -20,7 +20,9 @@ from addons.asset_factory.server import AssetFactoryService
 from joinery import addons, hook
 from joinery.policy import Severity
 
-MANIFEST_PATH = Path(__file__).resolve().parent.parent / "addons" / "asset_factory" / "addon.json"
+MANIFEST_PATH = (
+    Path(__file__).resolve().parent.parent / "addons" / "asset_factory" / "addon.json"
+)
 
 
 # --- Synthetic valid asset builders (PNG, GLB v2, WAV) for offline tests ---
@@ -74,10 +76,20 @@ def _make_glb(
     pad = (4 - len(chunk) % 4) % 4
     chunk += b" " * pad
     total = 12 + 8 + len(chunk)
-    return struct.pack("<4sII", b"glTF", 2, total) + struct.pack("<II", len(chunk), 0x4E4F534A) + chunk
+    return (
+        struct.pack("<4sII", b"glTF", 2, total)
+        + struct.pack("<II", len(chunk), 0x4E4F534A)
+        + chunk
+    )
 
 
-def _make_wav(path: Path, *, duration: float = 0.5, sample_rate: int = 22050, amplitude: float = 0.4) -> None:
+def _make_wav(
+    path: Path,
+    *,
+    duration: float = 0.5,
+    sample_rate: int = 22050,
+    amplitude: float = 0.4,
+) -> None:
     n = int(duration * sample_rate)
     # Exact integer number of cycles so start & end cross zero smoothly (seamless loop).
     cycles = max(1, round(220.0 * duration))
@@ -135,23 +147,35 @@ def _wait_completed(svc: AssetFactoryService, job_id: str) -> dict[str, Any]:
 def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     proj = tmp_path / "yard_game"
     proj.mkdir()
-    (proj / "project.godot").write_text('[application]\nconfig/name="Yard Day"\n', encoding="utf-8")
+    (proj / "project.godot").write_text(
+        '[application]\nconfig/name="Yard Day"\n', encoding="utf-8"
+    )
     (proj / "joinery.toml").write_text(
         'name = "Yard Day"\n[tools]\nenabled = ["godot", "blender", "krita"]\n',
         encoding="utf-8",
     )
-    (proj / "art_bible.md").write_text("# Art Bible\nStylized warm suburban yard palette.\n", encoding="utf-8")
+    (proj / "art_bible.md").write_text(
+        "# Art Bible\nStylized warm suburban yard palette.\n", encoding="utf-8"
+    )
     monkeypatch.setenv("JOINERY_SECRET_STORE", "file")
     monkeypatch.setenv("JOINERY_ADDON_SECRETS_FILE", str(tmp_path / "secrets.json"))
     # Ensure we are acting as the user, not inside an agent session.
-    for var in ("CLAUDECODE", "CODEX_SANDBOX", "GEMINI_CLI", "OPENCODE", "JOINERY_AGENT"):
+    for var in (
+        "CLAUDECODE",
+        "CODEX_SANDBOX",
+        "GEMINI_CLI",
+        "OPENCODE",
+        "JOINERY_AGENT",
+    ):
         monkeypatch.delenv(var, raising=False)
     return proj
 
 
 @pytest.fixture()
 def colab_worker(tmp_path: Path):
-    def _start(*, vram_gb: float = 24.0, gpu_name: str = "NVIDIA L4", adapter=_fake_adapter):
+    def _start(
+        *, vram_gb: float = 24.0, gpu_name: str = "NVIDIA L4", adapter=_fake_adapter
+    ):
         token = "test-colab-bearer-token-123"
         state = WorkerState(
             tmp_path / "drive_cache",
@@ -178,7 +202,9 @@ def colab_worker(tmp_path: Path):
         srv.server_close()
 
 
-def test_manifest_validates_and_integrates_with_joinery_lifecycle(project: Path) -> None:
+def test_manifest_validates_and_integrates_with_joinery_lifecycle(
+    project: Path,
+) -> None:
     manifest = addons.load_manifest(MANIFEST_PATH)
     assert manifest.id == "joinery.asset-factory"
     assert manifest.kind == "generative"
@@ -194,10 +220,15 @@ def test_manifest_validates_and_integrates_with_joinery_lifecycle(project: Path)
     cfg = addons.configure(
         project,
         manifest.id,
-        {"endpoint_url": "https://demo.trycloudflare.com", "auth_token": "super-secret-token"},
+        {
+            "endpoint_url": "https://demo.trycloudflare.com",
+            "auth_token": "super-secret-token",
+        },
     )
     assert "auth_token" in cfg["set"]
-    assert "super-secret-token" not in (project / "joinery.toml").read_text(encoding="utf-8")
+    assert "super-secret-token" not in (project / "joinery.toml").read_text(
+        encoding="utf-8"
+    )
     env = addons.entry_env(project, manifest.id)
     assert env["ASSET_FACTORY_ENDPOINT_URL"] == "https://demo.trycloudflare.com"
     assert env["ASSET_FACTORY_AUTH_TOKEN"] == "super-secret-token"
@@ -215,7 +246,9 @@ def test_manifest_validates_and_integrates_with_joinery_lifecycle(project: Path)
     assert addons.load_secrets(project, manifest.id) == {}
 
 
-def test_full_yard_restoration_pipeline_and_offline_usability(project: Path, colab_worker) -> None:
+def test_full_yard_restoration_pipeline_and_offline_usability(
+    project: Path, colab_worker
+) -> None:
     srv, _state, url, token = colab_worker(vram_gb=24.0, gpu_name="NVIDIA L4")
     svc = AssetFactoryService(project, endpoint_url=url, auth_token=token)
 
@@ -272,18 +305,31 @@ def test_full_yard_restoration_pipeline_and_offline_usability(project: Path, col
     assert _wait_completed(svc, rac_anim["job_id"])["status"] == "completed"
     anim_res = svc.job_result(rac_anim["job_id"])
     assert anim_res["ok"] is True and anim_res["validation_passed"] is True
-    assert anim_res["files"][0]["validation"]["animations"] == ["idle", "walk", "run", "attack"]
+    assert anim_res["files"][0]["validation"]["animations"] == [
+        "idle",
+        "walk",
+        "run",
+        "attack",
+    ]
 
     # 3. Seamless ground texture, looping music, and gameplay SFX
-    tex = svc.generate_texture("Stylized clover lawn", "art/generated/asset-factory/lawn.png", seamless=True)
+    tex = svc.generate_texture(
+        "Stylized clover lawn", "art/generated/asset-factory/lawn.png", seamless=True
+    )
     assert _wait_completed(svc, tex["job_id"])["status"] == "completed"
     assert svc.job_result(tex["job_id"])["validation_passed"] is True
 
-    music = svc.generate_music("Upbeat backyard acoustic theme", "audio/generated/asset-factory/yard_loop.wav", loop=True)
+    music = svc.generate_music(
+        "Upbeat backyard acoustic theme",
+        "audio/generated/asset-factory/yard_loop.wav",
+        loop=True,
+    )
     assert _wait_completed(svc, music["job_id"])["status"] == "completed"
     assert svc.job_result(music["job_id"])["validation_passed"] is True
 
-    sfx = svc.generate_sfx("Hedge trimmer snip", "audio/generated/asset-factory/snip.wav")
+    sfx = svc.generate_sfx(
+        "Hedge trimmer snip", "audio/generated/asset-factory/snip.wav"
+    )
     assert _wait_completed(svc, sfx["job_id"])["status"] == "completed"
     assert svc.job_result(sfx["job_id"])["validation_passed"] is True
 
@@ -302,10 +348,14 @@ def test_full_yard_restoration_pipeline_and_offline_usability(project: Path, col
     assert prov["model"]["licence"] == "MIT"
 
 
-def test_vram_gating_commercial_filter_dedupe_paths_and_cancel(project: Path, colab_worker) -> None:
+def test_vram_gating_commercial_filter_dedupe_paths_and_cancel(
+    project: Path, colab_worker
+) -> None:
     # 16 GB T4 runtime: TRELLIS.2 (20 GB min) must be rejected; TripoSR (8 GB min) succeeds.
     _srv, _state, url, token = colab_worker(vram_gb=16.0, gpu_name="NVIDIA Tesla T4")
-    svc = AssetFactoryService(project, endpoint_url=url, auth_token=token, commercial_only=True)
+    svc = AssetFactoryService(
+        project, endpoint_url=url, auth_token=token, commercial_only=True
+    )
 
     ref = project / "art/generated/asset-factory/ref.png"
     ref.parent.mkdir(parents=True, exist_ok=True)
@@ -353,3 +403,38 @@ def test_vram_gating_commercial_filter_dedupe_paths_and_cancel(project: Path, co
     # Cancellation works cleanly.
     cancelled = svc.job_cancel(first["job_id"])
     assert cancelled["ok"] is True
+
+
+def test_the_assets_listing_names_the_add_on_and_hides_sidecars(
+    project: Path, colab_worker
+) -> None:
+    from joinery import workspace
+
+    _srv, _state, url, token = colab_worker(vram_gb=24.0, gpu_name="NVIDIA L4")
+    svc = AssetFactoryService(project, endpoint_url=url, auth_token=token)
+    image = svc.generate_image(
+        "Stylized backyard raccoon turnaround",
+        "art/generated/asset-factory/raccoon.png",
+        seed=11,
+    )
+    assert _wait_completed(svc, image["job_id"])["status"] == "completed"
+    assert svc.job_result(image["job_id"])["ok"] is True
+    mesh = svc.generate_mesh(
+        "art/generated/asset-factory/raccoon.png",
+        "art/generated/asset-factory/raccoon_prop.glb",
+        seed=12,
+    )
+    assert _wait_completed(svc, mesh["job_id"])["status"] == "completed"
+    assert svc.job_result(mesh["job_id"])["ok"] is True
+
+    by_path = {a["path"]: a for a in workspace.index(project)["assets"]}
+    # Provenance sidecars are records, not assets.
+    assert not any(p.endswith(".provenance.json") for p in by_path)
+    picture = by_path["art/generated/asset-factory/raccoon.png"]
+    assert picture["tool"] == "asset-factory"
+    assert "FLUX.1" in picture["generated_by"]
+    # The origin comes from joinery.lock alone, never from a sidecar.
+    assert picture["origin"] == "unrecorded"
+    model = by_path["art/generated/asset-factory/raccoon_prop.glb"]
+    assert model["kind"] == "model"
+    assert "TRELLIS.2" in model["generated_by"]

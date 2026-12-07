@@ -303,13 +303,18 @@ def make_server(
 
 
 def main() -> None:
+    from adapters import PipelineRegistry  # local sibling module
+
     port = int(os.environ.get("ASSET_FACTORY_PORT", "8765"))
     cache = Path(os.environ.get("ASSET_FACTORY_CACHE_DIR", "/content/drive/MyDrive/joinery-asset-factory"))
     token = os.environ.get("ASSET_FACTORY_AUTH_TOKEN") or secrets.token_urlsafe(32)
-    state = WorkerState(cache, token)
+    registry = PipelineRegistry.from_env(cache)
+    state = WorkerState(cache, token, adapter=registry)
+    state.loaded_pipelines = registry.loaded_names()
     server = make_server("0.0.0.0", port, state)
     print(f"Joinery Asset Factory Colab Worker listening on :{port}")
     print(f"GPU: {state.gpu['name']} ({state.gpu['vram_gb']} GB VRAM)")
+    print(f"Enabled pipelines: {', '.join(state.loaded_pipelines) or 'none'}")
     print(f"Auth token: {token}")
     server.serve_forever()
 
