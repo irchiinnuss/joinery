@@ -25,6 +25,8 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from joinery.lockfile import toml_value
+
 FORMAT = 1
 SUFFIX = ".joinerykit"
 MANIFEST = "kit.toml"
@@ -248,7 +250,7 @@ def _toml(value: Any) -> str:
     if isinstance(value, (int, float)):
         return json.dumps(value)
     if isinstance(value, str):
-        return json.dumps(value)
+        return toml_value(value)  # A character beyond U+FFFF written whole.
     if isinstance(value, (list, tuple)):
         return "[" + ", ".join(_toml(v) for v in value) + "]"
     if isinstance(value, dict):
