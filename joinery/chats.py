@@ -459,7 +459,11 @@ def turns(entries: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 }
                 result[-1]["variants"].append(group)
             group["title"] = str(entry.get("title", "")) or group["title"]
-            group["ways"] = list(entry.get("ways", [])) or group["ways"]
+            ways = entry.get("ways")
+            # Only a list: a damaged record's number or text is no list of ways.
+            group["ways"] = (list(ways) if isinstance(ways, list) else []) or group[
+                "ways"
+            ]
             group["state"] = str(entry.get("state", "")) or group["state"]
             if isinstance(entry.get("picked"), dict):
                 group["picked"] = dict(entry["picked"])
