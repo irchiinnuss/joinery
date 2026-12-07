@@ -17,7 +17,7 @@ dependencies = [
 ]
 
 [project.scripts]
-joinery = "joinery.cli:main"
+joinery = "joinery.entry:main"
 
 [build-system]
 requires = ["hatchling"]
