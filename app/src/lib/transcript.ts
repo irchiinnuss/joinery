@@ -53,15 +53,21 @@ const GLUED = /([a-z`)\]*"”’][.!?:])(?=[A-Z][a-z’']*(?: [A-Za-z`0-9]|, ))/
  *  catalog."). Shown, each starts its own paragraph again. Code is left as it is. */
 export function unglue(text: string): string {
   if (!/[.!?:][A-Z]/.test(text)) return text;
-  let fenced = false;
+  // The open code fence, if any: only the same mark, as long or longer, with nothing after it closes it.
+  let fence = "";
   return text
     .split("\n")
     .map((line) => {
-      if (/^ {0,3}(`{3,}|~{3,})/.test(line)) {
-        fenced = !fenced;
+      const mark = /^ {0,3}(`{3,}|~{3,})/.exec(line);
+      if (mark && !fence) {
+        fence = mark[1];
         return line;
       }
-      if (fenced || /^(?: {4}|\t)/.test(line)) return line;
+      if (mark && mark[1][0] === fence[0] && mark[1].length >= fence.length && !line.slice(mark[0].length).trim()) {
+        fence = "";
+        return line;
+      }
+      if (fence || /^(?: {4}|\t)/.test(line)) return line;
       // Outside `code` only.
       return line
         .split(/(`[^`]*`)/)
