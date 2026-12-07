@@ -13,8 +13,12 @@ serves every tool, with the parts they would add reported as unavailable.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import importlib
 import json
+import os
+import shutil
+import subprocess
 import tomllib
 from collections.abc import Mapping
 from pathlib import Path, PurePath
@@ -25,7 +29,7 @@ from mcp.server import MCPServer
 from mcp.types import CallToolResult, ImageContent, TextContent, ToolAnnotations
 
 from joinery import brief, chat_attachments, kits, parts, setup_imports
-from joinery.art_approval import approved, fingerprint
+from joinery.art_approval import approved, fingerprint, owner
 from joinery.bible_schema import REFERENCE_DIR
 from joinery.workspace import index
 from servers.errors import tool_errors
@@ -236,6 +240,57 @@ MAX_REFERENCE_IMAGES = 8
 MAX_REFERENCE_BYTES = 4_000_000
 
 
+#: The longest edge a reference picture is sent at. The model sees no more than
+#: about 1.15 megapixels (a 1092 px square) of any picture, so a larger one only
+#: costs bytes: Yard Day's eight 2048 px sheets were 16.6 MB on every call.
+PICTURE_EDGE = 1092
+#: Pictures already this small go as they are.
+PICTURE_SMALL = 400_000
+#: Where the sent copies are kept, by the bytes they came from.
+PICTURE_CACHE = ".joinery/cache/reference-pictures"
+
+
+def _picture(project: Path, path: Path) -> Path:
+    """The copy of reference picture ``path`` to send: made once per picture content
+    (macOS ``sips``), kept in the project's cache; the picture itself when it is
+    small, or when no copy can be made here."""
+    if path.stat().st_size <= PICTURE_SMALL:
+        return path
+    sips = shutil.which("sips")
+    if sips is None:
+        return path
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    cached = owner(project) / PICTURE_CACHE / f"{digest}-{PICTURE_EDGE}.jpg"
+    if cached.is_file():
+        return cached
+    try:
+        cached.parent.mkdir(parents=True, exist_ok=True)
+        spare = cached.with_name(f"{cached.stem}.{os.getpid()}.tmp.jpg")
+        subprocess.run(
+            [
+                sips,
+                "-Z",
+                str(PICTURE_EDGE),
+                "-s",
+                "format",
+                "jpeg",
+                "-s",
+                "formatOptions",
+                "80",
+                str(path),
+                "--out",
+                str(spare),
+            ],
+            check=True,
+            capture_output=True,
+            timeout=30,
+        )
+        os.replace(spare, cached)
+    except (OSError, subprocess.SubprocessError):
+        return path
+    return cached
+
+
 def reference_images(project: Path) -> tuple[list[dict[str, Any]], list[ImageContent]]:
     """The images in art/reference, and the first few as picture content.
 
@@ -257,7 +312,7 @@ def reference_images(project: Path) -> tuple[list[dict[str, Any]], list[ImageCon
         send = len(shown) < MAX_REFERENCE_IMAGES and size <= MAX_REFERENCE_BYTES
         if send:
             try:
-                media, encoded = chat_attachments.encoded(path)
+                media, encoded = chat_attachments.encoded(_picture(project, path))
             except (OSError, ValueError):
                 continue
             shown.append(ImageContent(type="image", data=encoded, mime_type=media))
@@ -273,8 +328,8 @@ def make_server(project: Path) -> MCPServer[Any]:
 
     @server.tool(annotations=ToolAnnotations(read_only_hint=True))
     @tool_errors
-    async def art_direction() -> CallToolResult:
-        """Read the project's actual art bible, its user approval status, and a lint of the bible (problems, open sections, reference board, suggestions, and how_checked: how the checks measure assets against it, such as the palette's ΔE limit and the share of off-palette pixels an image may have). The JSON comes first; the user's reference images from art/reference follow as pictures (listed in reference_images), so you can look at them. They are references, never assets: don't copy or trace them. The model has no approval operation."""
+    async def art_direction(pictures: bool = True) -> CallToolResult:
+        """Read the project's actual art bible, its user approval status, and a lint of the bible (problems, open sections, reference board, suggestions, and how_checked: how the checks measure assets against it, such as the palette's ΔE limit and the share of off-palette pixels an image may have). The JSON comes first; the user's reference images from art/reference follow as pictures (listed in reference_images), so you can look at them. They are references, never assets: don't copy or trace them. The model has no approval operation. pictures: false leaves the pictures out (still listed) when you only need the text or the approval status."""
         path = project / "art/bible.md"
         lint: dict[str, Any] | None = None
         bible_lint = _optional("joinery.bible_lint")
@@ -284,6 +339,9 @@ def make_server(project: Path) -> MCPServer[Any]:
             except (ValueError, OSError) as exc:
                 lint = {"error": str(exc)}
         images, shown = reference_images(project)
+        if not pictures:
+            shown = []
+            images = [{**image, "shown": False} for image in images]
         data = {
             "approved": approved(project),
             "sha256": fingerprint(project) if path.is_file() else "",
