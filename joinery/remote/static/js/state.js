@@ -197,7 +197,7 @@ const CHAT_TURN_ENDS = new Set(["in_review", "accepted", "discarded", "done", "f
 // The fields the cards read as lists. One that isn't a list (or holds a null) reads as
 // what it can: a malformed event never stops the chat from drawing.
 const LIST_FIELDS = ["steps", "step_states", "done_when", "review_notes", "failed_checks",
-  "not_as_asked", "keep_avoid", "changes", "media", "joinery_facts", "checks"];
+  "not_as_asked", "keep_avoid", "changes", "media", "joinery_facts", "facts", "checks"];
 
 export function listed(event) {
   let out = event;

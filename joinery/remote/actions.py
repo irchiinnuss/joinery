@@ -171,14 +171,25 @@ def needs_opening(preview: dict[str, Any]) -> bool:
     or a departure from the request. A device must open it before its Accept."""
     if any(
         isinstance(note, dict) and note.get("severity") in {"warn", "block"}
-        for note in preview.get("review_notes") or []
+        for note in _listed(preview.get("review_notes"))
     ):
         return True
-    if preview.get("failed_checks") or preview.get("keep_avoid"):
+    if _listed(preview.get("failed_checks")) or _listed(preview.get("keep_avoid")):
         return True
-    if preview.get("art_gate") or preview.get("not_as_asked"):
+    if preview.get("art_gate") or _listed(preview.get("not_as_asked")):
         return True
+    # As the page reads it (state.js needsOpening): anything but a pass is unmet.
     return any(
-        isinstance(result, dict) and result.get("status") != "pass"
-        for result in preview.get("done_when") or []
+        not (isinstance(result, dict) and result.get("status") == "pass")
+        for result in _listed(preview.get("done_when"))
+        # JavaScript's truthiness: an empty {} or [] counts.
+        if result or isinstance(result, (dict, list))
+    )
+
+
+def _listed(value: Any) -> list[Any]:
+    """A list field as the page reads it (state.js ``listed``): a value that isn't a
+    list holds nothing, and nulls in one are dropped."""
+    return (
+        [item for item in value if item is not None] if isinstance(value, list) else []
     )
