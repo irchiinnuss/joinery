@@ -184,6 +184,8 @@ def _shell_script(words: list[str]) -> str | None:
 
 
 def _views(words: list[str], depth: int, found: list[tuple[str, ...]]) -> None:
+    if not words:
+        return  # ``sudo FOO=1``: a wrapper given only assignments runs nothing.
     found.append(tuple(words))
     name = program_name(words[0])
     args = words[1:]

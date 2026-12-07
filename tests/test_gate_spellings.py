@@ -7,7 +7,13 @@ from __future__ import annotations
 
 import pytest
 
-from joinery.policy import Severity, command_violation, load_denylist
+from joinery.policy import (
+    Severity,
+    command_violation,
+    load_denylist,
+    user_only_violation,
+)
+from joinery.shell_words import invocations
 
 DENY = load_denylist()
 PACKAGE = sorted(p for p in DENY.packages if not p.startswith("@"))[0]
@@ -40,3 +46,12 @@ def test_a_host_split_by_quotes_is_the_host_the_shell_reaches(
         command = wrapper.format(c=f"curl -s https://{spelt}/v1")
         verdict = command_violation(command, DENY)
         assert verdict is not None and verdict.severity is Severity.STOP
+
+
+@pytest.mark.parametrize(
+    "command", ["sudo FOO=1", "find . -exec A=1 ;", "nohup X=2", "uv run A=1"]
+)
+def test_a_wrapper_given_only_assignments_is_judged_not_crashed(command: str) -> None:
+    assert () not in invocations(command)
+    assert command_violation(command, DENY) is None
+    assert user_only_violation(command) is None
