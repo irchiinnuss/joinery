@@ -349,14 +349,20 @@ fn read(project: &Path, src: &Src, limit: usize) -> Option<Vec<u8>> {
     match src {
         Src::None => None,
         Src::File(p) => {
-            let meta = std::fs::metadata(p).ok()?;
-            if meta.len() as usize > limit {
-                return None;
-            }
-            std::fs::read(p).ok()
+            use std::io::Read;
+            // Never more than `limit` (and one byte to tell), even if the file grew since.
+            let mut bytes = Vec::new();
+            std::fs::File::open(p).ok()?.take(limit as u64 + 1).read_to_end(&mut bytes).ok()?;
+            (bytes.len() <= limit).then_some(bytes)
         }
         Src::Git { commit, rel } => {
-            let out = git(project, &["cat-file", "blob", &format!("{commit}:{rel}")])?;
+            // The blob's size first: a big one is never read into memory.
+            let object = format!("{commit}:{rel}");
+            let size: u64 = String::from_utf8(git(project, &["cat-file", "-s", &object])?).ok()?.trim().parse().ok()?;
+            if size > limit as u64 {
+                return None;
+            }
+            let out = git(project, &["cat-file", "blob", &object])?;
             (out.len() <= limit).then_some(out)
         }
     }
@@ -922,6 +928,30 @@ mod tests {
         assert_eq!((text.added, text.removed), (2, 1));
         let files = change_files_in(&p, ID);
         assert_eq!(files.files[0].added, Some(2));
+    }
+
+    #[test]
+    fn a_side_is_read_up_to_its_limit_only() {
+        let d = project();
+        let p = canon(&d);
+        put(&p, "big.gd", "0123456789");
+        assert_eq!(read(&p, &Src::File(p.join("big.gd")), 10).as_deref(), Some(&b"0123456789"[..]));
+        assert_eq!(read(&p, &Src::File(p.join("big.gd")), 9), None);
+        if Command::new("git").arg("--version").output().is_err() {
+            return;
+        }
+        let run = |args: &[&str]| {
+            let ok = Command::new("git").arg("-C").arg(&p).args(args).env("GIT_AUTHOR_NAME", "t").env("GIT_AUTHOR_EMAIL", "t@t").env("GIT_COMMITTER_NAME", "t").env("GIT_COMMITTER_EMAIL", "t@t").output().unwrap();
+            assert!(ok.status.success(), "{}", String::from_utf8_lossy(&ok.stderr));
+            String::from_utf8(ok.stdout).unwrap()
+        };
+        run(&["init", "-q"]);
+        run(&["add", "big.gd"]);
+        run(&["commit", "-q", "-m", "big"]);
+        let commit = run(&["rev-parse", "HEAD"]).trim().to_owned();
+        let blob = Src::Git { commit, rel: "big.gd".into() };
+        assert_eq!(read(&p, &blob, 10).as_deref(), Some(&b"0123456789"[..]));
+        assert_eq!(read(&p, &blob, 9), None);
     }
 
     #[test]
