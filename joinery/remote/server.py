@@ -792,7 +792,10 @@ class RemoteServer:
             meta, entries = await asyncio.to_thread(
                 chats.read, project, request.path_params["chat"]
             )
-        except (OSError, ValueError) as exc:
+        except OSError as exc:
+            # The system's text names the file's path on this machine.
+            raise NotFound("That chat can't be read.") from exc
+        except ValueError as exc:
             raise NotFound(str(exc) or "No such chat.") from exc
         turns = chats.turns(entries)[-HISTORY_TURNS:]
         return JSONResponse(
@@ -870,8 +873,11 @@ class RemoteServer:
         project = self.project_for(device, request.path_params["project"])
         try:
             items = await asyncio.to_thread(self.shelf.items, project)
-        except (OSError, ValueError, RecursionError) as exc:
-            return JSONResponse({"assets": [], "error": str(exc)[:200]})
+        except (OSError, ValueError, RecursionError):
+            # Never the error's own text: an OSError's names a path on this machine.
+            return JSONResponse(
+                {"assets": [], "error": "The project's assets can't be read."}
+            )
         return JSONResponse({"assets": [asset_list.public(item) for item in items]})
 
     async def asset_details(self, request: Request) -> Response:
