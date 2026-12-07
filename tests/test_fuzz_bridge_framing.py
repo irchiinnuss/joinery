@@ -152,11 +152,18 @@ def test_an_oversized_line_is_refused_once_and_reading_goes_on() -> None:
     assert asyncio.run(go()) == [b'{"kind": "x"}\n']
 
 
-def test_an_oversized_line_while_connecting_does_not_end_the_input() -> None:
+@pytest.mark.parametrize(
+    ("line", "limit"),
+    [(b"a" * (LIMIT * 3), LIMIT), (b"[" * 100_000 + b"]" * 100_000, 1_000_000)],
+    ids=["oversized", "deeply-nested"],
+)
+def test_a_bad_line_while_connecting_does_not_end_the_input(
+    line: bytes, limit: int
+) -> None:
     async def go() -> tuple[bool, bool]:
-        reader = asyncio.StreamReader(limit=LIMIT)
+        reader = asyncio.StreamReader(limit=limit)
         early = EarlyInput(reader)
-        reader.feed_data(b"a" * (LIMIT * 3) + b"\n")
+        reader.feed_data(line + b"\n")
         connected = asyncio.Event()
 
         async def connect() -> None:
