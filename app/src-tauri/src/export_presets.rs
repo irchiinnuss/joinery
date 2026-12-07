@@ -835,6 +835,10 @@ pub async fn export_turn_on_etc2_astc(project: String) -> Result<ProjectSettings
 }
 
 #[cfg(test)]
+#[path = "fuzz/export_presets.rs"]
+mod fuzz;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use serde_json::json;

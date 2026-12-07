@@ -59,6 +59,10 @@ pub mod export_presets;
 pub mod scene_tscn;
 pub mod scene_view;
 
+// Shared helpers of the property tests that feed random and mutated input to the parsers.
+#[cfg(test)]
+mod fuzzing;
+
 use tauri::{Manager, RunEvent};
 
 pub fn run() {
