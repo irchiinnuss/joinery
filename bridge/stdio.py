@@ -1357,7 +1357,14 @@ async def _serve(
 
         remote_watch = asyncio.create_task(follow_remote())
         while True:
-            line, origin = await inputs.readline()
+            try:
+                line, origin = await inputs.readline()
+            except ValueError as exc:
+                if inputs.early.reader.exception() is not None:
+                    raise  # The input itself failed: nothing more comes.
+                # One line over the size limit, dropped by the reader: say so, read on.
+                emit(Message(text=str(exc), level="warn").model_dump())
+                continue
             if not line:
                 break
             failed = ""
