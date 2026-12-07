@@ -232,11 +232,12 @@ def test_transactions_list_says_how_the_art_bible_was_approved(
     assert bible() == {"state": "missing"}
     (project / "art").mkdir()
     (project / "art/bible.md").write_text("# Art bible\n\nPalette: warm wood.\n")
-    assert bible() == {"state": "needs_approval"}
+    assert bible() == {"state": "needs_approval", "reason": "never"}
     assert art_approval.approve_at_creation(project)
     assert bible() == {"state": "approved", "by": "creation"}
     (project / "art/bible.md").write_text("# Art bible\n\nPalette: cold steel.\n")
-    assert bible() == {"state": "needs_approval"}
+    # Approved for other bytes: edited since.
+    assert bible() == {"state": "needs_approval", "reason": "edited"}
     art_approval.approve(project, "Ada")
     assert bible() == {"state": "approved", "by": "you"}
 

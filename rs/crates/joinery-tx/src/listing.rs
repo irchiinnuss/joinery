@@ -220,8 +220,64 @@ fn bible_approved(project: &Path) -> Result<bool> {
     let Ok(bible) = crate::fsutil::sha256(&project.join(BIBLE)) else {
         return Ok(false);
     };
-    Ok(data.get("bible_sha256") == Some(&json!(bible))
-        && data.get("approved_by").is_some_and(truthy))
+    Ok(approved_hashes(data).contains(&bible))
+}
+
+/// `art_approval.approved_hashes`: the record's own hash and the versions of a
+/// waiting change the user approved (`also`), when someone approved at all.
+fn approved_hashes(data: &Map<String, Value>) -> Vec<String> {
+    if !data.get("approved_by").is_some_and(truthy) {
+        return Vec::new();
+    }
+    let mut found: Vec<String> = data
+        .get("also")
+        .and_then(Value::as_array)
+        .map(|list| {
+            list.iter()
+                .filter_map(|h| h.as_str().map(str::to_string))
+                .collect()
+        })
+        .unwrap_or_default();
+    if let Some(own) = data.get("bible_sha256").and_then(Value::as_str) {
+        found.push(own.to_string());
+    }
+    found.retain(|h| !h.is_empty());
+    found
+}
+
+/// `art_approval.pending`: the newest change still staging or in review whose
+/// stage carries a bible that differs from the file on disk and isn't approved.
+fn pending_bible(project: &Path) -> Option<String> {
+    let root = owner(project);
+    let current = crate::fsutil::sha256(&root.join(BIBLE)).unwrap_or_default();
+    let approved = match read_json(&root.join(".joinery/art-approval.json")) {
+        Some(Value::Object(map)) => approved_hashes(&map),
+        _ => Vec::new(),
+    };
+    let mut best: Option<(f64, String)> = None;
+    let entries = std::fs::read_dir(root.join(".joinery/transactions")).ok()?;
+    for entry in entries.flatten() {
+        let dir = entry.path();
+        let Ok(digest) = crate::fsutil::sha256(&dir.join("stage").join(BIBLE)) else {
+            continue;
+        };
+        if digest == current || approved.contains(&digest) {
+            continue;
+        }
+        let Some(Value::Object(journal)) = read_json(&dir.join("journal.json")) else {
+            continue;
+        };
+        let state = journal.get("state").and_then(Value::as_str).unwrap_or("");
+        if state != "staging" && state != "review" {
+            continue;
+        }
+        let when = journal.get("created").and_then(Value::as_f64).unwrap_or(0.0);
+        let id = entry.file_name().to_string_lossy().into_owned();
+        if best.as_ref().is_none_or(|(w, _)| when > *w) {
+            best = Some((when, id));
+        }
+    }
+    best.map(|(_, id)| id)
 }
 
 fn type_name(value: &Value) -> &'static str {
@@ -251,19 +307,30 @@ pub fn art_bible_status(project: &Path) -> Result<Value> {
         };
         return Ok(json!({"state": "needs_approval", "by_teammate": author}));
     }
-    if !bible_approved(project)? {
-        return Ok(json!({"state": "needs_approval"}));
-    }
-    let data = match read_json(&project.join(".joinery/art-approval.json")) {
+    let data = match read_json(&owner(project).join(".joinery/art-approval.json")) {
         Some(Value::Object(map)) => map,
         _ => Map::new(),
     };
+    if !bible_approved(project)? {
+        // Never approved, or approved for other bytes (edited since).
+        let reason = if data.is_empty() { "never" } else { "edited" };
+        return Ok(json!({"state": "needs_approval", "reason": reason}));
+    }
+    if let Some(id) = pending_bible(project) {
+        // Approved on disk, but a waiting change edits it: the gate judges that.
+        return Ok(json!({"state": "needs_approval", "reason": "change", "transaction_id": id}));
+    }
     let by = if data.get("approved_by") == Some(&json!(AT_CREATION)) {
         "creation"
     } else {
         "you"
     };
-    Ok(json!({"state": "approved", "by": by}))
+    let mut shown = json!({"state": "approved", "by": by});
+    let via = data.get("approved_via").and_then(Value::as_str).unwrap_or("");
+    if via.starts_with("remote:") && data.get("approved_from").is_some_and(truthy) {
+        shown["from"] = json!(str_of(data.get("approved_from")));
+    }
+    Ok(shown)
 }
 
 fn change_kind(change: &Map<String, Value>) -> &'static str {

@@ -31,6 +31,7 @@ from joinery import (
     reasons,
     step_assets,
 )
+from joinery.art_approval import LOOK_EDIT_MESSAGE, keep_look_edit
 from joinery.claims import LEAD_BUSY, MAIN, live_refusal
 from joinery.errors import error_text
 from joinery.peer_review import PeerReview, Reviewer, ReviewPlan, request_for
@@ -1228,8 +1229,13 @@ class TurnController:
         changes = [{"path": c["path"], "change": c["change"]} for c in found]
         if gate is not None:
             self.gateway.art_gate = None
+            kept = await self._keep_look_edit()
             await self._drop("needs_user")
-            self.emit(gate)
+            if kept:
+                # The look the gate judged is the agent's edit: kept for the user's
+                # approval rather than lost with the change (art_approval.pending).
+                gate = {**gate, "look_change": kept, "message": LOOK_EDIT_MESSAGE}
+            self.emit({**gate, "look": look_preview.gate_preview(self.gateway.project)})
             return self._result(
                 "needs_user",
                 True,
@@ -1898,6 +1904,15 @@ class TurnController:
         gate, self.gateway.art_gate = self.gateway.art_gate, None
         if gate is not None:
             preview["art_gate"] = {k: v for k, v in gate.items() if k != "kind"}
+            # The chat shows the gate's card too: part of the work waits for the
+            # look even though a change opened (nothing is held to send again).
+            self.emit(
+                {
+                    **gate,
+                    "held": False,
+                    "look": look_preview.gate_preview(self.gateway.project),
+                }
+            )
         preview["origin"] = origin
         preview["checks"] = self._passed
         traces = [trace for problem in failing or [] for trace in problem.replay_traces]
@@ -2083,6 +2098,19 @@ class TurnController:
             self.last_result = result
             return True
         return False
+
+    async def _keep_look_edit(self) -> str:
+        """The stopped change's edit to the look, kept on its own for the user's
+        approval (``art_approval.keep_look_edit``); "" when it has none."""
+        tx = self.gateway.transaction
+        if tx is None or tx.state != "staging":
+            return ""
+        try:
+            return await asyncio.to_thread(
+                keep_look_edit, self.gateway.project, tx.stage
+            )
+        except (OSError, ValueError, RuntimeError):
+            return ""
 
     async def _drop(self, reason: str) -> None:
         """Throw this turn's change away: the stage and the live preview."""

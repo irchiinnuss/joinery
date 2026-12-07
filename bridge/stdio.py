@@ -59,6 +59,7 @@ from joinery import (
     idle_runs,
     look_preview,
     machine_health,
+    origin_record,
     playtest,
     playtest_gate,
     session_summary,
@@ -174,14 +175,28 @@ def game_suggestions(project: Path) -> dict[str, Any]:
 def art_review_event(project: Path) -> dict[str, Any]:
     """The art direction for the review page: the bible's exact bytes and hash, plus
     its format version, palette roles (hex), reference board, open sections, the
-    one-line suggestions from the lint, and the day it was approved."""
+    one-line suggestions from the lint, and the day it was approved. When a waiting
+    change edits the look, that version (``art_approval.pending``): the one the
+    asset gate judges, with what changed since the approved one."""
     event: dict[str, Any] = dict(review(project))
+    root = project
+    if event.get("source") == "change":
+        root = (
+            project
+            / ".joinery/transactions"
+            / str(event.get("transaction_id", ""))
+            / "stage"
+        )
+        kept = art_approval.kept_look_edit(project, str(event["transaction_id"]))
+        # Only the gate's own kept edit is kept by Approve; any other change is
+        # accepted in Review as usual.
+        event["keep"] = kept is not None
     try:
-        report = bible_lint.summary(project)
+        report = bible_lint.summary(root)
     except (OSError, ValueError):
         report = {}
     event["version"] = int(report.get("version", 0) or 0)
-    event.update(look_preview.look(project, report))
+    event.update(look_preview.look(root, report))
     event["gaps"] = [
         {
             "section": str(gap.get("section", "")),
@@ -195,6 +210,71 @@ def art_review_event(project: Path) -> dict[str, Any]:
         art_approval.approved_on(project) if event["approved"] else ""
     )
     return event
+
+
+def _approver(origin: Origin | None) -> tuple[str, str, str]:
+    """Who approves, as the record says it: the user at this machine, or the user
+    on their paired phone (its name and ``remote:<id>``). (by, via, device)"""
+    user = getpass.getuser()
+    if origin is None or origin.internal:
+        return user, "", ""
+    return (
+        f"{user} (from {origin.device_name})",
+        f"remote:{origin.device_id}",
+        origin.device_name,
+    )
+
+
+def approve_look(
+    project: Path, data: dict[str, Any], origin: Origin | None
+) -> dict[str, Any]:
+    """Record the user's approval of the look they were shown (its hash), and keep
+    the gate's kept edit when that is what they approved. Returns ``art_approved``."""
+    expected = str(data.get("sha256", ""))
+    if not expected:
+        raise ValueError("Review the art direction before approving it.")
+    by, via, device = _approver(origin)
+    waiting = art_approval.pending(project)
+    approve(
+        project,
+        by,
+        expected,
+        allow_open=bool(data.get("allow_open")),
+        via=via,
+        device=device,
+    )
+    event: dict[str, Any] = {"kind": "art_approved", "sha256": expected}
+    if device:
+        event["from"] = device
+    if waiting is not None and waiting["sha256"] == expected:
+        kept = art_approval.kept_look_edit(project, str(waiting["transaction_id"]))
+        if kept is not None:
+            # Approve and keep: the gate's kept edit is the look the user approved.
+            kept.accept()
+            event["kept"] = kept.id
+    return event
+
+
+def record_origins(
+    project: Path, data: dict[str, Any], origin: Origin | None
+) -> dict[str, Any]:
+    """The user's record of where files with no recorded origin came from
+    (joinery.origin_record), from the app or a paired phone."""
+    paths = data.get("paths")
+    if not isinstance(paths, list) or not all(isinstance(p, str) for p in paths):
+        raise ValueError("Choose the files to record.")
+    by, _via, device = _approver(origin)
+    done = origin_record.record(
+        project,
+        paths,
+        by,
+        note=str(data.get("note", "") or ""),
+        reference=bool(data.get("reference", True)),
+        expected=str(data.get("sha256", "")),
+    )
+    if device:
+        done["from"] = device
+    return done
 
 
 def editor_view(project: Path, result: dict[str, Any]) -> dict[str, Any]:
@@ -1250,7 +1330,10 @@ async def _serve(
                         agent_id,
                         editor=editor_pid > 0,
                         to_editor=to_editor,
-                        replies={"art_review": lambda: art_review_event(project)},
+                        replies={
+                            "art_review": lambda: art_review_event(project),
+                            "origin_review": lambda: origin_record.listing(project),
+                        },
                         release=release_to_editor,
                     )
                     try:
@@ -1402,14 +1485,13 @@ async def _serve(
                     )
                     gateway.progress("Available models updated")
                 elif data.get("kind") == "art_approval":
-                    expected_sha256 = str(data.get("sha256", ""))
-                    if not expected_sha256:
-                        raise ValueError(
-                            "Review the art direction before approving it."
-                        )
-                    approve(project, getpass.getuser(), expected_sha256)
-                    # The sidebar resumes a request the art gate held.
-                    emit({"kind": "art_approved", "sha256": expected_sha256})
+                    # The user's Approve (the app's sheet, or a paired phone with
+                    # the decide scope, ADR 0093): never a model tool.
+                    emit(approve_look(project, data, origin))
+                elif data.get("kind") == "origin_review":
+                    emit(origin_record.listing(project))
+                elif data.get("kind") == "origin_record":
+                    emit(record_origins(project, data, origin))
                 elif data.get("kind") == "live_decision":
                     # The preview on screen was decided: its owner hears, and the
                     # scene is free for the next agent.

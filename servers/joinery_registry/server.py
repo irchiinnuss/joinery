@@ -348,7 +348,7 @@ def make_server(project: Path) -> MCPServer[Any]:
             "text": path.read_text()
             if path.is_file()
             else "No art direction has been written for this project.",
-            "approval_action": "In chat, type /art and click Approve this version. Saving or accepting a draft does not approve it.",
+            "approval_action": "The user approves it themselves: /art (or the card in the chat, Settings, or their paired phone) shows the look with Approve look. Saving or accepting a draft does not approve it; agents never approve.",
             "lint": lint,
             "reference_images": images,
         }

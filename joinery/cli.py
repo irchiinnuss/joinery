@@ -139,6 +139,46 @@ def check_mcp_config(root: Path, config: Path = CONFIG_PATH) -> list[str]:
     return errors
 
 
+#: What `joinery bible --approve` says to an agent: only the user approves the look.
+AGENT_APPROVAL = (
+    "Only the user approves the look: Review the look in the chat, /art, or their "
+    "paired phone, then Approve. Agents never approve."
+)
+
+
+def _origin(args: argparse.Namespace) -> int:
+    """`joinery origin list|record`: files with no recorded origin, and the user's
+    own record of them (joinery.origin_record). Agents only list."""
+    from joinery import origin_record
+    from joinery.agents import running_agent
+
+    project = args.project.resolve()
+    try:
+        if args.action == "list":
+            shown = origin_record.listing(project)
+            if args.json:
+                print(json.dumps(shown))
+            else:
+                for row in shown["files"]:
+                    print(row["path"])
+                print(f"origin: {shown['count']} file(s) with no recorded origin")
+            return 0
+        done = origin_record.record(
+            project,
+            list(args.paths),
+            args.by,
+            note=args.note,
+            reference=not args.own,
+            expected=args.expect,
+            by_agent=running_agent(),
+        )
+    except (OSError, ValueError) as exc:
+        print(json.dumps({"error": str(exc)}))
+        return 1
+    print(json.dumps(done))
+    return 0
+
+
 def _check(target: str, project: Path) -> int:
     errors: list[str] = []
     catalog = load_catalog()  # Loading validates the preferred list.
@@ -1642,6 +1682,24 @@ def _parser() -> argparse.ArgumentParser:
     )
     bible.add_argument("--yes", action="store_true", help="accept the upgrade")
     bible.add_argument("--json", action="store_true")
+    origin = commands.add_parser(
+        "origin",
+        help="files under art/ or audio/ with no recorded origin, and your record of them",
+    )
+    origin.add_argument("action", choices=["list", "record"])
+    origin.add_argument("paths", nargs="*", help="the files to record (record)")
+    origin.add_argument("--project", type=Path, default=Path.cwd())
+    origin.add_argument(
+        "--by", metavar="YOUR_NAME", default="", help="who records; only the user"
+    )
+    origin.add_argument("--note", default="", help="where they really came from")
+    origin.add_argument(
+        "--own",
+        action="store_true",
+        help="record them as your own files (default: references, not shipped)",
+    )
+    origin.add_argument("--expect", default="", help="the list's hash from `list`")
+    origin.add_argument("--json", action="store_true")
     approve = commands.add_parser(
         "approve",
         help="record your approval for one generative call Rule Zero stopped",
@@ -2029,8 +2087,13 @@ def main(argv: list[str] | None = None) -> int:
             return 1
 
     if args.command == "bible" and args.approve:
+        from joinery.agents import running_agent
         from joinery.art_approval import approve
 
+        if running_agent():
+            # Agents never approve the look: the user clicks Approve in /art.
+            print(json.dumps({"error": AGENT_APPROVAL}))
+            return 1
         try:
             approve(args.project.resolve(), args.approve)
             print(
@@ -2040,6 +2103,9 @@ def main(argv: list[str] | None = None) -> int:
         except (OSError, ValueError) as exc:
             print(json.dumps({"error": str(exc)}))
             return 1
+
+    if args.command == "origin":
+        return _origin(args)
 
     if args.command == "approve":
         from joinery import generative_approval

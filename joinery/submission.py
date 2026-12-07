@@ -37,7 +37,7 @@ from joinery import (
 from joinery import (
     scene_tests as scene_cache,
 )
-from joinery.art_approval import approved
+from joinery.art_approval import approved, approved_bytes
 from joinery.art_approval import fingerprint as bible_fingerprint
 from joinery.authoring import IMAGE as CREATIVE_IMAGE
 from joinery.authoring import WorkerTimeout, run_offline
@@ -222,12 +222,14 @@ def is_reference(path: str) -> bool:
 
 
 def approved_in(project: Path, stage: Path) -> bool:
-    """The project's bible is approved and the stage carries that same bible."""
+    """The bible the stage carries is one the user approved: the project's own, or
+    a change's edited version the user approved in /art (``art_approval.pending``)."""
     try:
-        return approved(project) and bible_fingerprint(project) == bible_fingerprint(
-            stage
-        )
-    except ValueError:
+        carried = bible_fingerprint(stage)
+        if carried == bible_fingerprint(project):
+            return approved(project)
+        return approved_bytes(project, carried)
+    except (OSError, ValueError):
         return False
 
 

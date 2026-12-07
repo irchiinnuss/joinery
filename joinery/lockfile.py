@@ -87,6 +87,9 @@ class HumanImport(_Entry):
     source: str = Field(default="", pattern=r"^(?:https://\S+)?$")
     addon: str = ""
     attribution: str = ""
+    #: The user's own words on where it came from, when they recorded a file that
+    #: was already in the project (joinery.origin_record). Empty for others.
+    note: str = ""
 
 
 class CustomOutput(_Entry):
