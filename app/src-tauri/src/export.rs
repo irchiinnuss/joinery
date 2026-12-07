@@ -518,9 +518,15 @@ pub fn plan(project: &Path, jobs: &[Job]) -> Result<Vec<Planned>, AppError> {
                 .find(|p| p.name == job.preset)
                 .ok_or_else(|| AppError::Project(format!("This project has no export preset named {}.", job.preset)))?;
             let given = job.path.as_deref().map(str::trim).filter(|p| !p.is_empty());
-            let mut path = PathBuf::from(given.unwrap_or(preset.export_path.trim()).trim_start_matches("res://"));
+            let text = given.unwrap_or(preset.export_path.trim()).trim_start_matches("res://");
+            let mut path = PathBuf::from(text);
             if path.as_os_str().is_empty() {
                 return Err(AppError::Project(format!("{} has no output file yet. Choose where it exports to.", preset.name)));
+            }
+            // A folder ("build/", ".", "out/..") is no file: its parent would be taken for
+            // the build's folder, and a cancel clears what appeared there.
+            if matches!(text.rsplit(['/', '\\']).next(), Some("" | "." | "..")) {
+                return Err(AppError::Project(format!("{} needs a file name to export to.", preset.name)));
             }
             if job.mode == Mode::Pack && !path.extension().is_some_and(|e| e == "pck" || e == "zip") {
                 path.set_extension("pck");
@@ -1305,6 +1311,12 @@ mod tests {
         // A project with no presets file.
         let bare = game(&d.path().join("bare"), &[]);
         assert!(plan(&bare, &[job("Linux", Mode::Release, None)]).is_err());
+        // A folder is no file to export to: its parent would be taken for the build's folder.
+        for folder in ["build/", ".", "./", "out/..", "build\\", "/abs/dir/"] {
+            for mode in [Mode::Release, Mode::Pack] {
+                assert_eq!(refused(&[job("Linux", mode, Some(folder))]), "Linux needs a file name to export to.", "{folder}");
+            }
+        }
     }
 
     #[test]
