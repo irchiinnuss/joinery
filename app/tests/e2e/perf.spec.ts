@@ -158,6 +158,25 @@ test.describe("perf", () => {
     expect(Math.max(0, ...stalls)).toBeLessThan(150);
   });
 
+  // A big script's outline is made off the main thread once typing rests
+  // (src/files/FilesView.svelte, outline.worker.ts): keystrokes stay quick.
+  test("typing in a 20,000-line script keeps the outline off the main thread", async ({ app, page }) => {
+    await app.open({ view: "files", bigFile: 20_000 });
+    await page.keyboard.press("Meta+p");
+    await page.getByRole("dialog", { name: "Quick open" }).getByLabel("File name").fill("big.gd");
+    await page.keyboard.press("Enter");
+    const code = page.getByTestId("code-view");
+    await expect(code).toContainText("func step_0");
+    const outline = page.getByTestId("outline");
+    await expect(outline.locator("button", { hasText: "step_0" }).first()).toBeAttached({ timeout: 10_000 });
+    await code.locator(".cm-content").click();
+    await page.evaluate(() => ((window as unknown as { __long: number[] }).__long.length = 0));
+    await page.keyboard.type("var typed_here = 1\n", { delay: 20 });
+    const stalls = await long(page);
+    report("files-typing-long-task-max", Math.max(0, ...stalls));
+    expect(Math.max(0, ...stalls)).toBeLessThan(100);
+  });
+
   // The Files view: a 50,000-file tree and a 20,000-line script, both drawn only where
   // you look (src/files/FileTree.svelte, CodeView.svelte).
   test("a big tree and a 20,000-line file open and scroll without long stalls", async ({ app, page }) => {

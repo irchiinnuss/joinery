@@ -30,15 +30,19 @@
     const path = files.active;
     const text = activeText;
     if (!path || !deferOutline) return;
-    const worker = new Worker(new URL("./outline.worker.ts", import.meta.url), { type: "module" });
-    const timer = setTimeout(() => worker.postMessage({ path, text }), 150);
-    worker.onmessage = ({ data }: MessageEvent<ReturnType<typeof outline>>) => {
-      largeOutline = { path, symbols: data };
-      worker.terminate();
-    };
+    // Typing restarts the wait: the worker starts only once the text rests for 150 ms.
+    let worker: Worker | undefined;
+    const timer = setTimeout(() => {
+      worker = new Worker(new URL("./outline.worker.ts", import.meta.url), { type: "module" });
+      worker.onmessage = ({ data }: MessageEvent<ReturnType<typeof outline>>) => {
+        largeOutline = { path, symbols: data };
+        worker?.terminate();
+      };
+      worker.postMessage({ path, text });
+    }, 150);
     return () => {
       clearTimeout(timer);
-      worker.terminate();
+      worker?.terminate();
     };
   });
   const syms = $derived(!files.active ? [] : deferOutline
