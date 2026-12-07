@@ -69,7 +69,18 @@ _INSTALLERS = re.compile(
     r"|npm\s+(?:i|install|add)|pnpm\s+(?:i|install|add)|yarn\s+add|npx"
     r"|pipx\s+(?:install|run)|brew\s+install|conda\s+install)\b"
 )
-_VERSION_SUFFIX = re.compile(r"(?<=.)(?:[=<>!~]=?|@).*$")
+#: What follows a package's name in a requirement: a version, extras (``x[a]``), a
+#: marker. ``@`` only after the first character (``@scope/pkg`` is one npm name).
+_VERSION_SUFFIX = re.compile(r"(?<=.)(?:[=<>!~]=?|[@\[\s;,]).*$", re.DOTALL)
+#: A versioned installer's own name: ``pip3.12``, ``python3.12``.
+_VERSIONED = re.compile(r"^(pip|python|pipx)\d+(?:\.\d+)*$")
+
+
+def _as_run(argv: tuple[str, ...]) -> str:
+    """``argv`` as the installer check reads it: the program by its bare name
+    (``/usr/local/bin/pip`` and ``pip3.12`` are pip)."""
+    name = _VERSIONED.sub(r"\1", program_name(argv[0]))
+    return shlex.join((name, *argv[1:]))
 
 
 def normalise(package: str) -> str:
@@ -428,7 +439,7 @@ def command_violation(command: str, denylist: Denylist) -> Verdict | None:
                 Severity.STOP, f"{denied} is an asset site: assets are never fetched"
             )
     try:
-        segments = [shlex.join(argv) for argv in invocations(command)]
+        segments = [_as_run(argv) for argv in invocations(command)]
     except ShellParseError:
         segments = [segment.strip() for segment in _SEGMENTS.split(command)]
     for segment in segments:
