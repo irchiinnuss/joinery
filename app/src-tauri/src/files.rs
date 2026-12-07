@@ -208,11 +208,14 @@ fn scan(path: &str, text: &str, query: &Query, cap: usize) -> Vec<Match> {
         let end = text[pos..].find('\n').map_or(text.len(), |i| pos + i);
         next_line_start = end + 1;
         let body = text[start..end].trim_end_matches('\r');
+        // The hit as far as the shown line goes (a CRLF file's `\r` isn't shown).
+        let body_end = start + body.len();
+        let shown = pos.min(body_end);
         out.push(Match {
             path: path.to_owned(),
             line,
             col: text[start..pos].chars().count(),
-            len: text[pos..hit_end.min(end)].chars().count(),
+            len: text[shown..hit_end.clamp(shown, body_end)].chars().count(),
             text: body.chars().take(MAX_LINE_CHARS).collect(),
         });
         out.len() < cap
@@ -675,6 +678,13 @@ mod tests {
         let hits = scan("x", "a\nfoo foo\nb\r\nc foo\n", &Query::new("foo", false).unwrap(), 10);
         assert_eq!(hits.iter().map(|m| (m.line, m.col)).collect::<Vec<_>>(), [(2, 0), (4, 2)]);
         assert_eq!(hits[1].text, "c foo");
+    }
+
+    #[test]
+    fn a_hit_ends_where_the_shown_line_ends() {
+        // A pattern that runs to the end of a CRLF line takes the `\r` too; the line shown hasn't it.
+        let hits = scan("x", "var a = 1\r\nb\r\n", &Query::new(r"a.*", true).unwrap(), 10);
+        assert_eq!((hits[0].col, hits[0].len, hits[0].text.as_str()), (1, 8, "var a = 1"));
     }
 
     #[test]
