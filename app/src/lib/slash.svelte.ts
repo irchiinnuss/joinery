@@ -14,6 +14,10 @@ import { hostCommand, onHostEvent, settingsRead } from "./api";
 import { app, ensureHost, go, send, toast } from "./store.svelte";
 import { agentModel, prefs } from "./prefs.svelte";
 import { run as runAction, ui } from "./shortcuts.svelte";
+import { openLook } from "./look.svelte";
+import { inGodot, openSetup, refreshModels, runDebug, runReport } from "./commands.svelte";
+import { openPicker } from "../scene/state.svelte";
+import { openFile } from "../files/state.svelte";
 
 export type SlashGroup = "Joinery" | "App" | "Project" | "Agent";
 export interface SlashCommand {
@@ -47,6 +51,20 @@ const view = (v: Parameters<typeof go>[0]) => () => go(v);
 
 const JOINERY: SlashCommand[] = [
   { name: "/review", description: "Changes waiting for you", group: "Joinery", run: view("review") },
+  { name: "/art", description: "Review and approve the look", group: "Joinery", run: () => openLook() },
+  { name: "/look", description: "Review and approve the look", group: "Joinery", run: () => openLook() },
+  { name: "/setup", description: "Your references and project apps", group: "Joinery", run: () => void openSetup() },
+  { name: "/references", description: "Add your own pictures and documents", group: "Joinery", run: () => void openSetup() },
+  { name: "/brief", description: "Read the game brief", group: "Joinery", run: () => { go("files"); void openFile("design/brief.md"); } },
+  { name: "/open", description: "Open a scene by name", group: "Joinery", run: () => openPicker() },
+  { name: "/feature", description: "Add or remove a game feature", hint: "[add|remove <feature>]", group: "Joinery", run: (w) => void runReport("feature", w) },
+  { name: "/match", description: "Match the look", group: "Joinery", run: () => void runReport("match") },
+  { name: "/access", description: "Check the game's accessibility", group: "Joinery", run: () => void runReport("access") },
+  { name: "/perf", description: "Measure how the game runs", hint: "[high|mid|low|steam-deck|web]", group: "Joinery", run: (w) => void runReport("perf", w) },
+  { name: "/tidy", description: "Find what the game never uses", group: "Joinery", run: () => void runReport("tidy") },
+  { name: "/cut", description: "Polish list and proposed cuts", group: "Joinery", run: () => void runReport("cut") },
+  { name: "/debug", description: "Debug the last error", hint: "[what goes wrong | report <id>]", group: "Joinery", run: (w) => void runDebug(w) },
+  { name: "/mix", description: "Buses, ducking and music layers", hint: "<what to change>", needsWords: true, group: "Joinery", run: asMessage("/mix") },
   { name: "/undo", description: "Undo the last Accept or Discard", group: "Joinery", shortcut: "review-undo", run: () => runAction("review-undo") },
   { name: "/blockout", description: "Build a level from a sketch", hint: "[what to build]", group: "Joinery", run: asMessage("/blockout") },
   { name: "/variant", description: "Make a variant of the open scene", hint: "[what differs]", group: "Joinery", run: asMessage("/variant") },
@@ -56,6 +74,16 @@ const JOINERY: SlashCommand[] = [
   { name: "/sound-pass", description: "Add the sounds the level lacks", hint: "[focus]", group: "Joinery", run: onHost("sound-pass", "Listening for missing sounds") },
   { name: "/remember", description: "Remember a rule for this project", hint: "<rule>", needsWords: true, group: "Joinery", run: onHost("remember", "Saved for review in JOURNEYMAN.md") },
   { name: "/idle", description: "Runs waiting till you're away", hint: "[now|clear]", group: "Joinery", run: onHost("idle", "Asked about the runs for when you're away") },
+  { name: "/record", description: "Start a recorded playthrough", group: "Joinery", run: () => inGodot("Recording a playthrough") },
+  { name: "/keep-replay", description: "Save a captured replay as a test", group: "Joinery", run: () => inGodot("Saving a replay as a test") },
+  { name: "/tune", description: "Compare 2D platformer controls", group: "Joinery", run: () => inGodot("Tuning the controls") },
+  { name: "/play-tools", description: "Capture, record and tune play", group: "Joinery", run: () => inGodot("The play tools") },
+  { name: "/tools", description: "Check what your apps need", group: "Joinery", run: () => void runReport("tools") },
+  { name: "/doctor", description: "Check installed apps", group: "Joinery", run: () => void runReport("doctor") },
+  { name: "/check", description: "Check assets follow the rules", hint: "[all|bible|deps|mcp]", group: "Joinery", run: (w) => void runReport("check", w) },
+  { name: "/rebuild", description: "Verify assets can be rebuilt", group: "Joinery", run: () => void runReport("rebuild") },
+  { name: "/agents", description: "Accounts Journeyman can use", group: "Joinery", run: () => void runReport("agents") },
+  { name: "/models", description: "Refresh the model list", group: "Joinery", run: () => void refreshModels() },
 ];
 
 const APP: SlashCommand[] = [

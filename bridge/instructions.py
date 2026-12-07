@@ -542,8 +542,16 @@ REVIEW_GUIDE = (
     "say in plain words what the user can decide. "
     "If it returns needs_user or final, stop and do what its next field says; Joinery "
     "itself tells the user when a change failed. "
-    "To approve art direction the user types /art and clicks Approve look; "
-    "accepting a saved draft alone is not approval."
+    "To approve art direction the user clicks Review the look on the card Joinery "
+    "shows in the chat (or types /art) and then Approve look; accepting a saved "
+    "draft alone is not approval. Once approved, Joinery sends the held request "
+    "again by itself: never ask the user to repeat it or to ask again. "
+    "The commands the user can type in the chat are exactly: /art, /setup (their own "
+    "references and design documents, and project apps), /references, /brief, /open, "
+    "/review, /undo, /blockout, /variant, /variants, /playtest, /design, /sound-pass, "
+    "/feature, /match, /access, /perf, /tidy, /cut, /debug, /mix, /remember, /idle, "
+    "/tools, /doctor, /check, /rebuild, /agents, /models, /play, /godot, /timeline, "
+    "/addons, /settings and /help. Name only these, and never invent another."
 )
 
 #: Joinery's follow-up when the change an agent left didn't pass its checks.

@@ -595,6 +595,36 @@ pub async fn handover_stop(state: State<'_, AppState>) -> Result<(), AppError> {
     host.send(&UiMessage::HandoverStop)
 }
 
+/// The look's approval as the host reads it (bridge/stdio.py `art_approval`): bound to
+/// the exact bytes the user saw, by their hash. Only the user's click sends it.
+pub fn art_approval_message(sha256: &str) -> Result<UiMessage, AppError> {
+    if sha256.len() != 64 || !sha256.chars().all(|c| c.is_ascii_hexdigit()) {
+        return Err(AppError::Host("Review the look before approving it.".into()));
+    }
+    Ok(UiMessage::Raw(serde_json::json!({"kind": "art_approval", "sha256": sha256.to_ascii_lowercase()})))
+}
+
+/// Ask the host for the look as it is now: it answers with an `art_review` event.
+#[tauri::command]
+pub async fn art_review(state: State<'_, AppState>) -> Result<(), AppError> {
+    let host = state.host.lock().await;
+    let host = host
+        .as_ref()
+        .ok_or_else(|| AppError::Host("Connect to the chat host first.".into()))?;
+    host.send(&UiMessage::Raw(serde_json::json!({"kind": "art_review"})))
+}
+
+/// "Approve look": the host records the approval and answers `art_approved`.
+#[tauri::command]
+pub async fn art_approve(state: State<'_, AppState>, sha256: String) -> Result<(), AppError> {
+    let message = art_approval_message(&sha256)?;
+    let host = state.host.lock().await;
+    let host = host
+        .as_ref()
+        .ok_or_else(|| AppError::Host("Connect to the chat host first.".into()))?;
+    host.send(&message)
+}
+
 /// Go or Cancel on a to-do waiting for Go: `todo_go` (the work starts as a request
 /// of its own, with the reply mode and model) or `todo_cancel`.
 pub fn todo_message(todo_id: &str, go: bool, mode: Option<String>, model: Option<String>) -> Result<UiMessage, AppError> {
@@ -647,6 +677,22 @@ pub fn host_command_message(command: &str, words: &str, mode: Option<String>, mo
             line["kind"] = Value::String("variants_start".into());
             line
         }
+        // /debug [what goes wrong], or /debug report <id> for a player's bug report.
+        "debug" => {
+            let mut line = match words.strip_prefix("report ") {
+                Some(id) if !id.trim().is_empty() => serde_json::json!({"kind": "debug_start", "report": id.trim()}),
+                _ => serde_json::json!({"kind": "debug_start", "error": words}),
+            };
+            let UiMessage::Prompt(prompt) = prompt_message("/debug".into(), None, mode, model, vec![]) else { unreachable!() };
+            line["selection"] = serde_json::to_value(prompt.selection).map_err(|e| AppError::Host(e.to_string()))?;
+            line
+        }
+        // A check's follow-up, as the sidebar's buttons sent it: /match's Fix all,
+        // /tidy's Remove (every sure finding), /cut's Write (the polish list).
+        "match-fix" => serde_json::json!({"kind": "match_fix", "areas": [], "findings": []}),
+        "tidy-remove" => serde_json::json!({"kind": "tidy_remove", "ids": []}),
+        "cut-write" => serde_json::json!({"kind": "cut_write", "cuts": []}),
+        "models" => serde_json::json!({"kind": "models_request"}),
         _ => return Err(AppError::Host(format!("/{command} isn't a command Joinery knows."))),
     }))
 }
@@ -813,6 +859,16 @@ mod tests {
         assert!(remote_ack_message("a b", true, "").is_err());
         assert!(remote_ack_message(&"a".repeat(65), true, "").is_err());
         assert_eq!(serde_json::to_value(UiMessage::HandoverStop).unwrap(), serde_json::json!({"kind": "handover_stop"}));
+    }
+
+    #[test]
+    fn a_look_approval_names_the_hash_it_was_shown() {
+        let sha = "AB".repeat(32);
+        let line = serde_json::to_value(art_approval_message(&sha).unwrap()).unwrap();
+        assert_eq!(line, serde_json::json!({"kind": "art_approval", "sha256": "ab".repeat(32)}));
+        assert!(art_approval_message("").is_err());
+        assert!(art_approval_message(&"g".repeat(64)).is_err());
+        assert!(art_approval_message(&"a".repeat(63)).is_err());
     }
 
     #[test]

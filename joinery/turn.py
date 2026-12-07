@@ -265,7 +265,11 @@ NEXT_NOTHING = (
     "Nothing is staged and no live edit is waiting. Make the change first, or end "
     "your turn if nothing needed changing."
 )
-NEXT_ART = "Stop here and tell the user: they approve the art direction first (/art)."
+NEXT_ART = (
+    "Stop here. Joinery shows the user the look to approve in the chat (/art), and "
+    "sends this request again by itself once they approve it. Say that in one "
+    "sentence; don't ask them to repeat the request or list what you will redo."
+)
 NEXT_HELD = (
     "The change failed checks that weren't fixed, so it waits for the user with the "
     "failing checks shown; nothing was thrown away. Say in a sentence or two what you "
@@ -314,8 +318,10 @@ NEXT_PRECHECK_CONFLICT = (
     "Joinery ends the remaining steps and keeps what you made for review."
 )
 NEXT_PRECHECK_ART = (
-    "This change needs the user's approval of the art direction first. Stop here "
-    "and tell the user (/art)."
+    "This change needs the user's approval of the art direction first. Stop here: "
+    "Joinery shows them the look to approve in the chat (/art) and sends this "
+    "request again by itself once they do. Say that in one sentence; don't ask "
+    "them to repeat the request."
 )
 NEXT_PRECHECK_ERROR = (
     "Joinery could not run its checks; nothing in the change can fix that. Don't "

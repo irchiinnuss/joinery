@@ -47,6 +47,10 @@
   // Shortcuts shared with the native menu bar (⌘ combos, Esc), the shortcuts sheet and find.
   import { timelineLayout } from "./lib/store.svelte";
   import ShortcutsSheet from "./components/ShortcutsSheet.svelte";
+  import LookSheet from "./components/LookSheet.svelte";
+  import { look } from "./lib/look.svelte";
+  import SetupSheet from "./components/SetupSheet.svelte";
+  import { setup } from "./lib/commands.svelte";
   // The diff sheet, opened from the inspector's Files tab (src/diff); its own chunk.
   import { diffView } from "./diff/state.svelte";
   // The Files view: quick open (⌘P) and search in files (⇧⌘F).
@@ -391,6 +395,8 @@
 {#if files.quickOpen && app.project}{#await quickOpen() then m}<m.default />{/await}{/if}
 {#if diffView.open && app.project}{#await diffSheet() then m}<m.default />{/await}{/if}
 {#if ui.sheet}<ShortcutsSheet />{/if}
+{#if look.open && app.project}<LookSheet />{/if}
+{#if setup.open && app.project}<SetupSheet />{/if}
 {#if details.open}<ErrorDetails />{/if}
 {#if team.shareOpen && app.project}{#await lazy.shareDialog() then m}<m.default />{/await}{/if}
 <LockPrompt />

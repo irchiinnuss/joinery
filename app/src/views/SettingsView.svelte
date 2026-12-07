@@ -30,6 +30,8 @@
   import KeysSection from "./settings/KeysSection.svelte";
   import { CliSetting, failure } from "./settings/cli.svelte";
   import { runSlash } from "./settings/slash";
+  import { openLook } from "../lib/look.svelte";
+  import { openSetup } from "../lib/commands.svelte";
   import "./settings/settings.css";
   import AgentSessions from "./settings/AgentSessions.svelte";
   import { pickerModels } from "../lib/models";
@@ -606,7 +608,7 @@
           </div>
               <div class="srow">
                 <div class="l"><b>Project apps</b><span>The tools this project uses, and what each one needs</span></div>
-                <button class="btn sm" title="Put /setup in the chat" onclick={() => runSlash("/setup")}>/setup</button>
+                <button class="btn sm" title="Your references and project apps" onclick={() => openSetup()}>/setup</button>
               </div>
             </div>
             <h4>History and the look</h4>
@@ -687,7 +689,7 @@
         <h4>Checks and tools</h4>
         <div class="card">
           {#each CHECKS as [label, cmd] (cmd)}
-            <div class="srow"><div class="l"><b>{label}</b></div><button class="btn sm" title={`Put ${cmd} in the chat`} onclick={() => runSlash(cmd)}>{cmd}</button></div>
+            <div class="srow"><div class="l"><b>{label}</b></div><button class="btn sm" title={cmd === "/art" ? "Review and approve the look" : `Put ${cmd} in the chat`} onclick={() => (cmd === "/art" ? void openLook() : runSlash(cmd))}>{cmd}</button></div>
           {/each}
         </div>
 

@@ -5,6 +5,8 @@
   import TodoList from "../components/TodoList.svelte";
   import Helper from "../components/Helper.svelte";
   import ChangeCard from "../components/ChangeCard.svelte";
+  import ArtGateCard from "../components/ArtGateCard.svelte";
+  import ReportCard from "../components/ReportCard.svelte";
   import Composer from "../components/Composer.svelte";
   import FindBar from "../components/FindBar.svelte";
   import NewChatIdeas from "../components/NewChatIdeas.svelte";
@@ -19,7 +21,8 @@
   import { active as activeScene, openPicker, reopenScene, scene, sceneName } from "../scene/state.svelte";
   import Markdown from "../components/Markdown.svelte";
   import { clock } from "../lib/format";
-  import { app, txById, data, openChat } from "../lib/store.svelte";
+  import { app, txById, data, openChat, openKey } from "../lib/store.svelte";
+  import { session } from "../lib/sessions.svelte";
   // Joinery Remote: a phone's request that still holds the project (the hand-over offer).
   import { stopPhoneRequest, waitForPhone } from "../lib/remote.svelte";
   import { errorText, failureOf, oneLine } from "../lib/errors";
@@ -33,6 +36,11 @@
   /** This chat's work is live on the Whiteboard: a badge opens the board on it. */
   const onBoard = $derived(!!app.chatId && chatHasLiveWork(app.chatId));
   const all = $derived<Item[]>([...data.items, ...app.live]);
+  /** The open chat's request the art gate holds, if any (components/ArtGateCard.svelte). */
+  const gated = $derived.by(() => {
+    const s = session(openKey());
+    return s?.gate ? s : undefined;
+  });
   /** Long chats draw their latest part first; earlier parts on request. */
   const WINDOW = 120;
   let shown = $state(WINDOW);
@@ -309,6 +317,7 @@
         {#each t.items as item, j (j)}{@render entry(item)}{/each}
       </section>
     {/each}
+    {#if gated}<div class="block"><ArtGateCard s={gated} /></div>{/if}
     {#if app.busy && app.live.at(-1)?.kind !== "agent"}
       <div class="reply"><span class="typing" aria-label="Journeyman is working"><i></i><i></i><i></i></span></div>
     {/if}
@@ -338,6 +347,8 @@
     <div class="block"><Helper title={item.title} phase={item.state} started={item.started} ended={item.ended} count={item.items.length}>{#each item.items as sub, k (k)}{@render entry(sub)}{/each}</Helper></div>
   {:else if item.kind === "change"}
     <div class="block"><ChangeCard tx={txById(item.id)} fallback={item.summary} /></div>
+  {:else if item.kind === "report"}
+    <div class="block"><ReportCard r={item} /></div>
   {:else if item.kind !== "user"}
     <div class="block notice {item.level}"><Icon name={item.level === "info" ? "info" : "warn"} cls="sm" /><span>{item.text}</span></div>
     {#if needsEditor(item.text)}<div class="block"><OpenInGodot variant="inline" /></div>{/if}

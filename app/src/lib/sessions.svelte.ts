@@ -49,6 +49,17 @@ export interface Session {
   /** The turn's request is shown from the chat's record, not from `live` (a turn the
    *  host started without telling its words). */
   askInRecord: boolean;
+  /** Asset work stopped at the art gate: the request to send again, by itself, once the
+   *  user approves the look (lib/look.svelte.ts), and what the gate said. */
+  gate: { text: string; message: string; look: GateLook } | null;
+}
+
+/** The art gate's miniature of the look (joinery/look_preview.py `gate_preview`). */
+export interface GateLook {
+  palette?: { role?: string; hex?: string }[];
+  references?: { id?: string; reference?: string; file?: string }[];
+  state?: string;
+  note?: string;
 }
 
 export interface Pending {
@@ -83,7 +94,7 @@ export function ensure(key: string): Session {
   if (!s) {
     sessions[key] = {
       key, chatId: key.startsWith("new:") ? "" : key, mode: "main", taskId: "", busy: false, queued: false, queuedAt: 0,
-      live: [], startedAt: 0, endedAt: 0, facts: {}, attention: "", attentionLine: "", pending: null, error: "", firstAsk: "", from: "", askInRecord: false,
+      live: [], startedAt: 0, endedAt: 0, facts: {}, attention: "", attentionLine: "", pending: null, error: "", firstAsk: "", from: "", askInRecord: false, gate: null,
     };
     s = sessions[key];
   }
@@ -232,10 +243,20 @@ export function ingest(event: HostEvent) {
     if (ENDED.has(String(event.state ?? "")) && s.busy) return end(s, !["failed", "stopped", "cancelled"].includes(String(event.state)), event);
     return;
   }
+  if (event.kind === "art_gate") holdForLook(s, event);
   applyEvent(s.live, event);
   // A lane's events (the lead's tasks) are part of the turn's work, not its news.
   if (own || !isSideEvent(event)) collect(s.facts, task && own ? { ...event, task_id: "" } : event);
   if (event.kind === "done" && own) end(s, event.ok === true, event);
+}
+
+/** The art gate held `s`'s request: it goes again as it was once the look is approved. */
+function holdForLook(s: Session, event: HostEvent) {
+  const ask = s.live.findLast((i) => i.kind === "user");
+  const text = (ask?.kind === "user" ? ask.text : "") || s.firstAsk || (typeof event.resume === "string" ? event.resume : "");
+  const message = typeof event.message === "string" ? event.message : "";
+  const look = (event.look && typeof event.look === "object" ? event.look : {}) as GateLook;
+  s.gate = { text, message, look };
 }
 
 function end(s: Session, ok: boolean, _event: HostEvent) {
@@ -286,6 +307,8 @@ function wait(event: HostEvent) {
 export async function dispatch(s: Session, p: Pending): Promise<void> {
   s.error = "";
   s.pending = p;
+  // A new request puts down one the art gate held (lib/look.svelte.ts).
+  s.gate = null;
   s.facts = {};
   s.attention = "";
   s.attentionLine = "";

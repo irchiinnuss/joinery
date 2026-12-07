@@ -32,6 +32,7 @@ pub mod diff;
 pub mod menu;
 // The Settings page's CLI-backed rows (a fixed set of typed operations).
 pub mod settings;
+pub mod slash_cli;
 // "Open in Godot": the project in the Joinery editor, or its open editor brought forward.
 pub mod godot_editor;
 // Ideas for a new chat, from the brief, its features and the missing sounds.
@@ -162,6 +163,11 @@ pub fn run() {
             // and chats another process writes (the always-on helper's host).
             commands::remote_ack,
             commands::handover_stop,
+            commands::art_review,
+            commands::art_approve,
+            slash_cli::slash_report,
+            slash_cli::feature_apply,
+            slash_cli::references_add,
             chats::chats_watch,
             // Settings → Agent: chats at once, and a custom endpoint.
             agent_config::parallel_read,

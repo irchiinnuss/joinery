@@ -114,6 +114,17 @@ export const cancelTurn = (taskId?: string, all = false) => invoke<void>("cancel
 export const remoteAck = (reference: string, ok: boolean, text: string) => invoke<void>("remote_ack", { reference, ok, text });
 /** "Stop it now" on a hand-over offer: the phone's request that holds the project stops. */
 export const handoverStop = () => invoke<void>("handover_stop");
+/** A check's own report (`/doctor`, `/check bible`, `/feature add camera`…): slash_cli.rs. */
+export interface SlashReport { ok: boolean; text: string; command: string }
+export const slashReport = (project: string, command: string, words: string) => invoke<SlashReport>("slash_report", { project, command, words });
+export const featureApply = (project: string, action: string, feature: string) => invoke<SlashReport>("feature_apply", { project, action, feature });
+/** The user's own references (each picture with what to take from it) and design documents. */
+export const referencesAdd = (project: string, references: { path: string; note: string }[], docs: string[], plan: boolean) =>
+  invoke<SlashReport>("references_add", { project, references, docs, plan });
+/** Ask the host for the look; it answers with an `art_review` event. */
+export const artReview = () => invoke<void>("art_review");
+/** The user's "Approve look" for the bytes with this hash; the host answers `art_approved`. */
+export const artApprove = (sha256: string) => invoke<void>("art_approve", { sha256 });
 /** Chats written by another process (src-tauri/src/chats.rs): `open` is a request without an end yet. */
 export interface ChatsChanged {
   project: string;
@@ -344,11 +355,20 @@ export interface PlayExit {
   command: string;
   log: string;
 }
+export interface PlayLogLine {
+  stream: string;
+  text: string;
+  level: "error" | "warn" | "info";
+  file: string | null;
+  line: number | null;
+  ts_ms: number;
+}
 export const playScenes = (project: string) => invoke<{ main: string | null; scenes: string[] }>("play_scenes", { project });
 export const playStart = (project: string, scene: string | null) => invoke<Playing>("play_start", { project, scene });
 export const playStop = () => invoke<boolean>("play_stop");
 export const playState = () => invoke<Playing | null>("play_state");
 export const onPlayExit = (fn: (e: PlayExit) => void) => listen<PlayExit>("play://exit", (e) => fn(e.payload));
+export const onPlayLog = (fn: (e: PlayLogLine) => void) => listen<PlayLogLine>("play://log", (e) => fn(e.payload));
 
 // ---------- new-chat ideas (src-tauri/src/ideas.rs: the brief, its features, missing sounds) ----------
 export interface ProjectIdea {

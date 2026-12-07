@@ -27,7 +27,22 @@ export const play = $state({
   scenes: [] as string[],
   main: null as string | null,
   scenesFor: "",
+  /** Live console output streamed while the game runs. */
+  logs: [] as api.PlayLogLine[],
+  consoleOpen: false,
+  errorCount: 0,
+  warnCount: 0,
 });
+
+export function clearPlayLogs() {
+  play.logs = [];
+  play.errorCount = 0;
+  play.warnCount = 0;
+}
+
+export function togglePlayConsole(force?: boolean) {
+  play.consoleOpen = force !== undefined ? force : !play.consoleOpen;
+}
 
 const RECENT_KEY = "joinery.recentScenes";
 
@@ -104,6 +119,7 @@ export async function playGame(scene: string | null = null) {
   if (!project || play.starting) return;
   play.menu = false;
   play.starting = true;
+  clearPlayLogs();
   try {
     running(await api.playStart(project, scene));
     if (scene) remember(project, scene);
@@ -142,6 +158,14 @@ let started = false;
 export function initPlay() {
   if (started) return;
   started = true;
+  void api
+    .onPlayLog((entry) => {
+      play.logs.push(entry);
+      if (play.logs.length > 500) play.logs.splice(0, play.logs.length - 500);
+      if (entry.level === "error") play.errorCount++;
+      else if (entry.level === "warn") play.warnCount++;
+    })
+    .catch(() => {});
   void api
     .onPlayExit((e) => {
       Object.assign(play, { running: false, scene: null, startedAt: 0 });

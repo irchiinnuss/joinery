@@ -858,6 +858,28 @@ function backend(data: {
       case "handover_stop":
       case "chats_watch":
         return null;
+      // The look (lib/look.svelte.ts): the host answers art_review with the bible, and
+      // the user's Approve look with art_approved. window.__look replaces the bible.
+      case "art_review":
+        later(20, () => w.__emit("host://event", (w as unknown as { __look?: unknown }).__look ?? {
+          kind: "art_review", sha256: "a".repeat(64), approved: false, approved_on: "",
+          text: "<!-- notes for editors -->\n# The look\n\nSun-bleached suburban yard, chunky low-poly shapes, flat colour.\n\n## Palette\n\n| Role | Hex |\n|---|---|\n| Grass | #6E9F3A |\n| Sky | #A8D4F0 |\n",
+          palette: [{ role: "Grass", hex: "#6E9F3A" }, { role: "Sky", hex: "#A8D4F0" }, { role: "Brick", hex: "#B5523B" }, { role: "Shade", hex: "#2E3A4A" }],
+          references: [], gaps: [], suggestions: [],
+        }));
+        return null;
+      // Chat commands that are a check (src-tauri/src/slash_cli.rs): window.__reports by command.
+      case "slash_report": {
+        const r = (w as unknown as { __reports?: Record<string, unknown> }).__reports?.[String(args.command)];
+        return r ?? { ok: true, text: `${args.command}: all good`, command: `joinery ${args.command} --project /home/dev/yard-day` };
+      }
+      case "feature_apply":
+        return { ok: true, text: `Added ${args.feature}.`, command: `joinery feature ${args.action} ${args.feature}` };
+      case "references_add":
+        return { ok: true, text: args.plan ? "Would add 1 reference." : "Added 1 reference.", command: "joinery references add" };
+      case "art_approve":
+        later(20, () => w.__emit("host://event", { kind: "art_approved", sha256: args.sha256 }));
+        return null;
       case "parallel_read":
         return { parallel: (w as unknown as { __parallel?: number }).__parallel ?? 0, default: 0 };
       case "parallel_write": {

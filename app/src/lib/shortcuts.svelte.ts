@@ -19,6 +19,8 @@
 // one level, to the asset a part, the recipe, a file or a diff was opened from,
 // and close the pane only at the asset itself. ⌘[ is "Previous chat", except while
 // the preview is inside a nested view: then it goes back in the preview instead.
+import { closeLook, look } from "./look.svelte";
+import { closeSetup, setup } from "./commands.svelte";
 import { untrack } from "svelte";
 import { listen } from "@tauri-apps/api/event";
 import { invoke } from "@tauri-apps/api/core";
@@ -83,6 +85,8 @@ export function openFind() {
 /** ⌘W: the topmost thing that's open; the window only when nothing is. */
 async function closeSomething() {
   if (ui.sheet) ui.sheet = false;
+  else if (look.open) closeLook();
+  else if (setup.open) closeSetup();
   else if (app.paletteOpen) app.paletteOpen = false;
   else if (app.preview) closePreview();
   else if (ui.find) ui.find = false;
@@ -105,6 +109,8 @@ function escape(): boolean {
   // Menus (project menu, composer pickers, context menus) close themselves on Esc.
   if (document.querySelector('[role="menu"]')) return true;
   if (ui.sheet) ui.sheet = false;
+  else if (look.open) closeLook();
+  else if (setup.open) closeSetup();
   else if (app.paletteOpen) app.paletteOpen = false;
   else if (app.menuOpen) app.menuOpen = false;
   else if (scene.picker) scene.picker = false;

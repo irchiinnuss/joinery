@@ -15,6 +15,8 @@ export interface TodoStep {
   state: string;
 }
 
+export interface ReportAction { label: string; primary?: boolean; run: () => void | Promise<void> }
+
 export type Item =
   | { kind: "user"; text: string; at?: string }
   | { kind: "agent"; text: string; at?: string }
@@ -24,6 +26,9 @@ export type Item =
   /** A to-do: Joinery's own (`todo` events, waiting for Go or going) or the agent's
    *  plan (`plan` events: Claude Code's to-do list, Codex's plan), kept up to date in place. */
   | { kind: "todo"; id: string; source: "joinery" | "agent"; steps: TodoStep[]; state: string; calls?: string[] }
+  /** A check the user ran from the chat (/doctor, /tidy…): its own report, with what
+   *  can follow it (lib/commands.svelte.ts). Not kept in the chat's record. */
+  | { kind: "report"; id: string; title: string; state: "running" | "ok" | "warn" | "failed"; text: string; command: string; actions: ReportAction[] }
   /** A helper the agent started (a subagent): its own steps, status and time. */
   | { kind: "helper"; id: string; title: string; state: string; started: number; ended: number; items: Item[] };
 

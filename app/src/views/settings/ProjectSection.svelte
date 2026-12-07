@@ -5,7 +5,7 @@
   import { onMount } from "svelte";
   import { listTransactions, settingsWrite } from "../../lib/api";
   import { CliSetting, failure, size } from "./cli.svelte";
-  import { runSlash } from "./slash";
+  import { openLook } from "../../lib/look.svelte";
 
   let { project }: { project: string } = $props();
 
@@ -214,7 +214,7 @@
         {:else if bible?.state === "missing"}<span>No art direction yet</span>
         {:else}<span>Unknown</span>{/if}
       </div>
-      <button class="btn sm" onclick={() => runSlash("/art")}>Review the look</button>
+      <button class="btn sm" onclick={() => void openLook()}>Review the look</button>
     </div>
   </div>
 

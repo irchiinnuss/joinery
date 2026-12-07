@@ -31,6 +31,8 @@ use crate::tools::repo_for;
 
 /// The event the UI listens for when a game ends.
 pub const EXIT_EVENT: &str = "play://exit";
+/// The event emitted for each live stdout/stderr line while the game runs.
+pub const LOG_EVENT: &str = "play://log";
 /// The most output lines kept for the log sheet.
 const LOG_LINES: usize = 400;
 /// Folders that hold no scenes of the game's own.
@@ -215,11 +217,87 @@ fn now_ms() -> u64 {
 
 type Log = Arc<Mutex<VecDeque<String>>>;
 
-fn keep_lines<R: AsyncRead + Unpin + Send + 'static>(pipe: Option<R>, log: Log) -> tokio::task::JoinHandle<()> {
+/// One live line printed by the running game (`play://log`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct LogLine {
+    pub stream: String,
+    pub text: String,
+    /// "error" | "warn" | "info"
+    pub level: String,
+    /// Parsed project-relative file path if the line references a `res://` location.
+    pub file: Option<String>,
+    /// 1-based line number if parsed from `res://path.gd:42`.
+    pub line: Option<u32>,
+    pub ts_ms: u64,
+}
+
+/// Parse a Godot stdout/stderr line for severity and optional `res://file:line` location.
+pub fn parse_log_line(stream: &str, text: &str) -> LogLine {
+    let trimmed = text.trim();
+    let lower = trimmed.to_ascii_lowercase();
+    let level = if stream == "stderr"
+        || trimmed.starts_with("ERROR:")
+        || trimmed.starts_with("SCRIPT ERROR:")
+        || lower.contains("script error:")
+        || lower.contains("parse error:")
+        || lower.contains("runtime error:")
+    {
+        "error"
+    } else if trimmed.starts_with("WARNING:") || lower.contains("warning:") {
+        "warn"
+    } else {
+        "info"
+    };
+    let (file, line) = extract_res_location(trimmed);
+    LogLine {
+        stream: stream.to_owned(),
+        text: text.to_owned(),
+        level: level.to_owned(),
+        file,
+        line,
+        ts_ms: now_ms(),
+    }
+}
+
+fn extract_res_location(text: &str) -> (Option<String>, Option<u32>) {
+    let Some(idx) = text.find("res://") else {
+        return (None, None);
+    };
+    let rest = &text[idx + 6..];
+    let end = rest
+        .find(|c: char| c.is_whitespace() || matches!(c, ')' | ']' | '"' | '\'' | ',' | ';'))
+        .unwrap_or(rest.len());
+    let token = &rest[..end];
+    if token.is_empty() {
+        return (None, None);
+    }
+    if let Some((path_part, rest_after_colon)) = token.split_once(':') {
+        let digits: String = rest_after_colon.chars().take_while(|c| c.is_ascii_digit()).collect();
+        let line_no = digits.parse::<u32>().ok().filter(|n| *n > 0);
+        let clean = path_part.trim_end_matches(':');
+        if !clean.is_empty() && !clean.contains("..") {
+            return (Some(clean.to_owned()), line_no);
+        }
+    }
+    if !token.contains("..") {
+        return (Some(token.to_owned()), None);
+    }
+    (None, None)
+}
+
+fn keep_lines<R: AsyncRead + Unpin + Send + 'static>(
+    pipe: Option<R>,
+    stream: &'static str,
+    log: Log,
+    on_line: Option<Arc<dyn Fn(LogLine) + Send + Sync>>,
+) -> tokio::task::JoinHandle<()> {
     tokio::spawn(async move {
         let Some(pipe) = pipe else { return };
         let mut lines = BufReader::new(pipe).lines();
         while let Ok(Some(line)) = lines.next_line().await {
+            if let Some(cb) = &on_line {
+                cb(parse_log_line(stream, &line));
+            }
             if let Ok(mut l) = log.lock() {
                 if l.len() == LOG_LINES {
                     l.pop_front();
@@ -254,9 +332,20 @@ fn shown(command: &tokio::process::Command) -> String {
 
 /// Start the game (stopping one already running); `on_exit` hears how it ended.
 pub fn start(
+    command: tokio::process::Command,
+    project: &str,
+    scene: Option<String>,
+    on_exit: impl FnOnce(Exit) + Send + 'static,
+) -> Result<Playing, AppError> {
+    start_with_logs(command, project, scene, None, on_exit)
+}
+
+/// Start the game with live line streaming via `on_line`.
+pub fn start_with_logs(
     mut command: tokio::process::Command,
     project: &str,
     scene: Option<String>,
+    on_line: Option<Arc<dyn Fn(LogLine) + Send + Sync>>,
     on_exit: impl FnOnce(Exit) + Send + 'static,
 ) -> Result<Playing, AppError> {
     stop();
@@ -265,7 +354,10 @@ pub fn start(
         .spawn()
         .map_err(|e| AppError::failed("Couldn't start the game.", &typed, None, &e.to_string()))?;
     let log: Log = Arc::default();
-    let readers = [keep_lines(child.stdout.take(), log.clone()), keep_lines(child.stderr.take(), log.clone())];
+    let readers = [
+        keep_lines(child.stdout.take(), "stdout", log.clone(), on_line.clone()),
+        keep_lines(child.stderr.take(), "stderr", log.clone(), on_line),
+    ];
     let (tx, rx) = oneshot::channel();
     static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
     let id = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
@@ -330,7 +422,11 @@ pub async fn play_start<R: Runtime>(app: AppHandle<R>, project: String, scene: O
         .path;
     let scene = scene.map(|s| s.trim_start_matches("res://").to_owned());
     let command = game_command(&binary, &dir, scene.as_deref());
-    start(command, &project, scene, move |exit| {
+    let app_log = app.clone();
+    let on_line: Arc<dyn Fn(LogLine) + Send + Sync> = Arc::new(move |entry| {
+        let _ = app_log.emit(LOG_EVENT, entry);
+    });
+    start_with_logs(command, &project, scene, Some(on_line), move |exit| {
         let _ = app.emit(EXIT_EVENT, exit);
     })
 }
@@ -479,5 +575,21 @@ mod tests {
         assert_eq!(exit.code, Some(3));
         assert!(exit.log.contains("loading level") && exit.log.contains("SCRIPT ERROR: Invalid call"));
         assert!(exit.command.ends_with(&format!("--path {}", game.display())));
+    }
+
+    #[test]
+    fn parse_log_line_extracts_gdscript_location_and_severity() {
+        let err = parse_log_line("stderr", "SCRIPT ERROR: Invalid call at: res://scripts/player.gd:42");
+        assert_eq!(err.level, "error");
+        assert_eq!(err.file.as_deref(), Some("scripts/player.gd"));
+        assert_eq!(err.line, Some(42));
+        let warn = parse_log_line("stdout", "WARNING: Unused variable in res://levels/main.gd:7");
+        assert_eq!(warn.level, "warn");
+        assert_eq!(warn.file.as_deref(), Some("levels/main.gd"));
+        assert_eq!(warn.line, Some(7));
+        let info = parse_log_line("stdout", "Game started");
+        assert_eq!(info.level, "info");
+        assert_eq!(info.file, None);
+        assert_eq!(info.line, None);
     }
 }
