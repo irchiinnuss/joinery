@@ -85,6 +85,17 @@ def test_gemini_web_fetch_is_judged_on_the_prompt_that_holds_its_address(
     assert violation(call) is None
 
 
+@pytest.mark.parametrize("key", ["command", "cmd"])
+def test_a_shell_given_an_argument_list_is_judged_on_what_it_runs(
+    key: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("CLAUDE_PROJECT_DIR", str(tmp_path))
+    argv = ["bash", "-lc", f"echo hi\npip install {PACKAGE}"]
+    verdict = violation({"tool_name": "shell", "tool_input": {key: argv}})
+    assert verdict is not None and verdict.severity is Severity.STOP
+    assert violation({"tool_name": "shell", "tool_input": {key: ["ls", "-la"]}}) is None
+
+
 @pytest.mark.parametrize(
     "command", ["sudo FOO=1", "find . -exec A=1 ;", "nohup X=2", "uv run A=1"]
 )
