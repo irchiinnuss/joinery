@@ -518,9 +518,15 @@ pub fn plan(project: &Path, jobs: &[Job]) -> Result<Vec<Planned>, AppError> {
                 .find(|p| p.name == job.preset)
                 .ok_or_else(|| AppError::Project(format!("This project has no export preset named {}.", job.preset)))?;
             let given = job.path.as_deref().map(str::trim).filter(|p| !p.is_empty());
-            let mut path = PathBuf::from(given.unwrap_or(preset.export_path.trim()).trim_start_matches("res://"));
+            let text = given.unwrap_or(preset.export_path.trim()).trim_start_matches("res://");
+            let mut path = PathBuf::from(text);
             if path.as_os_str().is_empty() {
                 return Err(AppError::Project(format!("{} has no output file yet. Choose where it exports to.", preset.name)));
+            }
+            // A folder ("build/", ".", "out/..") is no file: its parent would be taken for
+            // the build's folder, and a cancel clears what appeared there.
+            if matches!(text.rsplit(['/', '\\']).next(), Some("" | "." | "..")) {
+                return Err(AppError::Project(format!("{} needs a file name to export to.", preset.name)));
             }
             if job.mode == Mode::Pack && !path.extension().is_some_and(|e| e == "pck" || e == "zip") {
                 path.set_extension("pck");
@@ -770,7 +776,12 @@ fn prepare_folder(project: &Path, output: &Path) -> Result<(), String> {
     // The topmost folder that isn't there yet.
     let created = folder.ancestors().take_while(|a| !a.exists()).last().map(Path::to_path_buf);
     std::fs::create_dir_all(folder).map_err(|e| format!("Couldn't make {}: {e}", folder.display()))?;
-    if let Some(top) = created.filter(|t| t.starts_with(project) && t != project) {
+    // Inside by where it really is, not by its name: `build/../../x` starts with the project's path.
+    let inside = |t: &PathBuf| match (t.canonicalize(), project.canonicalize()) {
+        (Ok(t), Ok(p)) => t.starts_with(&p) && t != p,
+        _ => false,
+    };
+    if let Some(top) = created.filter(inside) {
         let _ = std::fs::write(top.join(".gdignore"), "");
         let _ = std::fs::write(top.join(".gitignore"), "*\n");
     }
@@ -1111,6 +1122,10 @@ pub fn export_reveal(path: String) -> Result<(), AppError> {
 }
 
 #[cfg(test)]
+#[path = "fuzz/export.rs"]
+mod fuzz;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::export_presets::Op;
@@ -1305,6 +1320,25 @@ mod tests {
         // A project with no presets file.
         let bare = game(&d.path().join("bare"), &[]);
         assert!(plan(&bare, &[job("Linux", Mode::Release, None)]).is_err());
+        // A folder is no file to export to: its parent would be taken for the build's folder.
+        for folder in ["build/", ".", "./", "out/..", "build\\", "/abs/dir/"] {
+            for mode in [Mode::Release, Mode::Pack] {
+                assert_eq!(refused(&[job("Linux", mode, Some(folder))]), "Linux needs a file name to export to.", "{folder}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_build_folder_outside_the_project_gets_no_markers() {
+        let d = tempfile::tempdir().unwrap();
+        let p = d.path().join("game");
+        std::fs::create_dir_all(p.join("build")).unwrap();
+        // By its name it starts with the project's path; it is beside it.
+        prepare_folder(&p, &p.join("build/../../beside/x.zip")).unwrap();
+        assert!(d.path().join("beside").is_dir());
+        assert!(!d.path().join("beside/.gitignore").exists() && !d.path().join("beside/.gdignore").exists());
+        prepare_folder(&p, &p.join("out/linux/x.zip")).unwrap();
+        assert!(p.join("out/.gitignore").is_file() && p.join("out/.gdignore").is_file());
     }
 
     #[test]

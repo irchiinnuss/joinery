@@ -584,7 +584,15 @@ mod tests {
             ["\"", "+refs/"].concat(),
             ["\"", "+HEAD"].concat(),
         ];
-        for entry in std::fs::read_dir(dir).unwrap().flatten() {
+        // Every source, in subfolders too.
+        let mut files = Vec::new();
+        let mut todo = vec![dir];
+        while let Some(folder) = todo.pop() {
+            for entry in std::fs::read_dir(folder).unwrap().flatten() {
+                if entry.file_type().unwrap().is_dir() { todo.push(entry.path()) } else { files.push(entry) }
+            }
+        }
+        for entry in files {
             let name = entry.file_name().to_string_lossy().into_owned();
             if name == "team.rs" {
                 // This file names them only inside its own checks and tests.
