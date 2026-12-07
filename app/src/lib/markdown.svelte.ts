@@ -223,6 +223,24 @@ function renderToken(token: Token): { html: string; waiting: boolean } {
 
 // ---------- a reply still being written ----------
 
+/** `line` with its first "[words](address" that runs to the end unclosed (an image's
+ *  "![" too) as just its words: what /!?\[([^\]]*)\]\([^)]*$/ replaces with "$1", in one
+ *  pass (that pattern takes seconds on a long line of "[").
+ */
+function unfinishedLink(line: string): string {
+  const lastParen = line.lastIndexOf(")");
+  let close = -1;
+  for (let p = line.indexOf("["); p >= 0; p = line.indexOf("[", p + 1)) {
+    if (close < p) close = line.indexOf("]", p);
+    if (close < 0) break;
+    if (line[close + 1] === "(" && lastParen < close + 2) {
+      const start = p > 0 && line[p - 1] === "!" ? p - 1 : p;
+      return line.slice(0, start) + line.slice(p + 1, close);
+    }
+  }
+  return line;
+}
+
 /** The text with its unfinished end made whole, so what is half-written shows as what
  *  it is becoming (bold, code, a table) and not as stray marks that jump when it closes. */
 export function settle(src: string): string {
@@ -248,12 +266,12 @@ export function settle(src: string): string {
     // A table's first row: its rule line comes next, so it is a table from the start.
     return `${head}${last}\n|${" --- |".repeat(Math.max(1, cells(last)))}`;
   }
-  if (/^\s*\|.*\n$/.test(para) && para.trim().split("\n").length === 1 && /^\s*\|?[\s:|-]*$/.test(last)) {
+  if (/^\s*\|.*\n$/.test(para) && para.trim().split("\n").length === 1 && /^[\s:|-]*$/.test(last)) {
     // …and that rule line while it is being written.
     return `${head}|${" --- |".repeat(Math.max(1, cells(para)))}`;
   }
   // A link whose address hasn't finished: its words.
-  last = last.replace(/!?\[([^\]]*)\]\([^)]*$/, "$1");
+  last = unfinishedLink(last);
   const plain = last.replace(/`[^`]*`/g, "");
   // An opening mark with no words yet is left out; one with words is closed.
   if ((plain.match(/`/g)?.length ?? 0) % 2) return head + (last.endsWith("`") ? last.slice(0, -1) : `${last}\``);
@@ -305,17 +323,24 @@ function lexIncremental(text: string, streaming: boolean): Token[] {
   const combined = [...state.stableTokens, ...tailTokens];
   // Every token before the last one with words (which may still grow, and blank lines
   // after which a list or quote may still go on) is settled, as long as its raw text is
-  // exactly the next part of the tail (settle() only touches the end).
+  // exactly the next part of the tail (settle() only touches the end). The settled part
+  // ends at a blank line: settle() reads the paragraph the end is in, and the tail
+  // alone must read it as the whole text would (a heading's next line isn't a table's first row).
   let growing = tailTokens.length - 1;
   while (growing > 0 && tailTokens[growing].type === "space") growing--;
-  let advance = 0;
+  const blankAt = (n: number) => n >= 2 ? tailRaw[n - 1] === "\n" && tailRaw[n - 2] === "\n" : tailRaw[0] === "\n" && state.stableText.endsWith("\n");
+  let advance = 0, safe = 0, settled = 0;
   for (let i = 0; i < growing; i++) {
     const tok = tailTokens[i];
     if (!tailRaw.startsWith(tok.raw, advance)) break;
     advance += tok.raw.length;
-    state.stableTokens.push(tok);
+    if (blankAt(advance)) {
+      safe = advance;
+      settled = i + 1;
+    }
   }
-  state.stableText += tailRaw.slice(0, advance);
+  state.stableTokens.push(...tailTokens.slice(0, settled));
+  state.stableText += tailRaw.slice(0, safe);
   return combined;
 }
 
@@ -330,11 +355,15 @@ export function renderBlocks(text: string, streaming = false): Block[] {
   } catch {
     return [{ type: "paragraph", html: `<p>${escapeHtml(text)}</p>` }];
   }
+  // A reference link ("[x][r]") takes its address from the reply's definitions, so the same
+  // block's HTML is only the same under the same definitions.
+  const links = (tokens as Token[] & { links?: Record<string, unknown> }).links;
+  const defs = links && Object.keys(links).length ? `\u0000${JSON.stringify(links)}` : "";
   const out: Block[] = [];
   for (const token of tokens) {
     if (token.type === "space" || token.type === "def") continue;
     const pending = token.type === "mathBlock" && (token as Tokens.Generic).pending;
-    const id = `${pending ? "~" : ""}${token.type}\u0000${token.raw}`;
+    const id = `${pending ? "~" : ""}${token.type}\u0000${token.raw}${defs}`;
     let hit = cache.get(id);
     if (!hit || (hit.waiting && ((highlighter && asked.code) || (katex && asked.math)))) {
       if (cache.size > 4000) cache.clear();

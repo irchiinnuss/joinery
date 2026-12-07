@@ -53,15 +53,21 @@ const GLUED = /([a-z`)\]*"”’][.!?:])(?=[A-Z][a-z’']*(?: [A-Za-z`0-9]|, ))/
  *  catalog."). Shown, each starts its own paragraph again. Code is left as it is. */
 export function unglue(text: string): string {
   if (!/[.!?:][A-Z]/.test(text)) return text;
-  let fenced = false;
+  // The open code fence, if any: only the same mark, as long or longer, with nothing after it closes it.
+  let fence = "";
   return text
     .split("\n")
     .map((line) => {
-      if (/^ {0,3}(`{3,}|~{3,})/.test(line)) {
-        fenced = !fenced;
+      const mark = /^ {0,3}(`{3,}|~{3,})/.exec(line);
+      if (mark && !fence) {
+        fence = mark[1];
         return line;
       }
-      if (fenced || /^(?: {4}|\t)/.test(line)) return line;
+      if (mark && mark[1][0] === fence[0] && mark[1].length >= fence.length && !line.slice(mark[0].length).trim()) {
+        fence = "";
+        return line;
+      }
+      if (fence || /^(?: {4}|\t)/.test(line)) return line;
       // Outside `code` only.
       return line
         .split(/(`[^`]*`)/)
@@ -90,20 +96,20 @@ export function fromEntries(entries: ChatEntry[]): Item[] {
         break;
       case "step":
         if (HELPER.test(text)) items.push({ kind: "helper", id: "", title: text.replace(HELPER, "") || "Helper", state: "done", started: 0, ended: 0, items: [] });
-        else lastSteps(items, inferTool(text)).steps.push({ id: "", text, state: "done" });
+        else if (text.trim()) lastSteps(items, inferTool(text)).steps.push({ id: "", text, state: "done" });
         break;
       case "change":
-        if (e.transaction_id) {
-          items.push({ kind: "change", id: e.transaction_id, summary: String(e.summary ?? "") });
+        if (str(e.transaction_id)) {
+          items.push({ kind: "change", id: str(e.transaction_id), summary: str(e.summary) });
         }
         break;
       case "notice":
-        if (text) items.push({ kind: "notice", text, level: e.level ?? "info" });
+        if (text.trim()) items.push({ kind: "notice", text, level: str(e.level) || "info" });
         break;
       case "refusal": {
         // A tool call the gate turned away: shown with the gate's own reason.
-        const reason = String(e.reason ?? "").replace(/^.*?Blocked by Joinery policy:\s*/s, "");
-        const what = [e.server, e.tool].filter(Boolean).join(" · ");
+        const reason = str(e.reason).replace(/^.*?Blocked by Joinery policy:\s*/s, "");
+        const what = [str(e.server), str(e.tool)].filter(Boolean).join(" · ");
         items.push({ kind: "notice", text: `${what ? `${what} refused: ` : "Refused: "}${reason || text}`, level: "refuse" });
         break;
       }
@@ -236,11 +242,14 @@ export function applyEvent(items: Item[], event: HostEvent): boolean {
       else items.push({ kind: "agent", text: str(event.text) });
       return true;
     }
+    // A message or notice without words shows nothing (not an empty line).
     case "message":
-      if (event.level === "info" || !event.level) items.push({ kind: "agent", text: str(event.text) });
+      if (!str(event.text).trim()) return false;
+      if (event.level === "info" || !str(event.level)) items.push({ kind: "agent", text: str(event.text) });
       else items.push({ kind: "notice", text: str(event.text), level: str(event.level) });
       return true;
     case "notice":
+      if (!str(event.text).trim()) return false;
       items.push({ kind: "notice", text: str(event.text), level: str(event.level) || "info" });
       return true;
     case "trail": {
@@ -263,22 +272,22 @@ export function applyEvent(items: Item[], event: HostEvent): boolean {
       const found = id
         ? items.flatMap((i) => (i.kind === "steps" ? i.steps : [])).find((s) => s.id === id)
         : undefined;
-      const group = found ? null : lastSteps(items, event.note === "thought" ? "joinery" : inferTool(text));
       if (found) {
         found.text = str(event.text) || found.text;
         found.state = str(event.state) || found.state;
-      } else {
-        group!.steps.push({ id, text, state: str(event.state) || "running" });
-      }
+      } else if (text.trim()) {
+        lastSteps(items, event.note === "thought" ? "joinery" : inferTool(text)).steps.push({ id, text, state: str(event.state) || "running" });
+      } else return false;
       return true;
     }
     case "step": {
+      if (!str(event.text).trim()) return false;
       const tool = str(event.tool) || inferTool(str(event.text));
       lastSteps(items, tool).steps.push({ id: "", text: str(event.text), state: str(event.status) || "planned" });
       return true;
     }
     case "preview":
-      if (event.transaction_id) {
+      if (str(event.transaction_id)) {
         items.push({ kind: "change", id: str(event.transaction_id), summary: "" });
         return true;
       }
