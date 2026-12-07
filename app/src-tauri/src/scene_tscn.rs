@@ -512,6 +512,10 @@ pub fn set_props(text: &str, node: &str, props: &[(String, Option<String>)]) -> 
 }
 
 #[cfg(test)]
+#[path = "fuzz/scene_tscn.rs"]
+mod fuzz;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
