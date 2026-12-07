@@ -425,6 +425,14 @@ impl Document {
         (2..).map(|n| format!("{wanted} {n}")).find(|name| !taken.contains(name)).expect("some number is free")
     }
 
+    /// The number a new preset gets: one past the highest in the file.
+    fn next_index(&self) -> Result<u32, String> {
+        match self.preset_indices().into_iter().max() {
+            None => Ok(0),
+            Some(m) => m.checked_add(1).ok_or_else(|| format!("{FILE} has a preset numbered {m}; no number is left after it.")),
+        }
+    }
+
     fn has(&self, index: u32) -> Result<String, String> {
         let section = format!("preset.{index}");
         self.section(&section).map(|_| section).ok_or_else(|| "That preset is no longer in the file.".to_owned())
@@ -441,7 +449,7 @@ impl Document {
                     return Err(format!("{platform} isn't a platform a preset can be added for."));
                 }
                 let name = self.unique_name(name.as_deref().map(str::trim).filter(|n| !n.is_empty()).unwrap_or(short_name(platform)));
-                let index = self.preset_indices().into_iter().max().map_or(0, |m| m + 1);
+                let index = self.next_index()?;
                 // Godot runs one preset per platform from its own run bar: the first one.
                 let runnable = !self.presets().iter().any(|p| p.platform == *platform && p.runnable);
                 let path = export_path.clone().unwrap_or_else(|| default_export_path(platform, &defaults.game));
@@ -471,7 +479,7 @@ impl Document {
             Op::Duplicate { index } => {
                 let from = self.has(*index)?;
                 let name = self.unique_name(&format!("{} copy", self.get_string(&from, "name").unwrap_or_default()));
-                let new = self.preset_indices().into_iter().max().map_or(0, |m| m + 1);
+                let new = self.next_index()?;
                 let to = format!("preset.{new}");
                 self.end_line();
                 // Both sections are copied before anything is added after them.
@@ -919,6 +927,15 @@ kept=true
         let mut d = Document::parse("[preset.0]\nname=\"A\"");
         d.apply(&Op::Set { index: 0, key: "export_path".into(), value: json!("a"), option: false }, &game()).unwrap();
         assert_eq!(d.render(), "[preset.0]\nname=\"A\"\nexport_path=\"a\"\n");
+    }
+
+    #[test]
+    fn a_preset_with_the_last_number_leaves_no_number_for_another() {
+        let text = "[preset.4294967295]\nname=\"A\"\n";
+        let mut d = Document::parse(text);
+        assert!(d.apply(&Op::Add { platform: "macOS".into(), name: None, export_path: None }, &game()).unwrap_err().contains("no number is left"));
+        assert!(d.apply(&Op::Duplicate { index: u32::MAX }, &game()).unwrap_err().contains("no number is left"));
+        assert_eq!(d.render(), text);
     }
 
     #[test]
