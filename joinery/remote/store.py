@@ -49,6 +49,8 @@ NAME_LIMIT = 60
 DAY = 86_400
 #: The longest a device may last (`joinery remote expiry`).
 MAX_DAYS = 365
+#: How long a write waits for another process's (seconds).
+LOCK_SECONDS = 5.0
 
 
 class PairRefused(ValueError):
@@ -238,7 +240,17 @@ class Store:
         with self.lock_path.open("a+b") as stream:
             if created:
                 private_file(self.lock_path)
-            lock_file(stream)
+            # The lock never blocks: wait a little for another writer (the server's
+            # touch, the CLI's revoke) instead of failing beside it.
+            deadline = time.monotonic() + LOCK_SECONDS
+            while True:
+                try:
+                    lock_file(stream)
+                    break
+                except BlockingIOError:
+                    if time.monotonic() >= deadline:
+                        raise
+                    time.sleep(0.01)
             try:
                 data, damaged = self._load()
                 yield data
