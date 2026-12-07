@@ -552,6 +552,10 @@ pub async fn files_check(project: String, path: String) -> Result<serde_json::Va
 }
 
 #[cfg(test)]
+#[path = "fuzz/files.rs"]
+mod fuzz;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
