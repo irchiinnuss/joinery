@@ -523,6 +523,64 @@ def test_a_conflict_in_a_step_sends_no_further_step_prompts(
     assert host.gateway.turn.conflict == "yard.gd"
 
 
+def test_a_step_blocked_on_the_user_stops_the_rest_of_the_to_do(
+    host: Host,
+) -> None:
+    """A model's save refused for files only the user can declare: every later step
+    would meet the same refusal, so none is sent; the step is skipped, never
+    checked off as done, and the user hears once what to do."""
+    from mcp.types import CallToolResult, TextContent
+
+    (host.root / "joinery.toml").write_text(
+        '[tools]\nenabled=["godot"]\n[agents]\ntodo_go = "never"\n'
+    )
+    steps = ["Rebuild the rifle", "Rebuild the mower", "Rebuild the crow"]
+
+    async def plan(bridge: Any) -> AsyncIterator[Any]:
+        assert host.gateway is not None and host.gateway.turn is not None
+        answer = host.gateway.turn.propose_todo({"steps": steps, "done_when": []})
+        assert answer["status"] == "build_next"
+        yield Done(ok=True)
+
+    async def first(bridge: Any) -> AsyncIterator[Any]:
+        assert host.gateway is not None
+        host.stage({"yard.gd": "extends Node\n"})
+        refusal = (
+            "Error executing tool operate_document: Provenance recording failed: "
+            "art/newart/sheet_1.jpg: no recipe produces this file, so its origin "
+            "cannot be derived. Add a recipe, or declare it as a human import.; "
+            "art/textures/rifle/wood.png: no recipe produces this file, so its "
+            "origin cannot be derived. Add a recipe, or declare it as a human import."
+        )
+        host.gateway._note_blocker(
+            {"art/props/rifle.glb"},
+            CallToolResult(
+                content=[TextContent(type="text", text=refusal)], isError=True
+            ),
+        )
+        yield Message(text="The rifle wasn't saved: the newart images have no origin.")
+        yield Done(ok=True)
+
+    async def later(bridge: Any) -> AsyncIterator[Any]:
+        raise AssertionError("no prompt after a step that needs the user")
+        yield Done(ok=True)  # pragma: no cover
+
+    host.run(plan, first, later)
+    assert len(host.prompts) == 2  # the request and step 1 only
+    assert host.gateway is not None and host.gateway.turn is not None
+    blocker = host.gateway.user_blocker
+    assert "art/newart/sheet_1.jpg" in blocker and "wood.png" not in blocker
+    todo = host.gateway.turn.todo
+    assert todo is not None and todo.state(0) == "skipped"
+    said = [
+        e["text"]
+        for e in host.events
+        if e.get("kind") == "notice"
+        and "Stopped after step 1 of 3" in e.get("text", "")
+    ]
+    assert len(said) == 1 and "/setup" in said[0]
+
+
 def test_a_big_request_is_built_in_one_prompt_when_steps_run_together(
     host: Host,
 ) -> None:

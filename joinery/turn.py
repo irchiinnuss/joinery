@@ -10,6 +10,7 @@ provider is running.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import uuid
 from collections.abc import Awaitable, Callable, Mapping
@@ -562,6 +563,8 @@ class TurnController:
         self._sent_back = None
         self.prechecks = 0
         self.conflict = ""
+        with contextlib.suppress(AttributeError):
+            self.gateway.user_blocker = ""
         self._precheck_last = None
         self._unplaced_said = set()
         self.request = request
@@ -1559,6 +1562,8 @@ class TurnController:
             self.conflict = ""
             if checked.gate is not None:
                 status, after = "needs_user", NEXT_PRECHECK_ART
+                with contextlib.suppress(AttributeError):
+                    self.gateway.user_blocker = str(checked.gate["message"])
                 problems = [
                     Problem("art_gate", str(checked.gate["message"]), fixable=False)
                 ]
@@ -1606,6 +1611,10 @@ class TurnController:
         """
         tx = self.gateway.transaction
         if self.reviewer is None or not found or tx is None:
+            return None
+        if getattr(self.gateway, "user_blocker", ""):
+            # The work stopped on something only the user can clear: what is left is
+            # theirs to look at, not worth a reviewer's round and a send-back.
             return None
         printed = self._fingerprint()
         if (

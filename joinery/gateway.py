@@ -229,6 +229,43 @@ LANE_LIVE_SCENE = (
     "This scene is on screen or has unsaved edits, and the main request or another "
     "task is changing it live now. Change a scene that isn't open, or wait."
 )
+#: How an operation's provenance refusal starts (joinery.authoring._lock).
+PROVENANCE_FAILED = "Provenance recording failed: "
+#: A file nothing made, which only the user can declare (joinery.locking).
+NO_RECIPE = "no recipe produces this file"
+#: Folders a tool operation writes beside the model it names (textures, maps).
+TOOL_WRITTEN = ("art/textures/", "art/sources/")
+
+
+def unowned_files(text: str, named: set[str]) -> list[str]:
+    """The files a provenance refusal names that the call didn't name: no step's
+    operation can make their origin, only the user can declare it."""
+    _before, found, rest = text.partition(PROVENANCE_FAILED)
+    if not found:
+        return []
+    files = []
+    for problem in rest.split("; "):
+        rel, _sep, why = problem.partition(": ")
+        if not why.startswith(NO_RECIPE) or not rel or rel in named:
+            continue
+        if rel.startswith(TOOL_WRITTEN):
+            continue  # an operation may write these beside its model: not certain
+        files.append(rel)
+    return files
+
+
+def origin_blocker(files: list[str]) -> str:
+    """The plain words for files whose origin only the user can declare."""
+    shown = ", ".join(files[:3]) + (
+        f" and {len(files) - 3} more" if len(files) > 3 else ""
+    )
+    return (
+        f"Joinery can't save any model while {len(files)} file(s) under art/ have no "
+        f"recorded origin ({shown}). Only you can say where they came from: add them "
+        "as your own imports or references in /setup, or move them out of art/."
+    )
+
+
 ART_GATE_MESSAGE = (
     "Before Journeyman makes anything, agree how your game should look. "
     "Review the look, then approve these rules."
@@ -513,6 +550,10 @@ class ProjectGateway:
         #: The machine's own problem a call or a long step ran into this turn (a full
         #: disk, Docker down), said plainly; the turn's failure carries it.
         self.machine_problem = ""
+        #: What only the user can clear, met this turn by a call (the art gate, files
+        #: whose origin only they can declare): a to-do's later steps would all meet
+        #: it again, so they wait (bridge.turn_runner._step_by_step).
+        self.user_blocker = ""
         self.runtime_owned = False
         self.runtime_config: str | None = None
         self.runtime_injected: str | None = None
@@ -803,7 +844,22 @@ class ProjectGateway:
                 self._note_repeats(server, tool, result)
                 if result.is_error:
                     attrs[metrics.ERROR_TYPE] = "tool_error"
+                    self._note_blocker(named, result)
                 return result
+
+    def _note_blocker(self, named: set[str], result: CallToolResult) -> None:
+        """Keep a refusal only the user can clear (``user_blocker``): the art gate, or
+        an origin refusal for files this call didn't name, which only the user can
+        declare. Said once to the user when the steps stop."""
+        if self.art_gate is not None:
+            self.user_blocker = str(self.art_gate.get("message") or ART_GATE_MESSAGE)
+            return
+        text = " ".join(
+            part.text for part in result.content if isinstance(part, TextContent)
+        )
+        unowned = unowned_files(text, named)
+        if unowned:
+            self.user_blocker = origin_blocker(unowned)
 
     def _note_repeats(self, server: str, tool: str, result: CallToolResult) -> None:
         """Tell an agent when it repeats a tool call that failed the same way."""

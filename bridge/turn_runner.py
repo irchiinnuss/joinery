@@ -688,6 +688,38 @@ def _conflicted(controller: TurnController) -> bool:
     return bool(getattr(controller, "conflict", ""))
 
 
+#: Said once when a to-do stops on something only the user can clear.
+STEPS_WAIT = (
+    "Stopped after step {n} of {total}: {blocker} The other {left} step(s) would "
+    "meet the same, so they haven't run; they wait on the to-do."
+)
+
+
+def _stop_blocked(
+    controller: TurnController, todo: done_when.Todo, index: int, emit: Emit
+) -> bool:
+    """Step ``index`` met something only the user can clear (the gateway's
+    ``user_blocker``: the art gate, files whose origin only they can declare, a
+    precheck that needs them). Every later step would meet it again, so the to-do
+    stops here: the step is marked skipped (never done), and the user hears once
+    what to do. True when it stopped."""
+    blocker = str(getattr(controller.gateway, "user_blocker", "") or "")
+    if not blocker:
+        return False
+    if todo.state(index) not in {"done", "skipped"} and controller.todo is todo:
+        with contextlib.suppress(ValueError, TypeError):
+            controller.todo_step(
+                {"step": index + 1, "state": "skipped", "note": "Waits for you"}
+            )
+    left = len(todo.steps) - index - 1
+    if left > 0:
+        text = STEPS_WAIT.format(
+            n=index + 1, total=len(todo.steps), blocker=blocker.rstrip(), left=left
+        )
+        emit({"kind": "notice", "level": "info", "text": text})
+    return True
+
+
 async def _step_by_step(
     controller: TurnController,
     bridge: AgentBridge,
@@ -713,15 +745,23 @@ async def _step_by_step(
     _begin_step(controller, todo, 0)
     ok = await stream(controller, bridge, _capped(first, todo, 0), emit, timing)
     prompts += 1
+    blocked = _stop_blocked(controller, todo, 0, emit)
     if (
         ok
+        and not blocked
         and not controller.quota
         and not _submitted(controller)
         and not _conflicted(controller)
     ):
         prompts += await _end_step(controller, bridge, first, emit, timing, todo, 0)
     for index in range(1, len(todo.steps)):
-        if not ok or controller.quota or _submitted(controller) or _conflicted(controller):
+        if (
+            not ok
+            or blocked
+            or controller.quota
+            or _submitted(controller)
+            or _conflicted(controller)
+        ):
             break
         if todo.state(index) in {"done", "skipped"} and index < len(todo.steps) - 1:
             continue  # the agent did it already
@@ -736,8 +776,10 @@ async def _step_by_step(
         _begin_step(controller, todo, index)
         ok = await stream(controller, bridge, _capped(step, todo, index), emit, timing)
         prompts += 1
+        blocked = _stop_blocked(controller, todo, index, emit)
         if (
             ok
+            and not blocked
             and not controller.quota
             and not _submitted(controller)
             and not _conflicted(controller)
@@ -789,6 +831,8 @@ async def _end_step(
     fix them, at the request's own effort. Returns the prompts that took."""
     if index == len(todo.steps) - 1 or controller.todo is not todo:
         return 0
+    if getattr(controller.gateway, "user_blocker", ""):
+        return 0  # nothing was made: never checked off as done
     asked = 0
     while todo.state(index) not in {"done", "skipped"}:
         note = done_when.step_note(controller.reply)
