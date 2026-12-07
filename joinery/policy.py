@@ -23,10 +23,11 @@ import itertools
 import re
 import shlex
 import tomllib
+import unicodedata
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import unquote, urlparse
 
 from joinery.catalog import ROOT
 from joinery.shell_words import ShellParseError, invocations, program_name
@@ -434,10 +435,19 @@ def native_violation(native: str) -> Verdict | None:
 _DOTS = str.maketrans({"。": ".", "．": ".", "｡": "."})
 
 
+def host_text(text: str) -> str:
+    """``text`` with host names spelt as a resolver reads them: percent-escapes
+    decoded, compatibility forms folded (NFKC: full-width letters and dots), every
+    kind of full stop a dot, lower case. Judged beside the text as written, so this
+    only ever finds more."""
+    decoded = unquote(text, errors="replace")
+    return unicodedata.normalize("NFKC", decoded).translate(_DOTS).lower()
+
+
 def url_host(url: str) -> str:
-    """The host ``url`` reaches, as a resolver reads it: lower case, every kind of
-    dot a dot, without the root's trailing dot (``host.`` is ``host``)."""
-    return (urlparse(url).hostname or "").translate(_DOTS).lower().rstrip(".")
+    """The host ``url`` reaches, as a resolver reads it (:func:`host_text`), without
+    the root's trailing dot (``host.`` is ``host``)."""
+    return host_text(urlparse(url).hostname or "").rstrip(".")
 
 
 def url_violation(url: str, denylist: Denylist) -> Verdict | None:
@@ -445,7 +455,7 @@ def url_violation(url: str, denylist: Denylist) -> Verdict | None:
     if not host:
         # No scheme ("host/v1"), or a fetch tool's prompt that holds the address
         # (Gemini CLI's web_fetch): judged as text, like a command.
-        return _named_host(url.translate(_DOTS), denylist)
+        return _named_host(url, denylist)
     for denied in denylist.hosts:
         if _host_matches(host, denied):
             return Verdict(
@@ -461,15 +471,16 @@ def url_violation(url: str, denylist: Denylist) -> Verdict | None:
 
 
 def _named_host(text: str, denylist: Denylist) -> Verdict | None:
-    """The stop for a denied host or asset site ``text`` names, if it names one."""
-    lowered = text.lower()
+    """The stop for a denied host or asset site ``text`` names, if it names one:
+    as written, or as a resolver reads it (:func:`host_text`)."""
+    spellings = (text.lower(), host_text(text))
     for denied in denylist.hosts:
-        if _mentions(lowered, denied):
+        if any(_mentions(lowered, denied) for lowered in spellings):
             return Verdict(
                 Severity.STOP, f"{denied} is a blocked generative host", denied
             )
     for denied in denylist.assets:
-        if _mentions(lowered, denied):
+        if any(_mentions(lowered, denied) for lowered in spellings):
             return Verdict(
                 Severity.STOP, f"{denied} is an asset site: assets are never fetched"
             )

@@ -42,6 +42,38 @@ def test_an_installer_by_path_or_version_installs_the_same_package(
     assert verdict is not None and verdict.severity is Severity.STOP
 
 
+def spellings(host: str) -> dict[str, str]:
+    """``host`` as a resolver still reads it."""
+    return {
+        "h": host,
+        "H": host.upper(),
+        "fw": host.replace(".", "。"),  # ideographic full stop
+        "ff0e": host.replace(".", "．"),  # full-width full stop
+        "ff61": host.replace(".", "｡"),  # half-width ideographic full stop
+        "pct": "".join(f"%{b:02X}" for b in host.encode()),
+        "wide": "".join(chr(ord(c) + 0xFEE0) if "a" <= c <= "z" else c for c in host),
+    }
+
+
+@pytest.mark.parametrize("form", ["fw", "ff0e", "ff61", "pct", "wide", "H"])
+@pytest.mark.parametrize(
+    "command", ["curl -s https://{x}/v1", "wget '{x}./models'", "bash -c 'curl {x}'"]
+)
+def test_a_host_in_a_command_is_the_host_a_resolver_reaches(
+    form: str, command: str
+) -> None:
+    for host in (*DENY.hosts, *DENY.assets):
+        spelt = command.format(x=spellings(host)[form])
+        verdict = command_violation(spelt, DENY)
+        assert verdict is not None and verdict.severity is Severity.STOP, spelt
+
+
+def test_a_url_naming_a_host_only_in_its_query_is_still_read() -> None:
+    host = DENY.hosts[0]
+    pct = "".join(f"%{b:02X}" for b in host.encode())
+    assert url_violation(f"https://docs.example.org/?q={pct}", DENY) is None
+
+
 @pytest.mark.parametrize("split", ['{a}""{b}', "{a}''{b}", "{a}\\{b}"])
 @pytest.mark.parametrize("wrapper", ["{c}", "bash -c '{c}'", "echo $({c})"])
 def test_a_host_split_by_quotes_is_the_host_the_shell_reaches(
@@ -62,11 +94,16 @@ def test_a_host_split_by_quotes_is_the_host_the_shell_reaches(
         "https://{fw}/v1",
         "{h}/v1",
         "Summarize https://{h}/v1 for me",
+        "https://{ff0e}/v1",
+        "https://{ff61}./v1",
+        "https://{pct}/v1",
+        "https://{wide}/v1",
+        "Summarize https://{fw}/v1",
     ],
 )
 def test_a_fetched_host_is_the_host_a_resolver_reaches(url: str) -> None:
     for host in (*DENY.hosts, *DENY.assets):
-        spelt = url.format(h=host, H=host.upper(), fw=host.replace(".", "。"))
+        spelt = url.format(**spellings(host))
         verdict = url_violation(spelt, DENY)
         assert verdict is not None and verdict.severity is Severity.STOP, spelt
 
