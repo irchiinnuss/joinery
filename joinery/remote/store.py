@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import contextlib
 import hashlib
+import json
 import os
 import secrets
 import time
@@ -59,6 +60,13 @@ def digest(secret: str) -> str:
     return hashlib.sha256(secret.encode("utf-8", "surrogatepass")).hexdigest()
 
 
+def same(stored: Any, wanted: str) -> bool:
+    """A stored hash equals ``wanted``, in constant time. As bytes: a damaged file's
+    non-ASCII text can't make compare_digest raise."""
+    held = (stored if isinstance(stored, str) else "").encode("utf-8", "surrogatepass")
+    return secrets.compare_digest(held, wanted.encode())
+
+
 def normal_code(code: str) -> str:
     """A typed code as stored: letters and digits only, upper case."""
     return "".join(ch for ch in code.upper() if ch.isalnum())
@@ -86,15 +94,96 @@ def public(device: dict[str, Any], now: float | None = None) -> dict[str, Any]:
     return shown
 
 
+def number(value: Any, default: float = 0.0) -> float:
+    """``value`` as a finite number, else ``default``: a damaged state file's "abc",
+    null or NaN never raises, and a device whose times can't be read has expired."""
+    if isinstance(value, bool):
+        return default
+    try:
+        found = float(value)
+    except (TypeError, ValueError, OverflowError):
+        return default
+    # Not NaN (NaN < inf is false) and not infinite.
+    return found if abs(found) < float("inf") else default
+
+
 def state_of(device: dict[str, Any], now: float) -> str:
     if device.get("revoked_at"):
         return "revoked"
-    if now >= float(device.get("expires_at", 0)):
+    if now >= number(device.get("expires_at")):
         return "expired"
-    unused = float(device.get("unused_days", UNUSED_DAYS)) * DAY
-    if now >= float(device.get("last_seen", device.get("created", 0))) + unused:
+    unused = number(device.get("unused_days", UNUSED_DAYS)) * DAY
+    if now >= number(device.get("last_seen", device.get("created"))) + unused:
         return "expired"
     return "active"
+
+
+def _dicts(value: Any) -> tuple[list[dict[str, Any]], bool]:
+    """The dicts of a list, and whether anything else was there."""
+    if not isinstance(value, list):
+        return [], value is not None
+    kept = [item for item in value if isinstance(item, dict)]
+    return kept, len(kept) != len(value)
+
+
+def _strings(value: Any) -> bool:
+    return isinstance(value, list) and all(isinstance(item, str) for item in value)
+
+
+def sound(data: Any) -> tuple[dict[str, Any], bool]:
+    """``data`` as a state every reader can walk (lists of dicts, a device's scopes and
+    projects lists of names), and whether anything had to be put right. A device whose
+    scopes can't be read may do nothing; one whose projects can't be read reaches none."""
+    damaged = not isinstance(data, dict) or data.get("version") != VERSION
+    state: dict[str, Any] = dict(data) if isinstance(data, dict) and not damaged else {}
+    state["version"] = VERSION
+    for name in ("devices", "pairings", "requests"):
+        state[name], wrong = _dicts(state.get(name, []))
+        damaged |= wrong
+    for device in state["devices"]:
+        if not isinstance(device.get("id"), str) or not device["id"]:
+            device["id"], damaged = "d_" + secrets.token_hex(6), True
+        if not isinstance(device.get("name"), str):
+            device["name"], damaged = "Phone", True
+        scopes = device.get("scopes", [])
+        if not _strings(scopes) or any(s not in SCOPES for s in scopes):
+            # Never read a scope out of a string ("decide" in "undecided").
+            kept = [s for s in SCOPES if s in scopes] if _strings(scopes) else []
+            device["scopes"], damaged = kept, True
+        if not _strings(device.get("projects", [])):
+            device["projects"], damaged = ["-"], True
+        device["push"], wrong = _dicts(device.get("push", []))
+        damaged |= wrong
+    for request in state["requests"]:
+        if not _strings(request.get("scopes", [])):
+            request["scopes"], damaged = [], True
+    for pairing in state["pairings"]:
+        if not _strings(pairing.get("scopes", [])):
+            pairing["scopes"], damaged = [], True
+    lockout = state.get("lockout", {"failures": [], "until": 0})
+    if not isinstance(lockout, dict) or not isinstance(
+        lockout.get("failures", []), list
+    ):
+        lockout, damaged = {"failures": [], "until": 0}, True
+    state["lockout"] = lockout
+    config = state.get("config", {})
+    if not isinstance(config, dict):
+        config, damaged = {}, True
+    state["config"] = config
+    cleaned = _utf8(state)
+    return cleaned, damaged or cleaned != state
+
+
+def _utf8(value: Any) -> Any:
+    """``value`` with every lone surrogate (JSON's "\\ud800") made U+FFFD, so whatever
+    is read can be sent as UTF-8."""
+    if isinstance(value, str):
+        return value.encode("utf-8", "surrogatepass").decode("utf-8", "replace")
+    if isinstance(value, list):
+        return [_utf8(item) for item in value]
+    if isinstance(value, dict):
+        return {_utf8(k): _utf8(v) for k, v in value.items()}
+    return value
 
 
 def enabled(home: Path | None = None) -> bool:
@@ -118,31 +207,61 @@ class Store:
     # --- File ---------------------------------------------------------------------------
 
     def read(self) -> dict[str, Any]:
-        data = read_json(self.path)
-        if not isinstance(data, dict) or data.get("version") != VERSION:
-            data = {}
-        data.setdefault("version", VERSION)
-        data.setdefault("devices", [])
-        data.setdefault("pairings", [])
-        data.setdefault("requests", [])
-        data.setdefault("lockout", {"failures": [], "until": 0})
-        data.setdefault("config", {})
-        return data
+        try:
+            return self._load()[0]
+        except OSError:
+            # Unreadable (a folder in its place, no permission): nobody is paired.
+            return sound({})[0]
+
+    def _load(self) -> tuple[dict[str, Any], bytes | None]:
+        """The state, and the file's bytes when it is damaged (not JSON, cut short,
+        another version, or with parts of the wrong type), so they can be kept.
+        OSError when it is there but can't be read: it is never written over then."""
+        try:
+            raw = self.path.read_bytes()
+        except FileNotFoundError:
+            return sound({})[0], None
+        try:
+            data = json.loads(raw)
+        except (ValueError, RecursionError):
+            data = None
+        state, damaged = sound(data)
+        # An empty file holds nothing to keep.
+        return state, raw if damaged and raw.strip() else None
 
     @contextlib.contextmanager
     def edit(self) -> Iterator[dict[str, Any]]:
-        """The state under the lock; written back when the block ends without error."""
+        """The state under the lock; written back when the block ends without error.
+        A damaged file is never written over unkept: its bytes go beside it first
+        (``devices.json.damaged-<time>``) and the audit log says so."""
         created = not self.lock_path.exists()
         with self.lock_path.open("a+b") as stream:
             if created:
                 private_file(self.lock_path)
             lock_file(stream)
             try:
-                data = self.read()
+                data, damaged = self._load()
                 yield data
+                if damaged:
+                    self._keep_damaged(damaged)
                 write_private_json(self.path, data)
             finally:
                 unlock_file(stream)
+
+    def _keep_damaged(self, raw: bytes) -> None:
+        kept = self.home / f"devices.json.damaged-{time.time_ns()}"
+        descriptor = os.open(kept, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(descriptor, "wb") as stream:
+            stream.write(raw)
+        private_file(kept)
+        from joinery.remote import audit
+
+        audit.record(
+            "store",
+            "error",
+            home=self.home,
+            reason=f"devices.json was damaged; kept as {kept.name}",
+        )
 
     # --- Settings -----------------------------------------------------------------------
 
@@ -180,7 +299,7 @@ class Store:
         }
         with self.edit() as data:
             data["pairings"] = [
-                p for p in data["pairings"] if float(p.get("expires", 0)) > now
+                p for p in data["pairings"] if number(p.get("expires")) > now
             ]
             data["pairings"].append(pairing)
         return {
@@ -201,7 +320,7 @@ class Store:
                 return "stopped"
             if pairing.get("used"):
                 return "used"
-            return "expired" if float(pairing.get("expires", 0)) <= now else "waiting"
+            return "expired" if number(pairing.get("expires")) <= now else "waiting"
         return "unknown"
 
     def redeem(
@@ -224,29 +343,28 @@ class Store:
         with self.edit() as data:
             lockout = data["lockout"]
             match = next(
-                (
-                    p
-                    for p in data["pairings"]
-                    if secrets.compare_digest(str(p.get("code_sha256", "")), wanted)
-                ),
+                (p for p in data["pairings"] if same(p.get("code_sha256"), wanted)),
                 None,
             )
             if (
                 match is None
                 or match.get("used")
                 or match.get("stopped")
-                or float(match["expires"]) <= now
+                or number(match.get("expires")) <= now
             ):
                 failures = [
-                    float(t)
+                    number(t)
                     for t in lockout.get("failures", [])
-                    if float(t) > now - FAILURE_SECONDS
+                    if number(t) > now - FAILURE_SECONDS
                 ]
                 failures.append(now)
                 lockout["failures"] = failures
                 if len(failures) >= MAX_FAILURES:
                     for pairing in data["pairings"]:
-                        if not pairing.get("used") and float(pairing["expires"]) > now:
+                        if (
+                            not pairing.get("used")
+                            and number(pairing.get("expires")) > now
+                        ):
                             pairing["stopped"] = now
                     lockout["failures"] = []
                     lockout["stopped_at"] = now
@@ -266,7 +384,7 @@ class Store:
                 match["used"] = True
                 request = {
                     "id": "r_" + secrets.token_hex(8),
-                    "pairing_id": match["id"],
+                    "pairing_id": str(match.get("id", "")),
                     "name": device_name(name),
                     "platform": device_name(platform) if platform else "",
                     "peer": peer[:100],
@@ -280,7 +398,7 @@ class Store:
                 data["requests"] = [
                     r
                     for r in data["requests"]
-                    if float(r.get("expires", 0)) > now - PAIR_SECONDS
+                    if number(r.get("expires")) > now - PAIR_SECONDS
                 ]
                 data["requests"].append(request)
                 data["_request"] = request
@@ -300,7 +418,7 @@ class Store:
             {k: v for k, v in r.items() if not k.endswith("_sha256")}
             for r in self.read()["requests"]
             if r.get("state") == "waiting"
-            and float(r.get("expires", 0)) > now
+            and number(r.get("expires")) > now
             and (not pairing_id or r.get("pairing_id") == pairing_id)
         ]
 
@@ -315,24 +433,24 @@ class Store:
             )
             if request is None or request.get("state") != "waiting":
                 raise ValueError("That pairing request is no longer waiting.")
-            if float(request.get("expires", 0)) <= now:
+            if number(request.get("expires")) <= now:
                 request["state"] = "expired"
                 data["_expired"] = True
             elif allow:
                 config = data["config"]
                 device = {
                     "id": "d_" + secrets.token_hex(6),
-                    "name": request["name"],
+                    "name": device_name(str(request.get("name", ""))),
                     "platform": request.get("platform", ""),
                     "scopes": list(request.get("scopes", DEFAULT_SCOPES)),
                     "projects": [],
-                    "token_sha256": request["token_sha256"],
+                    "token_sha256": str(request.get("token_sha256", "")),
                     "created": now,
                     "last_seen": now,
                     "last_action": "",
-                    "unused_days": float(config.get("unused_days", UNUSED_DAYS)),
+                    "unused_days": number(config.get("unused_days"), UNUSED_DAYS),
                     "expires_at": now
-                    + float(config.get("absolute_days", ABSOLUTE_DAYS)) * DAY,
+                    + number(config.get("absolute_days"), ABSOLUTE_DAYS) * DAY,
                     "revoked_at": 0,
                 }
                 data["devices"].append(device)
@@ -351,12 +469,10 @@ class Store:
         for request in self.read()["requests"]:
             if request.get("id") != request_id:
                 continue
-            if not secrets.compare_digest(
-                str(request.get("secret_sha256", "")), digest(secret)
-            ):
+            if not same(request.get("secret_sha256"), digest(secret)):
                 break
             state = str(request.get("state", "waiting"))
-            if state == "waiting" and float(request.get("expires", 0)) <= time.time():
+            if state == "waiting" and number(request.get("expires")) <= time.time():
                 state = "expired"
             return {"state": state, "device_id": str(request.get("device_id", ""))}
         return {"state": "unknown", "device_id": ""}
@@ -375,10 +491,10 @@ class Store:
             return None
         wanted = digest(token)
         for device in self.read()["devices"]:
-            if secrets.compare_digest(str(device.get("token_sha256", "")), wanted):
+            if same(device.get("token_sha256"), wanted):
                 if state_of(device, now) != "active":
                     return None
-                if now - float(device.get("last_seen", 0)) >= SEEN_EVERY:
+                if now - number(device.get("last_seen")) >= SEEN_EVERY:
                     self.touch(str(device["id"]), now=now)
                 return public(device, now)
         return None
@@ -476,7 +592,7 @@ class Store:
             config["absolute_days"] = absolute
             for device in data["devices"]:
                 device["unused_days"] = unused
-                device["expires_at"] = float(device.get("created", 0)) + absolute * DAY
+                device["expires_at"] = number(device.get("created")) + absolute * DAY
         return self.config()
 
     def set_projects(self, device_id: str, projects: list[str]) -> dict[str, Any]:
