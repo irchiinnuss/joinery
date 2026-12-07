@@ -6,4 +6,5 @@
   window.addEventListener("error", event => write("error " + event.message + " " + event.filename + ":" + event.lineno));
   window.addEventListener("unhandledrejection", event => write("rejection " + String(event.reason)));
   window.addEventListener("load", () => write("document-" + document.visibilityState));
+  document.addEventListener("visibilitychange", () => write("visibility-" + document.visibilityState));
 })();

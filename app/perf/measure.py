@@ -7,6 +7,8 @@ waits for the UI's marks (first-frame, project-ready), and stops it. The last
 run stays up 10 s more for the idle RSS. Read-only: it only opens the project.
 """
 
+from __future__ import annotations
+
 import os
 import statistics
 import subprocess
@@ -19,13 +21,38 @@ REQUIRED_MARKS = ("ui-start", "first-frame", "project-ready")
 
 
 def marks(log: Path) -> dict[str, int]:
-    out = {}
+    """`PERF <name> <unix ms>` lines; a name may have spaces (an error's message)."""
+    out: dict[str, int] = {}
     if log.exists():
-        for line in log.read_text().splitlines():
+        for line in log.read_text(errors="replace").splitlines():
             parts = line.split()
-            if len(parts) == 3 and parts[0] == "PERF":
-                out.setdefault(parts[1], int(parts[2]))
+            if len(parts) >= 3 and parts[0] == "PERF" and parts[-1].isdigit():
+                out.setdefault(" ".join(parts[1:-1]), int(parts[-1]))
     return out
+
+
+def why_missing(m: dict[str, int], missing: list[str]) -> str:
+    """What the marks that did arrive say about the ones that didn't."""
+    errors = [k for k in m if k.startswith(("error ", "rejection "))]
+    if errors:
+        return "the UI reported an error: " + "; ".join(errors[:3])
+    if "ui-start" not in m:
+        return "the UI's code never ran (no ui-start): the webview didn't load the app"
+    if "ui-mounted" not in m:
+        return "the UI's code ran but the app never mounted"
+    hidden = {"hidden-at-start", "document-hidden", "visibility-hidden"} & set(m)
+    if hidden and "first-frame" in missing:
+        return (
+            "the window was never visible (" + ", ".join(sorted(hidden)) + "): WebKit draws no "
+            "frames while the display sleeps, the screen is locked or the window is covered, "
+            "so first-frame and project-ready can't be measured. Not a startup hang; rerun "
+            "with the display awake and the window on screen"
+        )
+    if "first-frame" in missing:
+        return "the app mounted but no frame was drawn"
+    if "project-loaded" in m:
+        return "the project was shown but its frame was never drawn"
+    return "the project never finished opening"
 
 
 def _rss_kb(pids: list[str]) -> int:
@@ -67,7 +94,7 @@ def run(binary: str, project: str, idle: bool, timeout: float = 60.0) -> tuple[d
     missing = [k for k in REQUIRED_MARKS if k not in m]
     if missing:
         tail = out_log.read_text(errors="replace")[-600:].strip()
-        reason = f"missing marks {', '.join(missing)} (exit={proc.returncode}, log={out_log})"
+        reason = f"missing marks {', '.join(missing)}: {why_missing(m, missing)} (exit={proc.returncode}, log={out_log})"
         if tail:
             reason += f"\n{tail}"
     return {k: v - t0 for k, v in m.items()}, app_rss, child_rss, reason

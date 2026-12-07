@@ -154,11 +154,18 @@
   let ready = $state(false);
   $effect(() => {
     document.body.dataset.ready = ready ? "true" : "false";
-    if (ready) requestAnimationFrame(() => void perfMark(app.project ? "project-ready" : "start-ready"));
+    if (!ready) return;
+    // Shown in the page now; drawn on the next frame (which waits while the window is hidden).
+    void perfMark(app.project ? "project-loaded" : "start-loaded");
+    requestAnimationFrame(() => void perfMark(app.project ? "project-ready" : "start-ready"));
   });
 
   onMount(() => {
-    // The first frame the user sees, then each screen becoming usable.
+    // The first frame the user sees, then each screen becoming usable. Frames wait while
+    // the window can't be seen (display asleep, screen locked, window covered), so the UI
+    // being up is marked on its own, and a hidden start says so (app/perf/measure.py).
+    void perfMark("ui-mounted");
+    if (document.hidden) void perfMark("hidden-at-start");
     requestAnimationFrame(() => requestAnimationFrame(() => void perfMark("first-frame")));
     initTheme();
     installContextMenu();
