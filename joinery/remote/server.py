@@ -173,7 +173,11 @@ class Guard:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
-        headers = {k.decode().lower(): v.decode() for k, v in scope["headers"]}
+        # Latin-1, as HTTP (and Starlette) reads them: a header may carry any byte.
+        headers = {
+            k.decode("latin-1").lower(): v.decode("latin-1")
+            for k, v in scope["headers"]
+        }
         refusal = self.server.refuse_request(str(scope.get("method", "GET")), headers)
 
         async def secured(message: Message) -> None:
