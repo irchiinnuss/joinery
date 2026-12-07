@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import difflib
 import json
 import shutil
@@ -488,6 +489,8 @@ class ProjectGateway:
         self.view_editor: Callable[[], Awaitable[dict[str, Any]]] | None = None
         self._discovery_cache: tuple[float, dict[str, Any]] | None = None
         self._discovery_lock = asyncio.Lock()
+        #: The background connecting a proposed plan started (warm_tools).
+        self._warming: asyncio.Task[None] | None = None
         #: One connect at a time per app: lanes share the project's connections.
         self._connecting: dict[str, asyncio.Lock] = {}
         #: Which task changes which file, shared by every lane of this project.
@@ -721,6 +724,30 @@ class ProjectGateway:
             async with lock:
                 await connection.connect()
         return connection
+
+    def warm_tools(self) -> None:
+        """Connect the project's tools in the background (a plan was just proposed:
+        its build lists them first, and connecting them took 12-16 s on Yard Day).
+        Quiet: the card says nothing for it, and a failure waits for the build's own
+        discovery, which says it."""
+        root = self._root
+        if root._warming is not None and not root._warming.done():
+            return
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            return
+
+        async def warm() -> None:
+            async with root._discovery_lock:
+                if root._discovery_cache:
+                    return
+                with contextlib.suppress(Exception):
+                    result = await root._discover(lambda _text: None)
+                    if all(s.get("connected") for s in result["servers"]):
+                        root._discovery_cache = (time.monotonic(), result)
+
+        root._warming = loop.create_task(warm())
 
     async def discover(self) -> dict[str, Any]:
         """The project's tools. Lanes share the chat's connections and cache, but
@@ -2273,6 +2300,12 @@ class ProjectGateway:
         return tx.id
 
     async def close(self) -> None:
+        warming = getattr(self, "_warming", None) if self._root is self else None
+        self._warming = None
+        if warming is not None and not warming.done():
+            warming.cancel()
+            with contextlib.suppress(asyncio.CancelledError, Exception):
+                await warming
         await self.stop_media()
         await self._close_check()
         if self.transaction is not None and self.transaction.state == "staging":

@@ -666,6 +666,12 @@ class TurnController:
             self.todo = todo
             self.steps_together = together
             self.build_next = split
+        if split or wait:
+            # Its build starts by listing the project's tools: connect them now,
+            # while the plan is said (or waits for Go), not after.
+            warm = getattr(self.gateway, "warm_tools", None)
+            if warm is not None:
+                warm()
         self.emit(
             {"kind": "todo", **todo.as_dict(), "state": "waiting" if wait else "going"}
         )
