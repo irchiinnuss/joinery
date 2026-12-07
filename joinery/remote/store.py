@@ -55,7 +55,8 @@ class PairRefused(ValueError):
 
 
 def digest(secret: str) -> str:
-    return hashlib.sha256(secret.encode()).hexdigest()
+    # surrogatepass: JSON can carry a lone surrogate ("\ud800"), which UTF-8 can't.
+    return hashlib.sha256(secret.encode("utf-8", "surrogatepass")).hexdigest()
 
 
 def normal_code(code: str) -> str:
