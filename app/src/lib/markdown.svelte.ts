@@ -266,44 +266,56 @@ export function settle(src: string): string {
 
 const cache = new Map<string, { html: string; waiting: boolean }>();
 
-/** Incremental lexer state for the currently streaming reply so only the
- *  mutable tail block is re-lexed on each delta (PERF-04). */
-let streamLex: { stableText: string; stableTokens: Token[] } = { stableText: "", stableTokens: [] };
+/** What is settled of a reply being written: its complete leading blocks, lexed once.
+ *  Each delta re-lexes only the text after them (PERF-04). Several replies can stream
+ *  at once (parallel chats), so a few are kept, each found by its text. */
+interface StreamLex { stableText: string; stableTokens: Token[] }
+const streams: StreamLex[] = [];
+const MAX_STREAMS = 8;
+
+/** The stream whose settled text starts `text` (the longest), or a new one. */
+function streamFor(text: string): StreamLex {
+  let best: StreamLex | undefined;
+  for (const s of streams) {
+    if (s.stableText && text.startsWith(s.stableText) && (!best || s.stableText.length > best.stableText.length)) best = s;
+  }
+  if (best) {
+    // Most recently used last.
+    streams.splice(streams.indexOf(best), 1);
+    streams.push(best);
+    return best;
+  }
+  const fresh: StreamLex = { stableText: "", stableTokens: [] };
+  streams.push(fresh);
+  if (streams.length > MAX_STREAMS) streams.shift();
+  return fresh;
+}
 
 function lexIncremental(text: string, streaming: boolean): Token[] {
-  if (!streaming) {
-    streamLex = { stableText: "", stableTokens: [] };
-    return marked.lexer(text);
-  }
-  const canReuse = streamLex.stableText.length > 0 && text.startsWith(streamLex.stableText);
-  const tailRaw = canReuse ? text.slice(streamLex.stableText.length) : text;
-  const settledTail = settle(tailRaw);
-  const tailTokens = marked.lexer(settledTail);
-  // Reference link definitions can alter earlier blocks, so fall back to a full lex if one appears.
+  if (!streaming) return marked.lexer(text);
+  const state = streamFor(text);
+  const tailRaw = text.slice(state.stableText.length);
+  const tailTokens = marked.lexer(settle(tailRaw));
+  // A reference link definition can change earlier blocks: lex it all, keep nothing.
   if (tailTokens.some((t) => t.type === "def")) {
-    streamLex = { stableText: "", stableTokens: [] };
+    state.stableText = "";
+    state.stableTokens = [];
     return marked.lexer(settle(text));
   }
-  const combined = canReuse ? [...streamLex.stableTokens, ...tailTokens] : tailTokens;
-  // Advance the stable prefix only across complete raw tokens before the final mutable token.
-  if (tailTokens.length >= 2) {
-    let advance = 0;
-    const newlyStable: Token[] = [];
-    for (let i = 0; i < tailTokens.length - 1; i++) {
-      const tok = tailTokens[i];
-      if (!tailRaw.startsWith(tok.raw, advance)) break;
-      advance += tok.raw.length;
-      newlyStable.push(tok);
-    }
-    if (advance > 0) {
-      streamLex = {
-        stableText: (canReuse ? streamLex.stableText : "") + tailRaw.slice(0, advance),
-        stableTokens: canReuse ? [...streamLex.stableTokens, ...newlyStable] : newlyStable,
-      };
-    }
-  } else if (!canReuse) {
-    streamLex = { stableText: "", stableTokens: [] };
+  const combined = [...state.stableTokens, ...tailTokens];
+  // Every token before the last one with words (which may still grow, and blank lines
+  // after which a list or quote may still go on) is settled, as long as its raw text is
+  // exactly the next part of the tail (settle() only touches the end).
+  let growing = tailTokens.length - 1;
+  while (growing > 0 && tailTokens[growing].type === "space") growing--;
+  let advance = 0;
+  for (let i = 0; i < growing; i++) {
+    const tok = tailTokens[i];
+    if (!tailRaw.startsWith(tok.raw, advance)) break;
+    advance += tok.raw.length;
+    state.stableTokens.push(tok);
   }
+  state.stableText += tailRaw.slice(0, advance);
   return combined;
 }
 
