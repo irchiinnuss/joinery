@@ -94,6 +94,8 @@ LOGIN_HEADER = "tailscale-user-login"
 PAIR_PER_MINUTE = 10
 #: Pairing status polls one peer may make a minute (the page polls every 2 s).
 STATUS_PER_MINUTE = 60
+#: Peers the rate limits remember before the idle ones are dropped.
+PEERS_KEPT = 1024
 #: How often the server looks for hosts, and a stream checks its device is still allowed.
 DISCOVER_SECONDS = 2.0
 #: An open stream looks at the device file this often, and asks again at once whenever
@@ -552,6 +554,11 @@ class RemoteServer:
         book = self._pair_posts if book is None else book
         limit = limit or PAIR_PER_MINUTE
         now = time.time()
+        if len(book) > PEERS_KEPT:
+            # Any local process may name itself (LOGIN_HEADER): peers that posted
+            # nothing this minute are forgotten, so the book can't grow without end.
+            for gone in [p for p, q in book.items() if not q or q[-1] < now - 60]:
+                del book[gone]
         posts = book.setdefault(peer, deque(maxlen=limit))
         while posts and posts[0] < now - 60:
             posts.popleft()
