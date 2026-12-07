@@ -1229,7 +1229,8 @@ async def _body(request: Request) -> dict[str, Any]:
         raise TooLong(TOO_LONG)
     try:
         data = json.loads(raw or b"{}")
-    except ValueError:
+    except (ValueError, RecursionError):
+        # RecursionError: "[[[[…" nested thousands deep fits well inside BODY_LIMIT.
         raise Problem("Send JSON.") from None
     if not isinstance(data, dict):
         raise Problem("Send a JSON object.")
