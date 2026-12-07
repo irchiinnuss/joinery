@@ -28,3 +28,15 @@ PACKAGE = sorted(p for p in DENY.packages if not p.startswith("@"))[0]
 def test_an_installer_by_path_or_version_installs_the_same_package(command: str) -> None:
     verdict = command_violation(command.format(p=PACKAGE), DENY)
     assert verdict is not None and verdict.severity is Severity.STOP
+
+
+@pytest.mark.parametrize("split", ['{a}""{b}', "{a}''{b}", "{a}\\{b}"])
+@pytest.mark.parametrize("wrapper", ["{c}", "bash -c '{c}'", "echo $({c})"])
+def test_a_host_split_by_quotes_is_the_host_the_shell_reaches(
+    split: str, wrapper: str
+) -> None:
+    for host in (*DENY.hosts, *DENY.assets):
+        spelt = split.format(a=host[:2], b=host[2:])
+        command = wrapper.format(c=f"curl -s https://{spelt}/v1")
+        verdict = command_violation(command, DENY)
+        assert verdict is not None and verdict.severity is Severity.STOP

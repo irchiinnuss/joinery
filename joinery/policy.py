@@ -427,20 +427,27 @@ def url_violation(url: str, denylist: Denylist) -> Verdict | None:
 
 
 def command_violation(command: str, denylist: Denylist) -> Verdict | None:
+    try:
+        runs: list[tuple[str, ...]] | None = invocations(command)
+    except ShellParseError:
+        runs = None
     lowered = command.lower()
+    # The words as the shell passes them too: quotes and backslashes taken out, so
+    # a host spelt ``ho""st`` or ``ho\st`` is the host it reaches.
+    words = " ".join(" ".join(argv) for argv in runs or ()).lower()
     for denied in denylist.hosts:
-        if _mentions(lowered, denied):
+        if _mentions(lowered, denied) or _mentions(words, denied):
             return Verdict(
                 Severity.STOP, f"{denied} is a blocked generative host", denied
             )
     for denied in denylist.assets:
-        if _mentions(lowered, denied):
+        if _mentions(lowered, denied) or _mentions(words, denied):
             return Verdict(
                 Severity.STOP, f"{denied} is an asset site: assets are never fetched"
             )
-    try:
-        segments = [_as_run(argv) for argv in invocations(command)]
-    except ShellParseError:
+    if runs is not None:
+        segments = [_as_run(argv) for argv in runs]
+    else:
         segments = [segment.strip() for segment in _SEGMENTS.split(command)]
     for segment in segments:
         if not _INSTALLERS.match(segment):
