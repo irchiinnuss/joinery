@@ -168,6 +168,26 @@ _USER_ANSWERS = re.compile(r"\bjoinery\b(?:\s+\S+)*?\s+new\b.*\s--answers\b")
 _USER_APPROVE = re.compile(r"\bjoinery\b(?:\s+\S+)*?\s+approve\s+generation\b")
 
 
+#: Approving the look (art/bible.md) is the user's own act: Approve in /art, the
+#: chat's Review the look, or their paired phone (art_approval). `joinery bible
+#: --approve` in an agent's shell is refused, like the generative approval above.
+_USER_LOOK = re.compile(r"\bjoinery\b(?:\s+\S+)*?\s+bible\b.*\s--approve\b")
+
+
+#: Recording where files with no recorded origin came from is the user's own
+#: declaration (joinery.origin_record): the app, their phone or their terminal.
+_USER_ORIGIN = re.compile(r"\bjoinery\b(?:\s+\S+)*?\s+origin\s+record\b")
+
+
+#: Pairing a device with Joinery Remote, and widening what one may do or reach, is
+#: the user's (ADR 0093): a device with the decide scope approves the look and
+#: records origins, so an agent never pairs, confirms or re-scopes one.
+_USER_REMOTE = re.compile(
+    r"\bjoinery\b(?:\s+\S+)*?\s+remote\s+(?:pair|confirm|scopes|projects|owner|expiry)\b"
+)
+_REMOTE_GRANTS = frozenset({"pair", "confirm", "scopes", "projects", "owner", "expiry"})
+
+
 #: Installing, enabling, disabling, configuring and removing an add-on is the
 #: user's own act (joinery.addons): the Add-ons hub or their terminal. Listing
 #: and reading one stay open, so an agent may say an installed add-on exists.
@@ -255,6 +275,21 @@ _MESSAGES = {
         "`joinery approve generation <target> --by <name>` in their own terminal. "
         "Tell them the target the stop named; agents never approve."
     ),
+    "look": (
+        "Approving the look is the user's own choice: they click Review the look in "
+        "the chat (or type /art) and then Approve, in the app or on their paired "
+        "phone. Tell them it waits for their approval; agents never approve."
+    ),
+    "origin": (
+        "Only the user says where a file came from: Record where they came from, in "
+        "the app or on their paired phone, or `joinery origin record` in their own "
+        "terminal. Tell them which files have no recorded origin (`joinery origin "
+        "list`)."
+    ),
+    "remote": (
+        "Pairing a device with Joinery Remote, and changing what a device may do or "
+        "reach, is the user's own choice, in Settings → Remote or their own terminal."
+    ),
     "addons": (
         "Installing, enabling, configuring and removing add-ons is the user's own "
         "choice, in the Add-ons hub. You may say which add-ons are installed "
@@ -292,6 +327,12 @@ def _guard(argv: tuple[str, ...]) -> str | None:
         return "playtest"
     if _follows(args, "approve", frozenset({"generation"})):
         return "approve"
+    if "bible" in args and _flag(args[args.index("bible") :], ("--approve",)):
+        return "look"
+    if _follows(args, "origin", frozenset({"record"})):
+        return "origin"
+    if _follows(args, "remote", _REMOTE_GRANTS):
+        return "remote"
     if _follows(args, "addons", _ADDON_ACTS):
         return "addons"
     if _follows(args, "edit", frozenset({"save"})):
@@ -310,6 +351,9 @@ def _guard_text(segment: str) -> str | None:
         ("answers", _USER_ANSWERS),
         ("playtest", _USER_PLAYTEST),
         ("approve", _USER_APPROVE),
+        ("look", _USER_LOOK),
+        ("origin", _USER_ORIGIN),
+        ("remote", _USER_REMOTE),
         ("addons", _USER_ADDONS),
         ("edit", _USER_EDIT),
     ):

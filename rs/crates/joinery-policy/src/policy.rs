@@ -114,7 +114,7 @@ const TIDY_FLAGS: &[&str] = &["--remove", "--yes", "--keep", "--unkeep", "--clea
 const IMPORT_FLAGS: &[&str] = &["--reference", "--design-doc"];
 
 /// Each guard's message, in the order they are judged.
-pub const MESSAGES: [(&str, &str); 9] = [
+pub const MESSAGES: [(&str, &str); 12] = [
     (
         "tidy",
         "Removing unused content is a reviewed change: call tidy_remove with \
@@ -162,6 +162,24 @@ its look, so only the user passes them: in the new-project wizard, or \
         "Approving a stopped generative call is the user's own choice: they run \
 `joinery approve generation <target> --by <name>` in their own terminal. \
 Tell them the target the stop named; agents never approve.",
+    ),
+    (
+        "look",
+        "Approving the look is the user's own choice: they click Review the look in \
+the chat (or type /art) and then Approve, in the app or on their paired \
+phone. Tell them it waits for their approval; agents never approve.",
+    ),
+    (
+        "origin",
+        "Only the user says where a file came from: Record where they came from, in \
+the app or on their paired phone, or `joinery origin record` in their own \
+terminal. Tell them which files have no recorded origin (`joinery origin \
+list`).",
+    ),
+    (
+        "remote",
+        "Pairing a device with Joinery Remote, and changing what a device may do or \
+reach, is the user's own choice, in Settings \u{2192} Remote or their own terminal.",
     ),
     (
         "edit",
@@ -234,6 +252,21 @@ fn guard(argv: &[String]) -> Option<&'static str> {
     if follows(args, "approve", &["generation"]) {
         return Some("approve");
     }
+    if let Some(i) = index("bible") {
+        if flag(&args[i..], &["--approve"]) {
+            return Some("look");
+        }
+    }
+    if follows(args, "origin", &["record"]) {
+        return Some("origin");
+    }
+    if follows(
+        args,
+        "remote",
+        &["pair", "confirm", "scopes", "projects", "owner", "expiry"],
+    ) {
+        return Some("remote");
+    }
     if follows(args, "edit", &["save"]) {
         return Some("edit");
     }
@@ -273,12 +306,24 @@ lazy_re!(
     r"\bjoinery\b(?:\s+\S+)*?\s+approve\s+generation\b"
 );
 lazy_re!(user_edit, r"\bjoinery\b(?:\s+\S+)*?\s+edit\s+save\b");
+lazy_re!(
+    user_look,
+    r"\bjoinery\b(?:\s+\S+)*?\s+bible\b.*\s--approve\b"
+);
+lazy_re!(
+    user_origin,
+    r"\bjoinery\b(?:\s+\S+)*?\s+origin\s+record\b"
+);
+lazy_re!(
+    user_remote,
+    r"\bjoinery\b(?:\s+\S+)*?\s+remote\s+(?:pair|confirm|scopes|projects|owner|expiry)\b"
+);
 
 /// A guard's name and its raw-text pattern.
 type TextGuard = (&'static str, fn() -> &'static crate::pyre::Regex);
 
 fn guard_text(segment: &str) -> Option<&'static str> {
-    let checks: [TextGuard; 9] = [
+    let checks: [TextGuard; 12] = [
         ("tidy", user_tidy),
         ("publish", user_publish),
         ("timeline", user_timeline),
@@ -287,6 +332,9 @@ fn guard_text(segment: &str) -> Option<&'static str> {
         ("answers", user_answers),
         ("playtest", user_playtest),
         ("approve", user_approve),
+        ("look", user_look),
+        ("origin", user_origin),
+        ("remote", user_remote),
         ("edit", user_edit),
     ];
     checks
@@ -527,6 +575,18 @@ mod tests {
             .unwrap()
             .contains("Files view"));
         assert!(deny("joinery edit check --project . --path a.gd").is_none());
+        // The look, origins and Remote pairing are the user's own acts.
+        assert!(deny("uv run joinery bible --project . --approve me")
+            .unwrap()
+            .contains("agents never approve"));
+        assert!(deny("joinery bible --project . --questions").is_none());
+        assert!(deny("joinery origin record art/a.png --by me")
+            .unwrap()
+            .contains("Only the user says"));
+        assert!(deny("joinery origin list --json").is_none());
+        assert!(deny("joinery remote pair --local").is_some());
+        assert!(deny("joinery remote scopes d1 watch,chat,decide").is_some());
+        assert!(deny("joinery remote status").is_none());
     }
 
     #[test]
