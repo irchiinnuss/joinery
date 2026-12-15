@@ -554,6 +554,25 @@ CONTINUE_AFTER_FAILED_SUBMIT = (
     "nor after it returns accepted."
 )
 
+#: A headless run's whole-run limit (``joinery run --max-time``), told to the agent
+#: ahead of the request: a limit it can't see cuts work off mid-change, one it can
+#: see it plans around. Said once, in the first message, never in the fixed rules.
+TIME_BUDGET_NOTE = (
+    "This run has {seconds} s in all, counted from now. When they are up, Joinery "
+    "stops the run and keeps what you made waiting for the user's review. Use the "
+    "time the request needs, and finish and submit within it."
+)
+
+
+def time_budget_note(seconds: object) -> str:
+    """The note for a run limited to ``seconds`` ("" when there is no limit)."""
+    try:
+        value = int(float(str(seconds)))
+    except ValueError:
+        return ""
+    return TIME_BUDGET_NOTE.format(seconds=value) if value > 0 else ""
+
+
 #: Joinery's request for a session summary before a fresh provider session.
 SUMMARY_REQUEST = (
     "Joinery is about to continue this conversation in a fresh session. Summarise it "
@@ -596,6 +615,8 @@ REVIEWER_PROMPT = RolePrompt(
     "Request: {request}\n"
     "The author's summary: {summary}\n"
     "Review round: {round}{previous}\n"
+    "Your time: {seconds} s for this review. Call report_review before it is up; "
+    "after it the change opens without your notes.\n"
     "Stage folder (the change as it would be applied): {stage}\n"
     "Changed files:\n{changes}\n"
     "{checks}\n\n"

@@ -101,6 +101,7 @@ JOINERY = {
     "report_design": "Writing the design findings",
     "report_diagnosis": "Writing what went wrong",
     "reproduce_error": "Reproducing the error",
+    "report_problem": "Reporting a problem",
     "discover_tools": "Looking up tools",
     "tool_schema": "Looking up {tool}",
     "art_direction": "Reading the art direction",

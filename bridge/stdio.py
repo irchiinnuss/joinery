@@ -34,7 +34,7 @@ from bridge.early_input import EarlyInput, connect_or_end
 from bridge.error_fixer import ErrorFixer
 from bridge.host import Bridge
 from bridge.idle_queue import IdleQueue
-from bridge.instructions import expand_command
+from bridge.instructions import expand_command, time_budget_note
 from bridge.match_runner import MatchRun
 from bridge.models import Selection
 from bridge.playtester import Playtester, gameplay_change
@@ -640,6 +640,11 @@ async def _serve(
                     }
                 )
                 text = waiting_note(adopted) + "\n\n" + text
+            # A headless run's --max-time, so the agent plans around it (never shown
+            # in the chat: the bubble keeps the user's own words).
+            budget = time_budget_note(data.get("time_budget_s", 0))
+            if budget:
+                text = budget + "\n\n" + text
             # A sidebar command that is a request ("/blockout") reaches the agent in words.
             raw = str(data.get("text", ""))
             if text.endswith(raw) and expand_command(raw) != raw:

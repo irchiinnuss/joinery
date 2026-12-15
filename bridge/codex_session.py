@@ -89,6 +89,7 @@ APPROVED_TOOLS = (
     "report_diagnosis",
     "reproduce_error",
     "report_design",
+    "report_problem",
 )
 
 

@@ -191,6 +191,7 @@ def review(request: str, diff: str, round_: int) -> dict[str, str]:
         summary="done",
         round=round_,
         previous="",
+        seconds=90,
         stage="/tmp/stage",
         changes="- a.gd (modified)",
         checks="",

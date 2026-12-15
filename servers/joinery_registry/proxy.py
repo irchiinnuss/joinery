@@ -653,6 +653,15 @@ def make_server(
             },
         )
 
+    @server.tool()
+    @tool_errors
+    async def report_problem(
+        what: Annotated[str, Field(min_length=1, max_length=600)],
+        where: Annotated[str, Field(max_length=200)] = "",
+    ) -> dict[str, Any]:
+        """When the task or its environment looks broken and nothing in your change can fix it: a file or node the request names isn't there, a tool fails or returns nothing when it shouldn't, a check can't run, the project contradicts the request. what: what is broken and what you saw, in one or two plain sentences; never a secret value or a file's contents. where: the tool, file or setting involved. It changes nothing in the project and nobody answers during the run; the people who run Joinery read it afterwards. Not for problems your own change caused, which you fix, nor for a refused call."""
+        return await rpc(socket, "report_problem", {"what": what, "where": where})
+
     @server.tool(annotations=ToolAnnotations(read_only_hint=True))
     @tool_errors
     async def reproduce_error(scene: str = "") -> dict[str, Any]:
