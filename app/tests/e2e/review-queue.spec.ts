@@ -27,6 +27,9 @@ test.describe("review shows whole", () => {
         };
       }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["class"] });
     });
+    // The chat is left once it has finished loading its own pictures and 3D preview: a slow
+    // machine still busy with those would outlast the list's short wait for its rows.
+    await page.waitForLoadState("networkidle");
     await page.locator(".segnav button", { hasText: "Review" }).click();
     await expect(page.locator("main .review .list")).not.toHaveClass(/\bhold\b/);
     const shown = await page.evaluate(() => (window as unknown as { __shown: Record<string, number> }).__shown);
