@@ -405,7 +405,8 @@ def test_the_command_prints_each_change_and_json(
     assert "agent_turn 5.0s" in text and "not reported by this agent" in text
     assert "1.2k" not in text  # only the newest change
     assert main(["metrics", "--project", str(tmp_path)]) == 0
-    assert "in 1.2k (cached 800), out 300" in capsys.readouterr().out
+    # The cached input with its share of the input: the prompt cache's hit rate.
+    assert "in 1.2k (cached 800, 67%), out 300" in capsys.readouterr().out
     assert main(["metrics", "--project", str(tmp_path / "none")]) == 1
 
 

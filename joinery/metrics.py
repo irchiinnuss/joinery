@@ -926,6 +926,15 @@ def _tokens(count: int) -> str:
     return f"{count / 1000:.1f}k" if count >= 1000 else str(count)
 
 
+def _cached(tokens: Mapping[str, int]) -> str:
+    """The input read from the provider's prompt cache, and its share of the input: a
+    share near zero on a continued chat means the start of the prompt keeps changing,
+    which nothing else shows (the turn works, it only costs more)."""
+    cached, given = tokens["cached"], tokens["input"]
+    share = f", {round(100 * cached / given)}%" if given > 0 and cached >= 0 else ""
+    return f"cached {_tokens(cached)}{share}"
+
+
 def render(summaries: list[dict[str, Any]]) -> str:
     if not summaries:
         return "No change has been measured in this project yet."
@@ -963,7 +972,7 @@ def render(summaries: list[dict[str, Any]]) -> str:
             + (
                 "not reported by this agent"
                 if tokens is None
-                else f"in {_tokens(tokens['input'])} (cached {_tokens(tokens['cached'])}),"
+                else f"in {_tokens(tokens['input'])} ({_cached(tokens)}),"
                 f" out {_tokens(tokens['output'])}"
             )
         )
