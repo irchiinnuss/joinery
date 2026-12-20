@@ -733,6 +733,10 @@ pub fn percent(value: &str) -> String {
 }
 
 #[cfg(test)]
+#[path = "fuzz/scene_view.rs"]
+mod fuzz;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use std::io::Cursor;

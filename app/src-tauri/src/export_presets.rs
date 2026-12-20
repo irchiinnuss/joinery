@@ -41,17 +41,21 @@ enum Node {
 pub struct Document {
     nodes: Vec<Node>,
     newline: &'static str,
+    /// The file ends inside a value (a quote or bracket never closed): anything added
+    /// after it would land inside that value, so no change is made.
+    open: bool,
 }
 
 impl Default for Document {
     fn default() -> Self {
-        Self { nodes: Vec::new(), newline: "\n" }
+        Self { nodes: Vec::new(), newline: "\n", open: false }
     }
 }
 
 /// Where the value that starts at `from` ends: after the newline that closes it,
-/// outside any string and any bracket (values such as scripts span lines).
-fn value_end(text: &str, from: usize) -> usize {
+/// outside any string and any bracket (values such as scripts span lines). The flag
+/// is false when the text ends with the value still open.
+fn value_end(text: &str, from: usize) -> (usize, bool) {
     let bytes = text.as_bytes();
     let (mut i, mut in_string, mut depth) = (from, false, 0i32);
     while i < bytes.len() {
@@ -60,12 +64,12 @@ fn value_end(text: &str, from: usize) -> usize {
             b'"' => in_string = !in_string,
             b'(' | b'[' | b'{' if !in_string => depth += 1,
             b')' | b']' | b'}' if !in_string => depth -= 1,
-            b'\n' if !in_string && depth <= 0 => return i + 1,
+            b'\n' if !in_string && depth <= 0 => return (i + 1, true),
             _ => {}
         }
         i += 1;
     }
-    bytes.len()
+    (bytes.len(), !in_string && depth <= 0)
 }
 
 /// The key of a `key=value` line and where its `=` is: `(key, key as written, offset of '=')`.
@@ -197,7 +201,9 @@ pub fn encode(value: &Value) -> Result<String, String> {
         }
         Value::String(s) => Ok(quote(s)),
         Value::Bool(b) => Ok(b.to_string()),
-        Value::Number(n) if n.is_i64() || n.is_u64() => Ok(n.to_string()),
+        // Godot's int is 64-bit signed: a bigger whole number would read back as another.
+        Value::Number(n) if n.is_i64() => Ok(n.to_string()),
+        Value::Number(n) if n.is_u64() => Err("That number is too big for Godot.".into()),
         Value::Number(n) => {
             let text = n.to_string();
             Ok(if text.contains(['.', 'e', 'E']) { text } else { format!("{text}.0") })
@@ -209,6 +215,7 @@ pub fn encode(value: &Value) -> Result<String, String> {
 impl Document {
     pub fn parse(text: &str) -> Self {
         let mut nodes = Vec::new();
+        let mut open = false;
         let mut i = 0;
         while i < text.len() {
             let line_end = text[i..].find('\n').map_or(text.len(), |n| i + n + 1);
@@ -228,7 +235,8 @@ impl Document {
             }
             match split_key(line) {
                 Some((key, key_text, eq)) => {
-                    let end = value_end(text, i + eq + 1);
+                    let (end, closed) = value_end(text, i + eq + 1);
+                    open |= !closed;
                     let value = text[i + eq + 1..end].trim().to_owned();
                     nodes.push(Node::Entry { key, key_text, value, raw: Some(text[i..end].to_owned()) });
                     i = end;
@@ -239,7 +247,7 @@ impl Document {
                 }
             }
         }
-        Self { nodes, newline: if text.contains("\r\n") { "\r\n" } else { "\n" } }
+        Self { nodes, newline: if text.contains("\r\n") { "\r\n" } else { "\n" }, open }
     }
 
     pub fn render(&self) -> String {
@@ -419,6 +427,14 @@ impl Document {
         (2..).map(|n| format!("{wanted} {n}")).find(|name| !taken.contains(name)).expect("some number is free")
     }
 
+    /// The number a new preset gets: one past the highest in the file.
+    fn next_index(&self) -> Result<u32, String> {
+        match self.preset_indices().into_iter().max() {
+            None => Ok(0),
+            Some(m) => m.checked_add(1).ok_or_else(|| format!("{FILE} has a preset numbered {m}; no number is left after it.")),
+        }
+    }
+
     fn has(&self, index: u32) -> Result<String, String> {
         let section = format!("preset.{index}");
         self.section(&section).map(|_| section).ok_or_else(|| "That preset is no longer in the file.".to_owned())
@@ -426,13 +442,16 @@ impl Document {
 
     /// Make one change. Nothing is changed when it is refused.
     pub fn apply(&mut self, op: &Op, defaults: &Defaults) -> Result<(), String> {
+        if self.open {
+            return Err(format!("{FILE} ends in the middle of a value (a quote or bracket that is never closed). Godot can't read it either; fix its end first."));
+        }
         match op {
             Op::Add { platform, name, export_path } => {
                 if !PLATFORMS.contains(&platform.as_str()) {
                     return Err(format!("{platform} isn't a platform a preset can be added for."));
                 }
                 let name = self.unique_name(name.as_deref().map(str::trim).filter(|n| !n.is_empty()).unwrap_or(short_name(platform)));
-                let index = self.preset_indices().into_iter().max().map_or(0, |m| m + 1);
+                let index = self.next_index()?;
                 // Godot runs one preset per platform from its own run bar: the first one.
                 let runnable = !self.presets().iter().any(|p| p.platform == *platform && p.runnable);
                 let path = export_path.clone().unwrap_or_else(|| default_export_path(platform, &defaults.game));
@@ -462,7 +481,7 @@ impl Document {
             Op::Duplicate { index } => {
                 let from = self.has(*index)?;
                 let name = self.unique_name(&format!("{} copy", self.get_string(&from, "name").unwrap_or_default()));
-                let new = self.preset_indices().into_iter().max().map_or(0, |m| m + 1);
+                let new = self.next_index()?;
                 let to = format!("preset.{new}");
                 self.end_line();
                 // Both sections are copied before anything is added after them.
@@ -816,6 +835,10 @@ pub async fn export_turn_on_etc2_astc(project: String) -> Result<ProjectSettings
 }
 
 #[cfg(test)]
+#[path = "fuzz/export_presets.rs"]
+mod fuzz;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use serde_json::json;
@@ -893,6 +916,32 @@ kept=true
         for text in ["[preset.0]\r\n\r\nname=\"A\"\r\nplatform=\"Web\"\r\n", "[preset.0]\nname=\"A\"", "", "\n\n", "loose words\n[open\nkey\n=x\n\"k\" =1\n"] {
             assert_eq!(Document::parse(text).render(), text, "{text:?}");
         }
+    }
+
+    #[test]
+    fn a_file_that_ends_inside_a_value_is_not_changed() {
+        // Cut off in the middle of a string or a bracket: what is added would land inside it.
+        for text in ["[preset.0]\nname=\"A\"\n[preset.0.options]\nscript=\"#!/bin/sh", "[preset.0]\nname=\"A\"\nx={\n\"a\": 1", "[preset.0]\nname=\""] {
+            let mut d = Document::parse(text);
+            assert_eq!(d.render(), text);
+            for op in [Op::Add { platform: "macOS".into(), name: None, export_path: None }, Op::Duplicate { index: 0 }, Op::Set { index: 0, key: "export_path".into(), value: json!("a"), option: false }] {
+                assert!(d.apply(&op, &game()).unwrap_err().contains("never closed"), "{text:?}");
+            }
+            assert_eq!(d.render(), text);
+        }
+        // A file that merely lacks its last newline is changed as usual.
+        let mut d = Document::parse("[preset.0]\nname=\"A\"");
+        d.apply(&Op::Set { index: 0, key: "export_path".into(), value: json!("a"), option: false }, &game()).unwrap();
+        assert_eq!(d.render(), "[preset.0]\nname=\"A\"\nexport_path=\"a\"\n");
+    }
+
+    #[test]
+    fn a_preset_with_the_last_number_leaves_no_number_for_another() {
+        let text = "[preset.4294967295]\nname=\"A\"\n";
+        let mut d = Document::parse(text);
+        assert!(d.apply(&Op::Add { platform: "macOS".into(), name: None, export_path: None }, &game()).unwrap_err().contains("no number is left"));
+        assert!(d.apply(&Op::Duplicate { index: u32::MAX }, &game()).unwrap_err().contains("no number is left"));
+        assert_eq!(d.render(), text);
     }
 
     #[test]
@@ -1076,6 +1125,9 @@ kept=true
         assert!(encode(&json!(["a", 1])).is_err());
         assert_eq!(decode("\"tab\\there\\u0041\""), Some(json!("tab\thereA")));
         assert!(encode(&json!(null)).is_err());
+        // Whole numbers are Godot's 64-bit int: the largest goes, one more is refused.
+        assert_eq!(encode(&json!(i64::MAX)).unwrap(), "9223372036854775807");
+        assert!(encode(&json!(u64::MAX)).is_err());
     }
 
     #[test]

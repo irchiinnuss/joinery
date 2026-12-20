@@ -129,13 +129,15 @@ def admit(action: Any, scopes: tuple[str, ...] | list[str]) -> dict[str, Any]:
                 or not value
                 or len(value) > LIST_LIMIT
                 or not all(
-                    isinstance(item, str) and 0 < len(item) <= PATH_LIMIT
+                    isinstance(item, str)
+                    and 0 < len(item) <= PATH_LIMIT
+                    and _utf8(item)
                     for item in value
                 )
             ):
                 raise Refused(f"{name} is a list of up to {LIST_LIMIT} names.")
             value = list(value)
-        elif not isinstance(value, str):
+        elif not isinstance(value, str) or not _utf8(value):
             raise Refused(f"{name} is text.")
         elif len(value) > (TEXT_LIMIT if name == "text" else ID_LIMIT):
             raise Refused(f"{name} is too long.")
@@ -143,6 +145,16 @@ def admit(action: Any, scopes: tuple[str, ...] | list[str]) -> dict[str, Any]:
     if "text" in rule.fields and not str(clean.get("text", "")).strip():
         raise Refused("Write a message first.")
     return clean
+
+
+def _utf8(text: str) -> bool:
+    """Text a chat file can hold: JSON may carry a lone surrogate ("\\ud800"), which
+    UTF-8 can't, and the chat's record would fail on it."""
+    try:
+        text.encode("utf-8")
+    except UnicodeEncodeError:
+        return False
+    return True
 
 
 def route(action: dict[str, Any]) -> Route:
@@ -159,14 +171,25 @@ def needs_opening(preview: dict[str, Any]) -> bool:
     or a departure from the request. A device must open it before its Accept."""
     if any(
         isinstance(note, dict) and note.get("severity") in {"warn", "block"}
-        for note in preview.get("review_notes") or []
+        for note in _listed(preview.get("review_notes"))
     ):
         return True
-    if preview.get("failed_checks") or preview.get("keep_avoid"):
+    if _listed(preview.get("failed_checks")) or _listed(preview.get("keep_avoid")):
         return True
-    if preview.get("art_gate") or preview.get("not_as_asked"):
+    if preview.get("art_gate") or _listed(preview.get("not_as_asked")):
         return True
+    # As the page reads it (state.js needsOpening): anything but a pass is unmet.
     return any(
-        isinstance(result, dict) and result.get("status") != "pass"
-        for result in preview.get("done_when") or []
+        not (isinstance(result, dict) and result.get("status") == "pass")
+        for result in _listed(preview.get("done_when"))
+        # JavaScript's truthiness: an empty {} or [] counts.
+        if result or isinstance(result, (dict, list))
+    )
+
+
+def _listed(value: Any) -> list[Any]:
+    """A list field as the page reads it (state.js ``listed``): a value that isn't a
+    list holds nothing, and nulls in one are dropped."""
+    return (
+        [item for item in value if item is not None] if isinstance(value, list) else []
     )

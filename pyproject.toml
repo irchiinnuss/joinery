@@ -28,6 +28,7 @@ packages = ["joinery", "bridge", "servers"]
 
 [dependency-groups]
 dev = [
+    "hypothesis==6.170.32",
     "mypy",
     "pytest",
     "ruff",

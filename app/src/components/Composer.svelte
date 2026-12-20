@@ -13,7 +13,7 @@
   import { app, data, interruptWith, loadAssets, openSession, queuesOpen, requestHooks, send, stopOpen, stoppingOpen, toast, txById, unqueue } from "../lib/store.svelte";
   import { flip } from "svelte/animate";
   import { expand, flipOpts } from "../lib/motion";
-  import { keyLabel } from "../lib/keymap.svelte";
+  import { isMac, keyLabel } from "../lib/keymap.svelte";
   // Chat context (src/context): chips, the "@" picker, drops and pasted res:// paths.
   import ContextChip from "../context/ContextChip.svelte";
   import AtPicker from "../context/AtPicker.svelte";
@@ -35,7 +35,14 @@
   function typeAhead(e: KeyboardEvent) {
     if (!box || e.defaultPrevented || e.isComposing || app.view !== "chat" || document.activeElement === box) return;
     const paste = (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "v";
-    if (!paste && (e.metaKey || e.ctrlKey || e.altKey || e.key.length !== 1)) return;
+    // A character: one, even outside the BMP ("😀" is two UTF-16 units). An input method's
+    // first key ("Process") and a dead key start one: its text follows into the box.
+    const starts = e.key === "Process" || e.key === "Dead";
+    const char = starts || (!!e.key && [...e.key].length === 1);
+    // ⌥ types characters on a Mac and AltGr (Ctrl+Alt on Windows) everywhere; ⌘ and Ctrl alone never do.
+    const altGr = e.getModifierState?.("AltGraph") ?? false;
+    const typed = char && !e.metaKey && (altGr || (!e.ctrlKey && (!e.altKey || isMac)));
+    if (!paste && !typed) return;
     const t = e.target as HTMLElement | null;
     if (t?.closest?.("input, textarea, select, [contenteditable], .cm-editor, [data-testid='scene-stage']")) return;
     // Space presses the focused control; it types only when nothing pressable has focus.

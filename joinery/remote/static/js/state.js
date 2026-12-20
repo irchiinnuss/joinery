@@ -194,9 +194,29 @@ function changed(state, event, key) {
 const CHANGE_KINDS = new Set(["file_preview", "review_media", "review_notes", "file_decision"]);
 const CHAT_TURN_ENDS = new Set(["in_review", "accepted", "discarded", "done", "failed", "stopped", "cancelled"]);
 
+// The fields the cards read as lists. One that isn't a list (or holds a null) reads as
+// what it can: a malformed event never stops the chat from drawing.
+const LIST_FIELDS = ["steps", "step_states", "done_when", "review_notes", "failed_checks",
+  "not_as_asked", "keep_avoid", "changes", "media", "joinery_facts", "facts", "checks"];
+
+export function listed(event) {
+  let out = event;
+  for (const name of LIST_FIELDS) {
+    if (!(name in event)) continue;
+    const value = event[name];
+    const kept = Array.isArray(value) ? value.filter((item) => item !== null && item !== undefined) : [];
+    if (kept.length !== (Array.isArray(value) ? value.length : -1)) {
+      if (out === event) out = { ...event };
+      out[name] = kept;
+    }
+  }
+  return out;
+}
+
 // Take one host event into [state]; returns state.
 export function apply(state, event) {
   if (!event || typeof event !== "object") return state;
+  event = listed(event);
   const kind = String(event.kind || "");
   if (kind === "chat_wait") return state;
   let key = state.mainChat || UNNAMED;

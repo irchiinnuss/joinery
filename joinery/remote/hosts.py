@@ -76,6 +76,18 @@ def discover(home: Path | None = None) -> list[Host]:
         endpoint = {
             k: data[k] for k in ("transport", "path", "host", "port") if k in data
         }
+        started = data.get("started", 0) or 0
+        if (
+            not isinstance(started, (int, float))
+            or isinstance(started, bool)
+            or not abs(started) < float("inf")
+        ):
+            # A damaged advertisement: skipped, never a crash for every project.
+            continue
+        if not isinstance(endpoint.get("port", 0), int) or not isinstance(
+            endpoint.get("path", ""), str
+        ):
+            continue
         found.append(
             Host(
                 id=path.stem,
@@ -86,7 +98,7 @@ def discover(home: Path | None = None) -> list[Host]:
                 editor=bool(data.get("editor", False)),
                 endpoint=endpoint,
                 token=str(data.get("token", "")),
-                started=float(data.get("started", 0) or 0),
+                started=float(started),
                 helper=bool(data.get("helper", False)),
             )
         )

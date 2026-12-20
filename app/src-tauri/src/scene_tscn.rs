@@ -739,6 +739,15 @@ pub fn set_props_ordered(text: &str, node: &str, resource: &[String], props: &[(
     for key in resource {
         section = sub_section(&lines, &all, section, key)?;
     }
+    // A section whose lines end inside a value (a quote or bracket never closed): a line
+    // added or changed after it would land inside that value.
+    let (mut depth, mut in_string) = (0, false);
+    for line in &lines[section.header + 1..section.end] {
+        scan(line.trim_end_matches('\r'), &mut depth, &mut in_string);
+    }
+    if depth > 0 || in_string {
+        return Err(AppError::Project(format!("{node}'s lines end in the middle of a value (a quote or bracket that is never closed). Fix the scene in Godot first.")));
+    }
     let ending = if lines.get(section.header).is_some_and(|l| l.ends_with('\r')) { "\r" } else { "" };
     let mut out: Vec<String> = lines.iter().map(|l| (*l).to_owned()).collect();
     // The section's lines are edited in place; indexes move as lines come and go.
@@ -772,6 +781,10 @@ pub fn set_props_ordered(text: &str, node: &str, resource: &[String], props: &[(
     }
     Ok(out.join("\n"))
 }
+
+#[cfg(test)]
+#[path = "fuzz/scene_tscn.rs"]
+mod fuzz;
 
 #[cfg(test)]
 mod tests {
@@ -882,6 +895,27 @@ mod tests {
         assert_eq!(note_lines[27], "unique_name_in_owner = true");
         assert_eq!(note_lines[28], format!("transform = {moved}"));
         assert_eq!(note_lines[29], "text = \"a");
+    }
+
+    #[test]
+    fn a_new_line_goes_after_a_description_over_several_lines() {
+        let text = "[gd_scene format=3]\n\n[node name=\"A\" type=\"Node3D\"]\neditor_description = \"two\nlines\"\nvisible = false\n";
+        let moved = "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 0, 0)";
+        let after = set_props(text, ".", &set("transform", Some(moved))).unwrap();
+        assert_eq!(after, text.replace("lines\"\n", &format!("lines\"\ntransform = {moved}\n")));
+        assert_eq!(set_props(&after, ".", &set("transform", None)).unwrap(), text);
+    }
+
+    #[test]
+    fn a_node_whose_lines_end_inside_a_value_is_not_changed() {
+        let moved = "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 0, 0)";
+        for text in [
+            "[gd_scene format=3]\n\n[node name=\"A\" type=\"Node3D\"]\nunique_name_in_owner = PackedVector3Array(true\nvisible = false\n",
+            "[gd_scene format=3]\n\n[node name=\"A\" type=\"Node3D\"]\neditor_description = \"never closed\nvisible = false\n",
+        ] {
+            let err = set_props(text, ".", &set("transform", Some(moved))).unwrap_err();
+            assert!(err.to_string().contains("never closed"), "{err}");
+        }
     }
 
     #[test]

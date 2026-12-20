@@ -40,6 +40,34 @@ NOT_EXTENSION_SUFFIXES = {".import", ".uid"}
 #: The repo's pinned code downloads. An `[[extensions]]` entry must match one.
 PINNED_RELEASES = (ROOT / "policy" / "godotsteam.toml",)
 
+#: One JSON escape: a character beyond U+FFFF as its two halves, a lone half, or any.
+_ESCAPE = re.compile(
+    r"\\(?:u(d[89ab][0-9a-f]{2})\\u(d[c-f][0-9a-f]{2})|u(d[89a-f][0-9a-f]{2})|.)"
+)
+
+
+def toml_value(value: object) -> str:
+    """``value`` (a string, number or boolean) as a TOML value.
+
+    JSON's escapes read the same in TOML but one: JSON writes a character beyond
+    U+FFFF (an emoji in a file name or note) as two ``\\uD83D\\uDE00`` halves, which
+    TOML refuses, so a lock holding one would not read back. It is written whole
+    (``\\U0001F600``). A lone half is no character at all: ValueError, before
+    anything is written.
+    """
+
+    def whole(match: re.Match[str]) -> str:
+        high, low, lone = match.groups()
+        if lone is not None:
+            raise ValueError("Text with a broken character can't be written to TOML.")
+        if high is None:
+            return match.group(0)
+        code = 0x10000 + ((int(high, 16) - 0xD800) << 10) + (int(low, 16) - 0xDC00)
+        return f"\\U{code:08x}"
+
+    return _ESCAPE.sub(whole, json.dumps(value))
+
+
 GLTF_PREFIX = "glb:"
 GLTF_SUFFIXES = frozenset({".glb", ".gltf"})
 Sha256 = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
@@ -332,7 +360,7 @@ def _without_extensions(text: str) -> str:
 def _extension_block(extension: Extension) -> str:
     lines = ["[[extensions]]"]
     for key, value in extension.model_dump().items():
-        lines.append(f"{key} = {json.dumps(value)}")
+        lines.append(f"{key} = {toml_value(value)}")
     return "\n".join(lines) + "\n"
 
 
@@ -379,7 +407,7 @@ def record_imports(project: Path, imports: list[HumanImport]) -> int:
         blocks.append(
             "[[asset]]\n"
             + "".join(
-                f"{key} = {json.dumps(value)}\n"
+                f"{key} = {toml_value(value)}\n"
                 for key, value in entry.model_dump().items()
             )
         )
@@ -401,7 +429,7 @@ def write_assets(project: Path, drop: set[str], add: list[Entry]) -> None:
     blocks = [
         "[[asset]]\n"
         + "".join(
-            f"{key} = {json.dumps(value)}\n"
+            f"{key} = {toml_value(value)}\n"
             for key, value in entry.model_dump(exclude_defaults=True).items()
             if value is not None
         )

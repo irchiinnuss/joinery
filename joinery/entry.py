@@ -35,6 +35,19 @@ def _hook_agent(args: list[str]) -> tuple[bool, str | None]:
 
 def main(argv: list[str] | None = None) -> int:
     args = sys.argv[1:] if argv is None else list(argv)
+    if args[:1] != ["hook"]:
+        return _run(args, argv)
+    try:
+        return _run(args, argv)
+    except Exception as exc:  # noqa: BLE001 - a gate that can't load must block.
+        # The gate's own errors already exit 2 (joinery.hook.main); this is one that
+        # came before it, such as a module that failed to import. A traceback would
+        # exit 1, which an agent reads as a hook error and runs the call anyway.
+        print(f"Joinery policy check failed: {exc}", file=sys.stderr)
+        return 2
+
+
+def _run(args: list[str], argv: list[str] | None) -> int:
     fast, agent = _hook_agent(args)
     if fast:
         from joinery import hook

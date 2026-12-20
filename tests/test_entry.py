@@ -8,7 +8,9 @@ import subprocess
 import sys
 from pathlib import Path
 
-from joinery.entry import _hook_agent
+import pytest
+
+from joinery.entry import _hook_agent, main
 from joinery.policy import load_denylist
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -48,6 +50,18 @@ def test_only_a_plain_hook_call_takes_the_short_way() -> None:
     assert _hook_agent(["hook", "--help"]) == (False, None)
     assert _hook_agent(["chats", "list"]) == (False, None)
     assert _hook_agent([]) == (False, None)
+
+
+@pytest.mark.parametrize("argv", [["hook"], ["hook", "--agent", "claude"]])
+def test_a_gate_that_cannot_load_refuses_the_call(
+    argv: list[str], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # A gate module that fails to import would leave a traceback and exit 1, which
+    # agents read as a hook error and run the call anyway. It must refuse (exit 2).
+    monkeypatch.setitem(sys.modules, "joinery.hook", None)
+    monkeypatch.setitem(sys.modules, "joinery.cli", None)
+    assert main(argv) == 2
+    assert "Joinery policy check failed" in capsys.readouterr().err
 
 
 def test_the_hook_judges_as_the_cli_does_without_importing_it(tmp_path: Path) -> None:

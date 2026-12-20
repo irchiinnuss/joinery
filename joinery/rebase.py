@@ -18,6 +18,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from joinery.lockfile import toml_value
 from joinery.transactions import (
     DIRECTORY,
     FileTransaction,
@@ -47,7 +48,7 @@ class Rebase:
 
 def _block(name: str, entry: dict[str, Any]) -> str:
     lines = [f"[[{name}]]"]
-    lines += [f"{key} = {json.dumps(value)}" for key, value in entry.items()]
+    lines += [f"{key} = {toml_value(value)}" for key, value in entry.items()]
     return "\n".join(lines) + "\n"
 
 

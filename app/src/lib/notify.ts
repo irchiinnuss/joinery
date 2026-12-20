@@ -32,12 +32,13 @@ export interface TurnFacts {
   chatId?: string;
 }
 
-const str = (v: unknown): string => (typeof v === "string" ? v : v == null ? "" : String(v));
+/** A field's words: what isn't text says nothing (never "[object Object]"), as in the chat. */
+const str = (v: unknown): string => (typeof v === "string" ? v : "");
 
 /** Events that belong to a background job (a task, playtest, design check or variants
  *  group), not to the request in the chat: they never notify. */
 export function isSideEvent(event: HostEvent): boolean {
-  return ["task_id", "playtest_id", "design_id", "group_id"].some((k) => str(event[k]) !== "");
+  return ["task_id", "playtest_id", "design_id", "group_id"].some((k) => event[k] != null && event[k] !== "");
 }
 
 /** Fold one host event into `turn`. */

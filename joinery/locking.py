@@ -26,7 +26,7 @@ from pathlib import Path
 from typing import Any
 
 from joinery import gltf_signature, source_folders
-from joinery.lockfile import GLTF_SUFFIXES, LOCK_NAME, asset_files
+from joinery.lockfile import GLTF_SUFFIXES, LOCK_NAME, asset_files, toml_value
 from joinery.recipe import load_recipe, migrate_model_expectations, recipe_paths
 
 
@@ -153,7 +153,7 @@ def record_lock(project: Path) -> tuple[str, list[str]]:
             lines += [
                 "",
                 "[[asset]]",
-                *[f"{k} = {json.dumps(v)}" for k, v in kit.items()],
+                *[f"{k} = {toml_value(v)}" for k, v in kit.items()],
             ]
             continue
         if claim is None:
@@ -166,7 +166,7 @@ def record_lock(project: Path) -> tuple[str, list[str]]:
                 lines += [
                     "",
                     "[[asset]]",
-                    *[f"{key} = {json.dumps(value)}" for key, value in entry.items()],
+                    *[f"{key} = {toml_value(value)}" for key, value in entry.items()],
                 ]
                 continue
             problems.append(
@@ -318,6 +318,6 @@ def record_custom_outputs(
         lines += [
             "",
             "[[asset]]",
-            *[f"{key} = {json.dumps(value)}" for key, value in entry.items()],
+            *[f"{key} = {toml_value(value)}" for key, value in entry.items()],
         ]
     lock.write_text("\n".join(lines) + "\n")

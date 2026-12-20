@@ -22,7 +22,8 @@ class EarlyInput:
         self.reader = reader
         #: The ``shutdown`` line that ended the input while connecting, if one did.
         self.shutdown: dict[str, object] | None = None
-        self._kept: deque[bytes] = deque()
+        #: Lines, and a line's read error (one over the size limit) in its place.
+        self._kept: deque[bytes | ValueError] = deque()
 
     @property
     def ended(self) -> bool:
@@ -31,27 +32,41 @@ class EarlyInput:
 
     async def until_ended(self) -> None:
         """Read and keep lines until the input ends (EOF or a ``shutdown`` line)."""
-        while line := await self.reader.readline():
-            self._kept.append(line)
-            with contextlib.suppress(ValueError):
-                data = json.loads(line)
-                if isinstance(data, dict) and data.get("kind") == "shutdown":
-                    self.shutdown = data
-                    return
+        while True:
+            try:
+                line = await self.reader.readline()
+            except ValueError as exc:
+                if self.reader.exception() is not None:
+                    raise  # The input itself failed: nothing more comes.
+                # One line over the size limit, which the reader dropped: the main
+                # loop says so in its turn, and reading goes on.
+                self._kept.append(exc)
+                continue
+            if not line:
+                break
+            before = self.shutdown
+            self.keep(line)
+            if self.shutdown is not before:
+                return  # This line was the shutdown.
         self._kept.append(b"")
 
     def keep(self, line: bytes) -> None:
         """Keep ``line``, read elsewhere (joinery.remote.handoff), for the main loop."""
         self._kept.append(line)
-        with contextlib.suppress(ValueError):
+        # Any line at all: a deeply nested one is no shutdown either.
+        with contextlib.suppress(ValueError, RecursionError):
             data = json.loads(line)
             if isinstance(data, dict) and data.get("kind") == "shutdown":
                 self.shutdown = data
 
     async def readline(self) -> bytes:
-        """The next line: one kept while connecting first; b"" once the input ended."""
+        """The next line: one kept while connecting first; b"" once the input ended.
+        A line over the size limit raises ValueError once; the next read goes on."""
         if self._kept:
-            return self._kept.popleft()
+            kept = self._kept.popleft()
+            if isinstance(kept, ValueError):
+                raise kept
+            return kept
         return await self.reader.readline()
 
 
