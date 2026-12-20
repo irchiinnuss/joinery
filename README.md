@@ -18,9 +18,9 @@ in a real tool, kept as an editable source file, and has a recipe that rebuilds
 it. Games made with Joinery are plain Godot projects (`project.godot` beside a
 lightweight `project.joinery` pointer) and open directly in stock Godot.
 
-**[Download Joinery 1.1.0](https://github.com/irchiinnuss/joinery/releases/tag/v1.1.0)**
+**[Download Joinery 1.2.0](https://github.com/irchiinnuss/joinery/releases/tag/v1.2.0)**
 (macOS Apple Silicon & Linux x86\_64) ·
-[1.1.0 release notes](docs/releases/1.1.0.md)
+[1.2.0 release notes](docs/releases/1.2.0.md)
 
 <details>
 <summary>Earlier release notes</summary>
@@ -120,7 +120,7 @@ checks apply whichever agent you use.
 ## Quick start
 
 Download a release from
-[GitHub Releases](https://github.com/irchiinnuss/joinery/releases/tag/v1.1.0),
+[GitHub Releases](https://github.com/irchiinnuss/joinery/releases/tag/v1.2.0),
 or run from a source checkout. You need `uv`, Docker, Git and a signed-in agent
 CLI (or API key). SuperCollider requires Node.js. The first setup downloads the
 offline tool images; after that, the creative tools run with networking off.
