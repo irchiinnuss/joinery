@@ -9,7 +9,7 @@ from types import SimpleNamespace
 import pytest
 from mcp.types import CallToolResult, TextContent
 
-from bridge.protocol import Done, MessageDelta
+from bridge.protocol import Done, MessageDelta, Usage
 from bridge.specialists import Specialists
 from joinery.gateway_rpc import GatewayRPC, rpc
 from joinery.hook import main as hook_main
@@ -136,7 +136,11 @@ def test_parallel_specialists_are_bounded_and_reaped_after_cancellation(
 
     async def run():
         gateway = SimpleNamespace(
-            project=tmp_path, editor_context={}, progress=lambda _: None
+            project=tmp_path,
+            editor_context={},
+            progress=lambda _: None,
+            timing=None,
+            task_id="",
         )
         group = Specialists(gateway, "codex", "")
         batch = asyncio.create_task(
@@ -183,7 +187,11 @@ def test_one_specialist_failure_does_not_fabricate_success_or_discard_other_find
 
     async def run():
         gateway = SimpleNamespace(
-            project=tmp_path, editor_context={}, progress=lambda _: None
+            project=tmp_path,
+            editor_context={},
+            progress=lambda _: None,
+            timing=None,
+            task_id="",
         )
         group = Specialists(gateway, "codex", "")
         results = await group.inspect(
@@ -245,3 +253,93 @@ def test_a_rule_zero_hook_stops_the_chat_host(
             await endpoint.close()
 
     asyncio.run(run())
+
+
+class _Talker:
+    """A specialist's agent that says ``lines`` and then, if asked, never finishes."""
+
+    lines: tuple[str, ...] = ()
+    hang = False
+
+    def __init__(self, agent, *, inspection_only):
+        pass
+
+    def bind_gateway(self, path):
+        pass
+
+    async def connect(self, project, profile):
+        pass
+
+    async def close(self):
+        pass
+
+    async def send(self, prompt):
+        for line in self.lines:
+            yield MessageDelta(text=line)
+        yield Usage(model="small", input_tokens=900, output_tokens=40, cached_tokens=600)
+        if self.hang:
+            await asyncio.Event().wait()
+        yield Done()
+
+
+def _spans() -> tuple[SimpleNamespace, list[tuple]]:
+    added: list[tuple] = []
+    trace = SimpleNamespace(add=lambda *args: added.append(args))
+    return SimpleNamespace(trace=trace), added
+
+
+def test_a_long_answer_is_cut_not_thrown_away(tmp_path: Path, monkeypatch):
+    class Child(_Talker):
+        lines = ("The door's collision shape is missing. ",) + ("x" * 500,) * 20
+
+    monkeypatch.setattr("bridge.specialists.Bridge", Child)
+    timing, added = _spans()
+
+    async def run():
+        gateway = SimpleNamespace(
+            project=tmp_path,
+            editor_context={},
+            progress=lambda _: None,
+            timing=timing,
+            task_id="t1",
+        )
+        return await Specialists(gateway, "codex", "").inspect(
+            [{"name": "door", "question": "inspect the door"}]
+        )
+
+    (result,) = asyncio.run(run())
+    assert result["status"] == "cut"
+    assert result["text"].startswith("The door's collision shape is missing.")
+    assert "Cut here" in result["text"] and len(result["text"]) < 8200
+    # Its turn is recorded with the change's other agents, cut short or not.
+    assert [span[1] for span in added] == ["invoke_agent specialist"]
+
+
+def test_a_specialist_out_of_time_gives_what_it_found(tmp_path: Path, monkeypatch):
+    class Child(_Talker):
+        lines = ("Two lamps have no light node.",)
+        hang = True
+
+    monkeypatch.setattr("bridge.specialists.Bridge", Child)
+    monkeypatch.setattr("bridge.specialists.SECONDS", 0.2)
+    timing, added = _spans()
+
+    async def run():
+        gateway = SimpleNamespace(
+            project=tmp_path,
+            editor_context={},
+            progress=lambda _: None,
+            timing=timing,
+            task_id="t1",
+        )
+        return await Specialists(gateway, "codex", "").inspect(
+            [{"name": "lamps", "question": "inspect the lamps"}]
+        )
+
+    (result,) = asyncio.run(run())
+    assert result["status"] == "failed"
+    assert result["text"].startswith("Two lamps have no light node.")
+    assert "ran out of" in result["text"]
+    # The tokens it had reported by then are counted.
+    (span,) = added
+    assert 900 in span[-1].values() and 600 in span[-1].values()

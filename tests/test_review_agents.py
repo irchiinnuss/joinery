@@ -11,7 +11,7 @@ from typing import Any, cast
 import pytest
 
 from bridge.protocol import Done, Execution, Message, Prompt, Usage
-from bridge.reviewer import Debugger, ReviewAgent, _record
+from bridge.reviewer import Debugger, ReviewAgent, record_turn
 from bridge.turn_runner import run_turn
 from joinery import metrics
 from joinery.bootstrap import transactions
@@ -692,7 +692,7 @@ def test_a_review_span_is_labelled_even_when_usage_has_no_model() -> None:
             ProjectGateway,
             SimpleNamespace(timing=SimpleNamespace(trace=trace), task_id="t"),
         )
-        _record(gateway, "reviewer", "codex", model, usage, clock, "main")
+        record_turn(gateway, "reviewer", "codex", model, usage, clock, "main")
         return trace.spans
 
     spans = record("Model One", Usage(input_tokens=5, output_tokens=2))

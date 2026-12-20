@@ -121,11 +121,11 @@ async def _run_role(
                 await child.close()
         with contextlib.suppress(Exception):
             await serving.close()
-        _record(gateway, role, agent, model, usage, clock, tier)
+        record_turn(gateway, role, agent, model, usage, clock, tier)
     return list(serving.reports), "".join(parts), model
 
 
-def _record(
+def record_turn(
     gateway: ProjectGateway,
     role: str,
     agent: str,
