@@ -476,6 +476,12 @@ impl Document {
                 self.add_section(&options);
                 self.set(&options, "custom_template/debug", &quote(""));
                 self.set(&options, "custom_template/release", &quote(""));
+                // Godot refuses an Apple export whose bundle identifier is empty, and its
+                // own default is empty. A placeholder in the form Godot uses for Android
+                // lets a new preset export; the user sets their own before shipping.
+                if matches!(platform.as_str(), "macOS" | "iOS") {
+                    self.set(&options, "application/bundle_identifier", &quote(&bundle_identifier(&defaults.game)));
+                }
                 Ok(())
             }
             Op::Duplicate { index } => {
@@ -574,6 +580,21 @@ fn slug(game: &str) -> String {
     }
     let out = out.trim_end_matches('-').to_owned();
     if out.is_empty() { "game".into() } else { out }
+}
+
+/// A placeholder bundle identifier for `game`: `com.example.` and the game's ASCII letters
+/// and digits in lower case with dashes (all an identifier may hold besides dots).
+fn bundle_identifier(game: &str) -> String {
+    let mut out = String::new();
+    for c in game.chars() {
+        if c.is_ascii_alphanumeric() {
+            out.push(c.to_ascii_lowercase());
+        } else if !out.is_empty() && !out.ends_with('-') {
+            out.push('-');
+        }
+    }
+    let out = out.trim_end_matches('-');
+    format!("com.example.{}", if out.is_empty() { "game" } else { out })
 }
 
 /// Where a new preset for `platform` exports to, relative to the project: one folder per platform under `build/`.
@@ -1022,8 +1043,14 @@ kept=true
         d.apply(&Op::Add { platform: "macOS".into(), name: None, export_path: None }, &game()).unwrap();
         assert_eq!(
             d.render(),
-            "[preset.0]\n\nname=\"macOS\"\nplatform=\"macOS\"\nrunnable=true\ndedicated_server=false\ncustom_features=\"\"\nexport_filter=\"all_resources\"\ninclude_filter=\"\"\nexclude_filter=\"\"\nexport_path=\"build/macos/Yard Day.zip\"\n\n[preset.0.options]\n\ncustom_template/debug=\"\"\ncustom_template/release=\"\"\n"
+            "[preset.0]\n\nname=\"macOS\"\nplatform=\"macOS\"\nrunnable=true\ndedicated_server=false\ncustom_features=\"\"\nexport_filter=\"all_resources\"\ninclude_filter=\"\"\nexclude_filter=\"\"\nexport_path=\"build/macos/Yard Day.zip\"\n\n[preset.0.options]\n\ncustom_template/debug=\"\"\ncustom_template/release=\"\"\napplication/bundle_identifier=\"com.example.yard-day\"\n"
         );
+        // Only an Apple preset gets the placeholder; a name with no ASCII letters still gets one.
+        let mut linux = Document::default();
+        linux.apply(&Op::Add { platform: "Linux".into(), name: None, export_path: None }, &game()).unwrap();
+        assert!(!linux.render().contains("bundle_identifier"));
+        assert_eq!(bundle_identifier("Ёлка!"), "com.example.game");
+        assert_eq!(bundle_identifier("  My Game 2: Żółw "), "com.example.my-game-2-w");
         assert!(d.apply(&Op::Add { platform: "Amiga".into(), name: None, export_path: None }, &game()).is_err());
     }
 

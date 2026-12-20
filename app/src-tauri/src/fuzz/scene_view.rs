@@ -79,7 +79,7 @@ proptest! {
     /// Edits to any scene text: no panic, whatever the nodes and values.
     #[test]
     fn fuzz_edits_to_any_scene_are_safe(text in fuzzing::text(vec!["[gd_scene format=3]\n\n[node name=\"A\" type=\"Node3D\"]\n\n[node name=\"B\" type=\"Node3D\" parent=\".\"]\ntransform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)\n".into()]), node in prop::sample::select(&[".", "B", "A", "", "B/..", "../x"][..]), value in proptest::option::of(".{0,12}")) {
-        let edits = [NodeEdit { node: node.to_owned(), props: [("transform".to_owned(), value)].into_iter().collect() }];
+        let edits = [NodeEdit { node: node.to_owned(), resource: Vec::new(), props: [("transform".to_owned(), value)].into_iter().collect(), order: Vec::new() }];
         // (What a write keeps and changes is checked in scene_tscn's own properties.)
         let _ = apply_edits(&text, &edits);
     }
