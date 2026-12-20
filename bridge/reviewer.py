@@ -216,8 +216,14 @@ class ReviewAgent:
         return ReviewPlan(route, seconds)
 
     def prompt(
-        self, request: ReviewRequest, settings: ReviewerSettings, model: str = ""
+        self,
+        request: ReviewRequest,
+        settings: ReviewerSettings,
+        model: str = "",
+        seconds: float = 0.0,
     ) -> Prompt:
+        """The reviewer's prompt; ``seconds`` is its time box (0: the setting's), told
+        to it so it reports before the box closes rather than being cut off."""
         previous = (
             "; last round you asked for: "
             + " | ".join(note.text for note in request.previous)
@@ -230,6 +236,7 @@ class ReviewAgent:
             summary=request.summary or "(none given)",
             round=request.round,
             previous=previous,
+            seconds=int(seconds or settings.seconds),
             stage=request.stage,
             changes="\n".join(f"- {c['path']} ({c['change']})" for c in request.changes)
             or "- (none)",
@@ -325,7 +332,7 @@ class ReviewAgent:
                     "reviewer",
                     agent=self.agent,
                     profile=self.profile,
-                    prompt=self.prompt(request, settings, model),
+                    prompt=self.prompt(request, settings, model, seconds),
                     bridge=self._bridge,
                     endpoint=self._endpoint,
                     tier=tier,

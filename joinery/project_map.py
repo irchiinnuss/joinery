@@ -92,16 +92,19 @@ class Script:
 
 
 def _files(project: Path) -> list[str]:
+    # Plain strings, not a Path per file: every turn walks the project to see
+    # whether its map changed, and pathlib made that walk four times slower.
     found: list[str] = []
-    for folder, dirs, names in os.walk(project):
+    root = os.fspath(project)
+    for folder, dirs, names in os.walk(root):
         dirs[:] = [
             name for name in dirs if name not in SKIP_DIRS and not name.startswith(".")
         ]
-        directory = Path(folder)
+        inside = os.path.relpath(folder, root).replace(os.sep, "/")
+        prefix = "" if inside == "." else inside + "/"
         for name in names:
-            path = directory / name
-            if not name.startswith(".") and path.is_file():
-                found.append(path.relative_to(project).as_posix())
+            if not name.startswith(".") and os.path.isfile(os.path.join(folder, name)):
+                found.append(prefix + name)
     return sorted(found)
 
 
@@ -613,9 +616,10 @@ def near_line(project: Path, selected: list[str]) -> str:
 
 def _quick_key(project: Path, files: list[str]) -> str:
     digest = hashlib.sha256()
+    root = os.fspath(project)
     for rel in files:
         try:
-            stat = (project / rel).stat()
+            stat = os.stat(os.path.join(root, rel))
         except OSError:
             continue
         digest.update(f"{rel}\0{stat.st_size}\0{stat.st_mtime_ns}\n".encode())

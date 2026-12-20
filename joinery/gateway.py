@@ -1963,10 +1963,12 @@ class ProjectGateway:
                 self._ticker = None
 
     def _live_frames(self, server: str, readonly: bool) -> tuple[Progress | None, str]:
-        """The progress callback for a staged first-party tool call, and its id: the
-        frames of the asset it makes go to the sidebar (joinery.asset_progress)."""
+        """The progress callback for a staged first-party or active add-on tool call,
+        and its id: the frames of the asset it makes go to the sidebar and Whiteboard
+        (joinery.asset_progress)."""
         tx = self.transaction
-        if readonly or not server.startswith("joinery-") or tx is None:
+        is_addon = addons.addon_for_server(self.project, server) is not None
+        if readonly or tx is None or (not server.startswith("joinery-") and not is_addon):
             return None, ""
         call = uuid.uuid4().hex[:12]
         stage, relay, emit = tx.stage, self._root.frames, self.asset_progress

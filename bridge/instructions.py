@@ -55,8 +55,17 @@ OBJECT_GUIDE = (
     "the bible's px/m: on a model, set_texel_density with its px_per_m (the map's "
     "texel result says it); on level geometry mapped with uv1_world_triplanar, "
     "uv1_scale = the bible's px/m ÷ the texture width (64 px at 32 px/m: 0.5). "
-    "Look at each texture and model you make with "
-    "preview_asset before you submit. Keep metallic 0 except on real metal, and never "
+    "Look at each texture and model you make before you submit: a Blender "
+    "operate_document that exports a GLB already answers with its preview; use "
+    "preview_asset for the rest. To measure or look into a .blend without changing it "
+    "(bones, bounds, UVs, colours), run your bpy with the blender server's "
+    "execute_blender_code_for_cli (blend_file, code; assign a dict to result): it opens "
+    "the file in the background and saves nothing. operate_document always saves and "
+    "exports, so never use it for a look-only pass and never raise in it to skip the "
+    "save: an aborted run reads as a failure to the user. In Blender 5 an Action's "
+    "curves are in its layers: action.layers[].strips[].channelbags[].fcurves, not "
+    "action.fcurves. If a call fails, read its error and fix the cause before calling "
+    "again; never send the same failing call twice. Keep metallic 0 except on real metal, and never "
     "leave a material near black: a dark albedo with metallic 1 renders black in a game "
     "with little reflected light. Use placeholder shapes only when the user asks for a "
     "placeholder, and then set metadata/joinery_placeholder = true on its root. Simple "
@@ -178,6 +187,28 @@ TASK_GUIDE = (
     "task is doing; never wait for one in a loop. If a tool says a file is being "
     "changed by another task, work on something else or wait. "
 )
+
+#: Your own helpers (subagents), which work inside this turn and its one change.
+HELPER_GUIDE = (
+    "Helpers (subagents: Claude Code's Agent tool, Codex's spawn_agent, opencode's "
+    "task tool) work beside you in this turn and this change, and every call they "
+    "make is judged like yours. When the user asks for helpers or parallel work, or "
+    "a request clearly has independent parts (several areas to look through, separate "
+    "files to make or fix), start one helper per part, all in the same message, then "
+    "combine what they report. Each brief stands alone (a helper doesn't see this "
+    "conversation): the goal, the files it owns, what to report, and that it ends "
+    "by reporting back, never with submit_for_review or a to-do: you submit the "
+    "combined change. Never give two helpers the same file. Do small or dependent "
+    "work yourself. "
+)
+
+
+def without_helpers(text: str) -> str:
+    """Joinery's rules for a session that can't start helpers (an inspection
+    specialist or a read-only role): told about them, it would reach for a tool it
+    doesn't have."""
+    return text.replace(HELPER_GUIDE, "")
+
 
 #: The prompt a parallel task starts from; ``{request}`` is its part of the work.
 TASK_PROMPT = RolePrompt(
@@ -502,6 +533,7 @@ ECONOMY_GUIDE = (
 #: How the user decides, in the words the editor shows.
 REVIEW_GUIDE = (
     TASK_GUIDE
+    + HELPER_GUIDE
     + BLOCKOUT_GUIDE
     + SCENE_VARIANT_GUIDE
     + SAVES_GUIDE
@@ -562,6 +594,25 @@ CONTINUE_AFTER_FAILED_SUBMIT = (
     "nor after it returns accepted."
 )
 
+#: A headless run's whole-run limit (``joinery run --max-time``), told to the agent
+#: ahead of the request: a limit it can't see cuts work off mid-change, one it can
+#: see it plans around. Said once, in the first message, never in the fixed rules.
+TIME_BUDGET_NOTE = (
+    "This run has {seconds} s in all, counted from now. When they are up, Joinery "
+    "stops the run and keeps what you made waiting for the user's review. Use the "
+    "time the request needs, and finish and submit within it."
+)
+
+
+def time_budget_note(seconds: object) -> str:
+    """The note for a run limited to ``seconds`` ("" when there is no limit)."""
+    try:
+        value = int(float(str(seconds)))
+    except ValueError:
+        return ""
+    return TIME_BUDGET_NOTE.format(seconds=value) if value > 0 else ""
+
+
 #: Joinery's request for a session summary before a fresh provider session.
 SUMMARY_REQUEST = (
     "Joinery is about to continue this conversation in a fresh session. Summarise it "
@@ -604,6 +655,8 @@ REVIEWER_PROMPT = RolePrompt(
     "Request: {request}\n"
     "The author's summary: {summary}\n"
     "Review round: {round}{previous}\n"
+    "Your time: {seconds} s for this review. Call report_review before it is up; "
+    "after it the change opens without your notes.\n"
     "Stage folder (the change as it would be applied): {stage}\n"
     "Changed files:\n{changes}\n"
     "{checks}\n\n"

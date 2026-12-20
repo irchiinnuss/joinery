@@ -11,11 +11,15 @@ import pytest
 
 from bridge.claude_session import (
     ClaudeSession,
+    ClaudeUsage,
     claude_configured_model,
+    claude_efforts,
     claude_model_choices,
 )
+from bridge.host import Bridge
+from bridge.instructions import time_budget_note
 from bridge.models import Selection, route, unavailable
-from bridge.protocol import Prompt
+from bridge.protocol import Done, Execution, Prompt
 from joinery.wiring import decoded
 
 CURRENT = [
@@ -96,6 +100,49 @@ def test_an_old_alias_selection_still_picks_its_model() -> None:
         "claude-haiku-5-5"
     )
     assert unavailable(Selection(model="gpt-5"), choices)
+
+
+@pytest.mark.parametrize(
+    ("selection", "routed"),
+    [
+        (Selection(), ("claude-haiku-5-5", "low", "fast")),
+        # A chosen model keeps the quick request's effort, not the thorough one's.
+        (Selection(model="claude-sonnet-5-5"), ("claude-sonnet-5-5", "low", "fast")),
+    ],
+)
+def test_joinerys_notes_ahead_of_a_request_never_route_it(
+    monkeypatch: pytest.MonkeyPatch,
+    selection: Selection,
+    routed: tuple[str, str, str],
+) -> None:
+    """A headless run's time limit (or the chat's digest) goes ahead of the request:
+    the request alone is routed, so a quick edit stays quick and keeps its effort."""
+    bridge = Bridge("claude")
+    bridge.model_choices = claude_model_choices("sonnet", ("low", "medium", "high"))
+    sent: list[Prompt] = []
+
+    async def run(message: Prompt) -> Any:
+        sent.append(message)
+        yield Done()
+
+    monkeypatch.setattr(bridge._adapter, "run", run)
+    request = "rename the player node to Hero"
+    prompt = Prompt(
+        text=time_budget_note(600) + "\n\n" + request,
+        request=request,
+        project_dir="/fixture",
+        selection=selection,
+    )
+
+    async def turn() -> list[Any]:
+        return [event async for event in bridge.send(prompt)]
+
+    execution = next(e for e in asyncio.run(turn()) if isinstance(e, Execution))
+    assert (execution.model, execution.effort, execution.mode) == routed
+    assert sent[0].text == prompt.text
+    # A later prompt of the turn whose text replaced the request is judged whole.
+    fix = prompt.model_copy(update={"text": "Fix this: " + "word " * 50})
+    assert fix.routed_text() == fix.text
 
 
 def test_configured_model_reads_env_then_settings(
@@ -193,3 +240,100 @@ def test_a_session_is_never_reachable_through_claudes_own_remote_control(
         settings = json.loads(args[args.index("--settings") + 1])
         assert settings["disableRemoteControl"] is True
         assert settings["remoteControlAtStartup"] is False
+
+
+#: Claude Code 2.1's help: the levels in brackets, wrapped onto the next line.
+HELP = b"""Options:
+  --disallowedTools, --disallowed-tools <tools...>
+      Comma or space-separated list of tool names to deny
+  --effort <level>                      Effort level for the current session
+                                        (low, medium, high, xhigh, max)
+  --environment <environment_id>        Create a new cloud session
+"""
+
+
+def test_the_effort_levels_are_the_ones_the_cli_lists() -> None:
+    assert claude_efforts(HELP) == ("low", "medium", "high", "xhigh", "max")
+    # A help that names the flag without its levels: the three every version takes.
+    assert claude_efforts(b"  --effort <level>  Effort level\n  --model <m>\n") == (
+        "low",
+        "medium",
+        "high",
+    )
+    assert claude_efforts(b"  --model <model>  Model for the session\n") == ()
+    # An unknown word in the list is no level the picker offers.
+    assert claude_efforts(b"  --effort <level>  (low, turbo, max)\n") == ("low", "max")
+
+
+def test_every_model_offers_every_level_and_a_chosen_one_reaches_effort(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    choices = claude_model_choices("opus", claude_efforts(HELP))
+    assert all(c.efforts == ("low", "medium", "high", "xhigh", "max") for c in choices)
+    for effort in ("xhigh", "max"):
+        model, routed, _ = route(
+            Selection(model="claude-opus-5-5", effort=effort), "hi", choices
+        )
+        assert (model.id, routed) == ("claude-opus-5-5", effort)
+        args = launch_args(
+            monkeypatch,
+            Prompt(text="hi", project_dir="/p", model=model.id, effort=routed),
+        )
+        assert args[args.index("--effort") + 1] == effort
+    # Automatic passes no level of its own choosing beyond the model's default.
+    assert "--effort" not in launch_args(
+        monkeypatch, Prompt(text="hi", project_dir="/p")
+    )
+
+
+def test_the_session_offers_the_levels_its_help_listed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        "bridge.claude_session.claude_configured_model", lambda: "sonnet"
+    )
+    session = ClaudeSession()
+    session.efforts = claude_efforts(HELP)
+    choices = asyncio.run(session.models())
+    assert all(c.efforts == ("low", "medium", "high", "xhigh", "max") for c in choices)
+
+
+def test_usage_carries_the_plan_limits_and_the_cost() -> None:
+    usage = ClaudeUsage()
+    usage.read(
+        {
+            "type": "rate_limit_event",
+            "rate_limit_info": {
+                "status": "allowed",
+                "unifiedWindows": {
+                    "five_hour": {"utilization": 0.06, "resetsAt": 1797190800},
+                    "seven_day": {"utilization": 0.01, "resetsAt": 1797732000},
+                    "broken": {"utilization": "lots"},
+                },
+            },
+        }
+    )
+    usage.read(
+        {
+            "type": "assistant",
+            "message": {"model": "claude-haiku-5-5", "usage": {"input_tokens": 900}},
+        }
+    )
+    result = {
+        "type": "result",
+        "total_cost_usd": 0.0176,
+        "usage": {"input_tokens": 900, "output_tokens": 43},
+        "modelUsage": {"claude-haiku-5-5": {"contextWindow": 1000000}},
+    }
+    first = usage.read(result)
+    assert first is not None
+    assert (first.context_used, first.context_window) == (900, 1000000)
+    assert first.cost_usd == pytest.approx(0.0176)
+    assert [(lim.window, lim.used, lim.resets_at) for lim in first.limits] == [
+        ("five_hour", 0.06, 1797190800),
+        ("seven_day", 0.01, 1797732000),
+    ]
+    # Each result carries its own turn's cost (ClaudeSession._turn_cost): the
+    # chat's cost adds up.
+    second = usage.read(result)
+    assert second is not None and second.cost_usd == pytest.approx(0.0352)

@@ -651,6 +651,7 @@ class ACPSession:
             images_inline=inline,
             instructions=self.needs_instructions(),
             agent=self.agent,
+            inspection_only=self.inspection_only,
         )
         blocks: list[dict[str, Any]] = [{"type": "text", "text": text}]
         if inline:
@@ -683,7 +684,7 @@ class ACPSession:
         if self.config_options:
             choice, effort, mode = route(
                 prompt.selection.model_copy(update={"model": prompt.model}),
-                prompt.text,
+                prompt.routed_text(),
                 self.model_choices,
                 family_hints=get(self.agent).model_family_hints,
             )
@@ -695,7 +696,8 @@ class ACPSession:
             self.usage.model = choice.id
             yield Models(models=self.model_choices)
             yield Execution(model=choice.id, name=choice.name, effort=effort, mode=mode)
-        blocks = self.prompt_blocks(prompt)
+        # Off the event loop: the project map walks every file meanwhile.
+        blocks = await asyncio.to_thread(self.prompt_blocks, prompt)
         task = asyncio.create_task(
             self.request(
                 "session/prompt",

@@ -19,7 +19,7 @@ if '--help' in sys.argv:
     print('--permission-prompts --allowedTools --append-system-prompt --settings')
     print('--mcp-config --strict-mcp-config --resume --session-id --model')
     raise SystemExit(0)
-sys.stdin.read()
+sys.stdin.readline()  # one stream-json user message a turn
 s = sys.argv[sys.argv.index('--session-id') + 1]
 def out(e):
     e['session_id'] = s
@@ -56,13 +56,16 @@ def test_a_helpers_calls_go_under_its_call_and_its_words_stay_its_own(
     async def run() -> list[object]:
         session = ClaudeSession()
         session.gateway_socket = tmp_path / "gateway.sock"
-        await session.connect(project)
-        return [
-            e
-            async for e in session.send(
-                Prompt(text="Darken it", project_dir=str(project))
-            )
-        ]
+        try:
+            await session.connect(project)
+            return [
+                e
+                async for e in session.send(
+                    Prompt(text="Darken it", project_dir=str(project))
+                )
+            ]
+        finally:
+            await session.close()  # its warm process goes with the test
 
     events = asyncio.run(asyncio.wait_for(run(), 20))
     trails = [e for e in events if isinstance(e, Trail)]

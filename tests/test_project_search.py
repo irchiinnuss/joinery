@@ -19,7 +19,7 @@ from joinery.agents import get as get_agent
 #: search the gate let through is refused after all.
 FAKE_CLAUDE = """#!/usr/bin/env python3
 import json, sys
-sys.stdin.read()
+sys.stdin.readline()  # one stream-json user message a turn
 def say(e):
     print(json.dumps(e), flush=True)
 def use(i, cmd):

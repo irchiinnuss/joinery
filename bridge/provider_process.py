@@ -13,7 +13,12 @@ from pathlib import Path
 from typing import Any
 
 from bridge.connect_errors import ConnectError
-from bridge.instructions import ECONOMY_GUIDE, GAME_GUIDE, REVIEW_GUIDE
+from bridge.instructions import (
+    ECONOMY_GUIDE,
+    GAME_GUIDE,
+    REVIEW_GUIDE,
+    without_helpers,
+)
 from bridge.models import ModelChoice
 from bridge.protocol import Prompt
 from joinery import chat_targets, clone_guard, custom_endpoint, memory, scoped_rules
@@ -237,14 +242,22 @@ def stable_text(prompt: Prompt, agent: str = "") -> str:
 
 
 def turn_text(
-    prompt: Prompt, images_inline: bool = False, *, known: str = "", agent: str = ""
+    prompt: Prompt,
+    images_inline: bool = False,
+    *,
+    known: str = "",
+    agent: str = "",
+    stable: str | None = None,
 ) -> str:
     """The turn as every provider gets it, stable parts first: the role's rules
     (with the art bible and brief), the project memory, the project map, then the
     turn (ADR 0056, ADR 0077). ``known``: the stable parts the provider's resumed
     session already holds from an earlier turn; when they are unchanged only the
-    turn is sent, so a continued chat doesn't carry the map twice."""
-    stable = stable_text(prompt, agent)
+    turn is sent, so a continued chat doesn't carry the map twice. ``stable``: this
+    turn's ``stable_text`` when the caller has it already (walking the project for
+    the map is the slow part of a turn's start, so it is done once)."""
+    if stable is None:
+        stable = stable_text(prompt, agent)
     if known and stable == known:
         return "(Project rules, memory and map: unchanged since the last turn.)\n\n" + (
             turn_part(prompt, images_inline, agent)
@@ -252,16 +265,24 @@ def turn_text(
     return stable + turn_part(prompt, images_inline, agent)
 
 
+def session_instructions(inspection_only: bool) -> str:
+    """Joinery's instructions for a session: an inspection specialist or read-only
+    role can't start helpers, so it isn't told to."""
+    return without_helpers(INSTRUCTIONS) if inspection_only else INSTRUCTIONS
+
+
 def prompt_text(
     prompt: Prompt,
     images_inline: bool = False,
     instructions: bool = True,
     agent: str = "",
+    inspection_only: bool = False,
 ) -> str:
     """The turn with Joinery's instructions ahead of it, for a provider without a
     system prompt of its own; ``instructions=False`` when the session already holds
     them. Tools are named as ``agent`` calls them."""
-    return (for_agent(INSTRUCTIONS, agent) + "\n\n" if instructions else "") + (
+    told = session_instructions(inspection_only)
+    return (for_agent(told, agent) + "\n\n" if instructions else "") + (
         turn_text(prompt, images_inline, agent=agent)
     )
 
@@ -433,11 +454,13 @@ async def stop_process(process: asyncio.subprocess.Process | None) -> None:
             if not waiting:
                 tree.close()
         return
-    with contextlib.suppress(ProcessLookupError):
+    # A process that has just ended on its own, before asyncio reaps it, leaves a group
+    # macOS refuses to signal (EPERM, not ESRCH): there is nothing left to stop.
+    with contextlib.suppress(ProcessLookupError, PermissionError):
         os.killpg(process.pid, signal.SIGTERM)
     try:
         await asyncio.wait_for(process.wait(), 5)
     except TimeoutError:
-        with contextlib.suppress(ProcessLookupError):
+        with contextlib.suppress(ProcessLookupError, PermissionError):
             os.killpg(process.pid, signal.SIGKILL)
         await process.wait()

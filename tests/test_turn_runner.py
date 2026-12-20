@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 from collections.abc import AsyncIterator, Callable
 from pathlib import Path
@@ -12,7 +13,7 @@ from unittest.mock import AsyncMock
 import pytest
 
 from bridge import stdio
-from bridge.instructions import SUMMARY_REQUEST
+from bridge.instructions import SUMMARY_REQUEST, time_budget_note
 from bridge.protocol import Done, EditorAction, Message, MessageDelta, Prompt, Usage
 from bridge.turn_runner import failure_notice, run_turn, settle_compaction
 from joinery import chats
@@ -51,6 +52,8 @@ class Host:
         self.events: list[dict[str, Any]] = []
         self.gateway: ProjectGateway | None = None
         self.policy_stop: Any = None
+        #: The chat's own gateway endpoint.
+        self.rpc: Any = None
         self.prompts: list[Prompt] = []
         self.editor_results: list[dict[str, Any]] = []
         #: Each provider session opened, by agent id.
@@ -110,7 +113,7 @@ class Host:
 
         class FakeRPC:
             def __init__(self, gateway: Any, stop: Any) -> None:
-                host.policy_stop = stop
+                host.policy_stop, host.rpc = stop, self
                 self.path = Path("gateway.sock")
                 self.stop_reason = ""
                 self.gateway = gateway
@@ -856,6 +859,170 @@ def test_a_rule_zero_stop_ends_the_turn_without_a_submit(host: Host) -> None:
     assert stop["text"].startswith("Stopped by project policy: STOP, Rule Zero")
 
 
+def said_stops(host: Host) -> list[dict[str, Any]]:
+    return [
+        e
+        for e in host.events
+        if str(e.get("text", "")).startswith("Stopped by project policy")
+    ]
+
+
+def test_a_rule_zero_stop_stops_the_chats_turn_before_the_other_agents(
+    host: Host, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Stopping the other agents ends a process each, which takes a while. The chat's
+    own turn stops first: its provider ending its turn meanwhile (Claude Code does,
+    soon after its hook's stop) submits nothing, and its gateway refuses every call
+    from the stop on, whichever agent hit Rule Zero."""
+    refused: list[str] = []
+    told = asyncio.Event()
+
+    async def slow_stop_all(_crew: Any, chats: bool = True) -> int:
+        await asyncio.sleep(0.5)
+        return 0
+
+    async def cancel(_bridge: Any) -> None:
+        refused.append(host.rpc.stop_reason)
+        told.set()
+        # The provider's last words reach the turn before its stop returns.
+        for _ in range(5):
+            await asyncio.sleep(0)
+
+    monkeypatch.setattr("bridge.stdio.Crew.stop_all", slow_stop_all)
+    monkeypatch.setattr("bridge.stdio.Bridge.cancel", cancel)
+
+    async def agent(bridge: Any) -> AsyncIterator[Any]:
+        host.tx = host.stage({"scenes/ashtray.tscn": SCENE})  # type: ignore[attr-defined]
+        asyncio.ensure_future(host.policy_stop("STOP, Rule Zero by Joinery policy"))
+        with contextlib.suppress(TimeoutError):
+            await asyncio.wait_for(told.wait(), 0.1)
+        yield Done(ok=True)
+
+    host.run(agent)
+    assert refused == ["STOP, Rule Zero by Joinery policy"]
+    assert host.tx.state == "rejected"  # type: ignore[attr-defined]
+    kinds = host.kinds()
+    assert "file_preview" not in kinds and "submitting" not in kinds
+    assert kinds.count("done") == 1 and len(said_stops(host)) == 1
+
+
+def test_agents_stopping_together_stop_everything_once(host: Host) -> None:
+    async def agent(bridge: Any) -> AsyncIterator[Any]:
+        for n in (1, 2):
+            asyncio.ensure_future(host.policy_stop(f"STOP, Rule Zero {n}"))
+        await asyncio.sleep(1)
+        yield Done(ok=True)
+
+    host.run(agent)
+    assert [e["text"] for e in said_stops(host)] == [
+        "Stopped by project policy: STOP, Rule Zero 1"
+    ]
+    assert host.kinds().count("done") == 1
+
+
+def test_a_rule_zero_stop_goes_on_when_the_task_that_hit_it_is_stopped(
+    host: Host, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A match run's typed call hits Rule Zero inside a task the stop then stops:
+    cancelling that task never cuts the stop short."""
+    callers: list[asyncio.Future[None]] = []
+
+    async def stop_all(_crew: Any, chats: bool = True) -> int:
+        # The task that asked for the stop is one of the tasks it stops.
+        for caller in callers:
+            caller.cancel()
+        await asyncio.sleep(0.05)
+        return len(callers)
+
+    monkeypatch.setattr("bridge.stdio.Crew.stop_all", stop_all)
+
+    async def agent(bridge: Any) -> AsyncIterator[Any]:
+        host.tx = host.stage({"scenes/ashtray.tscn": SCENE})  # type: ignore[attr-defined]
+        callers.append(asyncio.ensure_future(host.policy_stop("STOP, Rule Zero")))
+        await asyncio.sleep(1)
+        yield Done(ok=True)
+
+    async def fixes(bridge: Any) -> AsyncIterator[Any]:
+        yield Done(ok=True)
+
+    host.run(agent, fixes)
+    assert len(host.prompts) == 1, "Never continued after a stop"
+    assert host.tx.state == "rejected"  # type: ignore[attr-defined]
+    assert "submitting" not in host.kinds() and len(said_stops(host)) == 1
+
+
+def test_a_time_limit_ahead_of_the_request_is_not_routed_as_it(host: Host) -> None:
+    async def agent(bridge: Any) -> AsyncIterator[Any]:
+        yield Done(ok=True)
+
+    host.lines = [
+        {
+            "kind": "prompt",
+            "text": "rename the player node to Hero",
+            "time_budget_s": 600,
+        }
+    ]
+    host.run(agent)
+    prompt = host.prompts[0]
+    assert prompt.text.startswith(time_budget_note(600))
+    assert prompt.routed_text() == "rename the player node to Hero"
+
+
+def test_variants_wait_for_the_summary_before_opening_another_chat(
+    host: Host, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """/variants opens its chat in the chat's own provider session, as a request
+    does: a summary still being written there finishes first and is saved to the
+    chat it summarises, never cut off or carried into the other chat."""
+
+    class Variants:
+        def __init__(self, *_a: Any) -> None:
+            pass
+
+        async def start(self, _request: str, **_k: Any) -> str:
+            host.log.append("variants")
+            return "group"
+
+        def event(self, _group: str) -> dict[str, Any]:
+            return {"kind": "variants", "state": "started"}
+
+    monkeypatch.setattr(stdio, "Variants", Variants)
+
+    async def long_turn(bridge: Any) -> AsyncIterator[Any]:
+        yield Usage(context_used=850, context_window=1000)
+        yield Message(text="Done.")
+        yield Done(ok=True)
+
+    async def summary(bridge: Any) -> AsyncIterator[Any]:
+        await asyncio.sleep(0.3)
+        yield MessageDelta(text="- Harbour at dusk", new_message=True)
+        yield Done(ok=True)
+
+    host.lines = [{"kind": "prompt", "text": "Make the harbour"}]
+    host.replies.append(
+        (
+            lambda events: any(e.get("kind") == "done" for e in events),
+            {"kind": "variants_start", "text": "/variants 2 a door", "chat_id": ""},
+        )
+    )
+    host.run(long_turn, summary)
+    assert host.prompts[1].text == SUMMARY_REQUEST
+    assert host.log == [
+        "send",
+        "sent",
+        "send",
+        "sent",
+        "new_session",
+        "new_session",
+        "variants",
+    ]
+    chat_a = next(e["chat_id"] for e in host.events if e.get("mode") == "new")
+    _meta, entries = chats.read(host.root, chat_a)
+    assert next(e["text"] for e in entries if e["type"] == "summary").startswith(
+        "- Harbour at dusk"
+    )
+
+
 QUOTA_WORDS = "You've hit your usage limit. Try again at 4:12 PM."
 
 
@@ -1018,3 +1185,50 @@ def test_a_stop_stops_the_running_check_worker(
     )
     host.run(agent)
     assert state["started"] and state["cancelled"]
+
+
+@pytest.mark.parametrize("as_it_stops", ["ends", "raises", "waits"])
+def test_a_stop_is_never_read_as_the_provider_failing(
+    host: Host, monkeypatch: pytest.MonkeyPatch, as_it_stops: str
+) -> None:
+    """Stopping the provider may end its stream as it goes: Claude Code exits 143 on
+    SIGTERM, so its stream closes with "stopped with an error"; another may raise. The
+    turn takes none of that in: no warning, the staged change is dropped (never kept as
+    unfinished), and the turn ends once. Either way the provider's own cleanup runs
+    before the turn ends, never later, when the next request's process could be the
+    one it stops."""
+    told = asyncio.Event()
+    staged: list[FileTransaction] = []
+
+    async def agent(bridge: Any) -> AsyncIterator[Any]:
+        staged.append(host.stage({"a.gd": "extends Node\n"}))
+        try:
+            yield MessageDelta(text="Working", new_message=True)
+            await (asyncio.Event().wait() if as_it_stops == "waits" else told.wait())
+            if as_it_stops == "raises":
+                raise RuntimeError("Claude Code stopped with an error.")
+            yield Message(text="Claude Code stopped with an error.", level="warn")
+            yield Done(ok=False)
+        finally:
+            host.events.append({"kind": "provider_cleanup"})
+
+    async def cancel(_bridge: Any) -> None:
+        told.set()
+        # The provider's last words reach the turn before its stop returns.
+        for _ in range(5):
+            await asyncio.sleep(0)
+
+    monkeypatch.setattr(stdio.Bridge, "cancel", cancel)
+    host.replies.append(
+        (
+            lambda events: any(e.get("text") == "Working" for e in events),
+            {"kind": "cancel"},
+        )
+    )
+    host.run(agent)
+    assert not any("stopped with an error" in str(e.get("text")) for e in host.events)
+    kinds = host.kinds()
+    assert "in_review" not in kinds
+    assert kinds.count("done") == 1
+    assert kinds.index("provider_cleanup") < kinds.index("done")
+    assert staged[0].state == "rejected"

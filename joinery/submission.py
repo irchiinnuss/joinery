@@ -430,6 +430,7 @@ def select_scene_tests(
         stage,
         ranked,
         lambda root, script: scene_test_args(root, script) or [],
+        tree,
     )
     spent = sum(measured.get(script, UNMEASURED_SECONDS) for script in chosen)
     for script in ranked:
@@ -730,8 +731,11 @@ async def validate(
     # tests. The changed ones go first, then as many others as the check's time
     # budget allows; everything left out is said, with why.
     changed_paths = [str(change["path"]) for change in changes]
+    # Off the event loop: it reads and hashes every file the tests can load.
     selection = (
-        select_scene_tests(gateway.project, tx.stage, changed_paths)
+        await asyncio.to_thread(
+            select_scene_tests, gateway.project, tx.stage, changed_paths
+        )
         if godot
         else SceneTestSelection()
     )
@@ -922,35 +926,42 @@ async def checks(
                 return found
             if imported is not None:
                 imported()
+        suites: list[Awaitable[list[Problem]]] = []
         if tests:
-            found += await run_tests(
-                tx.stage, tests, timed, image=image, runner=on_copy(mirror)
+            suites.append(
+                run_tests(tx.stage, tests, timed, image=image, runner=on_copy(mirror))
             )
         if scene_tests:
-            found += await run_scene_tests(
-                tx.stage,
-                scene_tests,
-                timed,
-                mirror=mirror,
-                tx=tx,
-                info=info,
-                failing=failing,
-                note=note,
-                report=report,
-                deadline=deadline,
-                budget=budget,
-                image=image,
+            suites.append(
+                run_scene_tests(
+                    tx.stage,
+                    scene_tests,
+                    timed,
+                    mirror=mirror,
+                    tx=tx,
+                    info=info,
+                    failing=failing,
+                    note=note,
+                    report=report,
+                    deadline=deadline,
+                    budget=budget,
+                    image=image,
+                )
             )
+        if godot or testing or compiled:
+            # The stage is imported: every suite only reads it, so they all run
+            # side by side, the check taking as long as the longest of them.
+            if replays_on:
+                suites.append(run_replays(tx, imported=True, timed=timed))
+            if saves_on:
+                suites.append(run_saves(tx, imported=True, timed=timed))
+            return found + await together(suites)
+        # Not imported yet: the replays import the stage, then the saves use it.
+        found += await together(suites)
         if replays_on:
-            found += await run_replays(
-                tx, imported=godot or testing or bool(compiled), timed=timed
-            )
+            found += await run_replays(tx, imported=False, timed=timed)
         if saves_on:
-            found += await run_saves(
-                tx,
-                imported=godot or testing or replays_on or bool(compiled),
-                timed=timed,
-            )
+            found += await run_saves(tx, imported=replays_on, timed=timed)
         return found
 
     outcomes = await asyncio.gather(measured(), godot_checks(), return_exceptions=True)
@@ -960,6 +971,20 @@ async def checks(
             raise outcome
         problems += outcome
     return problems
+
+
+async def together(runs: Sequence[Awaitable[list[Problem]]]) -> list[Problem]:
+    """Independent checks side by side; their problems in the order given. The
+    first error ends the others: none keeps a worker running unwatched."""
+    tasks = [asyncio.ensure_future(run) for run in runs]
+    try:
+        found = await asyncio.gather(*tasks)
+    except BaseException:
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+        raise
+    return [problem for problems in found for problem in problems]
 
 
 #: What Docker prints when the offline worker itself can't start.
@@ -1233,22 +1258,45 @@ async def run_scene_tests(
     # On the copy, tests side by side share one worker: each keeps a user:// of
     # its own, as a worker of its own gave it.
     alone = on_copy(mirror, own_home=True)
+    #: The project as it was (a baseline copy) runs on a copy in a worker of its
+    #: own, as the stage does, rather than over the mount, where its import alone
+    #: read every file of the game through the desktop's file sharing.
+    copies: dict[Path, check_mirror.Mirror] = {}
 
     async def run(root: Path, script: str) -> Result:
         # A settings file of its own: no test sees another's. A run past the limit
         # raises TimeoutError (the worker is killed); the judge tries it once more.
         settings = f"/tmp/joinery-test-{secrets.token_hex(6)}.cfg"
+        held = copies.get(root)
         got = await worker_run(
             scene_test_argv(root, script, settings),
             root,
             seconds,
-            runner=alone,
+            runner=alone if held is None else on_copy(held, own_home=True),
             warm=False,
             stall=stall,
             image=image,
         )
         worker_ready(got)
         return got
+
+    def left() -> float:
+        return float("inf") if deadline is None else deadline - time.monotonic()
+
+    async def copy_of(root: Path) -> None:
+        # Only where the stage's own checks run on a copy (not on Linux), and only
+        # with time to send it: without one the baseline runs on the mount.
+        if mirror is None or left() < 60:
+            return
+        try:
+            held = await asyncio.wait_for(
+                check_mirror.open_mirror(root, image, scene_cache.PARALLEL),
+                None if deadline is None else left() - 30,
+            )
+        except TimeoutError:
+            return
+        if held is not None:
+            copies[root] = held
 
     async def baseline() -> Path | None:
         # The project as it was, while the change is still staged.
@@ -1265,6 +1313,7 @@ async def run_scene_tests(
         return copy
 
     async def prepare(root: Path) -> None:
+        await copy_of(root)
         # A baseline import is not the work of the check being judged: it must not
         # run past the check's own deadline (the 600 s emulated import was the long
         # prechecks). Leave a margin for the tests that still have to run.
@@ -1279,6 +1328,9 @@ async def run_scene_tests(
                 list(IMPORT_ARGV),
                 root,
                 allowed,
+                # What the import writes comes back into the copy, so a run
+                # that loses the worker still finds it on the mount.
+                runner=on_copy(copies.get(root), keep=True),
                 warm=False,
                 image=image,
             )
@@ -1292,31 +1344,36 @@ async def run_scene_tests(
         timed("review_scene_tests") if timed is not None else nullcontext(),
         _ending(told),
     ):
-        verdict = await scene_cache.judge(
-            project=tx.project if tx is not None else None,
-            stage=stage,
-            original=tx.original if tx is not None else None,
-            scripts=scripts,
-            args=lambda root, script: scene_test_args(root, script) or [],
-            run=run,
-            passed=scene_test_passed,
-            baseline=baseline,
-            prepare=prepare,
-            seconds=seconds,
-            done=(lambda ran, of: note(f"{ran} of {of}")) if note else None,
-            started=told.started if told else None,
-            finished=(
-                (
-                    lambda script, got: told.finished(
-                        script, got.passed, got.output, got.unfinished
+        try:
+            verdict = await scene_cache.judge(
+                project=tx.project if tx is not None else None,
+                stage=stage,
+                original=tx.original if tx is not None else None,
+                scripts=scripts,
+                args=lambda root, script: scene_test_args(root, script) or [],
+                run=run,
+                passed=scene_test_passed,
+                baseline=baseline,
+                prepare=prepare,
+                seconds=seconds,
+                done=(lambda ran, of: note(f"{ran} of {of}")) if note else None,
+                started=told.started if told else None,
+                finished=(
+                    (
+                        lambda script, got: told.finished(
+                            script, got.passed, got.output, got.unfinished
+                        )
                     )
-                )
-                if told
-                else None
-            ),
-            deadline=deadline,
-            budget=budget,
-        )
+                    if told
+                    else None
+                ),
+                deadline=deadline,
+                budget=budget,
+            )
+        finally:
+            # The baseline's own copy goes once its tests are done.
+            for held in copies.values():
+                await held.close()
     if verdict.already and info is not None:
         info.append(scene_cache.already_note(verdict.already))
     if info is not None:

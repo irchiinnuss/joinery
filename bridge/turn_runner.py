@@ -11,6 +11,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import time
+import weakref
 from collections.abc import Callable, Coroutine
 from pathlib import Path
 from typing import Any, Protocol
@@ -54,6 +55,17 @@ Steps = Callable[
 #: provider's words); returns that agent's bridge and its first prompt's text, or
 #: None when the user said no or no other agent is signed in (ADR 0080).
 Fallback = Callable[[str], Coroutine[Any, Any, "tuple[AgentBridge, str] | None"]]
+
+#: Turns whose Stop was pressed. While their provider stops, nothing it says is taken
+#: in: what a provider says as it goes (Claude Code exits 143, Codex reports
+#: "interrupted") is never taken for a failure, nor its change kept as unfinished.
+_stopping: weakref.WeakSet[TurnController] = weakref.WeakSet()
+
+
+def stopping(controller: TurnController) -> None:
+    """Stop was pressed: the turn's provider is stopped next, then its task is
+    cancelled. Until then the turn drops what the provider says and goes no further."""
+    _stopping.add(controller)
 
 
 #: Each check's failure in plain words; the raw output stays with the agent.
@@ -293,8 +305,11 @@ async def _stream(
     its words or by failing outright, is kept in ``controller.quota`` (ADR 0080)."""
     try:
         return await _events(controller, bridge, prompt, emit, timing)
-    except RuntimeError as exc:
-        if not is_quota(str(exc)):
+    except Exception as exc:
+        if controller in _stopping:
+            # The provider failed as it was stopped: that is the Stop, not a failure.
+            await asyncio.Event().wait()
+        if not isinstance(exc, RuntimeError) or not is_quota(str(exc)):
             raise
         # Said once, by the limit line or the switch to another agent (_carry_on).
         controller.quota = str(exc)
@@ -314,6 +329,11 @@ async def _events(
     event: AgentEvent
     controller.reply = ""
     async for event in bridge.send(prompt):
+        if controller in _stopping:
+            # Stopped: what the provider says as it stops is neither shown nor acted
+            # on. The stream is still read, so the cancel lands inside the provider's
+            # own code and its cleanup runs at once.
+            continue
         if isinstance(event, MessageDelta):
             # The agent's last message this prompt: a step's note comes from it.
             controller.reply = (
@@ -369,6 +389,10 @@ async def _events(
         if isinstance(event, Message) and event.level == "warn":
             event = _with_cause(event, getattr(gateway, "machine_problem", ""))
         emit(event.model_dump())
+    if controller in _stopping:
+        # The provider has stopped: the turn waits here for its cancel, never going on
+        # as if the provider had failed.
+        await asyncio.Event().wait()
     return ok, usage
 
 
@@ -459,6 +483,7 @@ async def run_turn(
     if lent:
         gateway.timing = timing
     outcome = "failed"
+    _stopping.discard(controller)
     try:
         outcome = await _run_turn(
             controller,
@@ -483,6 +508,7 @@ async def run_turn(
             await controller.cancel("stopped")
         raise
     finally:
+        _stopping.discard(controller)
         controller.close_send_back()
         _save_metrics(controller, timing, outcome)
         if lent and gateway.timing is timing:
@@ -666,7 +692,12 @@ def _stepwise(
     if whole not in prompt.text:
         return None
     first = done_when.step_prompt(todo, 0, first=True)
-    return prompt.model_copy(update={"text": prompt.text.replace(whole, first)})
+    return prompt.model_copy(
+        update={
+            "text": prompt.text.replace(whole, first),
+            "request": prompt.request.replace(whole, first),
+        }
+    )
 
 
 def _capped(prompt: Prompt, todo: done_when.Todo, index: int) -> Prompt:

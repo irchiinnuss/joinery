@@ -14,7 +14,13 @@ from typing import Any
 
 from mcp.server import MCPServer
 from mcp.server.mcpserver import Context
-from mcp.types import CallToolResult, InputRequiredResult, ToolAnnotations
+from mcp.types import (
+    CallToolResult,
+    ImageContent,
+    InputRequiredResult,
+    TextContent,
+    ToolAnnotations,
+)
 
 from joinery import asset_progress, parts, tools
 from joinery.authoring import (
@@ -44,6 +50,35 @@ class AuthoringServer(MCPServer[Any]):
         report = context.report_progress if context is not None else None
         with asset_progress.reporting(report):
             return await super().call_tool(name, arguments, context)
+
+
+def _answer(result: dict[str, Any], *extra: TextContent | ImageContent) -> CallToolResult:
+    """A tool's dict answer as a tool result (its JSON, structured too), plus pictures."""
+    return CallToolResult(
+        content=[TextContent(type="text", text=json.dumps(result)), *extra],
+        structured_content=result,
+    )
+
+
+async def _with_preview(
+    project: Path, model: str, result: dict[str, Any]
+) -> CallToolResult:
+    """The op's answer with a preview of the model it exported, so the agent sees its
+    work in the same call instead of a preview_asset round trip. A preview that
+    can't be drawn is said, never a failure of the op."""
+    from joinery import asset_preview, chat_attachments
+
+    try:
+        made = await asset_preview.preview(project, model, 384)
+    except (OSError, ValueError, RuntimeError) as exc:
+        return _answer({**result, "preview": {"path": model, "error": str(exc)[:300]}})
+    picture = Path(str(made.pop("image")))
+    made.pop("cached", None)
+    media, encoded = chat_attachments.encoded(picture)
+    return _answer(
+        {**result, "preview": {"path": model, **made}},
+        ImageContent(type="image", data=encoded, mime_type=media),
+    )
 
 
 def make_server(project: Path, family: str) -> MCPServer[Any]:
@@ -170,8 +205,8 @@ def make_server(project: Path, family: str) -> MCPServer[Any]:
             note: str = "",
             keep_macro_shape_keys: bool | None = None,
             seed: int | None = None,
-        ) -> dict[str, Any]:
-            """Operate a native document in its actual offline app. Blender code uses bpy from factory settings; code that names MPFB2 (extension bl_ext.system.mpfb) or Rigify gets it enabled first, as addon_utils.enable(name, default_set=True); Krita code receives app/document (use Krita for pixel art too); GIMP code is GIMP 3 Python-Fu (gi.repository Gimp, Gegl) that receives `image` (None for a new .xcf: create it with Gimp.Image.new); target parts with find_layer(image, name) (searches groups) and find_channel(image, name) plus image.select_item; colours via Gegl.Color.new('#rrggbb') (Color.set_rgba is linear); exports are PNGs, the composite unless layer_exports[path] = 'layer name' exports one layer; SuperCollider code is a complete NRT patch with output paths and exit; every SynthDef gets `RandID.ir(0); RandSeed.ir(1, seed)` inserted after its declarations (seed: the one given, else the patch's own RandSeed, else one derived from the source path; the recipe records it), so noise renders byte for byte on replay; pass seed for another take (SuperCollider only; other apps ignore it). Surge XT code is the JSON source: {"synth": "surge-xt", "seconds", "sample_rate", "parameters": {name: value in Surge's display units}, "notes": [{"pitch", "start", "duration", "velocity"}]} with WAV exports; inspect a Surge source to list every parameter with its default. Audacity code is JSON {"steps": [...]} replayed in a fresh Audacity from the user's own recordings into an .aup3 under audio/ (exports: WAV mixdowns, optionally one label .txt); steps: import {path, name}, noise_reduction {track, profile: [start, end] of pure noise, region, reduction_db, sensitivity, smoothing} (one per project), spectral_edit {track, time, low_hz, high_hz, gain_db (omit to delete the band)}, label {time: [start, end] or at, text}, track {track, name, gain_db, pan, mute}, move {track, start}, and macro {commands, why} as a logged raw fallback; inspect an .aup3 for its step list and send the whole list back with the change. Save/export and replay recording are automatic except the SuperCollider render. Use art/sources/ for .blend and art/models/ for GLB exports. Read document/source context first; retain existing named parts. Requires approved art direction and user review. Blender GLB exports bake MPFB2's body-shape macro shape keys ($md-…) into the mesh and keep other shape keys (expressions) as morph targets; keep_macro_shape_keys=true keeps the macros too, and the model remembers the choice (omit it to keep the current one). Each GLB in exports is the whole scene of the saved .blend (no selection or collection filter): every object in it, modifiers applied, +Y up, custom properties kept, no cameras or lights, Rigify widget shapes dropped and, for a Rigify rig, only deform bones. Listing several GLBs writes that same scene to each; for one object per GLB, give each its own .blend. The .blend's images are written beside, to art/textures/<source stem>/, so exports lists .glb files only."""
+        ) -> CallToolResult:
+            """Operate a native document in its actual offline app. Blender code uses bpy from factory settings; code that names MPFB2 (extension bl_ext.system.mpfb) or Rigify gets it enabled first, as addon_utils.enable(name, default_set=True); Krita code receives app/document (use Krita for pixel art too); GIMP code is GIMP 3 Python-Fu (gi.repository Gimp, Gegl) that receives `image` (None for a new .xcf: create it with Gimp.Image.new); target parts with find_layer(image, name) (searches groups) and find_channel(image, name) plus image.select_item; colours via Gegl.Color.new('#rrggbb') (Color.set_rgba is linear); exports are PNGs, the composite unless layer_exports[path] = 'layer name' exports one layer; SuperCollider code is a complete NRT patch with output paths and exit; every SynthDef gets `RandID.ir(0); RandSeed.ir(1, seed)` inserted after its declarations (seed: the one given, else the patch's own RandSeed, else one derived from the source path; the recipe records it), so noise renders byte for byte on replay; pass seed for another take (SuperCollider only; other apps ignore it). Surge XT code is the JSON source: {"synth": "surge-xt", "seconds", "sample_rate", "parameters": {name: value in Surge's display units}, "notes": [{"pitch", "start", "duration", "velocity"}]} with WAV exports; inspect a Surge source to list every parameter with its default. Audacity code is JSON {"steps": [...]} replayed in a fresh Audacity from the user's own recordings into an .aup3 under audio/ (exports: WAV mixdowns, optionally one label .txt); steps: import {path, name}, noise_reduction {track, profile: [start, end] of pure noise, region, reduction_db, sensitivity, smoothing} (one per project), spectral_edit {track, time, low_hz, high_hz, gain_db (omit to delete the band)}, label {time: [start, end] or at, text}, track {track, name, gain_db, pan, mute}, move {track, start}, and macro {commands, why} as a logged raw fallback; inspect an .aup3 for its step list and send the whole list back with the change. Save/export and replay recording are automatic except the SuperCollider render. Use art/sources/ for .blend and art/models/ for GLB exports. Read document/source context first; retain existing named parts. Requires approved art direction and user review. Blender GLB exports bake MPFB2's body-shape macro shape keys ($md-…) into the mesh and keep other shape keys (expressions) as morph targets; keep_macro_shape_keys=true keeps the macros too, and the model remembers the choice (omit it to keep the current one). Each GLB in exports is the whole scene of the saved .blend (no selection or collection filter): every object in it, modifiers applied, +Y up, custom properties kept, no cameras or lights, Rigify widget shapes dropped and, for a Rigify rig, only deform bones. Listing several GLBs writes that same scene to each; for one object per GLB, give each its own .blend. The .blend's images are written beside, to art/textures/<source stem>/, so exports lists .glb files only. A Blender op that exports a GLB answers with a preview of the first one (rendered with its textures, its bounds in metres and triangle count): look at that rather than calling preview_asset on it again."""
             if tool not in allowed:
                 raise ValueError("Use this application's owning server.")
             if keep_macro_shape_keys is not None and tool != "blender":
@@ -185,8 +220,10 @@ def make_server(project: Path, family: str) -> MCPServer[Any]:
                 }
                 seed = None
             if seed is not None:
-                return await edit_document(
-                    project, tool, source, code, exports, note, seed=seed
+                return _answer(
+                    await edit_document(
+                        project, tool, source, code, exports, note, seed=seed
+                    )
                 )
             if keep_macro_shape_keys is None:
                 done = await edit_document(project, tool, source, code, exports, note)
@@ -200,7 +237,13 @@ def make_server(project: Path, family: str) -> MCPServer[Any]:
                     note,
                     keep_macro_shape_keys=keep_macro_shape_keys,
                 )
-            return {**done, **ignored}
+            result = {**done, **ignored}
+            model = next(
+                (e for e in exports if e.lower().endswith((".glb", ".gltf"))), ""
+            )
+            if tool == "blender" and model:
+                return await _with_preview(project, model, result)
+            return _answer(result)
 
     if family == "joinery-materialmaker":
 

@@ -21,7 +21,7 @@ use crate::policy::{
 use crate::read_access::{call_target, not_a_read, read_only};
 use crate::roles::{
     native_writer, read_only_command, role_violation, spec, unknown_reader, RoleCall, ShellPlace,
-    CALL_TOOLS, READ_TOOL, ROLE_ENV,
+    CALL_TOOLS, PROPOSE_TODO, READ_TOOL, REPORT_PROBLEM, ROLE_ENV, TODO_STEP,
 };
 use crate::stage_access::{stage_violation, STAGE_ENV};
 use crate::tool_names::callable_names;
@@ -39,14 +39,20 @@ use std::time::{Duration, Instant};
 const PROJECT_DIR_ENVS: [&str; 2] = ["CLAUDE_PROJECT_DIR", "CODEX_PROJECT_DIR"];
 const SHELL_TOOLS: [&str; 4] = ["bash", "run_shell_command", "shell", "exec_command"];
 const FETCH_TOOLS: [&str; 3] = ["webfetch", "web_fetch", "fetch"];
-const INSPECTION_TOOLS: [&str; 6] = [
+const INSPECTION_TOOLS: [&str; 7] = [
     "discover_tools",
     "tool_schema",
     "inspect_editor",
     "view_editor",
     "inspect_game",
     "search_project",
+    // Reporting a broken task or environment changes nothing in the project.
+    REPORT_PROBLEM,
 ];
+/// The registry tools that act on the whole turn: its one submit and its to-do.
+const TURN_TOOLS: [&str; 3] = ["submit_for_review", PROPOSE_TODO, TODO_STEP];
+const HELPER_HANDS_BACK: &str = "A helper hands its part back to the agent that started it, \
+which submits the whole change and keeps its to-do. Report what you did and end.";
 
 /// How a redirect's refusal starts.
 pub const REDIRECTED: &str = "Redirected by Joinery";
@@ -445,6 +451,17 @@ fn read_tool_violation(event: &Event, env: &dyn Env) -> Option<Verdict> {
     Some(Verdict::new(severity, not_a_read(&server, &tool)))
 }
 
+/// `helper_violation(event, raw)`: a helper (a subagent its agent started inside the
+/// turn) calling a tool that acts on the whole turn. The gateway can't tell a
+/// helper's call from its agent's; Claude Code names the subagent (`agent_id`).
+fn helper_violation(event: &Event, raw: &Map<String, Value>) -> Option<Verdict> {
+    let helper = raw.get("agent_id").is_some_and(truthy);
+    if !is_registry(event) || !TURN_TOOLS.contains(&event.tool.as_str()) || !helper {
+        return None;
+    }
+    Some(Verdict::redirect(HELPER_HANDS_BACK))
+}
+
 /// `canonical_call(raw, event)`: `None` when the payload stays as it is.
 fn canonical_call(raw: &Map<String, Value>, event: &Event) -> Option<Map<String, Value>> {
     if !is_registry(event) || !CALL_TOOLS.contains(&event.tool.as_str()) {
@@ -490,6 +507,9 @@ fn judged(
         return Ok(Some(v));
     }
     if let Some(v) = read_tool_violation(&event, env) {
+        return Ok(Some(v));
+    }
+    if let Some(v) = helper_violation(&event, raw) {
         return Ok(Some(v));
     }
     if !role.is_empty() {
@@ -952,5 +972,42 @@ mod tests {
         );
         assert_eq!(out.code, 2);
         assert!(out.stderr.contains("The reviewer only reads"));
+    }
+
+    #[test]
+    fn a_helper_hands_its_part_back_rather_than_submitting() {
+        let dir = project("\"godot\"");
+        let call = |tool: &str, helper: bool| {
+            let mut payload = json!({"tool_name": tool, "tool_input": {}});
+            if helper {
+                payload["agent_id"] = json!("a1f2");
+                payload["agent_type"] = json!("general-purpose");
+            }
+            hook(dir.path(), payload, Some("claude"))
+        };
+        for tool in ["submit_for_review", "propose_todo", "todo_step"] {
+            let name = format!("mcp__joinery-registry__{tool}");
+            let out = call(&name, true);
+            assert_eq!(out.code, 2, "{tool}");
+            assert!(
+                out.stderr.contains("A helper hands its part back"),
+                "{tool}"
+            );
+            assert_eq!(call(&name, false).code, 0, "{tool}");
+        }
+        // The helper's own work is judged as before.
+        assert_eq!(call("mcp__joinery-registry__discover_tools", true).code, 0);
+    }
+
+    #[test]
+    fn an_inspection_specialist_may_report_a_problem() {
+        let dir = project("\"godot\"");
+        let env = env_for(dir.path()).with("JOINERY_INSPECTION_ONLY", "1");
+        let call = |tool: &str| {
+            let payload = json!({"tool_name": tool, "tool_input": {"what": "x"}});
+            run(&payload.to_string(), Some("claude"), &env).code
+        };
+        assert_eq!(call("mcp__joinery-registry__report_problem"), 0);
+        assert_eq!(call("mcp__joinery-registry__submit_for_review"), 2);
     }
 }

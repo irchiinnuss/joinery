@@ -42,14 +42,15 @@ import tempfile
 import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
-
-from jsonschema import Draft202012Validator
+from typing import TYPE_CHECKING, Any
 
 from joinery import secret_store
 from joinery.catalog import ROOT, load_catalog
 from joinery.platform_support import private_file
 from joinery.policy import load_denylist, normalise
+
+if TYPE_CHECKING:
+    from jsonschema import Draft202012Validator
 
 SCHEMA_PATH = ROOT / "addons" / "schema" / "addon.schema.json"
 #: Where an installed add-on's reviewed manifest is kept, per project.
@@ -126,6 +127,10 @@ class Installed:
 
 
 def _validator() -> Draft202012Validator:
+    # Imported here: the policy hook loads this module on every tool call, and only
+    # an add-on's manifest is ever validated.
+    from jsonschema import Draft202012Validator
+
     schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
     return Draft202012Validator(schema)
 

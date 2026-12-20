@@ -26,7 +26,7 @@ with open(Path(__file__).with_name('argv.jsonl'), 'a') as log:
     log.write(json.dumps(sys.argv[1:]) + '\\n')
 with open(Path(__file__).with_name('env.jsonl'), 'a') as log:
     log.write(json.dumps(os.environ.get('ENABLE_CLAUDEAI_MCP_SERVERS')) + '\\n')
-sys.stdin.read()
+sys.stdin.readline()  # one stream-json user message a turn
 flag = '--resume' if '--resume' in sys.argv else '--session-id'
 session = sys.argv[sys.argv.index(flag) + 1]
 print(json.dumps({'type': 'system', 'subtype': 'init', 'session_id': session}), flush=True)
@@ -72,24 +72,29 @@ def test_claude_resumes_a_saved_session_across_processes(
     async def run() -> None:
         session = ClaudeSession()
         session.gateway_socket = tmp_path / "gateway.sock"
-        await session.connect(claude)
-        assert session.handle == ""  # Nothing to resume before a turn.
-        # Claude Code no longer has this session for this project: no resume.
-        assert not await session.resume(saved)
-        assert not await session.resume("not-a-session")
-        encoded = "".join(c if c.isalnum() else "-" for c in str(claude.resolve()))
-        (folder / encoded).mkdir()
-        (folder / encoded / f"{saved}.jsonl").write_text("{}\n")
-        assert claude_transcript_exists(claude, saved)
-        assert await session.resume(saved)
-        assert session.handle == saved
-        prompt = Prompt(text="Continue", project_dir=str(claude))
-        events = [e async for e in session.send(prompt)]
-        assert isinstance(events[-1], Done) and events[-1].ok
-        await session.new_session()
-        assert session.handle == ""
-        events = [e async for e in session.send(prompt)]
-        assert session.handle not in {"", saved}
+        try:
+            await session.connect(claude)
+            assert session.handle == ""  # Nothing to resume before a turn.
+            # Claude Code no longer has this session for this project: no resume.
+            assert not await session.resume(saved)
+            assert not await session.resume("not-a-session")
+            encoded = "".join(c if c.isalnum() else "-" for c in str(claude.resolve()))
+            (folder / encoded).mkdir()
+            (folder / encoded / f"{saved}.jsonl").write_text("{}\n")
+            assert claude_transcript_exists(claude, saved)
+            assert await session.resume(saved)
+            assert session.handle == saved
+            prompt = Prompt(text="Continue", project_dir=str(claude))
+            events = [e async for e in session.send(prompt)]
+            assert isinstance(events[-1], Done) and events[-1].ok
+            await session.new_session()
+            assert session.handle == ""
+            events = [e async for e in session.send(prompt)]
+            assert session.handle not in {"", saved}
+        finally:
+            # The process stays warm for the next turn: closed here, while the
+            # loop that owns its pipes still runs.
+            await session.close()
 
     asyncio.run(asyncio.wait_for(run(), 20))
     resumed, fresh = _argv(claude)

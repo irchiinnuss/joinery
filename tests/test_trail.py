@@ -116,6 +116,27 @@ def test_a_search_that_finds_nothing_is_done_not_failed() -> None:
     assert ended is not None and ended.state == "failed"
 
 
+def test_a_failed_call_says_why_in_one_short_line() -> None:
+    calls = trail.Calls()
+    calls.start("o", "Bash", {"command": "uv run pytest"})
+    ended = calls.end(
+        "o",
+        False,
+        [
+            {
+                "type": "text",
+                "text": "Error executing tool operate_document: blender did not complete "
+                "the document operation: RuntimeError: ANALYSIS_ONLY_NO_SAVE. at x.py\n\nLog:\n...",
+            }
+        ],
+    )
+    assert ended is not None and ended.error == "RuntimeError: ANALYSIS_ONLY_NO_SAVE. at x.py"
+    assert len(trail.failure("x" * 500)) == 160
+    calls.start("d", "Bash", {"command": "ls"})
+    done = calls.end("d", True, "Error: nothing")
+    assert done is not None and done.error == ""
+
+
 def test_a_tool_in_an_app_says_what_it_makes_and_where() -> None:
     call = {
         "server": "blender",
@@ -399,7 +420,7 @@ def test_joinery_run_prints_the_same_trail() -> None:
 #: A Claude Code stand-in that thinks, reads a file and edits one.
 FAKE_CLAUDE = """#!/usr/bin/env python3
 import json, sys
-sys.stdin.read()
+sys.stdin.readline()  # one stream-json user message a turn
 def say(e):
     print(json.dumps(e), flush=True)
 say({"type": "assistant", "message": {"content": [
@@ -467,7 +488,7 @@ def test_windows_paths_read_like_any_other() -> None:
 #: project need approval nobody can give; the policy hook's refusal is Joinery's.
 FAKE_CLAUDE_SKIPS = """#!/usr/bin/env python3
 import json, sys
-sys.stdin.read()
+sys.stdin.readline()  # one stream-json user message a turn
 def say(e):
     print(json.dumps(e), flush=True)
 def use(i, name, args):

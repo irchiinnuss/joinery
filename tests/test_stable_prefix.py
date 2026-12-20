@@ -191,6 +191,7 @@ def review(request: str, diff: str, round_: int) -> dict[str, str]:
         summary="done",
         round=round_,
         previous="",
+        seconds=90,
         stage="/tmp/stage",
         changes="- a.gd (modified)",
         checks="",
@@ -371,8 +372,10 @@ def test_a_writing_claude_session_is_offered_only_tools_that_can_run() -> None:
     assert {"Write", "Edit", "MultiEdit", "NotebookEdit"}.isdisjoint(offered)
     assert offered <= PERMITTED_NATIVE | {"Bash", "WebFetch"}
     assert {"Read", "Grep", "Bash", "ToolSearch"} <= offered
-    # Joinery runs its own tasks; Claude's Agent tool was never called.
-    assert "Agent" not in offered
+    # Helpers (subagents) split a turn's independent parts; their calls reach the
+    # same hook. Background work stays off, so a turn ends with all of it done.
+    assert "Agent" in offered
+    assert SESSION_ENV["CLAUDE_CODE_DISABLE_BACKGROUND_TASKS"] == "1"
     # Claude's own memory stays off: the project's is JOURNEYMAN.md, in the prompt.
     assert SESSION_ENV["CLAUDE_CODE_DISABLE_AUTO_MEMORY"] == "1"
 

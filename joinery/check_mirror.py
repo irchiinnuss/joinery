@@ -44,8 +44,11 @@ SETTING = "JOINERY_CHECK_MIRROR"
 START_SECONDS = 120
 COPY_SECONDS = 600
 #: A stage larger than this (bytes) stays on the mount: copying it would cost
-#: more than its reads save, and the worker's disk would hold it twice.
-MAX_BYTES = 1 << 30
+#: more than its reads save, and the worker's disk would hold it twice. Games pass
+#: 1 GB early (the import cache, art sources, an export beside the game): one of
+#: 1.2-1.6 GB ran its SceneTree tests 1.5-3 times slower once it was over a 1 GB
+#: limit, while a copy is sent once per change and only what changed after that.
+MAX_BYTES = 4 << 30
 #: The longest a worker lives (seconds): one a crashed session left behind ends.
 LIFETIME = 6 * 3600
 #: Workers started by this process, removed when it exits.

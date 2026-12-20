@@ -138,7 +138,8 @@ def test_no_baseline_runs_once_the_time_is_gone(
         await asyncio.sleep(0.3)
         return Result(False, "FAIL", "", 0.0)
 
-    monkeypatch.setattr("joinery.scene_tests.MIN_LEFT", 0.05)
+    # The test ends 0.1 s before the deadline: less than the time a run needs.
+    monkeypatch.setattr("joinery.scene_tests.MIN_LEFT", 0.15)
     _project(tmp_path)
     tx = FileTransaction(tmp_path)
     tx.begin("Lever")
@@ -153,8 +154,8 @@ def test_no_baseline_runs_once_the_time_is_gone(
             run=run,
             passed=lambda got: got.ok,
             baseline=baseline,
-            deadline=time.monotonic() + 0.32,
-            budget=0.32,
+            deadline=time.monotonic() + 0.4,
+            budget=0.4,
         )
     )
     assert verdict.broken and not made

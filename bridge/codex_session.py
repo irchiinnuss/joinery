@@ -17,7 +17,12 @@ from typing import Any
 
 from bridge import trail
 from bridge.connect_errors import ConnectError, ProviderGone, StderrTail
-from bridge.instructions import ECONOMY_GUIDE, GAME_GUIDE, REVIEW_GUIDE
+from bridge.instructions import (
+    ECONOMY_GUIDE,
+    GAME_GUIDE,
+    REVIEW_GUIDE,
+    without_helpers,
+)
 from bridge.models import ModelChoice
 from bridge.protocol import (
     AgentEvent,
@@ -97,6 +102,7 @@ APPROVED_TOOLS = (
     "report_diagnosis",
     "reproduce_error",
     "report_design",
+    "report_problem",
 )
 
 
@@ -218,7 +224,42 @@ def codex_trail(calls: trail.Calls, item: dict[str, Any]) -> Trail | None:
         return calls.start_line(
             identifier, text, file=first, added=added, removed=removed
         )
+    if kind == "collabAgentToolCall" and item.get("tool") == "spawnAgent":
+        # A helper (subagent) Codex starts: the chat's helper on the Whiteboard.
+        return calls.start(identifier, "agent", {"prompt": item.get("prompt") or ""})
     return None
+
+
+#: A Codex helper's states that mean it has stopped working.
+HELPER_STOPPED = frozenset(
+    {"completed", "errored", "shutdown", "interrupted", "notFound"}
+)
+
+
+def helper_ends(
+    calls: trail.Calls, helpers: dict[str, str], item: dict[str, Any]
+) -> list[Trail]:
+    """A Codex helper call (spawn, wait, close) that finished. A spawn leaves its
+    helper's line running, kept under the helper's thread in ``helpers``; any call
+    that reports the helper stopped ends that line, done or failed."""
+    if item.get("tool") == "spawnAgent":
+        identifier = str(item.get("id", ""))
+        threads = [str(t) for t in item.get("receiverThreadIds") or []]
+        if item.get("status") == "failed" or not threads:
+            ended = calls.end(identifier, item.get("status") != "failed")
+            return [ended] if ended is not None else []
+        for thread in threads:
+            helpers[thread] = identifier
+    lines: list[Trail] = []
+    states = item.get("agentsStates")
+    for thread, state in states.items() if isinstance(states, dict) else ():
+        status = state.get("status") if isinstance(state, dict) else ""
+        if status in HELPER_STOPPED and str(thread) in helpers:
+            said = state.get("message") if isinstance(state, dict) else None
+            ended = calls.end(helpers.pop(str(thread)), status == "completed", said)
+            if ended is not None:
+                lines.append(ended)
+    return lines
 
 
 class CodexSession:
@@ -397,7 +438,12 @@ class CodexSession:
                 "Raw bpy/Lua/sclang is allowed only through the logged offline document operator, not an unrecorded host script. "
                 "A missing or unapproved art bible requires the user to complete and approve its actual content before asset creation. "
                 + ECONOMY_GUIDE
-                + REVIEW_GUIDE
+                # A specialist runs with agents.enabled=false: it can't start helpers.
+                + (
+                    without_helpers(REVIEW_GUIDE)
+                    if self.inspection_only
+                    else REVIEW_GUIDE
+                )
                 + " "
                 "Never claim a preview is accepted or saved. A successful tool result means the preview exists. "
                 "Assets are made with real creative tools, never generative asset services. "
@@ -406,7 +452,7 @@ class CodexSession:
                 + (
                     " You are a read-only specialist. Inspect only; never change files, scenes, documents, approvals or settings."
                     if self.inspection_only
-                    else " Use inspect_in_parallel for independent read-only inspections on complex tasks when helpful. Keep simple edits on this thread; never delegate document mutations."
+                    else " Use inspect_in_parallel for independent read-only inspections on complex tasks when helpful."
                 ),
                 "codex",
             ),
@@ -597,6 +643,9 @@ class CodexSession:
             self.stderr.feed(chunk)
 
     async def send(self, prompt: Prompt) -> AsyncIterator[AgentEvent]:
+        # Off the event loop: the project map walks every file, and the gateway's
+        # calls from other sessions are answered on this loop meanwhile.
+        text = await asyncio.to_thread(turn_text, prompt, True, agent="codex")
         self._active_prompt = prompt
         self._turn_ready.clear()
         try:
@@ -609,12 +658,7 @@ class CodexSession:
                     "input": [
                         # The developer instructions hold Joinery's rules; the turn's
                         # text is laid out like every provider's (ADR 0056).
-                        {
-                            "type": "text",
-                            "text": turn_text(
-                                prompt, images_inline=True, agent="codex"
-                            ),
-                        },
+                        {"type": "text", "text": text},
                         # Attached images go in as the app server's local image input.
                         *(
                             {"type": "localImage", "path": path}
@@ -629,6 +673,8 @@ class CodexSession:
         seen: set[str] = set()
         last_item = ""
         trail_calls = trail.Calls(self.project)
+        #: Each running helper's (subagent's) line, by the helper's thread.
+        helpers: dict[str, str] = {}
         try:
             while True:
                 event = await asyncio.wait_for(self._events.get(), timeout=180)
@@ -674,6 +720,10 @@ class CodexSession:
                         words = summary if isinstance(summary, list) else [summary]
                         if line := trail.thinking(" ".join(str(w) for w in words if w)):
                             yield line
+                    if item_data.get("type") == "collabAgentToolCall":
+                        for line in helper_ends(trail_calls, helpers, item_data):
+                            yield line
+                        continue
                     ended = trail_calls.end(
                         str(item_data.get("id", "")),
                         str(item_data.get("status", "")) not in {"failed", "declined"},
@@ -698,6 +748,9 @@ class CodexSession:
                             ),
                             level="warn",
                         )
+                    for call in dict.fromkeys(helpers.values()):
+                        if (ended := trail_calls.end(call, success)) is not None:
+                            yield ended
                     yield Done(ok=success)
                     return
         finally:
@@ -802,7 +855,8 @@ class CodexSession:
         if sys.platform == "win32":
             await stop_process(process)
         if process is not None and process.returncode is None:
-            with contextlib.suppress(ProcessLookupError):
+            # A group whose process just ended is refused on macOS (EPERM): it is gone.
+            with contextlib.suppress(ProcessLookupError, PermissionError):
                 if sys.platform != "win32":
                     os.killpg(process.pid, signal.SIGTERM)
                 else:
@@ -811,7 +865,7 @@ class CodexSession:
                 await asyncio.wait_for(process.wait(), timeout=3)
             except TimeoutError:
                 if sys.platform != "win32":
-                    with contextlib.suppress(ProcessLookupError):
+                    with contextlib.suppress(ProcessLookupError, PermissionError):
                         os.killpg(process.pid, signal.SIGKILL)
                 else:
                     process.kill()

@@ -564,3 +564,32 @@ def test_recovery_restores_a_half_carried_manifest(blueprint_game: Path) -> None
     loaded.recover()
     assert manifest.read_bytes() == before
     assert (blueprint_game / "project.godot").read_bytes() == project_before
+
+
+def test_inventory_rehashes_a_file_edited_in_place_with_its_times_put_back(tmp_path: Path) -> None:
+    # The digest cache keys on ctime too: same size, mtime set back, still caught.
+    root = tmp_path / "p"
+    (root / "art").mkdir(parents=True)
+    model = root / "art" / "a.glb"
+    model.write_bytes(b"aaaa")
+    first = transactions.inventory(root)
+    before = model.stat()
+    model.write_bytes(b"bbbb")
+    os.utime(model, ns=(before.st_atime_ns, before.st_mtime_ns))
+    assert model.stat().st_mtime_ns == before.st_mtime_ns
+    assert transactions.inventory(root)["art/a.glb"] != first["art/a.glb"]
+    assert transactions.inventory(root)["art/a.glb"] == transactions._sha256(model)
+
+
+def test_inventory_skips_excluded_and_system_files_and_refuses_links(tmp_path: Path) -> None:
+    root = tmp_path / "p"
+    (root / "game" / "empty").mkdir(parents=True)
+    (root / ".godot").mkdir()
+    (root / ".godot" / "cache.bin").write_bytes(b"x")
+    (root / "game" / ".DS_Store").write_bytes(b"x")
+    (root / "game" / "main.gd").write_text("extends Node\n")
+    assert transactions.inventory(root) == {"game/main.gd": transactions._sha256(root / "game" / "main.gd")}
+    assert set(transactions.inventory(root, include_dirs=True)) == {"game", "game/empty", "game/main.gd"}
+    (root / "game" / "link.gd").symlink_to(root / "game" / "main.gd")
+    with pytest.raises(ValueError, match="symbolic links"):
+        transactions.inventory(root)

@@ -50,6 +50,18 @@ class Prompt(_Msg):
     # brief): the same bytes on every run of the role, so they go ahead of the
     # project map and the turn (ADR 0056). "" for the chat's own turns.
     rules: str = ""
+    # The request itself, at the end of ``text``, when Joinery's notes go ahead of it
+    # there (the chat's digest, a change carried on, a headless run's time limit).
+    # "" when ``text`` is all request.
+    request: str = ""
+
+    def routed_text(self) -> str:
+        """What Auto routing judges: the request, never Joinery's notes ahead of it,
+        which would make every such request long and so thorough. A later prompt
+        of the turn that replaced the text (a fix, a step) is judged whole."""
+        if self.request and self.text.endswith(self.request):
+            return self.request
+        return self.text
 
 
 class Decision(_Msg):
@@ -140,6 +152,9 @@ class Trail(_Msg):
     #: The helper (subagent) call this line is part of: that call's ``id``; "" for
     #: the agent's own work. The app groups a helper's lines under it.
     parent: str = ""
+    #: Why a failed call failed: the first line of its error, short; "" otherwise.
+    #: The Whiteboard shows it on the call's tile instead of the step it was on.
+    error: str = ""
 
 
 class AssetProgress(_Msg):
@@ -227,12 +242,24 @@ class AgentCommands(_Msg):
     commands: list[SlashCommand]
 
 
+class UsageLimit(_Msg):
+    """One of the account's plan limits, as the provider reports it: `window` is
+    "five_hour" or "seven_day", `used` the share of it used (0 to 1), `resets_at` when
+    it starts over (Unix seconds, 0 = not said)."""
+
+    window: str
+    used: float
+    resets_at: int = 0
+
+
 class Usage(_Msg):
     """Token use as the provider reports it; 0 means not reported.
 
     `context_used` is what the conversation holds now and `context_window` the
     model's limit. The token counts are this session's totals: `input_tokens`
-    includes the `cached_tokens` read from the provider's cache.
+    includes the `cached_tokens` read from the provider's cache. `cost_usd` is
+    what the session's calls cost at the provider's list price, and `limits` the
+    account's plan limits, where the provider says (the composer's usage ring).
     """
 
     kind: Literal["usage"] = "usage"
@@ -242,6 +269,8 @@ class Usage(_Msg):
     input_tokens: int = 0
     output_tokens: int = 0
     cached_tokens: int = 0
+    cost_usd: float = 0.0
+    limits: tuple[UsageLimit, ...] = ()
 
 
 class EditorAction(_Msg):

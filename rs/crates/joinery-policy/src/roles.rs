@@ -29,8 +29,12 @@ pub const TODO_STEP: &str = "todo_step";
 pub const CALL_TOOL: &str = "call_tool";
 pub const READ_TOOL: &str = "read_tool";
 pub const CALL_TOOLS: &[&str] = &[CALL_TOOL, READ_TOOL];
+/// Tell the people who run Joinery that the task or its environment is broken: it
+/// changes nothing in the project, so every role may.
+pub const REPORT_PROBLEM: &str = "report_problem";
 
 const REGISTRY_READS: &[&str] = &[
+    REPORT_PROBLEM,
     "discover_tools",
     "tool_schema",
     "inspect_editor",
@@ -88,6 +92,7 @@ pub const REGISTRY_TOOLS: &[&str] = &[
     "report_design",
     "report_diagnosis",
     "reproduce_error",
+    REPORT_PROBLEM,
     "read_tool",
     "call_tool",
 ];

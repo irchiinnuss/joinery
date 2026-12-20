@@ -23,6 +23,7 @@ from joinery import (
     focused_replay,
     live_game,
     machine_health,
+    problem_reports,
     project_search,
     recipe_summary,
     replays,
@@ -693,6 +694,14 @@ class GatewayRPC:
                 if self.start_variants is None:
                     raise ValueError("Variants are not available here.")
                 data = await self.start_variants(variants_request(params))
+            elif method == "report_problem":
+                problem_reports.record(
+                    self.gateway.project,
+                    str(params.get("what", "")),
+                    str(params.get("where", "")),
+                    self.role or "lead",
+                )
+                data = {"recorded": True, "next": problem_reports.ACKNOWLEDGED}
             elif method == "report_review":
                 if self.role != "reviewer":
                     raise ValueError("Only the reviewer reports a review.")

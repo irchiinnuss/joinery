@@ -146,6 +146,10 @@ class Outcome:
     not_as_asked: list[str] = field(default_factory=list)
     #: Accepted changes no person has played since (joinery.played.summary).
     unplayed: dict[str, Any] = field(default_factory=dict)
+    #: When the run started (epoch seconds; 0 when unknown).
+    started: float = 0.0
+    #: What the agents reported broken during the run (joinery.problem_reports).
+    problems: list[dict[str, Any]] = field(default_factory=list)
 
     def as_dict(self) -> dict[str, Any]:
         return {"kind": "run_result", **asdict(self)}
@@ -222,7 +226,7 @@ async def drive(
         env={**os.environ, "PYTHONPATH": str(ROOT)},
         limit=4_000_000,
     )
-    outcome = Outcome()
+    outcome = Outcome(started=started)
     show = on_event or (lambda _e: None)
     why = ""
     try:
@@ -580,13 +584,19 @@ def _task(tasks: dict[str, dict[str, str]], event: dict[str, Any]) -> None:
     }
 
 
-def prompt_message(request: str, pin: Pin, chat_id: str = "") -> dict[str, Any]:
+def prompt_message(
+    request: str, pin: Pin, chat_id: str = "", time_budget: float = 0.0
+) -> dict[str, Any]:
+    """The first message of a run. ``time_budget`` (``--max-time``, 0: none) is told
+    to the agent, so it plans around the limit instead of being cut off by it."""
     selection = {"mode": "auto", "model": pin.model, "effort": pin.effort}
     message: dict[str, Any] = {
         "kind": "prompt",
         "text": request,
         "selection": selection,
     }
+    if time_budget > 0:
+        message["time_budget_s"] = int(time_budget)
     if chat_id:
         # Naming the chat marks a follow-up: its session goes on unless the last
         # turn stopped (then the digest carries it on, joinery.request_digest).
@@ -633,7 +643,7 @@ async def run_request(
     argv = (command or chat_command)(project, pin)
     return await drive(
         argv,
-        [prompt_message(request, pin, chat_id)],
+        [prompt_message(request, pin, chat_id, max_time)],
         on_event=on_event,
         timeout=timeout,
         max_time=max_time,
@@ -807,10 +817,14 @@ def pin_from(args: argparse.Namespace, project: Path) -> Pin:
 
 def finish(outcome: Outcome, project: Path, as_json: bool) -> int:
     """Print the result; 0 when the run finished (with or without a change)."""
-    from joinery import metrics, played
+    from joinery import metrics, played, problem_reports
 
     _departures_from_journal(outcome, project)
     outcome.unplayed = played.summary(project)
+    reported = (
+        problem_reports.problems(project, outcome.started) if outcome.started else []
+    )
+    outcome.problems = [problem.as_dict() for problem in reported]
     data = outcome.as_dict()
     if outcome.transaction_id:
         data["cost"] = metrics.cost(project, outcome.transaction_id)
@@ -850,6 +864,8 @@ def finish(outcome: Outcome, project: Path, as_json: bool) -> int:
             )
         if outcome.note:
             print(outcome.note)
+        for problem in reported:
+            print(problem_reports.line(problem), file=sys.stderr)
         if outcome.todo_waiting:
             print(
                 "The to-do waits for Go, which this run can't give: run again with "

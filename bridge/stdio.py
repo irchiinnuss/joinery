@@ -34,8 +34,9 @@ from bridge.early_input import EarlyInput, connect_or_end
 from bridge.error_fixer import ErrorFixer
 from bridge.host import Bridge
 from bridge.idle_queue import IdleQueue
-from bridge.instructions import expand_command
+from bridge.instructions import expand_command, time_budget_note
 from bridge.match_runner import MatchRun
+from bridge.model_catalog import catalog_event
 from bridge.models import Selection
 from bridge.playtester import Playtester, gameplay_change
 from bridge.protocol import Done, EditorAction, Message, Prompt, Usage
@@ -45,10 +46,11 @@ from bridge.reviewer import Debugger, ReviewAgent
 from bridge.sound_pass import SoundPassRun
 from bridge.specialists import Specialists
 from bridge.steps import StepRun
-from bridge.turn_runner import run_turn, settle_compaction
+from bridge.turn_runner import run_turn, settle_compaction, stopping
 from bridge.variants import Variants, parse_command
 from joinery import (
     art_approval,
+    background,
     bible_lint,
     blueprints,
     brief,
@@ -573,8 +575,42 @@ async def _serve(
 
     gateway.view_editor = view_editor
 
+    #: The Rule Zero stop under way, if any: every agent stops once, however many of
+    #: them hit it.
+    halt: asyncio.Task[None] | None = None
+
     async def policy_stop(reason: str) -> None:
         # A Rule Zero stop in any agent stops every agent: no task routes around it.
+        # The stop runs as a task of its own: one that began in a task it stops (a
+        # match run's typed call) still stops the rest, and another agent's stop
+        # while it runs waits for it instead of stopping and saying it all again.
+        nonlocal halt
+        if halt is None or halt.done():
+            halt = background.spawn(stop_every_agent(reason), name="policy-stop")
+        await asyncio.shield(halt)
+
+    async def stop_every_agent(reason: str) -> None:
+        lead = active if active is not None and not active.done() else None
+        if lead is not None:
+            # The chat's own turn first, at once, as Stop does it: its gateway
+            # refuses every call and what its provider says is dropped, so it
+            # neither changes its stage nor ends its turn (submitting its change)
+            # while the other agents, each a process to end, are stopped.
+            stopping(controller)
+            if rpc_server is not None and not rpc_server.stop_reason:
+                rpc_server.stop_reason = reason
+        try:
+            if switch is not None:
+                await switch.cancel()
+            if bridge is not None:
+                with contextlib.suppress(Exception):
+                    await bridge.cancel()
+        finally:
+            if lead is not None:
+                lead.cancel()
+        if lead is not None:
+            await asyncio.gather(lead, return_exceptions=True)
+        await controller.cancel("stopped")
         if matcher is not None:
             await matcher.stop()
         if checks is not None:
@@ -588,15 +624,6 @@ async def _serve(
             await playtester.stop()
         if designer is not None:
             await designer.stop()
-        if switch is not None:
-            await switch.cancel()
-        if bridge is not None:
-            with contextlib.suppress(Exception):
-                await bridge.cancel()
-        if active is not None and not active.done():
-            active.cancel()
-            await asyncio.gather(active, return_exceptions=True)
-        await controller.cancel("stopped")
         emit(
             Message(
                 text="Stopped by project policy: " + reason, level="warn"
@@ -722,17 +749,27 @@ async def _serve(
                     }
                 )
                 text = waiting_note(adopted) + "\n\n" + text
+            # A headless run's --max-time, so the agent plans around it (never shown
+            # in the chat: the bubble keeps the user's own words).
+            budget = time_budget_note(data.get("time_budget_s", 0))
+            if budget:
+                text = budget + "\n\n" + text
             # A sidebar command that is a request ("/blockout") reaches the agent in words.
             raw = str(data.get("text", ""))
+            # The request after Joinery's notes: the words Auto routing judges.
+            asked = raw
             if text.endswith(raw) and expand_command(raw) != raw:
-                text = text[: len(text) - len(raw)] + expand_command(raw)
+                asked = expand_command(raw)
+                text = text[: len(text) - len(raw)] + asked
             # Go on a to-do: the agent hears the to-do as the user left it (ADR 0060).
             todo = data.get("todo")
             todo = todo if isinstance(todo, done_when.Todo) else None
             if todo is not None:
-                text = text[: len(text) - len(raw)] + done_when.go_prompt(todo)
+                asked = done_when.go_prompt(todo)
+                text = text[: len(text) - len(raw)] + asked
             prompt = Prompt(
                 text=text,
+                request=asked,
                 project_dir=str(project),
                 targets=tuple(entry.get("id", "") for entry in targets),
                 target_context=targets,
@@ -807,8 +844,9 @@ async def _serve(
                 # Another agent served this request only; the next goes to the user's.
                 await switch.close()
             gateway.timing = None
-            if crew is not None:
-                # The chat's own turn is over: a variant waiting for it may start.
+            if crew is not None and (halt is None or halt.done()):
+                # The chat's own turn is over: a variant waiting for it may start
+                # (never as a Rule Zero stop ends it: that stops the waiting ones).
                 asyncio.get_running_loop().call_soon(crew.pump)
             # Diagnostics must never turn successful project work into failure.
             try:
@@ -1061,6 +1099,10 @@ async def _serve(
             if keep and (controller.review_id != keep or not controller.review_open):
                 raise ValueError("That change is no longer waiting.")
             if origin == "user" and (active is None or active.done()):
+                # A summary still being written belongs to the chat open now and
+                # runs in its session: it finishes before another chat is opened,
+                # as for a request.
+                await settle_compaction(controller)
                 # Saved chats record the request like any other.
                 if "chat_id" in data and bridge is not None:
                     switched = await recorder.switch(str(data["chat_id"]), bridge)
@@ -1282,6 +1324,11 @@ async def _serve(
 
         inputs = Inputs(early, None)
         handing_over: set[asyncio.Task[None]] = set()
+        #: The other agents' model listings being read (models_request).
+        listings: set[asyncio.Task[None]] = set()
+
+        async def list_catalog() -> None:
+            emit(await asyncio.to_thread(catalog_event, agent_id))
 
         async def release_to_editor(stop: bool = False) -> bool:
             """An editor opens this project: let it go once nothing is at work, keeping
@@ -1484,6 +1531,12 @@ async def _serve(
                         }
                     )
                     gateway.progress("Available models updated")
+                    # The other agents' models too, from their own listings, when
+                    # they are read: the picker lists them under each agent
+                    # (bridge/model_catalog.py). Nothing waits for them.
+                    listing = asyncio.create_task(list_catalog())
+                    listings.add(listing)
+                    listing.add_done_callback(listings.discard)
                 elif data.get("kind") == "art_approval":
                     # The user's Approve (the app's sheet, or a paired phone with
                     # the decide scope, ADR 0093): never a model tool.
@@ -1534,10 +1587,15 @@ async def _serve(
                     if specialists is not None:
                         await specialists.close()
                     if active is not None and not active.done():
-                        await switch.cancel()
-                        with contextlib.suppress(Exception):
-                            await bridge.cancel()
-                        active.cancel()
+                        # What the provider says while it stops is dropped: its exit
+                        # is a Stop, never a failure to keep a change for.
+                        stopping(controller)
+                        try:
+                            await switch.cancel()
+                            with contextlib.suppress(Exception):
+                                await bridge.cancel()
+                        finally:
+                            active.cancel()
                         await asyncio.gather(active, return_exceptions=True)
                         emit(Done(ok=False).model_dump())
                     await controller.cancel()

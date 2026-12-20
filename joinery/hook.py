@@ -69,8 +69,11 @@ from joinery.policy import (
 from joinery.read_access import call_target, not_a_read, read_only
 from joinery.roles import (
     CALL_TOOLS,
+    PROPOSE_TODO,
     READ_TOOL,
+    REPORT_PROBLEM,
     ROLE_ENV,
+    TODO_STEP,
     ShellPlace,
     native_writer,
     read_only_command,
@@ -519,6 +522,30 @@ def read_tool_violation(event: Event) -> Verdict | None:
     return Verdict(severity, not_a_read(server, tool))
 
 
+#: The registry tools that act on the whole turn: its one submit and its to-do.
+TURN_TOOLS = frozenset({"submit_for_review", PROPOSE_TODO, TODO_STEP})
+HELPER_HANDS_BACK = (
+    "A helper hands its part back to the agent that started it, which submits the "
+    "whole change and keeps its to-do. Report what you did and end."
+)
+
+
+def helper_violation(event: Event, raw: dict[str, Any]) -> Verdict | None:
+    """A helper (a subagent its agent started inside the turn) calling a tool that
+    acts on the whole turn. The gateway can't tell a helper's call from its agent's,
+    and a helper sees only its brief: its submit would close the turn under the
+    other helpers and use up the turn's submit attempts. Claude Code names the
+    subagent a call came from (``agent_id``); the agent's own calls carry none."""
+    if (
+        event.kind != "mcp"
+        or event.server.replace("_", "-") != "joinery-registry"
+        or event.tool not in TURN_TOOLS
+        or not raw.get("agent_id")
+    ):
+        return None
+    return Verdict(Severity.REDIRECT, HELPER_HANDS_BACK)
+
+
 def canonical_call(raw: dict[str, Any], event: Event) -> dict[str, Any]:
     """``raw`` with a registry call_tool or read_tool's arguments in the one
     spelling the gateway also reads (``read_access.call_target``: ``name`` as
@@ -595,6 +622,9 @@ def _judged(raw: dict[str, Any]) -> Verdict | None:
     refused = read_tool_violation(event)
     if refused is not None:
         return refused
+    handed_back = helper_violation(event, raw)
+    if handed_back is not None:
+        return handed_back
     if role:
         # Rule Zero first: a forbidden asset service stops every agent's turn,
         # whichever role tried it. Then what the role itself may do.
@@ -618,6 +648,8 @@ def _judged(raw: dict[str, Any]) -> Verdict | None:
         values = raw.get("tool_input") or raw.get("args") or {}
         allowed = event.kind == "other"
         if event.kind == "mcp" and event.server.replace("_", "-") == "joinery-registry":
+            # Reporting a broken task or environment changes nothing in the
+            # project: every role and specialist may (joinery.problem_reports).
             allowed = event.tool in {
                 "discover_tools",
                 "tool_schema",
@@ -625,6 +657,7 @@ def _judged(raw: dict[str, Any]) -> Verdict | None:
                 "view_editor",
                 "inspect_game",
                 "search_project",
+                REPORT_PROBLEM,
             }
             if event.tool in CALL_TOOLS and isinstance(values, dict):
                 allowed = read_only(

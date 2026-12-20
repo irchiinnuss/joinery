@@ -101,6 +101,7 @@ JOINERY = {
     "report_design": "Writing the design findings",
     "report_diagnosis": "Writing what went wrong",
     "reproduce_error": "Reproducing the error",
+    "report_problem": "Reporting a problem",
     "discover_tools": "Looking up tools",
     "tool_schema": "Looking up {tool}",
     "art_direction": "Reading the art direction",
@@ -316,6 +317,7 @@ class Calls:
                 "state": "done" if ok else "failed",
                 "picture": picture(result),
                 "diff": "",
+                "error": "" if ok else failure(result),
             }
         )
 
@@ -353,12 +355,22 @@ class Calls:
 
 #: Joinery's own tools that change the project, and the board's tool for each.
 _JOINERY_MAKES = {"edit_scene": "godot", "blockout": "godot", "grow_level": "godot"}
+_ADDON_READONLY_TOOLS = {"factory_status", "job_status", "job_cancel"}
+
+
+def _addon_makes(server: str, tool: str) -> bool:
+    """True when an add-on MCP server call creates or refines an asset (not a status poll)."""
+    if not server or server in {"joinery", "joinery-registry", "registry"}:
+        return False
+    low = tool.lower()
+    return not (low in _ADDON_READONLY_TOOLS or low.endswith(("_status", "_list")))
 
 
 def work(name: str, arguments: object = None) -> str:
     """What a call makes, for the app's Whiteboard (``Trail.work``): "code" for an
-    edit or a write, the app's id for a call that works in a tool, "helper" for a
-    subagent, "" for a call that only looks."""
+    edit or a write, the app's id for a call that works in a tool (including active
+    generative/custom add-on MCP servers), "helper" for a subagent, "" for a call
+    that only looks."""
     args = arguments if isinstance(arguments, dict) else {}
     key = tool_name(name).lower()
     if key in HELPERS:
@@ -377,13 +389,19 @@ def work(name: str, arguments: object = None) -> str:
             return _JOINERY_MAKES[tool]
         if server in {"", "joinery"} and tool in JOINERY:
             return ""
+        if server and server not in APPS and not _addon_makes(server, tool):
+            return ""
         apps = _apps(server, tool, inner if isinstance(inner, dict) else {})
-        return _board_tool(apps[0]) if apps else ""
+        if apps:
+            return _board_tool(apps[0])
+        if _addon_makes(server, tool):
+            return _board_tool(server)
+        return ""
     server = server_name(name).removeprefix("joinery-")
     if (
         server
         and server not in {"joinery", "joinery-registry", "registry"}
-        and server in APPS
+        and (server in APPS or _addon_makes(server, key))
     ):
         return _board_tool(server)
     if key in _JOINERY_MAKES:
@@ -748,6 +766,33 @@ def picture(result: object) -> str:
         found = _PICTURE.search(text)
         if found:
             return found.group(1)
+    return ""
+
+
+#: Wrappers around a tool's own error that say nothing about why it failed.
+_ERROR_WRAPPERS = re.compile(
+    r"^(?:Error executing tool \S+:\s*|\S+ did not complete the document operation:\s*|Error:\s*)+",
+    re.IGNORECASE,
+)
+
+
+def failure(result: object, limit: int = 160) -> str:
+    """Why a call failed, from its result: the first non-empty line of its error, without
+    the wrappers around it ("Error executing tool …:"), at most ``limit`` characters.
+    "" when the result says nothing."""
+    if isinstance(result, dict):
+        # A content block: its text, never its "type".
+        result = result.get("text", {k: v for k, v in result.items() if k != "type"})
+    if isinstance(result, list):
+        for part in result:
+            if said := failure(part, limit):
+                return said
+        return ""
+    for text in _texts(result):
+        for raw in text.splitlines():
+            line = _ERROR_WRAPPERS.sub("", raw.strip()).strip()
+            if line:
+                return line if len(line) <= limit else line[: limit - 1].rstrip() + "…"
     return ""
 
 

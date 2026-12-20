@@ -132,7 +132,7 @@ class Bridge:
                 )
             model, effort, mode = route(
                 message.selection,
-                message.text,
+                message.routed_text(),
                 self.model_choices,
                 family_hints=self.agent.model_family_hints,
             )

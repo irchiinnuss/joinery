@@ -25,6 +25,7 @@ import json
 import os
 import re
 import shutil
+import stat
 import sys
 import tempfile
 import time
@@ -127,21 +128,65 @@ def _check_links(root: Path) -> None:
 
 
 def inventory(root: Path, *, include_dirs: bool = False) -> dict[str, str]:
-    found = {}
-    for directory, children, files in os.walk(root, followlinks=False):
-        children[:] = [name for name in children if name not in EXCLUDED]
-        parent = Path(directory)
-        if include_dirs and parent != root:
-            found[parent.relative_to(root).as_posix()] = DIRECTORY
-        for name in [*children, *files]:
-            if (parent / name).is_symlink():
-                raise ValueError("Project transactions do not follow symbolic links.")
-        for name in files:
-            if system_file(name):
+    """Every file under ``root`` by its relative path, with its SHA-256 (folders as
+    ``DIRECTORY`` with ``include_dirs``), leaving out EXCLUDED folders and system
+    files. Refuses symbolic links. One ``lstat`` per entry; a file unchanged since it
+    was last hashed is not read again (``_known_sha256``)."""
+    found: dict[str, str] = {}
+    pending: list[tuple[str, str]] = [(os.fspath(root), "")]
+    while pending:
+        directory, prefix = pending.pop()
+        with os.scandir(directory) as listing:
+            entries = sorted(listing, key=lambda e: e.name)
+        folders: list[tuple[str, str]] = []
+        for entry in entries:
+            # Like os.walk: a link to a folder counts as a folder, so an EXCLUDED
+            # name is left out before links are refused.
+            is_folder = entry.is_dir()
+            if is_folder and entry.name in EXCLUDED:
                 continue
-            path = parent / name
-            found[path.relative_to(root).as_posix()] = _sha256(path)
+            st = entry.stat(follow_symlinks=False)
+            if stat.S_ISLNK(st.st_mode):
+                raise ValueError("Project transactions do not follow symbolic links.")
+            relative = f"{prefix}{entry.name}"
+            if is_folder:
+                folders.append((entry.path, f"{relative}/"))
+                if include_dirs:
+                    found[relative] = DIRECTORY
+            elif not system_file(entry.name):
+                found[relative] = _known_sha256(Path(entry.path), st)
+        pending.extend(reversed(folders))
     return found
+
+
+#: Each file's digest as last hashed, by path, with the stat it was hashed at:
+#: (device, inode, size, mtime_ns, ctime_ns, digest). A stage is inventoried after
+#: every tool call; most of its files never change, and hashing a large stage
+#: whole each time held the gateway (and every request it serves) for seconds.
+_DIGESTS: dict[str, tuple[int, int, int, int, int, str]] = {}
+_DIGESTS_MAX = 400_000
+
+
+def _stamp(st: os.stat_result) -> tuple[int, int, int, int, int]:
+    return (st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns)
+
+
+def _known_sha256(path: Path, st: os.stat_result | None = None) -> str:
+    """``_sha256(path)``, unhashed again while the file is unchanged. Unchanged means
+    the same inode, size, mtime and ctime: any write, rename or timestamp reset moves
+    ctime, which no program can set back, so a change can't hide behind an old
+    digest. A file that changed while it was hashed is not remembered."""
+    key = os.fspath(path)
+    before = _stamp(st if st is not None else os.stat(key, follow_symlinks=False))
+    known = _DIGESTS.get(key)
+    if known is not None and known[:5] == before:
+        return known[5]
+    digest = _sha256(path)
+    if _stamp(os.stat(key, follow_symlinks=False)) == before:
+        if len(_DIGESTS) >= _DIGESTS_MAX:
+            _DIGESTS.clear()
+        _DIGESTS[key] = (*before, digest)
+    return digest
 
 
 def system_file(path: str) -> bool:

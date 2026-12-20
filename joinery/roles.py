@@ -83,9 +83,13 @@ SEARCH_PROJECT = "search_project"
 #: The running game: look (any role) and play with timed input (``may_drive``).
 INSPECT_GAME = "inspect_game"
 DRIVE_GAME = "drive_game"
+#: Tell the people who run Joinery that the task or its environment is broken
+#: (joinery.problem_reports): it changes nothing in the project, so every role may.
+REPORT_PROBLEM = "report_problem"
 #: joinery-registry tools every read-only role may call.
 REGISTRY_READS = frozenset(
     {
+        REPORT_PROBLEM,
         "discover_tools",
         "tool_schema",
         "inspect_editor",
@@ -301,6 +305,7 @@ REGISTRY_TOOLS: tuple[str, ...] = (
     "report_design",
     "report_diagnosis",
     "reproduce_error",
+    REPORT_PROBLEM,
     "read_tool",
     "call_tool",
 )

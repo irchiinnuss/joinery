@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import hashlib
 import json
 import os
@@ -14,7 +15,7 @@ from typing import Any
 
 from bridge import trail
 from bridge.connect_errors import ConnectError, reason_of, tail
-from bridge.models import ModelChoice
+from bridge.models import EFFORT_ORDER, ModelChoice
 from bridge.protocol import (
     AgentCommands,
     AgentEvent,
@@ -25,15 +26,16 @@ from bridge.protocol import (
     SlashCommand,
     ToolActivity,
     Usage,
+    UsageLimit,
 )
 from bridge.provider_process import (
-    INSTRUCTIONS,
     endpoint_choices,
     endpoint_for_session,
     offered_role,
     proxy_config,
     readonly_command,
     require_provider,
+    session_instructions,
     stable_text,
     stop_process,
     turn_text,
@@ -69,9 +71,11 @@ DYNAMIC_SECTIONS_FLAG = "--exclude-dynamic-system-prompt-sections"
 #: session with no permission prompts (PERMITTED_NATIVE, Bash for a judged read-only
 #: search, WebFetch for the hook to judge). Write, Edit, NotebookEdit and the rest
 #: would only ever be refused here, and their schemas cost about 7k tokens on every
-#: model call of the turn; files change through the registry's call_tool. Agent is
-#: left out too: Joinery runs its own tasks (start_task), and no recorded session
-#: ever delegated through it.
+#: model call of the turn; files change through the registry's call_tool. Agent
+#: starts helpers (subagents) inside this turn and its change: they run beside the
+#: agent in the same process, so each of their calls reaches the same policy hook,
+#: and their work shows as the chat's helpers (Trail.parent). Joinery's own tasks
+#: (start_task) are for parts that make a change of their own.
 CLAUDE_SESSION_TOOLS: tuple[str, ...] = (
     "Read",
     "Grep",
@@ -80,6 +84,7 @@ CLAUDE_SESSION_TOOLS: tuple[str, ...] = (
     "ToolSearch",
     "TodoWrite",
     "WebFetch",
+    "Agent",
 )
 
 #: Environment for every Joinery-run Claude session. Claude's own auto memory keeps
@@ -88,10 +93,20 @@ CLAUDE_SESSION_TOOLS: tuple[str, ...] = (
 #: user's claude.ai connectors (Gmail, Drive, Calendar, generative services) never
 #: load: the game's agent has no business in the user's mail, and their ~80 tool
 #: names rode on every call (STRICT_MCP_FLAG says the same on the command line).
+#: Background work (a shell or helper left running after the reply) is off: a turn
+#: ends when its result comes, with every helper's work in it, and the process then
+#: waits for the next turn (WARM_SECONDS) rather than working on unseen.
 SESSION_ENV: dict[str, str] = {
     "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1",
     "ENABLE_CLAUDEAI_MCP_SERVERS": "false",
+    "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS": "1",
 }
+#: How long a session's Claude Code process waits for the chat's next message. A
+#: turn written to the running process skips Claude Code's start-up, the registry
+#: proxy's start and the reload of the session's transcript (about 1 s a turn, more
+#: in a long session); one left idle this long is stopped and the next turn resumes
+#: the session in a new process.
+WARM_SECONDS = 600.0
 #: Only the MCP servers Joinery passes with --mcp-config (its own registry proxy):
 #: none of the user's, the project's or the claude.ai account's.
 STRICT_MCP_FLAG = "--strict-mcp-config"
@@ -176,17 +191,20 @@ def refusal(part: dict[str, Any]) -> str:
     return trail.plain_reason(text)[:300]
 
 
-def user_input(prompt: Prompt, known: str = "") -> bytes:
+def user_input(prompt: Prompt, known: str = "", stable: str | None = None) -> bytes:
     """What goes to Claude's stdin: plain text, or with attached images one stream-json
     user message whose content is the text and each image as a base64 block. Joinery's
     instructions are the session's system prompt (``--append-system-prompt``), so the
-    turn carries only its own text (ADR 0056)."""
+    turn carries only its own text (ADR 0056). ``stable``: the turn's stable parts,
+    when the caller has built them already."""
     if not prompt.attachments:
-        return turn_text(prompt, known=known, agent="claude").encode()
+        return turn_text(prompt, known=known, agent="claude", stable=stable).encode()
     content: list[dict[str, Any]] = [
         {
             "type": "text",
-            "text": turn_text(prompt, images_inline=True, known=known, agent="claude"),
+            "text": turn_text(
+                prompt, images_inline=True, known=known, agent="claude", stable=stable
+            ),
         }
     ]
     for path in prompt.attachments:
@@ -198,6 +216,16 @@ def user_input(prompt: Prompt, known: str = "") -> bytes:
             }
         )
     message = {"type": "user", "message": {"role": "user", "content": content}}
+    return (json.dumps(message) + "\n").encode()
+
+
+def stdin_line(prompt: Prompt, known: str = "", stable: str | None = None) -> bytes:
+    """The turn as one stream-json user message: a session's Claude Code process reads
+    one a turn and stays for the next (``--input-format stream-json``)."""
+    data = user_input(prompt, known, stable)
+    if prompt.attachments:
+        return data
+    message = {"type": "user", "message": {"role": "user", "content": data.decode()}}
     return (json.dumps(message) + "\n").encode()
 
 
@@ -231,10 +259,31 @@ def claude_commands(event: dict[str, Any]) -> AgentCommands | None:
     )
 
 
+def plan_limits(info: object) -> tuple[UsageLimit, ...]:
+    """The plan limits in a ``rate_limit_event``'s ``rate_limit_info``: each window's
+    share used and when it resets (the 5-hour and the weekly one)."""
+    windows = info.get("unifiedWindows") if isinstance(info, dict) else None
+    limits: list[UsageLimit] = []
+    for name, window in (windows or {}).items() if isinstance(windows, dict) else ():
+        used = window.get("utilization") if isinstance(window, dict) else None
+        if not isinstance(used, (int, float)) or isinstance(used, bool):
+            continue
+        resets = window.get("resetsAt")
+        limits.append(
+            UsageLimit(
+                window=str(name),
+                used=min(max(float(used), 0.0), 1.0),
+                resets_at=resets if isinstance(resets, int) and resets > 0 else 0,
+            )
+        )
+    return tuple(limits)
+
+
 class ClaudeUsage:
     """This session's token use, from Claude Code's stream-json events: the last
     assistant message's usage is what the context holds; each result adds its turn's
-    usage to the totals and names the model's context window."""
+    usage and cost to the totals and names the model's context window. The plan
+    limits come from its ``rate_limit_event``."""
 
     def __init__(self) -> None:
         self.model = ""
@@ -243,11 +292,15 @@ class ClaudeUsage:
         self.input = 0
         self.output = 0
         self.cached = 0
+        self.cost = 0.0
+        self.limits: tuple[UsageLimit, ...] = ()
 
     def read(self, event: dict[str, Any]) -> Usage | None:
         """Take one stream-json event; returns a Usage when a turn's result arrives."""
         kind = event.get("type")
-        if kind == "system" and event.get("subtype") == "init":
+        if kind == "rate_limit_event":
+            self.limits = plan_limits(event.get("rate_limit_info")) or self.limits
+        elif kind == "system" and event.get("subtype") == "init":
             self.model = str(event.get("model") or self.model)
         elif kind == "assistant":
             message = event.get("message")
@@ -284,6 +337,11 @@ class ClaudeUsage:
                     default={},
                 )
                 self.window = _count(main, "contextWindow") or self.window
+            # The result says only its own turn's cost (a process kept warm for many
+            # turns reports its total so far: ClaudeSession._turn_cost): added up here.
+            cost = event.get("total_cost_usd")
+            if isinstance(cost, (int, float)) and not isinstance(cost, bool):
+                self.cost += max(float(cost), 0.0)
             if self.context or self.input or self.output:
                 return Usage(
                     model=self.model,
@@ -292,6 +350,8 @@ class ClaudeUsage:
                     input_tokens=self.input,
                     output_tokens=self.output,
                     cached_tokens=self.cached,
+                    cost_usd=round(self.cost, 6),
+                    limits=self.limits,
                 )
         return None
 
@@ -340,6 +400,25 @@ def user_settings_kept() -> dict[str, Any]:
     if not isinstance(settings, dict):
         return {}
     return {k: settings[k] for k in KEPT_USER_SETTINGS if k in settings}
+
+
+#: The levels every Claude Code with ``--effort`` takes, for a help that lists none.
+BASE_EFFORTS = ("low", "medium", "high")
+
+
+def claude_efforts(help_text: bytes) -> tuple[str, ...]:
+    """The levels this Claude Code takes for ``--effort``, least first: the list in
+    brackets after the flag in its help ("low, medium, high, xhigh, max"), which may
+    wrap onto the next line. () when the CLI has no such flag."""
+    text = help_text.decode(errors="replace")
+    flag = re.search(
+        r"(?<![\w-])--effort\b(.*?)(?=\n\s*-{1,2}[a-zA-Z]|\Z)", text, re.DOTALL
+    )
+    if flag is None:
+        return ()
+    listed = re.search(r"\(([^()]*)\)", flag.group(1))
+    words = set(re.split(r"[\s,]+", listed.group(1).lower())) if listed else set()
+    return tuple(e for e in EFFORT_ORDER if e in words) or BASE_EFFORTS
 
 
 def claude_model_choices(
@@ -453,7 +532,8 @@ class ClaudeSession:
         self.role = ""
         #: The one staged change its own shell and file tools may reach ("" = none).
         self.stage = ""
-        self.effort_supported = False
+        #: The levels this CLI's ``--effort`` takes, least first (() = no such flag).
+        self.efforts: tuple[str, ...] = ()
         #: This CLI moves its per-machine system-prompt sections into the first user
         #: message (DYNAMIC_SECTIONS_FLAG).
         self.stable_system_prompt = False
@@ -466,6 +546,48 @@ class ClaudeSession:
         self.endpoint: SessionEndpoint | None = None
         #: The commands and skills last reported to the app (sent again only on a change).
         self.commands: AgentCommands | None = None
+        #: How the running process was started (arguments, environment, session): a
+        #: turn that would start it the same way is written to it (WARM_SECONDS).
+        self._launch: tuple[Any, ...] | None = None
+        #: The running process's standard error, its last part kept for an error.
+        self._stderr = bytearray()
+        self._stderr_task: asyncio.Task[None] | None = None
+        #: What the running process says it has cost so far, over all its turns.
+        self._process_cost = 0.0
+        #: Stops the process once it has waited WARM_SECONDS for a turn.
+        self._idle: asyncio.Task[None] | None = None
+
+    def _warm(self, launch: tuple[Any, ...]) -> bool:
+        """The running process was started as ``launch`` and still waits for turns."""
+        process = self.process
+        return (
+            process is not None
+            and process.returncode is None
+            and process.stdin is not None
+            and not process.stdin.is_closing()
+            and self._launch == launch
+        )
+
+    async def _keep_stderr(self, stream: asyncio.StreamReader) -> None:
+        while chunk := await stream.read(65536):
+            self._stderr += chunk
+            del self._stderr[:-65536]
+
+    async def _stop(self) -> None:
+        """Stop the session's process (the next turn starts one and resumes)."""
+        if self._idle is not None and self._idle is not asyncio.current_task():
+            self._idle.cancel()
+        self._idle = None
+        self._launch = None
+        await stop_process(self.process)
+        if self._stderr_task is not None:
+            with contextlib.suppress(Exception):
+                await self._stderr_task
+            self._stderr_task = None
+
+    async def _stop_when_idle(self) -> None:
+        await asyncio.sleep(WARM_SECONDS)
+        await self._stop()
 
     async def connect(self, project: Path, profile_id: str = "") -> None:
         if profile_id:
@@ -486,7 +608,7 @@ class ClaudeSession:
         )
         try:
             output, _ = await asyncio.wait_for(probe.communicate(), 5)
-            self.effort_supported = b"--effort" in output
+            self.efforts = claude_efforts(output)
             self.stable_system_prompt = DYNAMIC_SECTIONS_FLAG.encode() in output
             self.tools_flag = re.search(rb"(?m)^\s*--tools\b", output) is not None
             self.setting_sources = SETTING_SOURCES_FLAG.encode() in output
@@ -508,6 +630,8 @@ class ClaudeSession:
             return False
         if not claude_transcript_exists(self.project, identifier):
             return False
+        if identifier != self.session_id:
+            await self._stop()
         self.session_id = identifier
         self.started = True
         self.usage = ClaudeUsage()
@@ -533,17 +657,17 @@ class ClaudeSession:
             pass  # only a saving: the next turn sends the map again
 
     async def new_session(self) -> None:
+        await self._stop()
         self.session_id = str(uuid.uuid4())
         self.started = False
         self.usage = ClaudeUsage()
 
     async def models(self) -> list[ModelChoice]:
         # Print mode has no account model inventory; every Claude Code takes the
-        # aliases. Effort only when this CLI advertises it.
+        # aliases. Effort at the levels this CLI's help lists (claude_efforts).
         if self.endpoint is not None:
             return endpoint_choices(self.endpoint)
-        efforts = ("low", "medium", "high") if self.effort_supported else ()
-        return claude_model_choices(claude_configured_model(), efforts)
+        return claude_model_choices(claude_configured_model(), self.efforts)
 
     async def send(self, prompt: Prompt) -> AsyncIterator[AgentEvent]:
         if not self.executable or self.gateway_socket is None:
@@ -583,7 +707,7 @@ class ClaudeSession:
             # can be shown here), each URL still judged by the hook's host denylist.
             "WebFetch",
             "--append-system-prompt",
-            for_agent(INSTRUCTIONS, "claude"),
+            for_agent(session_instructions(self.inspection_only), "claude"),
             "--settings",
             json.dumps(settings),
             "--mcp-config",
@@ -598,8 +722,9 @@ class ClaudeSession:
                 }
             ),
             STRICT_MCP_FLAG,
-            "--resume" if self.started else "--session-id",
-            self.session_id,
+            # One user message a turn, to a process that stays for the next turn.
+            "--input-format",
+            "stream-json",
         ]
         args += cache_flags(self.role, self.stable_system_prompt, self.tools_flag)
         if self.setting_sources:
@@ -618,9 +743,6 @@ class ClaudeSession:
             args += ["--model", prompt.model]
         if prompt.effort:
             args += ["--effort", prompt.effort]
-        if prompt.attachments:
-            # Images go in as content blocks, which only the stream-json input takes.
-            args += ["--input-format", "stream-json"]
         if self.gateway_socket is not None:
             # The policy hook reports a Rule Zero stop to the chat host here.
             env["JOINERY_POLICY_ENDPOINT"] = str(self.gateway_socket)
@@ -630,28 +752,44 @@ class ClaudeSession:
         if self.role:
             env[ROLE_ENV] = self.role
         env[STAGE_ENV] = self.stage or NO_STAGE
-        # The turn's text first: Claude Code gives up on stdin after 3 s, and a cold
-        # project map can take longer than that to build.
+        # The turn's text first (built once: the project map walks every file).
         # A resumed session holds the map and rules from its last turn already.
         stable = await asyncio.to_thread(stable_text, prompt, "claude")
         known = stable if self.started and self._holds(stable) else ""
-        data = await asyncio.to_thread(user_input, prompt, known)
-        self.process = await asyncio.create_subprocess_exec(
-            *readonly_command(launch_argv(args[0], args[1:]), self.project),
-            cwd=self.project,
-            env=env,
-            stdin=asyncio.subprocess.PIPE,
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE,
-            start_new_session=os.name != "nt",
-            limit=16_000_000,
-        )
-        assert self.process.stdin and self.process.stdout and self.process.stderr
-        self.process.stdin.write(data)
-        self._remember(stable)
-        await self.process.stdin.drain()
-        self.process.stdin.close()
-        stderr = asyncio.create_task(self.process.stderr.read())
+        data = await asyncio.to_thread(stdin_line, prompt, known, stable)
+        if self._idle is not None:
+            self._idle.cancel()
+            self._idle = None
+        # The same arguments and environment for the same session: the process the
+        # last turn ran in takes this one. Anything else (another model or effort,
+        # another stage, a new or resumed session) starts a process that resumes.
+        launch = (tuple(args), tuple(sorted(env.items())), self.session_id)
+        if not self._warm(launch):
+            await self._stop()
+            flag = ["--resume" if self.started else "--session-id", self.session_id]
+            self.process = await asyncio.create_subprocess_exec(
+                *readonly_command(
+                    launch_argv(args[0], [*args[1:], *flag]), self.project
+                ),
+                cwd=self.project,
+                env=env,
+                stdin=asyncio.subprocess.PIPE,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE,
+                start_new_session=os.name != "nt",
+                limit=16_000_000,
+            )
+            self._launch = launch
+            self._process_cost = 0.0
+            self._stderr = bytearray()
+            assert self.process.stderr
+            self._stderr_task = asyncio.create_task(
+                self._keep_stderr(self.process.stderr)
+            )
+        process = self.process
+        assert process is not None and process.stdin and process.stdout
+        #: The turn's result came: the process stays for the next turn.
+        finished = False
         streamed = False
         #: The next words start a message of their own (the first, and the
         #: first after a call or a new block of text).
@@ -664,14 +802,28 @@ class ClaudeSession:
         #: The same calls on the work trail, with what they were doing.
         trail_calls = trail.Calls(self.project)
         try:
-            while line := await self.process.stdout.readline():
+            try:
+                process.stdin.write(data)
+                self._remember(stable)
+                await process.stdin.drain()
+            except (BrokenPipeError, ConnectionResetError):
+                pass  # It ended at once: its exit and stderr say why, below.
+            while not finished and (line := await process.stdout.readline()):
                 try:
                     event = json.loads(line)
                 except ValueError:
                     continue
+                if not isinstance(event, dict):
+                    continue
                 if event.get("session_id"):
                     self.session_id = str(event["session_id"])
                     self.started = True
+                if event.get("type") == "result" and not event.get(
+                    "parent_tool_use_id"
+                ):
+                    # The turn's end; the process waits for the next one.
+                    finished = True
+                    event = self._turn_cost(event)
                 if isinstance(event, dict) and (usage := self.usage.read(event)):
                     yield usage
                 offered = claude_commands(event) if isinstance(event, dict) else None
@@ -812,19 +964,39 @@ class ClaudeSession:
             calls.clear()
             for ended in trail_calls.end_all():
                 yield ended
-            await self.process.wait()
-            if self.process.returncode and not ok:
-                details = tail((await stderr).decode("utf-8", "replace"))
+            if finished:
+                # The process the session's next turn is written to, while it waits.
+                self._launch = (*launch[:2], self.session_id)
+                self._idle = asyncio.create_task(self._stop_when_idle())
+                yield Done(ok=ok)
+                return
+            await process.wait()
+            if self._stderr_task is not None:
+                with contextlib.suppress(Exception):
+                    await self._stderr_task
+            if process.returncode and not ok:
+                details = tail(bytes(self._stderr).decode("utf-8", "replace"))
                 yield Message(
                     text=claude_exit_text(details), level="warn", details=details
                 )
-            yield Done(ok=ok and self.process.returncode == 0)
+            yield Done(ok=ok and process.returncode == 0)
         finally:
-            await stop_process(self.process)
-            await stderr
+            if not finished:
+                # Stopped, failed or ended early: never left half way through a turn.
+                await self._stop()
+
+    def _turn_cost(self, event: dict[str, Any]) -> dict[str, Any]:
+        """A turn's result with only that turn's cost: a process that stays for many
+        turns reports what it has cost since it started."""
+        cost = event.get("total_cost_usd")
+        if not isinstance(cost, (int, float)) or isinstance(cost, bool):
+            return event
+        share = max(float(cost) - self._process_cost, 0.0)
+        self._process_cost = float(cost)
+        return {**event, "total_cost_usd": share}
 
     async def cancel(self) -> None:
-        await stop_process(self.process)
+        await self._stop()
 
     async def close(self) -> None:
         await self.cancel()

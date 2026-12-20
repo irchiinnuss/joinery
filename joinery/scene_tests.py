@@ -19,14 +19,16 @@ means the change can't affect the test: one run answers for both.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import hashlib
 import json
+import math
 import os
 import re
 import secrets
 import shutil
 import time
-from collections.abc import Awaitable, Callable, Iterable, Sequence
+from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -129,8 +131,19 @@ def file_hash(path: Path) -> str:
     return digest.hexdigest()
 
 
+def _suffix(rel: str) -> str:
+    """A project path's suffix, lower case ("" for none), as ``Path.suffix``."""
+    name = rel.rsplit("/", 1)[-1]
+    at = name.rfind(".")
+    return name[at:].lower() if 0 < at < len(name) - 1 else ""
+
+
 class Tree:
-    """The files of one project tree a game run can load, and what names what."""
+    """The files of one project tree a game run can load, and what names what.
+
+    A tree is read once: what it learns (each file's references, hash and the
+    files a test can load) is kept for its lifetime, so a check makes a new one
+    after the files change (the stage after its import, say)."""
 
     def __init__(self, root: Path) -> None:
         self.root = root
@@ -139,7 +152,7 @@ class Tree:
             folders[:] = [f for f in folders if f not in SKIP_DIRS]
             base = Path(directory)
             for name in names:
-                if Path(name).suffix.lower() in NOT_LOADED:
+                if _suffix(name) in NOT_LOADED:
                     continue
                 self.files.append((base / name).relative_to(root).as_posix())
         self.files.sort()
@@ -147,6 +160,12 @@ class Tree:
         self._classes: dict[str, str] | None = None
         self._uids: dict[str, str] | None = None
         self._refs: dict[str, set[str]] = {}
+        #: What every run loads whatever its test (``shared``).
+        self._shared: frozenset[str] | None = None
+        #: Each test's files, as ``dependencies`` returns them.
+        self._deps: dict[str, list[str]] = {}
+        #: Each file's part of a key: its path and the hash of its content.
+        self._parts: dict[str, bytes] = {}
 
     def _text(self, rel: str) -> str:
         try:
@@ -237,28 +256,56 @@ class Tree:
         self._refs[rel] = found
         return found
 
+    def _reach(self, starts: Iterable[str], known: frozenset[str]) -> set[str]:
+        """``starts`` and every file they name, on through the text files reached;
+        a file in ``known`` is not followed (what it names is known already)."""
+        seen: set[str] = set()
+        todo = list(starts)
+        while todo:
+            rel = todo.pop()
+            if rel in seen or rel in known:
+                continue
+            seen.add(rel)
+            if _suffix(rel) in TEXT:
+                todo.extend(self._named(rel) - seen)
+        return seen
+
+    @property
+    def shared(self) -> frozenset[str]:
+        """The files every run loads whatever its test: ``project.godot`` (its
+        autoloads, the main scene) and every extension, and all they name. In a
+        game whose autoloads reach most of it, that is most of every test's
+        files, so it is followed once, not once per test."""
+        if self._shared is None:
+            roots = [f for f in IMPLICIT if f in self._set]
+            roots += [f for f in self.files if f.endswith(".gdextension")]
+            self._shared = frozenset(self._reach(roots, frozenset()))
+        return self._shared
+
     def dependencies(self, script: str) -> list[str]:
         """Every file a run of ``script`` can load, by project path."""
         if script not in self._set:
             return list(self.files)
-        seen: set[str] = set()
-        todo = [script, *(f for f in IMPLICIT if f in self._set)]
-        todo += [f for f in self.files if f.endswith(".gdextension")]
-        while todo:
-            rel = todo.pop()
-            if rel in seen:
-                continue
-            seen.add(rel)
-            if Path(rel).suffix.lower() in TEXT:
-                todo.extend(self._named(rel) - seen)
-        return sorted(seen)
+        found = self._deps.get(script)
+        if found is None:
+            shared = self.shared
+            found = sorted(shared | self._reach([script], shared))
+            self._deps[script] = found
+        return list(found)
+
+    def _part(self, rel: str) -> bytes:
+        part = self._parts.get(rel)
+        if part is None:
+            part = f"{rel}\0{file_hash(self.root / rel)}\0".encode()
+            self._parts[rel] = part
+        return part
 
     def key(self, script: str, args: Sequence[str]) -> str:
         """A key over the test's command and the content of its files."""
         digest = hashlib.sha256()
         digest.update(f"{KEY_VERSION}\0{script}\0{' '.join(args)}\0".encode())
         for rel in self.dependencies(script):
-            digest.update(f"{rel}\0{file_hash(self.root / rel)}\0".encode())
+            digest.update(self._part(rel))
         return digest.hexdigest()
 
 
@@ -355,9 +402,10 @@ class Cache:
         entry = self.entries.get(key)
         return self._duration(entry) if entry is not None else 0.0
 
-    def put(self, key: str, outcome: Outcome) -> None:
+    def put(self, key: str, outcome: Outcome, script: str = "") -> None:
         """Keep a result by key: passes, fails and time-outs alike, so a test that
-        hangs on the same files is not run (and waited out) again."""
+        hangs on the same files is not run (and waited out) again. ``script``
+        names the test, so its last run time is known once its files change."""
         self.entries.pop(key, None)
         entry: dict[str, object] = {"passed": outcome.passed, "output": outcome.output}
         if outcome.timed_out:
@@ -366,9 +414,25 @@ class Cache:
             )
         if outcome.duration > 0:
             entry["duration"] = outcome.duration
+        if script:
+            entry["script"] = script
         self.entries[key] = entry
         while len(self.entries) > CACHE_MAX:
             self.entries.pop(next(iter(self.entries)))
+
+    def last_seconds(self, scripts: Iterable[str]) -> dict[str, float]:
+        """Each test's latest measured run time, whatever its files were then:
+        how long a run of it will likely take, to start the longest first."""
+        wanted = set(scripts)
+        found: dict[str, float] = {}
+        # Most recently used last: a later entry for the same test wins.
+        for entry in self.entries.values():
+            script = entry.get("script")
+            if isinstance(script, str) and script in wanted:
+                seconds = self._duration(entry)
+                if seconds > 0:
+                    found[script] = seconds
+        return found
 
     def save(self) -> None:
         if self.path is None:
@@ -386,6 +450,21 @@ class Cache:
 Runner = Callable[[Path, str], Awaitable[Result]]
 #: Imports a tree before its tests run (the baseline copy has no import yet).
 Importer = Callable[[Path], Awaitable[None]]
+
+
+def longest_first(scripts: Iterable[str], seconds: Mapping[str, float]) -> list[str]:
+    """The order to start tests in: one never timed first (a new test is the
+    change's own, and it may be the longest), then the longest measured ones, so
+    the last to finish ends soonest. The same tests run either way."""
+    return sorted(scripts, key=lambda script: -seconds.get(script, math.inf))
+
+
+def keys_of(
+    root: Path, scripts: Iterable[str], args: Callable[[Path, str], Sequence[str]]
+) -> dict[str, str]:
+    """Each test's key in the tree at ``root``, read once for them all."""
+    tree = Tree(root)
+    return {script: tree.key(script, args(root, script)) for script in scripts}
 
 
 #: What Godot prints when a script error stops a function: a SceneTree test whose
@@ -557,6 +636,119 @@ async def _run_all(
     return dict(pairs)
 
 
+class _Baseline:
+    """The project as it was, made ready for a judgement's failing tests.
+
+    A copy of the project is made and imported as soon as a test fails whose
+    result before the change isn't known, beside the change's tests that still
+    run, so its own runs start the moment those are done rather than after a
+    copy and an import of their own. One that turns out not to be needed (the
+    check's time ran out) is removed unused; its errors then never surface,
+    as they never did when it was made only once needed."""
+
+    def __init__(
+        self,
+        original: Path | None,
+        keys: Mapping[str, str],
+        cache: Cache,
+        args: Callable[[Path, str], Sequence[str]],
+        seconds: int,
+        make: Callable[[], Awaitable[Path | None]] | None,
+        prepare: Importer | None,
+        deadline: float | None,
+    ) -> None:
+        self.original = original
+        self.now = keys
+        self.cache = cache
+        self.args = args
+        self.seconds = seconds
+        self.make = make
+        self.prepare = prepare
+        self.deadline = deadline
+        self._tree: Tree | None = None
+        self._then: dict[str, str] = {}
+        self._reading = asyncio.Lock()
+        self._ready: asyncio.Task[Path | None] | None = None
+        self._looks: set[asyncio.Task[None]] = set()
+
+    def time_left(self) -> bool:
+        return self.deadline is None or self.deadline - time.monotonic() >= MIN_LEFT
+
+    async def keys(self, scripts: Sequence[str]) -> dict[str, str]:
+        """Each test's key in the project as it was (one tree, read once)."""
+        assert self.original is not None
+        original = self.original
+        async with self._reading:
+            wanted = [s for s in scripts if s not in self._then]
+            if wanted:
+
+                def read() -> dict[str, str]:
+                    if self._tree is None:
+                        self._tree = Tree(original)
+                    tree = self._tree
+                    return {s: tree.key(s, self.args(original, s)) for s in wanted}
+
+                self._then.update(await asyncio.to_thread(read))
+        return {s: self._then[s] for s in scripts}
+
+    def failed(self, script: str) -> None:
+        """A test failed in the change: start the copy now if it will be needed."""
+        if (
+            self._ready is not None
+            or self.original is None
+            or self.make is None
+            or not (self.original / script).is_file()
+        ):
+            return
+        look = asyncio.ensure_future(self._look(script))
+        self._looks.add(look)
+        look.add_done_callback(self._looks.discard)
+
+    async def _look(self, script: str) -> None:
+        then = (await self.keys([script]))[script]
+        known = self.cache.get(then, self.seconds) is not None
+        if then == self.now.get(script) or known:
+            return  # its "before" is known without a copy
+        if self._ready is None and self.time_left():
+            self._ready = asyncio.ensure_future(self._made())
+
+    async def _made(self) -> Path | None:
+        assert self.make is not None
+        copy = await self.make()
+        if copy is None:
+            return None
+        try:
+            if self.prepare is not None:
+                await self.prepare(copy)
+        except BaseException:
+            await asyncio.to_thread(shutil.rmtree, copy, ignore_errors=True)
+            raise
+        return copy
+
+    async def copy(self) -> Path | None:
+        """The copy, made now when no failure started it earlier."""
+        for look in list(self._looks):
+            with contextlib.suppress(Exception):
+                await look
+        if self._ready is None:
+            self._ready = asyncio.ensure_future(self._made())
+        return await self._ready
+
+    async def close(self) -> None:
+        """Remove the copy, and stop one still being made."""
+        for look in list(self._looks):
+            look.cancel()
+        await asyncio.gather(*self._looks, return_exceptions=True)
+        ready, self._ready = self._ready, None
+        if ready is None:
+            return
+        if not ready.done():
+            ready.cancel()
+        got = (await asyncio.gather(ready, return_exceptions=True))[0]
+        if isinstance(got, Path):
+            await asyncio.to_thread(shutil.rmtree, got, ignore_errors=True)
+
+
 async def judge(
     *,
     project: Path | None,
@@ -587,73 +779,86 @@ async def judge(
     started ends ``unfinished``); the runs of the project as it was are not told.
     ``deadline`` (``time.monotonic()``) bounds the whole judgement, ``budget``
     seconds long: tests it cuts short are ``unfinished``, not cached and not
-    judged, and the baseline is run only with time left.
+    judged, and the baseline is run only with time left. The tests that run start
+    longest first (``longest_first``): the same runs, done sooner side by side.
     """
-    cache = Cache(project)
+    # Reading and hashing the tree takes seconds in a large game: not on the
+    # event loop, which streams the rest of the turn meanwhile.
+    cache, keys = await asyncio.to_thread(
+        lambda: (Cache(project), keys_of(stage, scripts, args))
+    )
     verdict = Verdict()
-    now = Tree(stage)
-    keys = {s: now.key(s, args(stage, s)) for s in scripts}
     results: dict[str, Outcome] = {}
-    for script, key in keys.items():
-        hit = cache.get(key, seconds)
-        if hit is not None:
-            results[script] = hit
-            verdict.cached.append(script)
-            if finished is not None:
-                finished(script, hit)
-    fresh = [s for s in scripts if s not in results]
-    if fresh:
-        for script, outcome in (
-            await _run_all(
-                stage,
-                fresh,
-                run,
-                passed,
-                seconds,
-                done,
-                started=started,
-                finished=finished,
-                deadline=deadline,
-                budget=budget,
-            )
-        ).items():
-            results[script] = outcome
-            if outcome.unfinished:
-                verdict.unfinished[script] = outcome.output
-                continue
-            cache.put(keys[script], outcome)
-            verdict.ran.append(script)
-    verdict.durations = {
-        script: outcome.duration
-        for script, outcome in results.items()
-        if outcome.duration > 0
-    }
-    failing = [
-        s for s in scripts if not results[s].passed and not results[s].unfinished
-    ]
-    before: dict[str, Outcome] = {}
-    if failing and original is not None:
-        then = Tree(original)
-        unknown: dict[str, str] = {}
-        for script in failing:
-            if not (original / script).is_file():
-                continue  # new with this change: no "before"
-            key = then.key(script, args(original, script))
-            hit = results[script] if key == keys[script] else cache.get(key, seconds)
+    early = _Baseline(original, keys, cache, args, seconds, baseline, prepare, deadline)
+    try:
+        for script, key in keys.items():
+            hit = cache.get(key, seconds)
             if hit is not None:
-                before[script] = hit
-            else:
-                unknown[script] = key
-        time_left = deadline is None or deadline - time.monotonic() >= MIN_LEFT
-        if unknown and baseline is not None and time_left:
-            copy = await baseline()
-            if copy is not None:
-                try:
-                    if prepare is not None:
-                        await prepare(copy)
+                results[script] = hit
+                verdict.cached.append(script)
+                if finished is not None:
+                    finished(script, hit)
+                if not hit.passed:
+                    early.failed(script)
+
+        def heard(script: str, outcome: Outcome) -> None:
+            if finished is not None:
+                finished(script, outcome)
+            if not outcome.passed and not outcome.unfinished:
+                early.failed(script)
+
+        fresh = [s for s in scripts if s not in results]
+        timings = cache.last_seconds(scripts)
+        if fresh:
+            for script, outcome in (
+                await _run_all(
+                    stage,
+                    longest_first(fresh, timings),
+                    run,
+                    passed,
+                    seconds,
+                    done,
+                    started=started,
+                    finished=heard,
+                    deadline=deadline,
+                    budget=budget,
+                )
+            ).items():
+                results[script] = outcome
+                if outcome.unfinished:
+                    verdict.unfinished[script] = outcome.output
+                    continue
+                cache.put(keys[script], outcome, script)
+                verdict.ran.append(script)
+        verdict.durations = {
+            script: outcome.duration
+            for script, outcome in results.items()
+            if outcome.duration > 0
+        }
+        failing = [
+            s for s in scripts if not results[s].passed and not results[s].unfinished
+        ]
+        before: dict[str, Outcome] = {}
+        if failing and original is not None:
+            # A test new with this change has no "before".
+            old = [script for script in failing if (original / script).is_file()]
+            then = await early.keys(old)
+            unknown: dict[str, str] = {}
+            for script in old:
+                key = then[script]
+                hit = (
+                    results[script] if key == keys[script] else cache.get(key, seconds)
+                )
+                if hit is not None:
+                    before[script] = hit
+                else:
+                    unknown[script] = key
+            if unknown and baseline is not None and early.time_left():
+                copy = await early.copy()
+                if copy is not None:
                     ran = await _run_all(
                         copy,
-                        list(unknown),
+                        longest_first(unknown, timings),
                         run,
                         passed,
                         seconds,
@@ -665,10 +870,10 @@ async def judge(
                         if outcome.unfinished:
                             continue  # no "before": judged as the change's
                         before[script] = outcome
-                        cache.put(unknown[script], outcome)
-                finally:
-                    shutil.rmtree(copy, ignore_errors=True)
-    cache.save()
+                        cache.put(unknown[script], outcome, script)
+    finally:
+        await early.close()
+    await asyncio.to_thread(cache.save)
     for script in failing:
         if results[script].timed_out:
             verdict.timed_out.append(script)
@@ -684,16 +889,18 @@ def recorded_seconds(
     stage: Path,
     scripts: Sequence[str],
     args: Callable[[Path, str], Sequence[str]],
+    tree: Tree | None = None,
 ) -> dict[str, float]:
     """Last measured run time of each test, by project path, from the cache.
 
     A test whose files changed has a new key and so no timing yet: it is left
     out of the result and the caller gives it a modest allowance instead.
+    ``tree`` is the stage's, when the caller has read it already.
     """
     if project is None:
         return {}
     cache = Cache(project)
-    tree = Tree(stage)
+    tree = tree if tree is not None and tree.root == stage else Tree(stage)
     return {
         script: seconds
         for script in scripts
