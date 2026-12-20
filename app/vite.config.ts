@@ -17,6 +17,10 @@ export default defineConfig(({ mode }) => ({
   // Pre-bundle the lazily imported viewers' deps so the dev server never
   // reloads the page when a preview first opens.
   optimizeDeps: {
+    // Every component is read for its dependencies up front: one found only when a lazily
+    // loaded view (Settings, Export) first opens would be pre-bundled then, and the dev
+    // server would reload the page under whatever was using it.
+    entries: ["index.html", "tests/harness.html", "src/**/*.svelte"],
     include: ["three", "three/examples/jsm/controls/OrbitControls.js", "three/examples/jsm/loaders/GLTFLoader.js", "marked", "dompurify", "katex"],
   },
   envPrefix: ["VITE_", "TAURI_ENV_"],
