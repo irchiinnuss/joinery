@@ -18,10 +18,11 @@ export interface WorkspaceAsset extends Asset {
   pending?: string;
 }
 
-export type ItemKind = "model" | "sound" | "image" | "material" | "scene" | "other";
+export type ItemKind = "concept" | "model" | "sound" | "image" | "material" | "scene" | "other";
 
-/** Group titles in the addon's order (tool_workspace.gd SECTIONS). */
+/** Group titles in the addon's order (tool_workspace.gd SECTIONS), with Concept art. */
 export const SECTIONS: [ItemKind, string][] = [
+  ["concept", "Concept art"],
   ["model", "Models"],
   ["sound", "Sounds"],
   ["image", "Images"],
@@ -82,14 +83,20 @@ export function isCopy(path: string, paths: string[]): boolean {
   return paths.some((p) => p.slice(p.lastIndexOf("/") + 1) === original);
 }
 
+const CONCEPT_DIR = /(^|\/)(concept|concepts|concept_art|concept-art|references?)\//i;
+const CONCEPT_NAME = /(^|[/_-])(concept|ref|turnaround|sheet)(\.[^.]+)?$/i;
+
 /** The asset's kind from the listing, else from its extension (tool_workspace.gd _kind_of). */
-export function kindOfAsset(asset: { kind?: string; path: string }): ItemKind {
+export function kindOfAsset(asset: { kind?: string; path: string; generated_by?: string }): ItemKind {
   const kind = asset.kind ?? "";
   if (SECTIONS.some(([k]) => k === kind)) return kind as ItemKind;
   const e = ext(asset.path);
   if (["blend", ...MODELS].includes(e)) return "model";
   if (["tscn", "scn"].includes(e)) return "scene";
-  if (IMAGES.includes(e) || ["kra", "ora"].includes(e)) return "image";
+  if (IMAGES.includes(e) || ["kra", "ora"].includes(e)) {
+    if (CONCEPT_DIR.test(asset.path) || CONCEPT_NAME.test(asset.path)) return "concept";
+    return "image";
+  }
   if (SOUNDS.includes(e) || ["scd", "sc"].includes(e)) return "sound";
   return e === "ptex" ? "material" : "other";
 }

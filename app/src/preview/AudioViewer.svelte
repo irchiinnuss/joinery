@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Icon from "../components/Icon.svelte";
+  import MorphIcon from "../components/MorphIcon.svelte";
 
   /** A sound: its waveform, and play/pause/scrub. Never plays by itself. */
   let { url }: { url: string } = $props();
@@ -100,7 +100,7 @@
   <!-- preload metadata only, no autoplay: nothing plays until Play. -->
   <audio bind:this={audio} src={url} preload="metadata" ontimeupdate={() => (time = audio?.currentTime ?? 0)} onplay={() => (playing = true)} onpause={() => (playing = false)} onended={() => (playing = false)}></audio>
   <div class="bar">
-    <button class="btn sm" aria-label={playing ? "Pause" : "Play"} onclick={toggle}><Icon name={playing ? "pause" : "play"} cls="sm" />{playing ? "Pause" : "Play"}</button>
+    <button class="btn sm" aria-label={playing ? "Pause" : "Play"} onclick={toggle}><MorphIcon name={playing ? "pause" : "play"} cls="sm" />{playing ? "Pause" : "Play"}</button>
     <input type="range" min="0" max={duration || 0} step="0.01" value={time} aria-label="Position" oninput={(e) => scrub(Number((e.currentTarget as HTMLInputElement).value))} />
     <span class="t3 tm">{fmt(time)} / {fmt(duration)}</span>
   </div>

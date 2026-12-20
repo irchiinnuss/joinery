@@ -65,3 +65,27 @@ export const readFile = (project: string, path: string) => invoke<FileText>("fil
 export const saveFile = (project: string, path: string, text: string, base: string) => invoke<SaveResult>("files_save", { project, path, text, base });
 /** Godot's check of a saved script or shader (`joinery edit check`); never blocks a save. */
 export const checkFile = (project: string, path: string) => invoke<CheckResult>("files_check", { project, path });
+
+export interface BlameLine {
+  line: number;
+  commit: string;
+  author: string;
+  summary: string;
+}
+export const gitBlame = (project: string, path: string) => invoke<BlameLine[]>("files_git_blame", { project, path });
+export const gitStash = (project: string, action: "list" | "save" | "pop", message?: string) =>
+  invoke<string>("files_git_stash", { project, action, message: message ?? null });
+
+export interface LspStatus {
+  connected: boolean;
+  port: number;
+  message: string;
+}
+export interface LspCompletion {
+  label: string;
+  detail: string;
+  kind: number;
+}
+export const lspStatus = (port?: number) => invoke<LspStatus>("lsp_status", { port: port ?? null });
+export const lspCompletions = (project: string, path: string, text: string, line: number, character: number, port?: number) =>
+  invoke<LspCompletion[]>("lsp_completions", { project, path, text, line, character, port: port ?? null });

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { spotlight } from "../lib/fx";
   // The Add-ons hub's centre column (layout B): the list of add-ons, or a library's
   // search when the user browses one. Nothing here installs or imports by itself.
   import { onMount } from "svelte";
@@ -183,7 +184,7 @@
               {#each others as e (e.id)}
                 {@const kind = kindOf(e)}
                 <li>
-                  <button class="addon-card" class:addon-row-selected={hub.open && hub.selected === e.id} data-addon={e.id} onclick={() => select(e.id)} oncontextmenu={(ev) => openContextMenu(ev, rowMenu(e), name(e))}>
+                  <button class="addon-card" use:spotlight class:addon-row-selected={hub.open && hub.selected === e.id} data-addon={e.id} onclick={() => select(e.id)} oncontextmenu={(ev) => openContextMenu(ev, rowMenu(e), name(e))}>
                     <AddonGlyph name={name(e)} {kind} size={36} />
                     <span class="txt">
                       <span class="line1"><span class="nm">{name(e)}</span>{#if isGenerative(e)}<GenerativeLabel />{/if}</span>

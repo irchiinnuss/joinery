@@ -23,7 +23,7 @@
 
 <style>
   .card { border: 1px solid var(--line); border-radius: var(--r-md); background: var(--bg-raised); }
-  .card-row { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-top: 1px solid var(--line); cursor: pointer; }
+  .card-row { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-top: 1px solid var(--line); cursor: default; }
   .card-row:first-child { border-top: 0; }
   .card-row.off { cursor: default; opacity: 0.55; }
   .l { flex: 1; min-width: 0; }

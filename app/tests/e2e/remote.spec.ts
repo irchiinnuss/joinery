@@ -198,7 +198,9 @@ test.describe("a paired phone's Stop, Go and decisions", () => {
     await app.open({ chat: CIGARETTE_CHAT });
     await startMainTurn(app, page);
     await app.emit("host://event", { kind: "todo", todo_id: "td1", steps: ["Model the bath", "Place it"], state: "waiting" });
-    await expect(read(page).getByRole("button", { name: "Go", exact: true })).toBeVisible();
+    // Waiting for Go, it is docked above the message box with its Go, once (not also in its turn).
+    await expect(page.getByTestId("plan-dock").getByRole("button", { name: "Go", exact: true })).toBeVisible();
+    await expect(page.locator("main").getByRole("button", { name: "Go", exact: true })).toHaveCount(1);
     const ref = await fromPhone(app, { kind: "todo_go", todo_id: "td1" });
     expect(await ack(app, ref)).toEqual({ ok: true, text: "Going." });
     expect((await app.calls("todo_decide")).at(-1)?.args).toMatchObject({ todoId: "td1", go: true });

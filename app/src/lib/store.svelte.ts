@@ -1,9 +1,10 @@
 // App state and actions. One store, fed by the Rust commands and host events.
 import * as api from "./api";
+import { SvelteSet } from "svelte/reactivity";
 import { fromEntries, type Item } from "./transcript";
-import { agentModel, prefs } from "./prefs.svelte";
+import { agentSelection } from "./prefs.svelte";
 import { revealRight } from "./panes.svelte";
-import { dispatch, ensure, hooks, host, ingest, newKey, reset as resetSessions, seen, session, sessionOfChat, stop as stopSession, clearLive, waiting, working, type Session } from "./sessions.svelte";
+import { dispatch, ensure, holdQueue, hooks, host, ingest, newKey, reset as resetSessions, seen, session, sessionOfChat, stop as stopSession, clearLive, waiting, working, type Queued, type Session } from "./sessions.svelte";
 import { isRequestTitle, shortTitle } from "./chatTitle";
 import { loadEndpoint } from "./endpoints.svelte";
 import { toast } from "./toast";
@@ -75,12 +76,15 @@ export const app = $state({
   asset: "",
   assetsLoading: false,
   asks: {} as Record<string, Ask>,
+  /** Every chat's record has been read for `asks` (Review shows its rows once they are). */
+  asksLoaded: false,
   chatChanges: {} as Record<string, string[]>,
   theme: "dark" as "dark" | "light",
   paletteOpen: false,
   paletteCtx: "",
   menuOpen: false,
-  undoStack: [] as { id: string; accept: boolean }[],
+  /** `batch`: decided together (Accept all), and undone together. */
+  undoStack: [] as { id: string; accept: boolean; batch?: string }[],
   status: { state: "stopped" } as HostStatus,
   agentName: "",
   busy: false,
@@ -266,6 +270,7 @@ export async function openProject(path: string, wantChat?: string | null) {
     txLoaded: false,
     selected: "",
     asks: {},
+    asksLoaded: false,
     chatChanges: {},
     undoStack: [],
     error: "",
@@ -356,16 +361,26 @@ function refreshFailed(what: "chats" | "changes" | "assets" | "timeline", retry:
   toast.failure(`Couldn't refresh the ${what}`, e, { id: `refresh:${what}`, retry: () => void retry() });
 }
 
+/** Counts openChat calls: only the newest one's read ends the loading. */
+let opening = 0;
+
 /** Open a chat and show its record. */
-export async function openChat(chatId: string) {
+/** `keepPlace`: a turn ended in the chat on screen; its record is read again where the
+ *  user is (at the bottom it stays there), not scrolled to its newest change. */
+export async function openChat(chatId: string, { keepPlace = false } = {}) {
   if (!app.project) return;
   const project = app.project.path;
+  const run = ++opening;
+  // The chat left behind isn't this one: none of its record stays on screen (or under
+  // Accept all) while this one's is read.
+  if (chatId !== app.chatId) data.items = [];
   app.chatId = chatId;
   app.view = "chat";
   app.chatError = null;
   writeStore(lastChatKey(project), chatId);
   if (!chatId) {
     data.items = [];
+    app.historyLoading = false;
     return;
   }
   // What it needed is seen now; a finished turn's live copy gives way to its record.
@@ -381,16 +396,20 @@ export async function openChat(chatId: string) {
     const firstChange = [...data.items].reverse().find((i) => i.kind === "change");
     if (firstChange && firstChange.kind === "change") {
       select(firstChange.id, false);
-      app.revealCard = firstChange.id;
+      if (!keepPlace) app.revealCard = firstChange.id;
     }
   } catch (e) {
     if (app.chatId !== chatId) return;
     app.chatError = e ?? "error";
     data.items = [];
   } finally {
-    app.historyLoading = false;
+    // A chat opened since is still loading: its own read ends that.
+    if (run === opening) app.historyLoading = false;
   }
 }
+
+/** A record's times are whole seconds, and the host writes the ask as the turn starts. */
+const ASK_SLACK_MS = 5000;
 
 /** A chat's record as shown beside its turn at work, which is shown live: that turn's
  *  request once (from the live copy, or from the record when the host started the turn
@@ -400,8 +419,14 @@ function recordItems(chatId: string, entries: Parameters<typeof fromEntries>[0])
   const at = sessionOfChat(chatId);
   if (!at?.busy) return items;
   const ask = items.findLastIndex((i) => i.kind === "user");
-  if (at.live.some((i) => i.kind === "user")) return ask >= 0 ? items.slice(0, ask) : items;
-  if (at.askInRecord) return ask >= 0 ? items.slice(0, ask + 1) : items;
+  const last = ask >= 0 ? (items[ask] as Extract<Item, { kind: "user" }>) : undefined;
+  // The record's newest ask is the turn's own only once the host has written it. Read
+  // before that (as the last turn ended and a message went straight after it), it is the
+  // turn before's, and stays with its reply.
+  const its = !!last && !(last.at && Date.parse(last.at) < at.startedAt - ASK_SLACK_MS);
+  const live = at.live.find((i): i is Extract<Item, { kind: "user" }> => i.kind === "user");
+  if (live) return its && last!.text.trim() === live.text.trim() ? items.slice(0, ask) : items;
+  if (at.askInRecord) return its ? items.slice(0, ask + 1) : items;
   return items;
 }
 
@@ -459,16 +484,23 @@ function recordChat(chatId: string, title: string, entries: { type: string; text
 async function indexAsks() {
   const project = app.project?.path;
   if (!project) return;
-  for (const chat of app.chats) {
-    if (app.project?.path !== project) return;
-    if (app.chatChanges[chat.id]) continue;
-    try {
-      const history = await api.chatHistory(project, chat.id);
-      recordChat(chat.id, chat.title, history.entries);
-    } catch {
-      /* a chat that can't be read just has no asks */
+  // A few chats read at a time, so the Review rows get their requests together, not one by one.
+  const todo = app.chats.filter((c) => !app.chatChanges[c.id]);
+  const reader = async () => {
+    for (let chat = todo.shift(); chat; chat = todo.shift()) {
+      // Each record is taken in a task of its own: long chats never add up to one long stall.
+      await new Promise((r) => setTimeout(r));
+      if (app.project?.path !== project) return;
+      try {
+        const history = await api.chatHistory(project, chat.id);
+        if (app.project?.path === project) recordChat(chat.id, chat.title, history.entries);
+      } catch {
+        /* a chat that can't be read just has no asks */
+      }
     }
-  }
+  };
+  await Promise.all(Array.from({ length: Math.min(4, todo.length) }, reader));
+  if (app.project?.path === project) app.asksLoaded = true;
 }
 
 export async function loadAssets(refresh = false) {
@@ -553,9 +585,35 @@ export async function decide(accept: boolean, id = app.selected) {
   held.set(id, h);
   showHeld();
   app.undoStack.push({ id, accept });
-  toast(accept ? "Accepted" : "Discarded", accept ? "success" : "discarded", { id: `decision:${id}`, action: { label: "Undo", run: () => void undo() } });
+  toast(accept ? "Accepted" : "Discarded", accept ? "success" : "discarded", { id: `decision:${id}`, action: { label: "Undo", run: () => undoDecision(id) } });
   nextPending();
   h.timer = setTimeout(() => void sendDecision(project, id, accept), UNDO_WINDOW);
+}
+
+let batches = 0;
+/** Decide several waiting changes at once (Review's Accept all): one toast and one Undo
+ *  for them all. Once the Undo window has passed they are sent one after another. */
+export function decideAll(accept: boolean, ids: string[]) {
+  const project = app.project?.path;
+  const todo = ids.filter((id) => txById(id)?.state === "review" && !held.has(id));
+  if (!project || !todo.length) return;
+  if (todo.length === 1) return void decide(accept, todo[0]);
+  const batch = `all-${++batches}`;
+  const at = Date.now() / 1000;
+  const timer = setTimeout(() => void sendAll(project, todo, accept), UNDO_WINDOW);
+  for (const id of todo) held.set(id, { state: accept ? "accepted" : "rejected", accept, project, at, timer });
+  showHeld();
+  for (const id of todo) app.undoStack.push({ id, accept, batch });
+  toast(`${accept ? "Accepted" : "Discarded"} ${todo.length} changes`, accept ? "success" : "discarded", { id: `decision:${batch}`, action: { label: "Undo", run: () => undoDecision(batch) } });
+  nextPending();
+}
+
+async function sendAll(project: string, ids: string[], accept: boolean) {
+  // From here Undo no longer applies to any of them.
+  const go = ids.filter((id) => held.get(id)?.timer);
+  for (const id of go) held.get(id)!.timer = undefined;
+  app.undoStack = app.undoStack.filter((u) => !go.includes(u.id));
+  for (const id of go) await sendDecision(project, id, accept);
 }
 
 /** Send every decision still in its Undo window now (the project is closing or
@@ -608,20 +666,32 @@ export async function decideFrom(id: string, accept: boolean, device: { from: st
   return true;
 }
 
-/** Undo the last decision still in its Undo window: it is called off, and the
+/** Undo the last decision still in its Undo window (⌘Z): it is called off, and the
  *  change is waiting for you again. Nothing has reached the project yet. */
 export async function undo() {
-  const last = app.undoStack.pop();
-  if (!last || !app.project) return;
-  const h = held.get(last.id);
-  if (!h?.timer) return;
-  clearTimeout(h.timer);
-  held.delete(last.id);
+  const last = app.undoStack.at(-1);
+  if (last) undoDecision(last.batch ?? last.id);
+}
+
+/** Undo one decision: a change's (its id), or an Accept all's (its batch), whose changes
+ *  come back together. A toast's own Undo is its decision's, whatever was decided since. */
+function undoDecision(key: string) {
+  if (!app.project) return;
+  const mine = app.undoStack.filter((u) => (u.batch ?? u.id) === key);
+  if (!mine.length) return;
+  app.undoStack = app.undoStack.filter((u) => (u.batch ?? u.id) !== key);
+  const back = mine.map((u) => u.id).filter((id) => held.get(id)?.timer);
+  if (!back.length) return;
+  for (const id of back) {
+    clearTimeout(held.get(id)!.timer);
+    held.delete(id);
+  }
   // The decision's toast (and its Undo) gives way to what the undo says.
-  toast.dismiss(`decision:${last.id}`);
-  data.txs = data.txs.map((t) => (t.id === last.id ? { ...t, state: "review", decided: null } : t));
-  select(last.id);
-  toast.info(last.accept ? "Accept undone" : "Discard undone");
+  toast.dismiss(`decision:${key}`);
+  data.txs = data.txs.map((t) => (back.includes(t.id) ? { ...t, state: "review", decided: null } : t));
+  select(back[0]);
+  const all = back.length > 1 ? " all" : "";
+  toast.info(mine[0].accept ? `Accept${all} undone` : `Discard${all} undone`);
 }
 
 /** Revert an accepted change: its files go back to how they were before it. */
@@ -692,12 +762,15 @@ export async function ensureHost() {
 }
 
 /** Chat context (src/context/state.svelte.ts): the chips' lines in the text, the prompt's
- *  structured targets, and clearing the draft once sent. */
+ *  structured targets, clearing the draft once sent, and the draft's chips to put back
+ *  (a request that couldn't go, a queued message taken back to edit). */
 export const requestHooks = {
   lines: (): string[] => [],
   targets: (): Record<string, string>[] => [],
   sent: () => {},
   newChat: () => {},
+  draft: (): unknown[] => [],
+  restore: (_chips: unknown[]) => {},
 };
 
 /** The request as sent: the user's words, then the context and tool choice they set. */
@@ -720,17 +793,61 @@ export function openSession(): Session | undefined {
 }
 
 /** Send a request from the chat on screen. Another chat working doesn't stop it: it
- *  runs beside that one (lib/sessions.svelte.ts), or waits for a free turn. */
-export async function send(text: string) {
+ *  runs beside that one (lib/sessions.svelte.ts), or waits for a free turn. While this
+ *  chat works it queues behind the turn; `now` (⌘Enter) stops the turn and sends it first. */
+export async function send(text: string, now = false) {
   const body = composeRequest(text);
   if (!body || !app.project) return;
   // A new chat's request gets its own key (several new chats may work at once).
   if (!app.chatId && !app.newKey) app.newKey = newKey();
-  const key = openKey();
-  const s = ensure(key);
-  if (s.busy || s.queued) return;
+  const s = ensure(openKey());
+  const chips = requestHooks.draft();
+  const targets = requestHooks.targets();
+  // The request takes the draft's chips now: any added while it is on its way are the next one's.
+  requestHooks.sent();
+  if (behind(s)) {
+    // The chat is working, its request is on its way (the host still connecting), or
+    // messages queued earlier are about to go: this one waits its turn, with the context of now.
+    const q = enqueue(s, { text: text.trim(), body, targets, chips });
+    if (now) await interruptWith(q.id);
+    return;
+  }
+  // It couldn't go (the error is shown): its chips are back on the draft.
+  if (!(await sendTo(s, text, body, targets)) && openSession() === s) requestHooks.restore(chips);
+}
+
+let queuedSeq = 0;
+/** Sessions whose request is on its way but not yet working: words sent meanwhile queue. */
+const onItsWay = new SvelteSet<Session>();
+/** Sessions whose turn just ended, while its record is read again: a message queued
+ *  behind that turn goes next, and words sent meanwhile queue behind it. */
+const settling = new SvelteSet<Session>();
+
+/** Whether a message sent in `s` now waits in its queue: the chat is working or waiting for
+ *  a turn, its request is on its way, or its turn just ended and the queue is about to go. */
+function behind(s: Session): boolean {
+  return s.busy || s.queued || onItsWay.has(s) || (settling.has(s) && s.next.some((q) => !q.held));
+}
+/** A message sent from the open chat now would queue (the round button says Queue). */
+export function queuesOpen(): boolean {
+  const s = openSession();
+  return !!s && behind(s);
+}
+
+/** Queue a message in `s`: after the others that go, ahead of any held. */
+function enqueue(s: Session, q: Omit<Queued, "id" | "held">): Queued {
+  const item: Queued = { id: ++queuedSeq, held: false, ...q };
+  const at = s.next.findIndex((x) => x.held);
+  s.next.splice(at < 0 ? s.next.length : at, 0, item);
+  return item;
+}
+
+/** Send `body` in session `s` now (its turn is free). */
+async function sendTo(s: Session, text: string, body: string, targets: Record<string, string>[]): Promise<boolean> {
+  if (!app.project) return false;
   app.error = "";
   s.error = "";
+  onItsWay.add(s);
   try {
     if (!isAlive()) {
       // A host that can't start says why (uv missing, no such agent…).
@@ -744,20 +861,82 @@ export async function send(text: string) {
     if (!s.chatId) s.firstAsk = text.trim();
     // Asked here: the chat is no longer marked as the phone's.
     s.from = "";
-    await dispatch(s, { text: body, selection: { mode: prefs.mode, model: agentModel(app.agent, app.project.path) }, targets: requestHooks.targets() });
-    requestHooks.sent();
+    // Working from here on (dispatch marks it busy before it awaits the host).
+    const going = dispatch(s, { text: body, selection: agentSelection(app.agent, app.project.path), targets });
+    onItsWay.delete(s);
+    await going;
+    return true;
   } catch (e) {
     const last = s.live.at(-1);
     if (last?.kind === "user" && last.text === body) s.live.pop();
     app.error = e instanceof Error ? e.message : String(e);
     if (app.status.state === "starting") app.status = { state: "stopped" };
+    // Words queued behind a request that couldn't go wait for the user.
+    holdQueue(s);
+    return false;
+  } finally {
+    onItsWay.delete(s);
   }
 }
 
-/** Stop the open chat's turn (a waiting request is dropped). */
+/** Stop the open chat's turn (a waiting request is dropped). Messages queued behind it
+ *  stay, held, until the user sends them. Pressed again while it stops, nothing changes:
+ *  a message sent now (⌘Enter, Send now) still goes. */
 export async function stopOpen() {
   const s = openSession();
-  if (s) await stopSession(s.key);
+  if (!s || stoppingOpen()) return;
+  holdQueue(s);
+  await stopNow(s);
+}
+
+/** The open chat's turn is ending after Stop: shown the moment it is pressed, before the
+ *  host has stopped the agent. */
+export function stoppingOpen(): boolean {
+  const s = openSession();
+  return !!s && (s.busy || s.queued) && !!s.facts.stopped;
+}
+
+/** Stop `s`'s turn. The chat shows it stopping at once (`facts.stopped`); a Stop the host
+ *  never got is said, and the chat goes back to working. */
+async function stopNow(s: Session) {
+  try {
+    await stopSession(s.key);
+  } catch (e) {
+    s.facts.stopped = false;
+    toast.failure("Couldn't stop Journeyman", e, { retry: () => void stopNow(s) });
+  }
+}
+
+/** Send the open chat's queued message `id` now: its turn stops (a request still waiting
+ *  for a turn is dropped) and this one goes first, as soon as the chat is free. */
+export async function interruptWith(id: number) {
+  const s = openSession();
+  const i = s?.next.findIndex((q) => q.id === id) ?? -1;
+  if (!s || i < 0) return;
+  const [q] = s.next.splice(i, 1);
+  q.held = false;
+  s.next.unshift(q);
+  if (!s.busy && !s.queued) return void sendQueued(s);
+  if (!s.facts.stopped) await stopNow(s);
+}
+
+/** Drop queued message `id` from the open chat; returns it (to edit it again). */
+export function unqueue(id: number): Queued | undefined {
+  const s = openSession();
+  const i = s?.next.findIndex((q) => q.id === id) ?? -1;
+  return i >= 0 ? s!.next.splice(i, 1)[0] : undefined;
+}
+
+/** The chat is free: its oldest queued message goes, unless it is held. */
+async function sendQueued(s: Session) {
+  const q = s.next[0];
+  if (!q || q.held || s.busy || s.queued || onItsWay.has(s)) return;
+  s.next.shift();
+  // It couldn't go (the error is shown): it stays first in line, held with the rest, never lost.
+  if (!(await sendTo(s, q.text, q.body, q.targets))) {
+    s.next.unshift(q);
+    holdQueue(s);
+  }
 }
 
 let listening = false;
@@ -768,6 +947,8 @@ export async function listen() {
   hooks.named = named;
   hooks.ended = (s, ok) => void afterTurn(s, ok);
   hooks.adopted = adopted;
+  // A request stopped before it started: what is queued behind it goes, unless held.
+  hooks.freed = (s) => void sendQueued(s);
   // What the chat view and the sidebar show of the chat on screen.
   $effect.root(() => {
     $effect(() => {
@@ -802,8 +983,8 @@ export async function listen() {
   });
 }
 
-/** A turn nobody here sent began (a paired device's, run by the host): the list has
- *  its chat, and on screen its record is read again, since the request is in it. */
+/** A turn nobody here sent began (a paired device's, run by the host, or Go on a to-do):
+ *  the list has its chat, and on screen its record is read again, since the request is in it. */
 function adopted(s: Session) {
   void refreshChats();
   const chatId = s.chatId;
@@ -860,10 +1041,26 @@ export async function renameChat(chatId: string, title: string) {
   }
 }
 
-/** A turn ended: its record is now in the chat file, so show that instead of the live copy. */
+/** A turn ended: its record is now in the chat file, so show that instead of the live copy.
+ *  Then the chat's next queued message goes; words sent meanwhile queue behind it. */
 async function afterTurn(s: Session, _ok: boolean) {
+  settling.add(s);
+  // The changes list is the slow read (Joinery's command line): the record and a queued
+  // message don't wait for it.
+  const changes = refreshTxs();
+  try {
+    await reread(s);
+  } finally {
+    settling.delete(s);
+  }
+  await sendQueued(s);
+  await changes;
+}
+
+/** Read a chat's record again once its turn ended. */
+async function reread(s: Session) {
   const onScreen = !app.chatId && app.newKey === s.key;
-  await Promise.all([refreshChats(), refreshTxs()]);
+  await refreshChats();
   let id = s.chatId;
   // A new chat the host never named (an older host): the newest chat is the one.
   if (!id && onScreen && app.chats.length) {
@@ -874,7 +1071,7 @@ async function afterTurn(s: Session, _ok: boolean) {
   // A chat on screen reads its record again; one elsewhere keeps what it needs for its row.
   if (id && id === app.chatId && app.view === "chat") {
     s.attention = s.attention === "review" || s.attention === "stop" || s.attention === "go" ? s.attention : "";
-    await openChat(id);
+    await openChat(id, { keepPlace: true });
   } else if (id) {
     const history = await api.chatHistory(app.project?.path ?? "", id).catch(() => null);
     if (history) recordChat(id, history.chat.title, history.entries);

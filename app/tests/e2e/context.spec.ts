@@ -372,3 +372,51 @@ for (const theme of ["dark", "light"] as const) {
     });
   });
 }
+
+test.describe("files from outside the project", () => {
+  test("a pasted screenshot and a pasted file become chips the request names", async ({ app, page }) => {
+    await app.open({ chat: CIGARETTE_CHAT });
+    await message(page).click();
+    await message(page).evaluate((box) => {
+      const dt = new DataTransfer();
+      dt.items.add(new File([new Uint8Array([137, 80, 78, 71, 1, 2, 3])], "image.png", { type: "image/png" }));
+      dt.items.add(new File(["level notes"], "notes.txt", { type: "text/plain" }));
+      box.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }));
+    });
+    await expect(chip(page, "file:.joinery/attachments/1/Pasted image.png")).toBeVisible();
+    await expect(chip(page, "file:.joinery/attachments/1/notes.txt")).toBeVisible();
+    if (process.env.ATTACH_SHOT) await composer(page).screenshot({ path: process.env.ATTACH_SHOT });
+    // The bytes went through whole.
+    expect(await page.evaluate(() => (window as unknown as { __attached: { name: string; size: number }[] }).__attached)).toEqual([
+      { name: "Pasted image.png", size: 7 },
+      { name: "notes.txt", size: 11 },
+    ]);
+    // Text still pastes as text.
+    await message(page).fill("Use these");
+    await message(page).press("Enter");
+    const body = JSON.stringify(await sent(app));
+    expect(body).toContain(".joinery/attachments/1/Pasted image.png");
+    expect(body).toContain(".joinery/attachments/1/notes.txt");
+    // The sent message shows them, not their paths: the picture as a thumbnail, the
+    // file as a chip, each opening in the preview.
+    const ask = page.locator(".ask-b").last();
+    await expect(ask.locator("blockquote")).toHaveText("Use these");
+    await expect(ask).not.toContainText("Context:");
+    await expect(ask.getByTestId("ask-pictures").getByRole("button", { name: "Preview Pasted image.png" })).toBeVisible();
+    await expect(ask.getByTestId("ask-context")).toContainText("notes.txt");
+    if (process.env.ASK_SHOT) await ask.screenshot({ path: process.env.ASK_SHOT });
+    await ask.getByRole("button", { name: "Preview Pasted image.png" }).click();
+    await expect(page.getByRole("complementary", { name: "Preview" })).toBeVisible();
+  });
+
+  test("a file dropped on the message box is attached", async ({ app, page }) => {
+    await app.open({ chat: CIGARETTE_CHAT });
+    await composer(page).evaluate((el) => {
+      const dt = new DataTransfer();
+      dt.items.add(new File(["x"], "sketch.png", { type: "image/png" }));
+      el.dispatchEvent(new DragEvent("dragover", { dataTransfer: dt, bubbles: true, cancelable: true }));
+      el.dispatchEvent(new DragEvent("drop", { dataTransfer: dt, bubbles: true, cancelable: true }));
+    });
+    await expect(chip(page, "file:.joinery/attachments/1/sketch.png")).toBeVisible();
+  });
+});

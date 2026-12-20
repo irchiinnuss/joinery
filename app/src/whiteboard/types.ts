@@ -85,6 +85,9 @@ export interface Work {
   txId: string;
   files: string[];
   message: string;
+  /** How many tries of the same thing in the same chat failed (this one and the ones
+   *  folded into it); 0 while it hasn't failed. */
+  fails: number;
   /** Bumped on every new frame, line or peak: the tile pulses on it. */
   seq: number;
   /** Set when the work settles into review, for the settle animation. */

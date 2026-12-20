@@ -1,4 +1,5 @@
 <script lang="ts">
+  import MorphIcon from "./MorphIcon.svelte";
   import { tick } from "svelte";
   import Icon from "./Icon.svelte";
   import { closeDetails, details, detailsText } from "../lib/details.svelte";
@@ -51,7 +52,7 @@
       <pre class="mono" data-field="output" tabindex="0">{details.text || "(nothing printed)"}</pre>
     </div>
     <footer>
-      <button class="btn sm" onclick={copy}><Icon name={copied ? "check" : "copy"} cls="sm" />{copied ? "Copied" : "Copy"}</button>
+      <button class="btn sm" onclick={copy}><MorphIcon name={copied ? "check" : "copy"} cls="sm" />{copied ? "Copied" : "Copy"}</button>
     </footer>
   </div>
 </div>

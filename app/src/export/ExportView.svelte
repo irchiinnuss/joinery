@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { expand } from "../lib/motion";
   // The Export tab (design/export, version A): the project's export presets on the
   // left, the chosen preset's options in the centre, and the run docked under them
   // with its live log. Godot's own exporter does the work (src-tauri/src/export.rs);
@@ -354,7 +355,7 @@
             </div>
           {/if}
         {/each}
-        {#if ex.showLog}<pre class="log scroll mono" aria-label="Export log">{ex.lastLines.join("\n")}</pre>{/if}
+        {#if ex.showLog}<pre class="log scroll mono" aria-label="Export log" transition:expand>{ex.lastLines.join("\n")}</pre>{/if}
       </div>
     {/if}
   </section>
@@ -413,7 +414,7 @@
   .scene { display: flex; align-items: center; gap: 8px; min-height: 24px; }
   .scene .mono { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .none { font-size: 12px; color: var(--text-3); }
-  .row.more { cursor: pointer; transition: background var(--t-fast); }
+  .row.more { cursor: default; transition: background var(--t-fast); }
   .row.more:hover { background: var(--bg-hover); }
   .chev { display: inline-grid; color: var(--text-3); transition: transform var(--t-slow) var(--ease-io); }
   .chev.open { transform: rotate(90deg); }

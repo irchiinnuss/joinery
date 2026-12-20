@@ -66,10 +66,12 @@
   // Export (the Export tab, ⌘K "Export…" and "Export all").
   import { ex, exportAll, stopExport } from "./export/state.svelte";
   import ErrorDetails from "./components/ErrorDetails.svelte";
+  import PlayConsole from "./components/PlayConsole.svelte";
   import { details } from "./lib/details.svelte";
   import { handleKey, initShortcuts, openFind, run as runShortcut, shortcutHooks, ui, toggleSettings } from "./lib/shortcuts.svelte";
   // The view tabs in their shown order: the palette's "Go to" and ⌘1–⌘9 follow them.
   import { visibleTabs } from "./lib/tabs.svelte";
+  import { autoIndicators } from "./lib/fx";
   // Voice input (⌥⌘V, the composer's mic, the Chat menu).
   import { voice, voiceShown } from "./lib/voice.svelte";
   // The Whiteboard (src/whiteboard): the live channel is listened to from the start,
@@ -164,6 +166,21 @@
     // Shown in the page now; drawn on the next frame (which waits while the window is hidden).
     void perfMark(app.project ? "project-loaded" : "start-loaded");
     requestAnimationFrame(() => void perfMark(app.project ? "project-ready" : "start-ready"));
+  });
+
+  // Every segmented control's current item is one pill that slides (lib/fx.ts).
+  onMount(() => autoIndicators());
+
+  // A view swap slides in from the side its tab is on: right of the last view, from the right.
+  let slideX = $state("0px");
+  let lastView = untrack(() => app.view);
+  $effect.pre(() => {
+    const v = app.view;
+    const order = visibleTabs().map((t) => t.view as string);
+    const a = order.indexOf(lastView);
+    const b = order.indexOf(v);
+    slideX = a < 0 || b < 0 || a === b ? "0px" : b > a ? "24px" : "-24px";
+    lastView = v;
   });
 
   onMount(() => {
@@ -353,7 +370,7 @@
       {#if !scene.popped}<SegNav />{/if}
       <!-- A view swap fades and rises in. -->
       {#key app.view}
-        <div class="view-in">
+        <div class="view-in" style:--slide-x={slideX} style:--slide-y={slideX === "0px" ? "4px" : "0px"}>
           {#if app.view === "chat"}
             <!-- A scene open in this chat takes the left; the conversation keeps the right (collapsible). -->
             <div class="chat-split" class:with-scene={sceneShown} bind:this={splitEl} style:--chat-w="{chatW}px">
@@ -379,6 +396,7 @@
           {/if}
         </div>
       {/key}
+      <PlayConsole />
     </main>
     {#if panes.right && hasRight}
       <div class="slot right" id="right-pane" in:paneSlide={{ edge: "right" }} out:paneSlide={{ edge: "right", out: true }}>
@@ -398,9 +416,9 @@
 {#if diffView.open && app.project}{#await diffSheet() then m}<m.default />{/await}{/if}
 {#if ui.sheet}<ShortcutsSheet />{/if}
 {#if look.open && app.project}<LookSheet />{/if}
+{#if origin.open && app.project}<OriginSheet />{/if}
 {#if setup.open && app.project}<SetupSheet />{/if}
 {#if details.open}<ErrorDetails />{/if}
-{#if origin.open && app.project}<OriginSheet />{/if}
 {#if team.shareOpen && app.project}{#await lazy.shareDialog() then m}<m.default />{/await}{/if}
 <LockPrompt />
 <Toasts />

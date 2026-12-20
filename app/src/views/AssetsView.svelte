@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { spotlight } from "../lib/fx";
   import { onMount } from "svelte";
   import Icon from "../components/Icon.svelte";
   import ItemThumb from "../components/ItemThumb.svelte";
@@ -207,7 +208,7 @@
 </script>
 
 {#snippet card(i: Item, mine = false)}
-                <button class="acard" data-item={i.path} aria-pressed={picked(i)} onclick={() => pick(i)} oncontextmenu={(e) => openContextMenu(e, withSelection(e, assetItems(i, () => pick(i))), label(i))}>
+                <button class="acard" use:spotlight data-item={i.path} aria-pressed={picked(i)} onclick={() => pick(i)} oncontextmenu={(e) => openContextMenu(e, withSelection(e, assetItems(i, () => pick(i))), label(i))}>
                   <div class="thumb">
                     <ItemThumb {project} item={i} />
                     {#if i.asset.integrity && i.asset.integrity !== "in sync"}<span class="stc" title={i.asset.integrity}><Status status="pending" /></span>{/if}
@@ -215,7 +216,7 @@
                   </div>
                   <div class="ab">
                     <div class="an"><ToolGlyph tool={i.asset.tool} /><span>{label(i)}</span></div>
-                    <div class="ak"><span class="akw">{i.asset.tool ? toolName(i.asset.tool) : "No app"}{#if mine} · {kindWord(i)}{/if}</span>{#each chipsFor(i, userTags).slice(0, 1) as c (c)}<span class="atag">{c}</span>{/each}</div>
+                    <div class="ak"><span class="akw" title={i.asset.generated_by ? `Generated with ${i.asset.generated_by}` : undefined}>{i.asset.generated_by ? `Generated · ${i.asset.generated_by}` : i.asset.tool ? toolName(i.asset.tool) : "No app"}{#if mine} · {kindWord(i)}{/if}</span>{#each chipsFor(i, userTags).slice(0, 1) as c (c)}<span class="atag">{c}</span>{/each}</div>
                   </div>
                 </button>
 {/snippet}

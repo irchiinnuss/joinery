@@ -308,6 +308,136 @@ fn keep_lines<R: AsyncRead + Unpin + Send + 'static>(
     })
 }
 
+// ---------- the import cache: the game plays what was imported ----------
+
+/// Files Godot imports (joinery/staged_assets.py IMPORTED_SUFFIXES).
+const IMPORTED: &[&str] = &[
+    "glb", "gltf", "fbx", "obj", "blend", "dae", "png", "jpg", "jpeg", "webp", "svg", "tga", "bmp", "exr", "hdr", "ktx", "wav", "ogg", "mp3",
+    "ttf", "otf", "woff", "woff2",
+];
+/// Seconds an import may take (joinery/import_cache.py TIMEOUT).
+const IMPORT_SECONDS: u64 = 600;
+
+fn mtime(path: &Path) -> Option<std::time::SystemTime> {
+    std::fs::metadata(path).and_then(|m| m.modified()).ok()
+}
+
+/// An imported file the game would load an old copy of: newer than its `.import`,
+/// or its imported copy missing (joinery/import_cache.py `_asset_stale`).
+fn asset_stale(project: &Path, path: &Path) -> bool {
+    let mut record = path.as_os_str().to_owned();
+    record.push(".import");
+    let record = PathBuf::from(record);
+    let (Some(made), Some(imported)) = (mtime(path), mtime(&record)) else { return true };
+    if made > imported {
+        return true;
+    }
+    let Ok(text) = std::fs::read_to_string(&record) else { return true };
+    if text.contains("valid=false") {
+        return false; // Godot keeps it unimported on purpose.
+    }
+    let Some(dests) = text.lines().find(|l| l.starts_with("dest_files=")) else { return false };
+    dests
+        .split('"')
+        .filter_map(|d| d.strip_prefix("res://.godot/"))
+        .any(|d| !project.join(".godot").join(d).is_file())
+}
+
+/// What the import cache is behind on (project-relative, at most `limit`): an accepted
+/// change's models, pictures or sounds Godot hasn't imported yet. Empty when current.
+pub fn stale_imports(project: &Path, limit: usize) -> Vec<String> {
+    if !project.join(".godot").is_dir() {
+        return vec![".godot".into()];
+    }
+    let mut found = Vec::new();
+    let mut stack = vec![project.to_path_buf()];
+    while let Some(dir) = stack.pop() {
+        if dir != project && dir.join(".gdignore").exists() {
+            continue;
+        }
+        let Ok(entries) = std::fs::read_dir(&dir) else { continue };
+        for entry in entries.flatten() {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            let Ok(kind) = entry.file_type() else { continue };
+            let path = entry.path();
+            if kind.is_dir() {
+                if !name.starts_with('.') && name != "node_modules" && name != "__pycache__" {
+                    stack.push(path);
+                }
+                continue;
+            }
+            let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+            if kind.is_file() && IMPORTED.contains(&ext.as_str()) && asset_stale(project, &path) {
+                if let Ok(rel) = path.strip_prefix(project) {
+                    found.push(rel.to_string_lossy().replace('\\', "/"));
+                }
+                if found.len() >= limit {
+                    return found;
+                }
+            }
+        }
+    }
+    found
+}
+
+/// Whether Godot is importing `project` now (the chat host's import after an accept).
+#[cfg(unix)]
+fn importing(project: &Path) -> bool {
+    let pattern = format!("--path {} --import", project.display());
+    std::process::Command::new("pgrep")
+        .arg("-f")
+        .arg("--")
+        .arg(pattern)
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .is_ok_and(|s| s.success())
+}
+#[cfg(not(unix))]
+fn importing(_project: &Path) -> bool {
+    false
+}
+
+/// Bring the import cache up to date before the game plays: a change accepted a moment
+/// ago is imported in the background, and a game started meanwhile played the old
+/// models. Waits for an import already running; otherwise imports itself. Says so in
+/// the game's log. Never stops the game from starting.
+async fn import_first(binary: &Path, project: &Path, say: &(dyn Fn(LogLine) + Send + Sync)) {
+    let behind = || {
+        let dir = project.to_path_buf();
+        tauri::async_runtime::spawn_blocking(move || !stale_imports(&dir, 1).is_empty())
+    };
+    if !behind().await.unwrap_or(false) {
+        return;
+    }
+    say(parse_log_line("stdout", "Importing what changed since the last import, so the game plays it…"));
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(IMPORT_SECONDS);
+    // An import already running (after an accept): wait for it to finish.
+    while importing(project) && std::time::Instant::now() < deadline {
+        tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+    }
+    if !behind().await.unwrap_or(false) {
+        return;
+    }
+    let mut import = tokio::process::Command::new(binary);
+    // The user argument keeps Joinery's editor plugin unbuilt: it only imports.
+    import
+        .arg("--headless")
+        .arg("--path")
+        .arg(project)
+        .arg("--import")
+        .args(["--", "--joinery-import-only"])
+        .env_remove("JOINERY_BACKGROUND")
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .kill_on_drop(true);
+    let done = tokio::time::timeout(std::time::Duration::from_secs(IMPORT_SECONDS), import.status()).await;
+    if !matches!(done, Ok(Ok(s)) if s.success()) {
+        say(parse_log_line("stderr", "WARNING: Godot's import didn't finish; the game may show what was there before."));
+    }
+}
+
 /// The command that runs `scene` (or the main scene) of `project` with `binary`.
 pub fn game_command(binary: &Path, project: &Path, scene: Option<&str>) -> tokio::process::Command {
     let mut command = tokio::process::Command::new(binary);
@@ -421,11 +551,12 @@ pub async fn play_start<R: Runtime>(app: AppHandle<R>, project: String, scene: O
         .map_err(|e| AppError::Project(e.to_string()))??
         .path;
     let scene = scene.map(|s| s.trim_start_matches("res://").to_owned());
-    let command = game_command(&binary, &dir, scene.as_deref());
     let app_log = app.clone();
     let on_line: Arc<dyn Fn(LogLine) + Send + Sync> = Arc::new(move |entry| {
         let _ = app_log.emit(LOG_EVENT, entry);
     });
+    import_first(&binary, &dir, &*on_line).await;
+    let command = game_command(&binary, &dir, scene.as_deref());
     start_with_logs(command, &project, scene, Some(on_line), move |exit| {
         let _ = app.emit(EXIT_EVENT, exit);
     })
@@ -446,6 +577,50 @@ pub async fn play_state() -> Result<Option<Playing>, AppError> {
 #[cfg(all(test, unix))]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_model_newer_than_its_import_is_behind_until_imported() {
+        let d = tempfile::tempdir().unwrap();
+        let p = d.path();
+        std::fs::create_dir_all(p.join(".godot/imported")).unwrap();
+        std::fs::create_dir_all(p.join("art/props")).unwrap();
+        let dest = "res://.godot/imported/a.glb-0123456789abcdef0123456789abcdef.scn";
+        std::fs::write(p.join(".godot/imported/a.glb-0123456789abcdef0123456789abcdef.scn"), "x").unwrap();
+        std::fs::write(p.join("art/props/a.glb"), "old").unwrap();
+        std::thread::sleep(Duration::from_millis(20));
+        std::fs::write(p.join("art/props/a.glb.import"), format!("[remap]\ndest_files=[\"{dest}\"]\n")).unwrap();
+        assert!(stale_imports(p, 5).is_empty());
+        // An accepted change rewrites the model: the game would play the old copy.
+        std::thread::sleep(Duration::from_millis(20));
+        std::fs::write(p.join("art/props/a.glb"), "new").unwrap();
+        assert_eq!(stale_imports(p, 5), vec!["art/props/a.glb".to_owned()]);
+        // Imported again; then its imported copy goes missing.
+        std::thread::sleep(Duration::from_millis(20));
+        std::fs::write(p.join("art/props/a.glb.import"), format!("[remap]\ndest_files=[\"{dest}\"]\n")).unwrap();
+        assert!(stale_imports(p, 5).is_empty());
+        std::fs::remove_file(p.join(".godot/imported/a.glb-0123456789abcdef0123456789abcdef.scn")).unwrap();
+        assert_eq!(stale_imports(p, 5).len(), 1);
+        // Folders Godot never imports don't count.
+        std::fs::create_dir_all(p.join("art/ref")).unwrap();
+        std::fs::write(p.join("art/ref/.gdignore"), "").unwrap();
+        std::fs::write(p.join("art/ref/sheet.png"), "x").unwrap();
+        assert_eq!(stale_imports(p, 5).len(), 1);
+    }
+
+    #[tokio::test]
+    async fn play_imports_first_when_the_cache_is_behind() {
+        let d = tempfile::tempdir().unwrap();
+        let game = project(d.path());
+        std::fs::create_dir_all(game.join(".godot")).unwrap();
+        std::fs::write(game.join("m.glb"), "new").unwrap();
+        let bin = fake_godot(d.path(), "echo \"$@\" >> \"$(dirname \"$0\")/calls.txt\"; exit 0");
+        let said = Arc::new(Mutex::new(Vec::<String>::new()));
+        let s = said.clone();
+        import_first(&bin, &game, &move |l: LogLine| s.lock().unwrap().push(l.text)).await;
+        let calls = std::fs::read_to_string(d.path().join("calls.txt")).unwrap();
+        assert!(calls.contains("--headless --path") && calls.contains("--import -- --joinery-import-only"), "{calls}");
+        assert!(said.lock().unwrap()[0].starts_with("Importing what changed"));
+    }
     use std::os::unix::fs::PermissionsExt;
     use std::time::Duration;
 
@@ -593,3 +768,4 @@ mod tests {
         assert_eq!(info.line, None);
     }
 }
+

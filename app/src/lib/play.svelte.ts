@@ -35,9 +35,24 @@ export const play = $state({
 });
 
 export function clearPlayLogs() {
+  const was = { logs: play.logs, errorCount: play.errorCount, warnCount: play.warnCount };
   play.logs = [];
   play.errorCount = 0;
   play.warnCount = 0;
+  return was;
+}
+
+/** Clear, with Undo for a moment: the lines come back as they were (and settle in),
+ *  ahead of anything the game printed since. */
+export function clearPlayLogsWithUndo(onUndo?: () => void) {
+  const was = clearPlayLogs();
+  if (!was.logs.length) return;
+  toast("Console cleared", "info", () => {
+    play.logs = [...was.logs, ...play.logs].slice(-500);
+    play.errorCount += was.errorCount;
+    play.warnCount += was.warnCount;
+    onUndo?.();
+  });
 }
 
 export function togglePlayConsole(force?: boolean) {
@@ -162,8 +177,11 @@ export function initPlay() {
     .onPlayLog((entry) => {
       play.logs.push(entry);
       if (play.logs.length > 500) play.logs.splice(0, play.logs.length - 500);
-      if (entry.level === "error") play.errorCount++;
-      else if (entry.level === "warn") play.warnCount++;
+      // Counted as the console shows them: Godot's "at: …" lines belong to the error
+      // above, and a "WARNING:" on stderr is a warning (components/PlayConsole.svelte).
+      if (/^\s+(at:|GDScript backtrace|\[\d+\])/.test(entry.text)) return;
+      if (/^\s*WARNING:/.test(entry.text) || entry.level === "warn") play.warnCount++;
+      else if (entry.level === "error") play.errorCount++;
     })
     .catch(() => {});
   void api

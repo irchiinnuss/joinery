@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { expand } from "../lib/motion";
   import { onDestroy, untrack } from "svelte";
   import Icon from "../components/Icon.svelte";
   import Status from "../components/Status.svelte";
@@ -8,6 +9,9 @@
   import { openScene } from "../scene/state.svelte";
   import ImageViewer from "./ImageViewer.svelte";
   import AudioViewer from "./AudioViewer.svelte";
+  import VideoViewer from "./VideoViewer.svelte";
+  import ShaderViewer from "./ShaderViewer.svelte";
+  import MidiViewer from "./MidiViewer.svelte";
   import TextViewer from "./TextViewer.svelte";
   import MaterialViewer from "./MaterialViewer.svelte";
   import GenerativeLabel from "../addons/GenerativeLabel.svelte";
@@ -33,7 +37,17 @@
   const project = $derived(app.project?.path ?? "");
   const kind = $derived(kindOf(path));
   const [dir, name] = $derived(splitPath(path));
-  const url = $derived(path ? fileUrl(project, path) : "");
+  /** A file a change waiting for review adds or edits is shown from that change's stage
+   *  until it is accepted: before then it isn't in the project, or the project still has
+   *  the old one. Set once the staged copy is known to be there. */
+  let staged = $state<string | null>(null);
+  const waiting = $derived(
+    data.txs
+      .filter((t) => t.state === "review" && (t.files ?? []).some((f) => f.path === path && f.change !== "deleted"))
+      .sort((a, b) => b.created - a.created)[0],
+  );
+  const src = $derived(staged ?? path);
+  const url = $derived(path ? fileUrl(project, src) : "");
   let info = $state<AssetInfo | null>(null);
   let text = $state("");
   let textError = $state("");
@@ -51,14 +65,26 @@
   $effect(() => {
     const p = path;
     const n = ++load;
+    const tx = waiting?.id;
     info = null;
+    staged = null;
     text = "";
     textError = "";
     if (!p || !project) return;
-    void assetInfo(project, p).then((i) => { if (n === load) info = i; }).catch(() => {});
-    if (kind === "text" || kind === "material") {
-      void readText(project, p).then((t) => { if (n === load) text = t; }).catch((e) => { if (n === load) textError = String(e); });
-    }
+    const stagePath = tx ? `.joinery/transactions/${tx}/stage/${p}` : null;
+    const readable = kind === "text" || kind === "material" || kind === "shader";
+    const show = (from: string) => {
+      if (!readable) return;
+      void readText(project, from).then((t) => { if (n === load) text = t; }).catch((e) => { if (n === load) textError = String(e); });
+    };
+    void (async () => {
+      const i = await assetInfo(project, p).catch(() => null);
+      const s = stagePath ? await assetInfo(project, stagePath).catch(() => null) : null;
+      if (n !== load) return;
+      if (s?.exists) staged = stagePath;
+      info = i && s?.exists ? { ...i, exists: true } : i;
+      show(s?.exists ? stagePath! : p);
+    })();
   });
 
   // The asset listing carries where it opens; a preview opened from a change
@@ -205,6 +231,12 @@
     <ImageViewer {url} />
   {:else if kind === "audio"}
     <AudioViewer {url} />
+  {:else if kind === "video"}
+    <VideoViewer {url} />
+  {:else if kind === "midi"}
+    <MidiViewer {url} />
+  {:else if kind === "shader"}
+    {#if text}<ShaderViewer {text} {path} />{:else}<p class="none">{textError || "Loading…"}</p>{/if}
   {:else if kind === "material"}
     {#if text}<MaterialViewer {text} {project} previews={asset?.previews ?? []} />{:else}<p class="none">{textError || "Loading…"}</p>{/if}
   {:else if kind === "text"}
@@ -220,6 +252,7 @@
     <dt>Kind</dt><dd>{KIND_LABEL[kind]}{asset?.kind && asset.kind !== kind ? ` · ${asset.kind}` : ""}</dd>
     {#if info?.exists}<dt>Size</dt><dd>{bytes(info.size)}</dd><dt>Changed</dt><dd>{ago(info.modified)}</dd>{/if}
     {#if owner}<dt>Owning tool</dt><dd><ToolGlyph tool={owner} named /></dd>{/if}
+    {#if asset?.generated_by}<dt>Generated with</dt><dd>{asset.generated_by}</dd>{/if}
     <dt>Origin</dt><dd>{info?.lock?.origin || asset?.origin || "Not in joinery.lock"}{#if info?.lock?.generative} <GenerativeLabel />{/if}</dd>
     {#if info?.lock?.addon}<dt>Add-on</dt><dd class="mono">{info.lock.addon}</dd>{/if}
     {#if recipe}<dt>Recipe</dt><dd><button class="link mono" title="Show the tool steps" onclick={() => pushPreview(recipe)}>{recipe}</button></dd>{/if}
@@ -269,7 +302,7 @@
       <span class="kicker">{KIND_LABEL[kind]}</span><span class="nm">{name}</span><span class="dir mono">{dir}</span><Icon name="chevD" cls="sm {cardOpen ? '' : 'rot'}" />
     </button>
     {#if cardOpen}
-      <div class="card-body" bind:this={cardBody}>{@render details()}{#if touched.length}<h4>Changes</h4>{@render history()}{/if}</div>
+      <div class="card-body" bind:this={cardBody} transition:expand>{@render details()}{#if touched.length}<h4>Changes</h4>{@render history()}{/if}</div>
     {/if}
   </div>
 </aside>

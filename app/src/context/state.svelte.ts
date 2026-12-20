@@ -130,3 +130,8 @@ requestHooks.lines = lines;
 requestHooks.targets = targets;
 requestHooks.sent = clearChips;
 requestHooks.newChat = clearChips;
+// A request that couldn't go, or a queued one taken back to edit, puts its chips back.
+requestHooks.draft = () => [...chips()];
+requestHooks.restore = (list) => {
+  for (const c of list as Chip[]) addChip(c, { quiet: true });
+};

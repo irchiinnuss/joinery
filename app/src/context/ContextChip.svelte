@@ -19,6 +19,8 @@
   const show = () => { clearTimeout(timer); timer = setTimeout(() => (hover = true), 350); };
   const hide = () => { clearTimeout(timer); hover = false; };
   let over = $state(false);
+  /** Picked up: it lifts out of the row while it is dragged. */
+  let lifted = $state(false);
   const movable = $derived(index >= 0);
   function onkey(e: KeyboardEvent) {
     if (!movable || !e.altKey || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
@@ -32,12 +34,14 @@
   class="ctx"
   class:sel={index < 0}
   class:over
+  class:lifted
   role="listitem"
   tabindex="0"
   aria-label="{chip.label}, {index < 0 ? 'the selected change' : kindWord(chip)}"
   data-chip={chip.key}
   draggable={movable}
-  ondragstart={(e) => { e.dataTransfer?.setData("application/x-joinery-chip-move", chip.key); hide(); }}
+  ondragstart={(e) => { e.dataTransfer?.setData("application/x-joinery-chip-move", chip.key); hide(); lifted = true; }}
+  ondragend={() => (lifted = false)}
   ondragover={(e) => { if (movable && e.dataTransfer?.types.includes("application/x-joinery-chip-move")) { e.preventDefault(); e.stopPropagation(); over = true; } }}
   ondragleave={() => (over = false)}
   ondrop={(e) => { const k = e.dataTransfer?.getData("application/x-joinery-chip-move"); over = false; if (k && movable) { e.preventDefault(); e.stopPropagation(); moveChip(k, index); } }}
@@ -71,7 +75,8 @@
 </span>
 
 <style>
-  .ctx { position: relative; display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 4px 0 2px; min-width: 0; max-width: 280px; border-radius: var(--r-sm); background: var(--bg-sunk); border: 1px solid transparent; color: var(--text-2); font-size: 12px; font-weight: 500; outline: none; transition: border-color var(--t-fast), box-shadow var(--t-fast); }
+  .ctx { position: relative; display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 4px 0 2px; min-width: 0; max-width: 280px; border-radius: var(--r-sm); background: var(--bg-sunk); border: 1px solid transparent; color: var(--text-2); font-size: 12px; font-weight: 500; outline: none; transition: border-color var(--t-fast), box-shadow var(--t-fast), opacity var(--t-fast), transform var(--t-fast) var(--ease-out); }
+  .ctx.lifted { opacity: .45; transform: scale(.96); }
   .ctx[draggable="true"] { cursor: grab; }
   .ctx:hover, .ctx:focus-visible { border-color: var(--line-strong); }
   .ctx:focus-visible { box-shadow: 0 0 0 2px var(--accent-soft); }

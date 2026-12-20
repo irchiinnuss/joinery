@@ -42,7 +42,7 @@ export const COMMANDS: KeyCommand[] = [
   { id: "settings", group: "General", label: "Settings", keys: ["Mod+,"], fixed: true },
   { id: "shortcuts", group: "General", label: "Keyboard shortcuts", keys: ["Mod+/"] },
   { id: "close", group: "General", label: "Close the preview or pane", keys: ["Mod+W"], fixed: true },
-  { id: "escape", group: "General", label: "Close a popover or the palette; in the preview, go back", keys: ["Escape"], fixed: true, info: true },
+  { id: "escape", group: "General", label: "Close a popover or the palette; in the preview, go back; with nothing open, stop the chat's turn", keys: ["Escape"], fixed: true, info: true },
   ...tabCommands,
   { id: "toggle-sidebar", group: "Window", label: "Expand or collapse the sidebar", keys: ["Mod+B"] },
   { id: "toggle-right-pane", group: "Window", label: "Show or hide the right pane", keys: ["Mod+Alt+B", "Mod+\\"] },

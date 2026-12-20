@@ -459,7 +459,10 @@ impl Hub {
         match state {
             "failed" => {
                 slot.live = false;
-                out.push(json!({ "kind": "failed", "work": id, "message": line, "at": at }));
+                // Why it failed, when the call said; else the step it was on.
+                let why = text(e, "error");
+                let message = if why.is_empty() { line } else { why };
+                out.push(json!({ "kind": "failed", "work": id, "message": message, "at": at }));
             }
             "done" | "skipped" => {
                 // Its own part is done: no spinner, no progress bar; it lands with the request.
@@ -886,6 +889,18 @@ mod tests {
         hub.ingest("h", &json!({"kind": "done", "ok": false}));
         assert_eq!(for_work(&rec, "h//a").last().unwrap(), "done");
         assert_eq!(for_work(&rec, "h//b").last().unwrap(), "failed");
+    }
+
+    #[test]
+    fn a_failed_call_says_why_on_its_tile() {
+        let (rec, hub) = hub(None);
+        hub.ingest("h", &json!({"kind": "trail", "id": "m", "text": "Modelling the worker in Blender", "state": "running", "work": "blender"}));
+        hub.ingest("h", &json!({"kind": "trail", "id": "m", "text": "Modelling the worker in Blender", "state": "failed", "error": "AttributeError: no fcurves"}));
+        assert_eq!(of_kind(&rec, "failed").last().unwrap()["message"], "AttributeError: no fcurves");
+        // No error said: the step it was on.
+        hub.ingest("h", &json!({"kind": "trail", "id": "n", "text": "Painting in Krita", "state": "running", "work": "krita"}));
+        hub.ingest("h", &json!({"kind": "trail", "id": "n", "text": "Painting in Krita", "state": "failed"}));
+        assert_eq!(of_kind(&rec, "failed").last().unwrap()["message"], "Painting in Krita");
     }
 
     /// Replay a recorded real chat (`app/tests/fixtures/whiteboard-*.jsonl`, a `joinery

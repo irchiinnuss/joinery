@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Odometer from "./Odometer.svelte";
   import { tick, untrack } from "svelte";
   import Icon from "./Icon.svelte";
   import OpenInGodot from "./OpenInGodot.svelte";
@@ -61,7 +62,7 @@
   <div class="view-tabs" bind:this={tabStrip}>
     {#each tabs as { view, label }, i (label)}
     <button aria-current={app.view === view ? "page" : "false"} title={tabTip(label, i)} onclick={() => go(view)}>
-      {label}{#if view === "team" && teamBadge()}<span class="odo num"><span class="n">{teamBadge()}</span></span>{/if}{#if view === "review" && pending}<span class="odo num" class:up={dir > 0} class:down={dir < 0}>{#key pending}<span class="n" out:rollOut={{ dir }}>{pending}</span>{/key}</span>{/if}
+      {label}{#if view === "team" && teamBadge()}<span class="n"><Odometer value={teamBadge()} /></span>{/if}{#if view === "review" && pending}<span class="odo num" class:up={dir > 0} class:down={dir < 0}>{#key pending}<span class="n" out:rollOut={{ dir }}>{pending}</span>{/key}</span>{/if}
     </button>
     {/each}
   </div>

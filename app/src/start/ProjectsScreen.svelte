@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { invoke } from "../lib/errors";
+  import { spotlight } from "../lib/fx";
+  import MorphIcon from "../components/MorphIcon.svelte";
   import { onMount, untrack } from "svelte";
   import Icon from "../components/Icon.svelte";
   import JoineryMark from "../components/JoineryMark.svelte";
@@ -120,6 +123,8 @@
   }
   onMount(() => {
     void load();
+    // `joinery-app <project folder>` opens that project at once (once per launch).
+    void invoke<string | null>("launch_project").then((p) => { if (p) void open(p); }).catch(() => {});
   });
   // "New project…" / "Open project…" from inside a project, the menu bar or
   // ⇧⌘N / ⌘O (lib/shortcuts.svelte.ts) land here.
@@ -207,7 +212,7 @@
 
 <div class="start">
   <StartTitle>
-    <button class="icon-btn" title="Toggle theme" aria-label="Toggle theme" onclick={toggleTheme}><Icon name={app.theme === "dark" ? "sun" : "moon"} /></button>
+    <button class="icon-btn" title="Toggle theme" aria-label="Toggle theme" onclick={toggleTheme}><MorphIcon name={app.theme === "dark" ? "sun" : "moon"} /></button>
     <AgentChip />
   </StartTitle>
 
@@ -237,6 +242,7 @@
           <div class="pitem">
             <div
               class="prow"
+              use:spotlight
               class:missing={!r.exists}
               class:expanded={infoPath === r.path}
               role="option"

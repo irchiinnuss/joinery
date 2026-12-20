@@ -539,8 +539,7 @@ test.describe("sidebar rail", () => {
       side.getByRole("button", { name: "Add-ons", exact: true }),
       side.getByRole("button", { name: /^Smoking cigarettes.*, Claude Code · .+ · \d+ turns?$/ }),
       side.getByRole("button", { name: /^Terrain bumpy.*, opencode · .+ · \d+ turns?$/ }),
-      // The agent's state is a status, not a button (the footer's agent name).
-      side.getByRole("status", { name: /^Claude Code, not connected$/ }),
+      // The agent's state is in the cog's tooltip (the footer's agent name is gone in the rail).
       side.getByRole("button", { name: "Settings" }),
     ];
     // The theme lives in Settings → Appearance, not in the footer.
@@ -558,7 +557,7 @@ test.describe("sidebar rail", () => {
     await expect(items[1]).toHaveAttribute("title", /^New chat \((⌘N|Ctrl\+N)\)$/);
     await expect(items[2]).toHaveAttribute("title", "Add-ons");
     await expect(items[3]).toHaveAttribute("title", /^Smoking cigarettes.*\nClaude Code · .+ · \d+ turns?$/);
-    await expect(items[5]).toHaveAttribute("title", /Claude Code · not connected/);
+    await expect(items[5]).toHaveAttribute("title", /^Settings\nClaude Code · not connected$/);
     // The labels are faded out, the provider marks show, the open chat is highlighted.
     await expect(side.locator(".newchat .lbl").first()).toHaveCSS("opacity", "0");
     await expect(side.locator(".thread").first().getByRole("img", { name: "Claude Code" })).toBeVisible();

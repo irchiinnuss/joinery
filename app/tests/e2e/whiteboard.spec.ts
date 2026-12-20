@@ -71,6 +71,90 @@ test.describe("whiteboard", () => {
     await expect(tile(page, "h/chat/meter")).toContainText("Blender closed before the export finished");
   });
 
+  test("tries that keep failing fold into one tile; one that goes through clears them", async ({ app, page }) => {
+    await openBoard(app, page, {}, []);
+    const start = (n: number) => ({ kind: "start", work: `h/c/try${n}`, tool: "blender", chat: { id: "c", title: "Worker", agent: "claude" }, target: "art/sources/yard_worker.blend", mode: "steps", at: T0 + n });
+    const fail = (n: number, message: string) => ({ kind: "failed", work: `h/c/try${n}`, message, at: T0 + n });
+    await app.emit("live://work", [start(1), fail(1, "AttributeError: 'Action' object has no attribute 'fcurves'")]);
+    await app.emit("live://work", [start(2), fail(2, "RuntimeError: ANALYSIS_ONLY_NO_SAVE")]);
+    await app.emit("live://work", [start(3), fail(3, "RuntimeError: ANALYSIS_ONLY_NO_SAVE")]);
+    // One red tile, the newest error, with the count.
+    await expect(page.locator('main [data-state="failed"]')).toHaveCount(1);
+    await expect(tile(page, "h/c/try3")).toContainText("ANALYSIS_ONLY_NO_SAVE");
+    await expect(tile(page, "h/c/try3").getByTestId("work-tries")).toHaveText("3×");
+    // Another file's failure stays its own tile.
+    await app.emit("live://work", [{ ...start(4), target: "art/sources/hedge.blend" }, fail(4, "boom")]);
+    await expect(page.locator('main [data-state="failed"]')).toHaveCount(2);
+    // A try of the same thing that goes through: the failed tries before it leave.
+    await app.emit("live://work", [start(5), { kind: "ended", work: "h/c/try5", at: T0 + 5 }]);
+    await expect(tile(page, "h/c/try3")).toHaveCount(0);
+    await expect(page.locator('main [data-state="failed"]')).toHaveCount(1);
+  });
+
+  test("finished work with nothing to see is a compact row; repeats of it fold into one", async ({ app, page }) => {
+    await openBoard(app, page, {}, []);
+    const chat = { id: "c", title: "Hands", agent: "claude" };
+    const run = (id: string, n: number, tool: string, target: string, mode: string, step: string, extra: object[] = []) => [
+      { kind: "start", work: id, tool, chat, target, mode, at: T0 + n },
+      { kind: "step", work: id, step, at: T0 + n },
+      ...extra,
+      { kind: "ended", work: id, at: T0 + n + 1 },
+    ];
+    await app.emit("live://work", [
+      ...run("h/c/eval1", 1, "godot", "", "steps", "Game eval in Godot"),
+      ...run("h/c/grip1", 3, "code", "game/test_hand_grips.gd", "diff", "Editing test_hand_grips.gd"),
+      ...run("h/c/eval2", 5, "godot", "", "steps", "Game eval in Godot"),
+      ...run("h/c/run", 7, "godot", "", "steps", "Run project in Godot"),
+      ...run("h/c/grip2", 9, "code", "game/test_hand_grips.gd", "diff", "Editing test_hand_grips.gd", [{ kind: "diff", work: "h/c/grip2", lines: ["var grip = 1"], at: T0 + 9 }]),
+    ]);
+    // Two evals: one row, counted. The run is its own row, saying what it did.
+    await expect(tile(page, "h/c/eval1")).toHaveCount(0);
+    await expect(tile(page, "h/c/eval2")).toHaveClass(/compact/);
+    await expect(tile(page, "h/c/eval2").getByTestId("work-times")).toHaveText("×2");
+    await expect(tile(page, "h/c/eval2")).toContainText("Game eval in Godot");
+    await expect(tile(page, "h/c/run")).toHaveClass(/compact/);
+    await expect(tile(page, "h/c/run").getByTestId("work-times")).toHaveCount(0);
+    // The file edited twice: one tile, the newest, with its lines in full size.
+    await expect(tile(page, "h/c/grip1")).toHaveCount(0);
+    await expect(tile(page, "h/c/grip2")).not.toHaveClass(/compact/);
+    await expect(tile(page, "h/c/grip2").getByTestId("work-times")).toHaveText("×2");
+    await expect(tile(page, "h/c/grip2")).toContainText("var grip = 1");
+    if (process.env.BOARD_SHOT) await page.locator('main [data-group="c"]').screenshot({ path: process.env.BOARD_SHOT });
+
+    // Focused, the file is the view: its text, the line it wrote marked.
+    await page.evaluate(() => ((window as unknown as { __disk: Record<string, string> }).__disk = { "game/test_hand_grips.gd": "extends Node\nvar grip = 1\nfunc _ready() -> void:\n\tpass" }));
+    await tile(page, "h/c/grip2").getByRole("button", { name: "Focus test_hand_grips.gd" }).click();
+    const focus = page.locator('main [data-focus="h/c/grip2"]');
+    await expect(focus.getByTestId("work-code")).toContainText("func _ready()");
+    await expect(focus.locator(".ln.add")).toHaveText(/var grip = 1/);
+    await expect(focus.getByRole("button", { name: "Open in Files" })).toBeVisible();
+    if (process.env.FOCUS_SHOT) await focus.screenshot({ path: process.env.FOCUS_SHOT });
+    // Work with only steps has no empty picture above them.
+    await tile(page, "h/c/run").getByRole("button", { name: "Focus Godot" }).dispatchEvent("click");
+    await expect(page.locator('main [data-focus="h/c/run"]')).toBeVisible();
+    await expect(page.locator('main [data-focus="h/c/run"] .big')).toHaveCount(0);
+  });
+
+  test("a code file's focus shows its change as a diff", async ({ app, page }) => {
+    const text = { rows: [{ k: "c", o: 1, n: 1, s: "extends Node" }, { k: "d", o: 2, s: "var grip = 1" }, { k: "a", n: 2, s: "var grip = 2" }], hunks: [[0, 3]], added: 1, removed: 1 };
+    await openBoard(app, page, { diffs: { byPath: { "game/hold_pose.gd": { path: "game/hold_pose.gd", change: "modified", kind: "text", state: "accepted", pending: false, before: null, after: null, text, note: "" } } } } as Parameters<AppDriver["open"]>[0], []);
+    const chat = { id: "c", title: "Hands", agent: "claude" };
+    await app.emit("live://work", [
+      { kind: "start", work: "h/c/pose", tool: "code", chat, target: "game/hold_pose.gd", mode: "diff", at: T0 },
+      { kind: "step", work: "h/c/pose", step: "Editing hold_pose.gd", at: T0 },
+      { kind: "done", work: "h/c/pose", transaction_id: "0000feed", at: T0 + 1 },
+      { kind: "decided", work: "h/c/pose", accepted: true, at: T0 + 2 },
+    ]);
+    // No lines came on the channel: a compact row, even once accepted.
+    await expect(tile(page, "h/c/pose")).toHaveClass(/compact/);
+    await tile(page, "h/c/pose").getByRole("button", { name: "Focus hold_pose.gd" }).click();
+    const d = page.locator('main [data-focus="h/c/pose"]').getByTestId("work-diff");
+    await expect(d).toContainText("var grip = 2");
+    await expect(d).toContainText("var grip = 1");
+    await expect(d.getByLabel("1 added, 1 removed")).toBeVisible();
+    if (process.env.FOCUS_SHOT) await page.locator('main [data-focus="h/c/pose"]').screenshot({ path: process.env.FOCUS_SHOT });
+  });
+
   test("focus: a bigger view, the step log, Esc leaves", async ({ app, page }) => {
     await openBoard(app, page);
     await tile(page, "h/chat/worker").getByRole("button", { name: "Focus yard_worker.glb" }).click();
@@ -180,7 +264,7 @@ test.describe("whiteboard", () => {
     await scrub.fill("0");
     await expect(focus.getByText("Replay · frame 1 of 2")).toBeVisible();
     await expect(focus.locator(".big img")).toHaveAttribute("src", FRAME("krita-pool-tile-1"));
-    await expect(focus.locator(".step")).toHaveText("fill TileBase");
+    await expect(focus.locator(".now-step")).toHaveText("fill TileBase");
     await expect(scrub).toHaveAttribute("aria-valuetext", "Frame 1 of 2: fill TileBase");
     await focus.getByRole("button", { name: "Last" }).click();
     await expect(focus.getByText(/Replay ·/)).toHaveCount(0);
@@ -302,3 +386,64 @@ for (const theme of ["dark", "light"] as const) {
     await expect(page.locator("main")).toHaveScreenshot(`whiteboard-focused-${theme}.png`);
   });
 }
+
+test("a long replayed step wraps under the scrub bar, above the chat row", async ({ app, page }) => {
+  await page.setViewportSize({ width: 1200, height: 640 });
+  const step = "Full beard to R31 on the R38 worker face: faceted (collapse-decimated to 35 %, flat shaded), flat brown fill (strand streaks cut to 30 %), every vertex >= 2 mm off the face; pivot bottom-centre; worker_origin re-measured (Godot axes).";
+  await openBoard(app, page, {}, [
+    { kind: "start", work: "x", tool: "blender", chat: { id: HANDS_CHAT }, target: "res://art/characters/yard_worker.glb", mode: "frame", at: T0 - 40000 },
+    ...Array.from({ length: 8 }, (_, i) => ({ kind: "frame", work: "x", image: FRAME(`blender-yard-worker-${1 + (i % 3)}`), step: i === 6 ? step : `Step ${i}`, at: T0 - 30000 + i * 1000 })),
+    { kind: "ended", work: "x", at: T0 - 1000 },
+  ]);
+  await page.locator('main [data-work="x"] .hit').click();
+  await page.locator(".focus .scrub input").focus();
+  await page.keyboard.press("ArrowLeft");
+  const focus = page.locator(".focus");
+  await expect(focus.locator(".now-step")).toHaveText(step);
+  const [scrub, text, who] = await Promise.all([".scrub", ".now-step", ".who"].map(async (s) => (await focus.locator(s).boundingBox())!));
+  expect(text.y).toBeGreaterThanOrEqual(scrub.y + scrub.height - 1);
+  expect(text.height).toBeGreaterThan(60);
+  expect(who.y).toBeGreaterThanOrEqual(text.y + text.height - 1);
+});
+
+test("a finished model turns and zooms in 3D in the focus panel, which can widen", async ({ app, page }) => {
+  const CUBE_TX = { id: "0123456789abcdef0123456789abcdef", state: "review", summary: "A cube", created: 1795477948, tools: ["blender"], file_count: 1, files: [{ path: "art/props/cube.glb", change: "modified" }] };
+  await openBoard(app, page, { pending: [], previewFiles: true, answers: { list_transactions: { transactions: [CUBE_TX] }, change_sides: { original: [], stage: ["art/props/cube.glb"] }, model_thumb: "/home/dev/.cache/joinery/thumbs/render-after.png" } }, [
+    { kind: "start", work: "m", tool: "blender", chat: { id: HANDS_CHAT }, target: "res://art/props/cube.glb", mode: "frame", at: T0 - 20000 },
+    { kind: "frame", work: "m", image: FRAME("blender-house-1"), step: "Bevel the edges", at: T0 - 10000 },
+    { kind: "done", work: "m", transaction_id: CUBE_TX.id, at: T0 - 1000 },
+  ]);
+  await tile(page, "m").locator(".hit").click();
+  const focus = page.locator(".focus");
+  // Done: the model shows in 3D first, to turn.
+  const view = focus.locator('[data-testid="model-orbit"] .view');
+  await expect(view).toHaveAttribute("data-loaded", "true", { timeout: 15_000 });
+  const fitted = await view.getAttribute("data-camera");
+  const box = (await view.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 + 80, box.y + box.height / 2 + 20, { steps: 8 });
+  await page.mouse.up();
+  await expect.poll(() => view.getAttribute("data-camera")).not.toBe(fitted);
+  // Picture goes back to the frames and their replay.
+  await focus.getByRole("radio", { name: "Picture" }).click();
+  await expect(focus.locator(".big .lf img")).toBeVisible();
+  await expect(focus.locator(".scrub")).toHaveCount(0); // one frame: nothing to replay
+  await focus.getByRole("radio", { name: "3D" }).click();
+  await expect(focus.locator('[data-testid="model-orbit"]')).toBeVisible();
+  // Wider, to look closer.
+  const narrow = (await focus.boundingBox())!.width;
+  await focus.getByRole("button", { name: "Wider" }).click();
+  await expect.poll(async () => (await focus.boundingBox())!.width).toBeGreaterThan(narrow + 200);
+  await page.waitForTimeout(400);
+  await focus.screenshot({ path: process.env.SHOT ?? "test-results/focus-3d.png" });
+});
+
+test("a tool call with no file of its own is named by its tool, once", async ({ app, page }) => {
+  await openBoard(app, page, {}, [{ kind: "start", work: "g", tool: "blender", chat: { id: HANDS_CHAT }, target: "", mode: "steps", at: T0 - 5000 }]);
+  await expect(tile(page, "g").locator(".name")).toHaveText("Blender");
+  await expect(tile(page, "g").locator(".tbadge")).toHaveCount(0);
+  await tile(page, "g").locator(".hit").click();
+  await expect(page.locator(".focus .ttl")).toHaveText("Blender");
+  await expect(page.locator(".focus .fh .sub")).toHaveCount(0);
+});

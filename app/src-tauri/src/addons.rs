@@ -214,6 +214,11 @@ fn examples_dir(project: &Path) -> PathBuf {
     repo_for(Some(project), None).0.join("addons").join("examples")
 }
 
+/// The Joinery install's bundled add-ons root (`addons/`).
+fn bundled_addons_dir(project: &Path) -> PathBuf {
+    repo_for(Some(project), None).0.join("addons")
+}
+
 fn is_example_file(project: &Path, file: &str) -> bool {
     let Ok(file) = Path::new(file).canonicalize() else { return false };
     examples_dir(project).canonicalize().is_ok_and(|dir| file.starts_with(dir))
@@ -234,13 +239,14 @@ pub async fn addons_info(project: String, target: String) -> Result<Value, AppEr
 }
 
 /// Local manifests the hub lists beside the installed ones: the project's
-/// `addons/*.addon.json` and the Joinery install's examples. (The signed
-/// registry index comes later.)
+/// `addons/*.addon.json`, Joinery's bundled add-ons (`addons/builtin/*.addon.json`
+/// and `addons/<name>/addon.json`), and documentation examples.
 #[tauri::command]
 pub fn addons_available(project: String) -> Result<Vec<String>, AppError> {
     let dir = resolve_project(&project)?;
+    let bundled = bundled_addons_dir(&dir);
     let mut out = Vec::new();
-    for folder in [dir.join("addons"), examples_dir(&dir)] {
+    for folder in [dir.join("addons"), bundled.join("builtin"), examples_dir(&dir)] {
         let Ok(entries) = std::fs::read_dir(&folder) else { continue };
         let mut found: Vec<String> = entries
             .flatten()
@@ -250,6 +256,19 @@ pub fn addons_available(project: String) -> Result<Vec<String>, AppError> {
             .collect();
         found.sort();
         out.extend(found);
+    }
+    if let Ok(entries) = std::fs::read_dir(&bundled) {
+        let mut subdirs: Vec<String> = entries
+            .flatten()
+            .map(|e| e.path())
+            .filter(|p| p.is_dir())
+            .filter_map(|p| {
+                let manifest = p.join("addon.json");
+                manifest.is_file().then(|| manifest.to_string_lossy().into_owned())
+            })
+            .collect();
+        subdirs.sort();
+        out.extend(subdirs);
     }
     Ok(out)
 }
@@ -446,11 +465,240 @@ pub trait LibraryAdapter: Send + Sync {
     fn parse_search(&self, library: &Library, body: &[u8]) -> Result<Vec<LibraryItem>, String>;
 }
 
-/// The importer adapter a manifest names (`entry.api.adapter`). None ship yet:
-/// the hub says so instead of guessing.
+/// Percent-encode a query parameter value for https search URLs.
+fn encode_query(input: &str) -> String {
+    let mut out = String::with_capacity(input.len());
+    for byte in input.bytes() {
+        match byte {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => out.push(byte as char),
+            b' ' => out.push_str("%20"),
+            other => out.push_str(&format!("%{other:02X}")),
+        }
+    }
+    out
+}
+
+fn human_bytes(bytes: u64) -> String {
+    if bytes >= 1024 * 1024 {
+        format!("{:.1} MB", bytes as f64 / (1024.0 * 1024.0))
+    } else if bytes >= 1024 {
+        format!("{} KB", bytes / 1024)
+    } else {
+        format!("{bytes} B")
+    }
+}
+
+/// ambientCG v2 JSON API adapter (`https://ambientcg.com/api/v2/full_json`).
+struct AmbientCgAdapter;
+
+impl LibraryAdapter for AmbientCgAdapter {
+    fn search_url(&self, library: &Library, query: &str) -> String {
+        let base = library.base_url.trim_end_matches('/');
+        let path = if library.search.is_empty() { "/api/v2/full_json" } else { library.search.as_str() };
+        let q = encode_query(query.trim());
+        format!("{base}{path}?q={q}&include=downloadData,previewData&limit=24")
+    }
+
+    fn parse_search(&self, library: &Library, body: &[u8]) -> Result<Vec<LibraryItem>, String> {
+        let root: Value = serde_json::from_slice(body).map_err(|e| format!("Invalid ambientCG response: {e}"))?;
+        let Some(assets) = root.get("foundAssets").and_then(Value::as_array) else {
+            return Ok(Vec::new());
+        };
+        let mut out = Vec::new();
+        for asset in assets {
+            let id = asset.get("assetId").and_then(Value::as_str).unwrap_or_default().trim();
+            if id.is_empty() {
+                continue;
+            }
+            let name = asset
+                .get("displayName")
+                .and_then(Value::as_str)
+                .filter(|s| !s.trim().is_empty())
+                .unwrap_or(id)
+                .to_owned();
+            let kind = asset
+                .get("dataType")
+                .and_then(Value::as_str)
+                .unwrap_or("material")
+                .to_ascii_lowercase();
+            let page = asset
+                .get("shortLink")
+                .and_then(Value::as_str)
+                .filter(|s| s.starts_with("https://"))
+                .map(str::to_owned)
+                .unwrap_or_else(|| format!("{}/a/{}", library.base_url.trim_end_matches('/'), id));
+            let preview = asset
+                .get("previewImage")
+                .and_then(Value::as_object)
+                .and_then(|m| {
+                    ["256-PNG", "256-JPG-242424", "128-PNG", "512-PNG"]
+                        .iter()
+                        .find_map(|k| m.get(*k).and_then(Value::as_str))
+                        .or_else(|| m.values().find_map(Value::as_str))
+                })
+                .unwrap_or_default()
+                .to_owned();
+
+            // Prefer a compact 1K/2K PNG or JPG zip download from downloadFolders.
+            let mut files = Vec::new();
+            let mut detail_parts = Vec::new();
+            if let Some(downloads) = asset
+                .pointer("/downloadFolders/default/downloadFiletypeCategories/zip/downloads")
+                .and_then(Value::as_array)
+            {
+                let preferred = ["1K-PNG", "2K-PNG", "1K-JPG", "2K-JPG"];
+                let pick = preferred
+                    .iter()
+                    .find_map(|attr| {
+                        downloads.iter().find(|d| d.get("attribute").and_then(Value::as_str) == Some(*attr))
+                    })
+                    .or_else(|| downloads.first());
+                if let Some(dl) = pick {
+                    if let Some(url) = dl.get("fullDownloadPath").and_then(Value::as_str) {
+                        let attr = dl.get("attribute").and_then(Value::as_str).unwrap_or("pack");
+                        let fname = dl
+                            .get("fileName")
+                            .and_then(Value::as_str)
+                            .filter(|s| !s.is_empty())
+                            .map(str::to_owned)
+                            .unwrap_or_else(|| format!("{id}_{attr}.zip"));
+                        files.push(ItemFile { url: url.to_owned(), name: fname });
+                        detail_parts.push(attr.to_owned());
+                        if let Some(sz) = dl.get("size").and_then(Value::as_u64) {
+                            detail_parts.push(human_bytes(sz));
+                        }
+                    }
+                }
+            }
+            if files.is_empty() && !preview.is_empty() {
+                files.push(ItemFile { url: preview.clone(), name: format!("{id}_preview.png") });
+            }
+            detail_parts.push("CC0-1.0".into());
+
+            out.push(LibraryItem {
+                id: id.to_owned(),
+                name,
+                licence: "CC0-1.0".into(),
+                page,
+                preview,
+                detail: detail_parts.join(" · "),
+                credit: String::new(),
+                kind,
+                files,
+            });
+        }
+        Ok(out)
+    }
+}
+
+/// Poly Haven public CC0 API adapter (`https://api.polyhaven.com/assets`).
+struct PolyHavenAdapter;
+
+impl LibraryAdapter for PolyHavenAdapter {
+    fn search_url(&self, library: &Library, query: &str) -> String {
+        let base = library.base_url.trim_end_matches('/');
+        let path = if library.search.is_empty() { "/assets" } else { library.search.as_str() };
+        let q = query.trim().to_ascii_lowercase();
+        // Map common type hints to Poly Haven's `t` filter while keeping query filtering in parse_search.
+        let kind_param = if q.contains("hdri") {
+            "hdris"
+        } else if q.contains("model") || q.contains("mesh") {
+            "models"
+        } else if q.contains("texture") || q.contains("material") {
+            "textures"
+        } else {
+            "all"
+        };
+        if q.is_empty() {
+            format!("{base}{path}?t={kind_param}")
+        } else {
+            format!("{base}{path}?t={kind_param}&c={}", encode_query(&q))
+        }
+    }
+
+    fn parse_search(&self, _library: &Library, body: &[u8]) -> Result<Vec<LibraryItem>, String> {
+        let root: Value = serde_json::from_slice(body).map_err(|e| format!("Invalid Poly Haven response: {e}"))?;
+        let Some(map) = root.as_object() else {
+            return Ok(Vec::new());
+        };
+        let mut out = Vec::new();
+        for (id, entry) in map.iter().take(48) {
+            let name = entry
+                .get("name")
+                .and_then(Value::as_str)
+                .filter(|s| !s.trim().is_empty())
+                .unwrap_or(id)
+                .to_owned();
+            let kind = match entry.get("type").and_then(Value::as_u64) {
+                Some(0) => "hdri",
+                Some(1) => "texture",
+                Some(2) => "model",
+                _ => "asset",
+            }
+            .to_owned();
+            let preview = entry
+                .get("thumbnail_url")
+                .and_then(Value::as_str)
+                .map(str::to_owned)
+                .unwrap_or_else(|| format!("https://cdn.polyhaven.com/asset_img/thumbs/{id}.png?height=256"));
+            let page = format!("https://polyhaven.com/a/{id}");
+            let mut detail_parts = vec![kind.clone()];
+            if let Some(cats) = entry.get("categories").and_then(Value::as_array) {
+                if let Some(first) = cats.first().and_then(Value::as_str) {
+                    detail_parts.push(first.to_owned());
+                }
+            }
+            detail_parts.push("CC0-1.0".into());
+
+            let files = match kind.as_str() {
+                "hdri" => vec![ItemFile {
+                    url: format!("https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/{id}_1k.hdr"),
+                    name: format!("{id}_1k.hdr"),
+                }],
+                "model" => vec![ItemFile {
+                    url: format!("https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/{id}_1k.gltf/{id}_1k.gltf"),
+                    name: format!("{id}_1k.gltf"),
+                }],
+                _ => vec![
+                    ItemFile {
+                        url: format!("https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/{id}/{id}_diff_1k.jpg"),
+                        name: format!("{id}_diff_1k.jpg"),
+                    },
+                    ItemFile {
+                        url: format!("https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/{id}/{id}_nor_gl_1k.jpg"),
+                        name: format!("{id}_nor_gl_1k.jpg"),
+                    },
+                    ItemFile {
+                        url: format!("https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/{id}/{id}_rough_1k.jpg"),
+                        name: format!("{id}_rough_1k.jpg"),
+                    },
+                ],
+            };
+
+            out.push(LibraryItem {
+                id: id.clone(),
+                name,
+                licence: "CC0-1.0".into(),
+                page,
+                preview,
+                detail: detail_parts.join(" · "),
+                credit: String::new(),
+                kind,
+                files,
+            });
+        }
+        out.sort_by(|a, b| a.name.cmp(&b.name));
+        Ok(out)
+    }
+}
+
+/// The importer adapter a manifest names (`entry.api.adapter`).
 pub fn adapter_for(name: &str) -> Option<Box<dyn LibraryAdapter>> {
-    let _ = name;
-    None
+    match name.trim().to_ascii_lowercase().as_str() {
+        "ambientcg" => Some(Box::new(AmbientCgAdapter)),
+        "polyhaven" => Some(Box::new(PolyHavenAdapter)),
+        _ => None,
+    }
 }
 
 /// An https URL on one of the declared hosts: no other scheme, no port, no
@@ -799,6 +1047,67 @@ pub async fn addons_library_import(
         .await
         .map_err(|e| bad(e.to_string()))?
         .map_err(bad)
+}
+
+/// Import a local human-made or externally acquired file into the project with
+/// SHA-256 provenance (`origin = "human-import"`) in `joinery.lock` and optional `CREDITS.md`.
+#[tauri::command]
+pub async fn addons_import_local_file(
+    project: String,
+    src_path: String,
+    dest_folder: String,
+    licence: String,
+    credit: String,
+    by: String,
+) -> Result<ImportReport, AppError> {
+    let root = resolve_project(&project)?;
+    tokio::task::spawn_blocking(move || -> Result<ImportReport, String> {
+        let src = PathBuf::from(&src_path);
+        if !src.is_file() {
+            return Err("Source file does not exist.".into());
+        }
+        let fname = src
+            .file_name()
+            .and_then(|n| n.to_str())
+            .and_then(clean_name)
+            .ok_or_else(|| "Unsupported file name.".to_owned())?;
+        let folder = dest_folder.trim().trim_matches('/');
+        if folder.is_empty() || !safe_relative(folder) || !(folder.starts_with("art/") || folder.starts_with("audio/")) {
+            return Err("Destination folder must be inside art/ or audio/.".into());
+        }
+        let licence = licence.trim();
+        if licence.is_empty() || !licence.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '.' | '+')) {
+            return Err("Licence must be a valid SPDX identifier (e.g. CC0-1.0, CC-BY-4.0, Proprietary).".into());
+        }
+        let by = if by.trim().is_empty() { "User" } else { by.trim() };
+        let rel = format!("{folder}/{fname}");
+        let dest = root.join(&rel);
+        if let Some(parent) = dest.parent() {
+            std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+        }
+        let bytes = std::fs::read(&src).map_err(|e| e.to_string())?;
+        if bytes.len() as u64 > MAX_FILE_BYTES {
+            return Err("File exceeds the 100 MB import limit.".into());
+        }
+        std::fs::write(&dest, &bytes).map_err(|e| e.to_string())?;
+        let hash = sha256_hex(&bytes);
+        let block = lock_block(&rel, &hash, by, licence, "local://import", "local-import", credit.trim());
+        append_lock(&root, &[block])?;
+        let credits = if credit.trim().is_empty() {
+            Vec::new()
+        } else {
+            append_credits(&root, &[credit.trim().to_owned()])?
+        };
+        Ok(ImportReport {
+            into: format!("{folder}/"),
+            files: vec![rel],
+            skipped: Vec::new(),
+            credits,
+        })
+    })
+    .await
+    .map_err(|e| bad(e.to_string()))?
+    .map_err(bad)
 }
 
 // -- SHA-256 (FIPS 180-4), for the lock entries --------------------------------------
@@ -1158,6 +1467,80 @@ mod tests {
     fn libraries_come_only_from_library_manifests() {
         assert!(Library::from_manifest(&json!({"id": "x.gen", "kind": "generative", "permissions": {"imports_assets": false}, "entry": {"api": {}}})).is_err());
         assert!(Library::from_manifest(&json!({"id": "x.lib", "kind": "library", "permissions": {"imports_assets": false}, "entry": {"api": {}}})).is_err());
-        assert!(adapter_for("ambientcg").is_none());
+        assert!(adapter_for("ambientcg").is_some());
+        assert!(adapter_for("polyhaven").is_some());
+        assert!(adapter_for("unknown-lib").is_none());
+    }
+
+    #[test]
+    fn ambientcg_adapter_builds_url_and_parses_assets() {
+        let lib = Library::from_manifest(&json!({
+            "id": "joinery.ambientcg",
+            "kind": "library",
+            "permissions": {"network": {"hosts": ["ambientcg.com", "cdn3.ambientcg.com"]}, "writes": ["art/imports/ambientcg/**"], "imports_assets": true},
+            "entry": {"type": "library", "api": {"base_url": "https://ambientcg.com", "search": "/api/v2/full_json", "item": "/api/v2/full_json", "adapter": "ambientcg"}}
+        }))
+        .unwrap();
+        let adapter = adapter_for("ambientcg").unwrap();
+        let url = adapter.search_url(&lib, "wood planks");
+        assert!(url.starts_with("https://ambientcg.com/api/v2/full_json?q=wood%20planks"));
+        assert!(check_url(&url, &lib.hosts).is_ok());
+        let body = json!({
+            "foundAssets": [{
+                "assetId": "Wood049",
+                "displayName": "Wood 049",
+                "dataType": "Material",
+                "shortLink": "https://ambientcg.com/a/Wood049",
+                "previewImage": {"256-PNG": "https://cdn3.ambientcg.com/preview/Wood049.png"},
+                "downloadFolders": {
+                    "default": {
+                        "downloadFiletypeCategories": {
+                            "zip": {
+                                "downloads": [{
+                                    "attribute": "1K-PNG",
+                                    "fullDownloadPath": "https://cdn3.ambientcg.com/get?file=Wood049_1K-PNG.zip",
+                                    "fileName": "Wood049_1K-PNG.zip",
+                                    "size": 2097152
+                                }]
+                            }
+                        }
+                    }
+                }
+            }]
+        });
+        let items = adapter.parse_search(&lib, body.to_string().as_bytes()).unwrap();
+        assert_eq!(items.len(), 1);
+        assert_eq!(items[0].id, "Wood049");
+        assert_eq!(items[0].licence, "CC0-1.0");
+        assert_eq!(items[0].files.len(), 1);
+        assert_eq!(items[0].files[0].name, "Wood049_1K-PNG.zip");
+    }
+
+    #[test]
+    fn polyhaven_adapter_builds_url_and_parses_assets() {
+        let lib = Library::from_manifest(&json!({
+            "id": "joinery.polyhaven",
+            "kind": "library",
+            "permissions": {"network": {"hosts": ["api.polyhaven.com", "polyhaven.com", "cdn.polyhaven.com", "dl.polyhaven.org"]}, "writes": ["art/imports/polyhaven/**"], "imports_assets": true},
+            "entry": {"type": "library", "api": {"base_url": "https://api.polyhaven.com", "search": "/assets", "item": "/files", "adapter": "polyhaven"}}
+        }))
+        .unwrap();
+        let adapter = adapter_for("polyhaven").unwrap();
+        let url = adapter.search_url(&lib, "brick texture");
+        assert!(url.starts_with("https://api.polyhaven.com/assets?t=textures"));
+        assert!(check_url(&url, &lib.hosts).is_ok());
+        let body = json!({
+            "red_brick_03": {
+                "name": "Red Brick 03",
+                "type": 1,
+                "categories": ["brick"],
+                "thumbnail_url": "https://cdn.polyhaven.com/asset_img/thumbs/red_brick_03.png?height=256"
+            }
+        });
+        let items = adapter.parse_search(&lib, body.to_string().as_bytes()).unwrap();
+        assert_eq!(items.len(), 1);
+        assert_eq!(items[0].id, "red_brick_03");
+        assert_eq!(items[0].kind, "texture");
+        assert_eq!(items[0].files.len(), 3);
     }
 }

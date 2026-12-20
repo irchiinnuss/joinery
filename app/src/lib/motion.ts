@@ -82,4 +82,22 @@ export function crossfade(el: Element | null | undefined, duration: number = MS.
   (el as HTMLElement).animate([{ opacity: 0 }, { opacity: 1 }], { duration, easing: "cubic-bezier(0.16, 1, 0.3, 1)" });
 }
 
+/** A section or card body opening and folding: its height grows from 0 and its content
+ *  fades in. A `transition:` (both ways), so closing mid-open turns back from where it is. */
+export function expand(node: Element, { duration = MS.slow }: { duration?: number } = {}) {
+  if (reduced()) return { duration: 0 };
+  const style = getComputedStyle(node);
+  const h = parseFloat(style.height);
+  const pt = parseFloat(style.paddingTop);
+  const pb = parseFloat(style.paddingBottom);
+  const mt = parseFloat(style.marginTop);
+  const mb = parseFloat(style.marginBottom);
+  return {
+    duration,
+    easing: cubicInOut,
+    css: (t: number) =>
+      `overflow: hidden; opacity: ${Math.min(1, t * 1.6)}; height: ${t * h}px; padding-top: ${t * pt}px; padding-bottom: ${t * pb}px; margin-top: ${t * mt}px; margin-bottom: ${t * mb}px;`,
+  };
+}
+
 export { cubicOut };

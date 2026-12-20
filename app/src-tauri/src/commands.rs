@@ -476,6 +476,30 @@ fn prompt_message(
     })
 }
 
+/// The reasoning efforts a request may ask for, least first (`bridge.models.EFFORT_ORDER`).
+const EFFORTS: [&str; 8] = ["none", "minimal", "low", "medium", "high", "xhigh", "max", "ultra"];
+
+/// The effort chosen in the composer's model menu, on a line that carries a
+/// `selection` (a request, a to-do's Go, `/variants`, `/debug`). "" or a level the
+/// host doesn't know is Automatic: the mode decides it (ADR 0098).
+pub fn with_effort(message: UiMessage, effort: Option<String>) -> UiMessage {
+    let effort = effort.map(|e| e.trim().to_lowercase()).filter(|e| EFFORTS.contains(&e.as_str()));
+    let Some(effort) = effort else { return message };
+    match message {
+        UiMessage::Prompt(mut prompt) => {
+            prompt.selection.effort = effort;
+            UiMessage::Prompt(prompt)
+        }
+        UiMessage::Raw(mut line) => {
+            if let Some(selection) = line.get_mut("selection").and_then(Value::as_object_mut) {
+                selection.insert("effort".into(), Value::String(effort));
+            }
+            UiMessage::Raw(line)
+        }
+        other => other,
+    }
+}
+
 /// The chips as the Godot addon sends them (target_chip.gd, joinery/parts.py
 /// `Part.target`): flat dicts of strings, each with a non-empty `id`. Numbers and
 /// booleans become their text, as the host would make them; anything nested is
@@ -521,6 +545,7 @@ pub async fn send_message(
     targets: Option<Vec<Map<String, Value>>>,
     task: Option<bool>,
     reference: Option<String>,
+    effort: Option<String>,
 ) -> Result<(), AppError> {
     if text.trim().is_empty() {
         return Err(AppError::Host("Write what to change first.".into()));
@@ -530,7 +555,7 @@ pub async fn send_message(
         .as_ref()
         .ok_or_else(|| AppError::Host("Connect to the chat host first.".into()))?;
     let chat = chat_id.clone().unwrap_or_default();
-    let prompt = prompt_message(text, chat_id, mode, model, targets.unwrap_or_default());
+    let prompt = with_effort(prompt_message(text, chat_id, mode, model, targets.unwrap_or_default()), effort);
     if task.unwrap_or(false) {
         let reference = reference.unwrap_or_default();
         if reference.len() > 64 || reference.chars().any(|c| c.is_control()) {
@@ -756,8 +781,9 @@ pub async fn host_command(
     words: Option<String>,
     mode: Option<String>,
     model: Option<String>,
+    effort: Option<String>,
 ) -> Result<(), AppError> {
-    let message = host_command_message(&command, words.as_deref().unwrap_or_default(), mode, model)?;
+    let message = with_effort(host_command_message(&command, words.as_deref().unwrap_or_default(), mode, model)?, effort);
     let host = state.host.lock().await;
     let host = host
         .as_ref()
@@ -772,8 +798,9 @@ pub async fn todo_decide(
     go: bool,
     mode: Option<String>,
     model: Option<String>,
+    effort: Option<String>,
 ) -> Result<(), AppError> {
-    let message = todo_message(&todo_id, go, mode, model)?;
+    let message = with_effort(todo_message(&todo_id, go, mode, model)?, effort);
     let host = state.host.lock().await;
     let host = host
         .as_ref()
@@ -796,6 +823,25 @@ mod tests {
         assert_eq!(no, serde_json::json!({"kind": "todo_cancel", "todo_id": "a1b2"}));
         assert!(todo_message("", true, None, None).is_err());
         assert!(todo_message("x\"y", true, None, None).is_err());
+    }
+
+    #[test]
+    fn the_chosen_effort_rides_on_every_line_with_a_selection() {
+        let effort = |e: &str| Some(e.to_owned());
+        let prompt = with_effort(prompt_message("Hi".into(), None, None, Some("claude-opus-5-5".into()), vec![]), effort("Max"));
+        assert_eq!(serde_json::to_value(prompt).unwrap()["selection"]["effort"], "max");
+        let go = with_effort(todo_message("a1b2", true, None, None).unwrap(), effort("xhigh"));
+        assert_eq!(serde_json::to_value(go).unwrap()["selection"]["effort"], "xhigh");
+        let debug = with_effort(host_command_message("debug", "it crashes", None, None).unwrap(), effort("high"));
+        assert_eq!(serde_json::to_value(debug).unwrap()["selection"]["effort"], "high");
+        // Automatic, or a level the host doesn't know: the mode decides.
+        for e in [None, effort(""), effort("turbo")] {
+            let line = serde_json::to_value(with_effort(prompt_message("Hi".into(), None, None, None, vec![]), e)).unwrap();
+            assert_eq!(line["selection"]["effort"], "");
+        }
+        // A line without a selection is left as it is.
+        let plain = with_effort(host_command_message("playtest", "", None, None).unwrap(), effort("max"));
+        assert!(serde_json::to_value(plain).unwrap().get("selection").is_none());
     }
 
     #[test]
@@ -1194,4 +1240,36 @@ pub fn read_text(project: String, path: String) -> Result<String, AppError> {
     let mut bytes = Vec::new();
     file.take(400_000).read_to_end(&mut bytes).map_err(|e| AppError::Project(e.to_string()))?;
     Ok(String::from_utf8_lossy(&bytes).into_owned())
+}
+
+/// The project folder named on the command line (`joinery-app <folder>`), once per launch:
+/// the projects screen opens it at once. None when there is none, or it isn't a Godot project.
+#[tauri::command]
+pub fn launch_project() -> Option<String> {
+    static TAKEN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    if TAKEN.swap(true, std::sync::atomic::Ordering::SeqCst) {
+        return None;
+    }
+    launch_arg(std::env::args().skip(1))
+}
+
+fn launch_arg(mut args: impl Iterator<Item = String>) -> Option<String> {
+    let arg = args.find(|a| !a.starts_with('-'))?;
+    let dir = Path::new(&arg).canonicalize().ok()?;
+    dir.join("project.godot").is_file().then(|| dir.to_string_lossy().into_owned())
+}
+
+#[cfg(test)]
+mod launch_tests {
+    use super::*;
+
+    #[test]
+    fn only_a_godot_project_folder_is_opened_at_launch() {
+        let d = tempfile::tempdir().unwrap();
+        assert_eq!(launch_arg([d.path().to_string_lossy().into_owned()].into_iter()), None);
+        std::fs::write(d.path().join("project.godot"), "").unwrap();
+        let p = d.path().canonicalize().unwrap().to_string_lossy().into_owned();
+        assert_eq!(launch_arg(["--flag".to_owned(), d.path().to_string_lossy().into_owned()].into_iter()), Some(p));
+        assert_eq!(launch_arg(std::iter::empty()), None);
+    }
 }

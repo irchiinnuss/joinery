@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { flip } from "svelte/animate";
+  import { flipOpts } from "../lib/motion";
+  import Odometer from "./Odometer.svelte";
   import Icon from "./Icon.svelte";
   import Status from "./Status.svelte";
   import ProviderMark from "./ProviderMark.svelte";
@@ -7,7 +10,7 @@
   import SidebarAddonsRow from "../addons/SidebarAddonsRow.svelte";
   import { ago, agentName, plural } from "../lib/format";
   import { unread } from "../lib/notifier.svelte";
-  import { app, newChat, openChat, openNewSession, pendingInChat, refreshChats, renameChat, anyWorking } from "../lib/store.svelte";
+  import { app, newChat, openChat, openNewSession, pendingInChat, refreshChats, renameChat } from "../lib/store.svelte";
   // Each chat's state while several work at once (lib/sessions.svelte.ts).
   import { chatState, sessions } from "../lib/sessions.svelte";
   // Joinery Remote: chats a paired phone started here, and ones it works in elsewhere.
@@ -81,10 +84,10 @@
     if (save && id) void renameChat(id, draftName);
   }
 
-  const DOT_WORD: Record<string, string> = { ok: "ready", making: "starting", failed: "stopped with an error", off: "not connected" };
+  /** The agent's state in words, for tooltips only (the composer shows it beside the model). */
   const agentLabel = $derived(app.agentName || agentName(app.agent));
-  const dot = $derived(
-    app.status.state === "running" ? "ok" : app.status.state === "starting" ? "making" : app.status.state === "exited" && app.status.code ? "failed" : "off",
+  const agentState = $derived(
+    app.status.state === "running" ? "ready" : app.status.state === "starting" ? "starting" : app.status.state === "exited" && app.status.code ? "stopped with an error" : "not connected",
   );
 
   /** The cog opens Settings, and from Settings goes back where you were: the
@@ -130,7 +133,7 @@
   <div class="threads" bind:this={threads}>
     <span class="glide" class:on={glide.on} class:snap={glide.snap} style:transform="translateY({glide.y}px)" style:height="{glide.h}px" aria-hidden="true"></span>
     {#each unnamed as u (u.key)}
-      <div class="row">
+      <div class="row" class:working={!u.queued} animate:flip={flipOpts()}>
         <button
           class="thread working"
           class:queued={u.queued}
@@ -157,7 +160,7 @@
       {@const from = fromDevice(c.id)}
       {@const away = phoneHas(c.id)}
       {@const said = [st.working ? "working" : st.queued ? "waiting for a free turn" : away ? "your phone has it" : "", from ? `from ${from}` : "", need ? NEED[need] : "", unread[c.id] && !need ? NEED.finished : "", n ? `${n} waiting for you` : "", live ? "live on the Whiteboard" : ""].filter(Boolean).join(", ")}
-      <div class="row" class:has-live={live}>
+      <div class="row" class:has-live={live} class:working={st.working || away} animate:flip={flipOpts()}>
         {#if editing === c.id}
           <input class="rename" aria-label="Chat name" bind:value={draftName} maxlength="80" onkeydown={(e) => { if (e.key === "Enter") { e.preventDefault(); endRename(true); } else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); endRename(false); } }} onblur={() => endRename(true)} />
         {:else}
@@ -182,12 +185,12 @@
             </span>
             <span class="tt lbl">{name}{#if !need && unread[c.id]}<span class="unread" title="Finished while you were in another chat" aria-label="Finished while you were in another chat"></span>{/if}</span>
             <!-- What it needs from you, beside the name (never cut off with it): a dot, and the count of changes waiting. -->
-            <span class="marks lbl">{#if from}<span class="from" title="From {from}" aria-label="From {from}"><Icon name="phone" cls="sm" /></span>{:else if away}<span class="from" title="Your phone has it" aria-label="Your phone has it"><Icon name="phone" cls="sm" /></span>{/if}{#if need}<span class="need {need}" title={NEED[need]}></span>{/if}{#if n}{#key n}<span class="badge num">{n}</span>{/key}{/if}</span>
+            <span class="marks lbl">{#if from}<span class="from" title="From {from}" aria-label="From {from}"><Icon name="phone" cls="sm" /></span>{:else if away}<span class="from" title="Your phone has it" aria-label="Your phone has it"><Icon name="phone" cls="sm" /></span>{/if}{#if need}<span class="need {need}" title={NEED[need]}></span>{/if}{#if n}<span class="badge num"><Odometer value={n} /></span>{/if}</span>
             <!-- The agent is the mark beside the title (its name in the tooltip): the line keeps time and turns whole. -->
             <span class="tl lbl" title={away ? "Your phone has it" : meta}>{st.working ? "Working…" : st.queued ? "Waiting for a free turn" : away ? "Your phone has it" : `${ago(c.updated)} · ${plural(c.turns, "turn")}`}</span>
           </button>
           {#if live && !rail}
-            <button class="board-badge" title="Live on the Whiteboard: open it on this chat" aria-label="{name} is live on the Whiteboard: open it" onclick={() => focusChat(c.id)}><span class="live-dot" aria-hidden="true"></span><Icon name="whiteboard" cls="sm" /></button>
+            <button class="board-badge xbtn" title="Live on the Whiteboard: open it on this chat" aria-label="{name} is live on the Whiteboard: open it" onclick={() => focusChat(c.id)}><span class="bb-ic"><span class="live-dot" aria-hidden="true"></span><Icon name="whiteboard" cls="sm" /></span><span class="xl" aria-hidden="true"><span>Board</span></span></button>
           {/if}
         {/if}
       </div>
@@ -201,12 +204,10 @@
   </div>
 
   <div class="side-foot">
-    <!-- The agent's state is the dot alone: ring = not connected, pulsing = starting or
-         working, solid = ready, red = error. The words are in the tooltip and label. -->
-    <span class="agent" role="status" title="{agentLabel} · {DOT_WORD[dot]}" aria-label="{agentLabel}, {DOT_WORD[dot]}">
-      <span class="dot {dot}" class:busy={dot === "ok" && anyWorking()} aria-hidden="true"></span><span class="an lbl">{agentLabel}</span>
-    </span>
-    <button class="icon-btn" title="Settings" aria-label="Settings" aria-pressed={app.view === "settings"} onclick={toggleSettings}><Icon name="cog" /></button>
+    <!-- The agent's name, its state in the tooltip. In the rail only the cog stays, and
+         its tooltip says the agent's state instead. -->
+    <span class="agent lbl" role="status" title="{agentLabel} · {agentState}" aria-label="{agentLabel}, {agentState}"><span class="an">{agentLabel}</span></span>
+    <button class="icon-btn" title={rail ? `Settings\n${agentLabel} · ${agentState}` : "Settings"} aria-label="Settings" aria-pressed={app.view === "settings"} onclick={toggleSettings}><Icon name="cog" /></button>
   </div>
 </aside>
 
@@ -293,17 +294,21 @@
   .row.has-live { grid-template-columns: minmax(0, 1fr) auto; column-gap: 4px; }
   .board-badge { justify-self: end; margin-right: 4px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; height: 24px; min-width: 24px; padding: 0 6px; border-radius: var(--r-full); border: 1px solid var(--line); background: var(--bg-raised); color: var(--text-2); z-index: 1; transition: background var(--t-fast), color var(--t-fast); }
   .board-badge:hover { background: var(--bg-hover); color: var(--text); }
+  .board-badge.xbtn { display: inline-grid; gap: 0; font-size: 12px; transition: grid-template-columns var(--t-med) var(--ease-out), background var(--t-fast), color var(--t-fast); }
+  .bb-ic { display: inline-flex; align-items: center; gap: 4px; }
   .board-badge :global(.ico) { width: 12px; height: 12px; }
   .live-dot { width: 6px; height: 6px; border-radius: var(--r-full); background: var(--making); animation: dot-pulse 1.6s var(--ease-io) infinite; }
   /* A chat at work: a soft glow breathes on its row (and its rail icon). */
-  .thread.working { background: linear-gradient(90deg, color-mix(in srgb, var(--making) 14%, transparent), transparent 85%); background-size: 200% 100%; animation: row-glow 2.4s var(--ease-io) infinite; }
+  /* On the whole row, so it runs under the Whiteboard badge too rather than stopping short of it. */
+  .row { border-radius: var(--r-md); }
+  .row.working { background: linear-gradient(90deg, color-mix(in srgb, var(--making) 14%, transparent), transparent 85%); background-size: 200% 100%; animation: row-glow 2.4s var(--ease-io) infinite; }
   .thread.working .tl { color: var(--making); }
   .thread.queued .tl { color: var(--text-3); font-style: italic; }
   .rail .thread.working .ic { border-radius: var(--r-full); box-shadow: 0 0 0 3px color-mix(in srgb, var(--making) 22%, transparent); animation: icon-glow 2s var(--ease-io) infinite; }
   @keyframes row-glow { 0%, 100% { background-position: 100% 0; } 50% { background-position: 0 0; } }
   @keyframes icon-glow { 0%, 100% { box-shadow: 0 0 0 2px color-mix(in srgb, var(--making) 18%, transparent); } 50% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--making) 30%, transparent); } }
-  :global(html[data-reduce-motion]) .thread.working, :global(html[data-reduce-motion]) .rail .thread.working .ic { animation: none; }
-  @media (prefers-reduced-motion: reduce) { .thread.working, .rail .thread.working .ic, .live-dot { animation: none; } }
+  :global(html[data-reduce-motion]) .row.working, :global(html[data-reduce-motion]) .rail .thread.working .ic { animation: none; }
+  @media (prefers-reduced-motion: reduce) { .row.working, .rail .thread.working .ic, .live-dot { animation: none; } }
   /* Needs you: amber for an answer or a Go, red for a policy stop or an error. */
   .marks { display: inline-flex; align-items: center; gap: 6px; }
   .need { display: inline-block; width: 8px; height: 8px; border-radius: var(--r-full); background: var(--pending); animation: settle var(--t-slow) var(--ease-out); }
@@ -317,17 +322,11 @@
   .none { padding: 4px 8px; margin: 0; font-size: 12px; }
   .side-foot .icon-btn[aria-pressed="true"] { background: var(--bg-active); color: var(--text); }
   .side-foot { margin-top: auto; padding: 8px; border-top: 1px solid var(--line); display: flex; align-items: center; gap: 4px; flex: none; }
-  /* The rail stacks the footer: the agent's dot, then the cog. The theme lives in Settings → Appearance. */
-  .rail .side-foot { flex-direction: column; align-items: stretch; }
-  .rail .side-foot .icon-btn { align-self: flex-start; margin-left: 4px; }
-  .rail .agent { flex: none; }
-  .agent { flex: 1; display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 8px 0 14px; overflow: hidden; border-radius: var(--r-sm); font-size: 12px; color: var(--text-2); min-width: 0; transition: background var(--t-fast), transform var(--t-fast); }
+  /* The footer: the agent's name on the chats' text edge, the cog at the end. In the rail only
+     the cog stays, on the icon column. The theme lives in Settings → Appearance. */
+  .rail .side-foot .icon-btn { margin-left: 4px; }
+  .rail .agent { display: none; }
+  .agent { flex: 1; display: flex; align-items: center; height: 28px; padding: 0 8px 0 34px; overflow: hidden; font-size: 12px; color: var(--text-2); min-width: 0; }
   .an { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  /* Not connected: a hollow ring. Ready: solid. Starting or working: pulsing. Error: red. */
-  .dot { width: 8px; height: 8px; border-radius: var(--r-full); flex: none; box-sizing: border-box; border: 1.5px solid var(--muted); background: transparent; transition: background var(--t-med), border-color var(--t-med); }
-  .dot.ok { background: var(--ok); border-color: var(--ok); }
-  .dot.making, .dot.busy { background: var(--making); border-color: var(--making); animation: dot-pulse 1.6s var(--ease-io) infinite; }
-  .dot.busy { background: var(--ok); border-color: var(--ok); }
-  .dot.failed { background: var(--bad); border-color: var(--bad); }
   @keyframes dot-pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .45; transform: scale(.8); } }
 </style>

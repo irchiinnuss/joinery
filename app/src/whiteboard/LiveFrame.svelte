@@ -15,11 +15,15 @@
   const steps = $derived(work.log.filter((l, i) => i > 0 || l.step !== "Started").slice(-Math.max(3, lines - 2)));
   /** The waveform's full width in bins (the feed's peak count). */
   const BINS = 96;
+  const mode = $derived(
+    (work.mode === "diff" && !work.lines.length) || (work.mode === "frame" && !work.frames.length && work.state !== "live") ? "steps" : work.mode,
+  );
   const reduce = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 </script>
 
-<div class="lf" data-mode={work.mode}>
-  {#if work.mode === "frame"}
+<!-- Nothing of its own to show (no frame came, no lines were written): its steps. -->
+<div class="lf" data-mode={mode} class:settled={work.state !== "live"}>
+  {#if mode === "frame"}
     {#if frame}
       {#key frame.image}
         <img src={frame.image} alt={frame.step || work.target} transition:fade={{ duration: reduce ? 0 : 200 }} draggable="false" />
@@ -27,7 +31,7 @@
     {:else}
       <span class="wait">Waiting for the first frame</span>
     {/if}
-  {:else if work.mode === "steps"}
+  {:else if mode === "steps"}
     <ol class="steps" aria-label="Steps so far">
       {#each steps as l, i (l.at + ":" + i)}
         <li class:now={i === steps.length - 1 && work.state === "live"}>{l.step}</li>
@@ -35,7 +39,7 @@
         <li class="now">{work.step}</li>
       {/each}
     </ol>
-  {:else if work.mode === "diff"}
+  {:else if mode === "diff"}
     <pre class="code" aria-label="Lines written so far">{#each shown as l, i (first + i)}<span class="ln"><span class="no num">{first + i}</span><span class="pl">+</span><span class="tx">{l || " "}</span></span>{/each}{#if work.state === "live"}<span class="caret" aria-hidden="true"></span>{/if}</pre>
   {:else}
     <svg class="wave" viewBox="0 0 {BINS * 3} 60" preserveAspectRatio="none" role="img" aria-label="Waveform, {Math.round((work.peaks.length / BINS) * 100)}% rendered">
@@ -57,6 +61,8 @@
   .steps { list-style: none; margin: 0; padding: 8px 10px; align-self: end; display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow: hidden; font: 400 11px/16px var(--mono); color: var(--text-3); }
   .steps li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .steps li.now { color: var(--text); }
+  /* Written live, the newest line sits at the bottom; finished, the lines read from the top. */
+  .settled .code, .settled .steps { align-self: start; }
   .code { margin: 0; padding: 8px 0; font: 400 11px/16px var(--mono); color: var(--text-2); overflow: hidden; align-self: end; }
   .ln { display: flex; gap: 8px; padding: 0 10px 0 0; white-space: pre; background: color-mix(in srgb, var(--ok) 7%, transparent); }
   .ln:last-of-type { background: color-mix(in srgb, var(--ok) 14%, transparent); }

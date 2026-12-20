@@ -163,8 +163,15 @@ fn near(a: f64, b: f64) -> bool {
     (a - b).abs() < 1e-3
 }
 
+/// One real-Godot test at a time: they count and stop the renderers they started.
+fn one_at_a_time() -> std::sync::MutexGuard<'static, ()> {
+    static ONE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    ONE.lock().unwrap_or_else(|e| e.into_inner())
+}
+
 #[test]
 fn a_scene_is_drawn_picked_moved_and_saved_by_a_hidden_godot() {
+    let _one = one_at_a_time();
     let cache = tempfile::tempdir().unwrap();
     // The renderer's script and the scripts-running HOME go to a folder of the test's own.
     std::env::set_var("JOINERY_APP_CACHE", cache.path());
@@ -252,8 +259,8 @@ fn a_scene_is_drawn_picked_moved_and_saved_by_a_hidden_godot() {
 
     // Saved through the careful writer: one line of the file changes, the crate gains one.
     let edits = vec![
-        NodeEdit { node: "Rooms/Prop".into(), props: [("transform".to_owned(), Some(text.clone()))].into() },
-        NodeEdit { node: "Rooms/Crate".into(), props: [("transform".to_owned(), Some("Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 0)".to_owned()))].into() },
+        NodeEdit { node: "Rooms/Prop".into(), props: [("transform".to_owned(), Some(text.clone()))].into(), ..Default::default() },
+        NodeEdit { node: "Rooms/Crate".into(), props: [("transform".to_owned(), Some("Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 0)".to_owned()))].into(), ..Default::default() },
     ];
     let saved = apply_edits(YARD, &edits).unwrap();
     let (before_lines, after_lines): (Vec<&str>, Vec<&str>) = (YARD.lines().collect(), saved.lines().collect());
@@ -383,14 +390,14 @@ async fn a_move_by_hand_is_saved_as_the_users_own_change() {
     let p = project.to_string_lossy().into_owned();
     let base = joinery_app_lib::files::sha256_hex(YARD.as_bytes());
     let moved = "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.5, 0, 1)".to_owned();
-    let edits = vec![NodeEdit { node: "Rooms/Prop".into(), props: [("transform".to_owned(), Some(moved.clone()))].into() }];
-    let saved = scene_view::scene_save(p.clone(), "yard.tscn".into(), base.clone(), edits.clone(), Some("Moved Prop along X".into())).await.expect("saved");
+    let edits = vec![NodeEdit { node: "Rooms/Prop".into(), props: [("transform".to_owned(), Some(moved.clone()))].into(), ..Default::default() }];
+    let saved = scene_view::scene_save(p.clone(), "yard.tscn".into(), base.clone(), edits.clone(), Some("Moved Prop along X".into()), None).await.expect("saved");
     assert_eq!(saved["summary"], "You moved Prop along X in yard.tscn", "{saved}");
     assert_eq!(saved["state"], "accepted");
     let text = std::fs::read_to_string(project.join("yard.tscn")).unwrap();
     assert_eq!(text, apply_edits(YARD, &edits).unwrap());
     // Saved against the file as it was read: a second save on the old hash is a conflict, and writes nothing.
-    let again = scene_view::scene_save(p.clone(), "yard.tscn".into(), base, edits, None).await.unwrap();
+    let again = scene_view::scene_save(p.clone(), "yard.tscn".into(), base, edits, None, None).await.unwrap();
     assert_eq!(again["conflict"], true);
     assert_eq!(std::fs::read_to_string(project.join("yard.tscn")).unwrap(), text);
     // On the Timeline, and the Timeline's revert puts the file back to the byte.
@@ -400,4 +407,191 @@ async fn a_move_by_hand_is_saved_as_the_users_own_change() {
     assert_eq!((entry["state"].as_str(), entry["summary"].as_str()), (Some("accepted"), Some("You moved Prop along X in yard.tscn")));
     joinery_app_lib::commands::revert_change(p, id).await.expect("reverted");
     assert_eq!(std::fs::read_to_string(project.join("yard.tscn")).unwrap(), YARD);
+}
+
+/// A shed: a script with exported variables (taken off as saved), a light, a wall with a
+/// built-in mesh and a door with a built-in collision shape.
+const SHED: &str = r#"[gd_scene format=3]
+
+[ext_resource type="Script" path="res://shed.gd" id="1_shed"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_door"]
+size = Vector3(1, 2, 0.2)
+
+[sub_resource type="BoxMesh" id="BoxMesh_wall"]
+
+[node name="Shed" type="Node3D"]
+script = ExtResource("1_shed")
+speed = 3.5
+
+[node name="Wall" type="MeshInstance3D" parent="."]
+mesh = SubResource("BoxMesh_wall")
+
+[node name="Lamp" type="OmniLight3D" parent="."]
+light_energy = 2.0
+
+[node name="Door" type="StaticBody3D" parent="."]
+
+[node name="Shape" type="CollisionShape3D" parent="Door"]
+shape = SubResource("BoxShape3D_door")
+"#;
+
+const SHED_SCRIPT: &str = "extends Node3D\n\n@export var speed := 1.0\n@export_group(\"Looks\")\n@export var tint := Color.WHITE\n\n\nfunc _ready() -> void:\n\tvisible = false\n";
+
+/// The Inspector against a real, hidden Godot: every property Godot lists, a taken-off
+/// script's exported variables, built-in resources opened in place, files a resource
+/// property can take, and edits drawn in the frame that makes them. What an edit changed
+/// comes back as the scene file's own lines, and saved through the careful writer Godot
+/// reads them back the same.
+#[test]
+fn the_inspector_reads_and_changes_any_property_through_a_hidden_godot() {
+    let _one = one_at_a_time();
+    let cache = tempfile::tempdir().unwrap();
+    std::env::set_var("JOINERY_APP_CACHE", cache.path());
+    let dir = tempfile::tempdir().unwrap();
+    let project = tiny_project(dir.path());
+    std::fs::write(project.join("shed.tscn"), SHED).unwrap();
+    std::fs::write(project.join("shed.gd"), SHED_SCRIPT).unwrap();
+    std::fs::write(project.join("cube.tres"), "[gd_resource type=\"BoxMesh\" format=3]\n\n[resource]\nsize = Vector3(0.5, 0.5, 0.5)\n").unwrap();
+    if !scene_view::renderer_for(&project).available {
+        eprintln!("skipped: no Joinery editor build to draw scenes with");
+        return;
+    }
+    let ask = |request: Value| scene_view::ask(&project, "saved", &request).map(|(head, _)| head);
+    let (opened, _) = scene_view::ask(&project, "saved", &json!({"op": "open", "scene": "res://shed.tscn", "slot": "main"})).expect("the shed opens");
+    assert_eq!(opened["scripts_stripped"], 1);
+    let prop = |inspected: &Value, name: &str| -> Value {
+        inspected["sections"].as_array().unwrap().iter().flat_map(|s| s["props"].as_array().unwrap().iter()).find(|p| p["name"] == name).cloned().unwrap_or(Value::Null)
+    };
+
+    // The root: its script's exported variables first (the script was taken off; the file's
+    // values stay), then Node3D's sections down to Node's, as Godot's own Inspector shows them.
+    let root = ask(json!({"op": "inspect", "node": "."})).unwrap();
+    let categories: Vec<&str> = root["sections"].as_array().unwrap().iter().map(|s| s["category"].as_str().unwrap()).collect();
+    assert_eq!((categories[0], categories[1], *categories.last().unwrap()), ("shed.gd", "Node3D", "Node"), "{categories:?}");
+    assert_eq!(root["script"], "res://shed.gd");
+    let speed = prop(&root, "speed");
+    assert_eq!((speed["value"].as_str(), speed["default"].as_str(), speed["changed"].as_bool()), (Some("3.5"), Some("1.0"), Some(true)), "{speed}");
+    assert_eq!(prop(&root, "tint")["group"], "Looks");
+    let position = prop(&root, "position");
+    assert_eq!((position["group"].as_str(), position["type"].as_u64()), (Some("Transform"), Some(9)));
+    assert_eq!(prop(&root, "script"), Value::Null, "the script is the header's");
+
+    // A light's energy and colour, a collision layer grid, a built-in shape opened in place.
+    let lamp = ask(json!({"op": "inspect", "node": "Lamp"})).unwrap();
+    assert_eq!((prop(&lamp, "light_energy")["value"].as_str(), prop(&lamp, "light_color")["type"].as_u64()), (Some("2.0"), Some(20)));
+    let shape = ask(json!({"op": "inspect", "node": "Door/Shape", "open": [["shape"]]})).unwrap();
+    let held = prop(&shape, "shape");
+    assert_eq!((held["value"].as_str(), held["res"]["class"].as_str(), held["res"]["own"].as_bool()), (Some("SubResource(\"BoxShape3D_door\")"), Some("BoxShape3D"), Some(true)), "{held}");
+    assert_eq!(prop(&held["res"], "size")["value"], "Vector3(1, 2, 0.2)");
+    let door = ask(json!({"op": "inspect", "node": "Door"})).unwrap();
+    assert_eq!(prop(&door, "collision_layer")["layers"]["count"], 32);
+
+    // Edits answer with the scene file's lines they changed, before and after.
+    let set = |node: &str, sub: Value, props: Value| ask(json!({"op": "props", "node": node, "sub": sub, "props": props})).unwrap()["stored"].clone();
+    assert_eq!(set(".", json!([]), json!({"speed": "5.0"})), json!({"speed": ["3.5", "5.0"]}));
+    assert_eq!(set("Door/Shape", json!(["shape"]), json!({"size": "Vector3(2, 2, 0.2)"})), json!({"size": ["Vector3(1, 2, 0.2)", "Vector3(2, 2, 0.2)"]}));
+    // A turn typed in the Inspector is the node's transform line, as a move by hand writes it.
+    let turned = set("Wall", json!([]), json!({"rotation": "Vector3(0, 1.5707964, 0)"}));
+    let transform = turned["transform"][1].as_str().unwrap().to_owned();
+    assert!(turned["transform"][0].is_null() && transform.starts_with("Transform3D("), "{turned}");
+    // A resource file picked for the wall's mesh, by its path.
+    let picked = ask(json!({"op": "resources", "types": "Mesh"})).unwrap();
+    assert_eq!(picked["files"], json!([{"path": "res://cube.tres", "type": "BoxMesh"}]));
+    assert_eq!(set("Wall", json!([]), json!({"mesh": "Resource(\"res://cube.tres\")"})), json!({"mesh": ["SubResource(\"BoxMesh_wall\")", "Resource(\"res://cube.tres\")"]}));
+    assert!(ask(json!({"op": "resources", "types": "Script"})).unwrap()["files"].as_array().unwrap().iter().any(|f| f["path"] == "res://shed.gd"));
+
+    // A frame carries an edit: drawn in the same trip, with the picked node's place and Inspector.
+    let (head, picture) = scene_view::ask(&project, "saved", &json!({"op": "frame", "w": 160, "h": 100, "select": "Lamp", "inspect": true, "edits": [{"op": "props", "node": "Lamp", "props": {"light_energy": "4.0"}}]})).unwrap();
+    assert_eq!(&picture[..3], &[0xFF, 0xD8, 0xFF]);
+    assert_eq!(head["edits"][0]["stored"], json!({"light_energy": ["2.0", "4.0"]}));
+    assert_eq!(prop(&head["inspected"], "light_energy")["value"], "4.0");
+    assert_eq!(head["placed"]["node"], "Lamp");
+
+    // Saved through the careful writer, Godot reads the same values back.
+    let edit = |node: &str, resource: &[&str], key: &str, value: &str| NodeEdit { node: node.into(), resource: resource.iter().map(|s| (*s).to_owned()).collect(), props: [(key.to_owned(), Some(value.to_owned()))].into(), ..Default::default() };
+    let saved = scene_view::apply_edits_in(
+        Some(&project),
+        SHED,
+        &[edit(".", &[], "speed", "5.0"), edit("Door/Shape", &["shape"], "size", "Vector3(2, 2, 0.2)"), edit("Wall", &[], "transform", &transform), edit("Wall", &[], "mesh", "Resource(\"res://cube.tres\")"), edit("Lamp", &[], "light_energy", "4.0")],
+    )
+    .unwrap();
+    assert!(saved.contains("[ext_resource type=\"BoxMesh\" path=\"res://cube.tres\" id=\"2_"), "{saved}");
+    std::fs::write(project.join("shed.tscn"), &saved).unwrap();
+    ask(json!({"op": "open", "scene": "res://shed.tscn", "slot": "main", "fresh": true})).expect("the saved shed opens");
+    assert_eq!(prop(&ask(json!({"op": "inspect", "node": "."})).unwrap(), "speed")["value"], "5.0");
+    let wall = ask(json!({"op": "inspect", "node": "Wall"})).unwrap();
+    assert_eq!(prop(&wall, "mesh")["value"], "Resource(\"res://cube.tres\")");
+    assert!((floats(&ask(json!({"op": "get", "node": "Wall"})).unwrap()["rotation"])[1] - 90.0).abs() < 1e-3);
+    let shape = ask(json!({"op": "inspect", "node": "Door/Shape", "open": [["shape"]]})).unwrap();
+    assert_eq!(prop(&prop(&shape, "shape")["res"], "size")["value"], "Vector3(2, 2, 0.2)");
+    assert_eq!(prop(&ask(json!({"op": "inspect", "node": "Lamp"})).unwrap(), "light_energy")["value"], "4.0");
+    scene_view::stop_all();
+}
+
+/// A scene that inherits the prop: its own root, the prop's nodes underneath.
+const PROP_RED: &str = r#"[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://prop.tscn" id="1_prop"]
+
+[node name="PropRed" instance=ExtResource("1_prop")]
+"#;
+
+/// Edits saved where Godot reads them: a script's variable below the script line (Godot gives
+/// the order with its answer), a text over several lines as one value, and a node an inherited
+/// scene takes from its base in a section of its own. Godot opens each saved file and reads
+/// the same values back, and a base node's own values count as its defaults.
+#[test]
+fn edits_are_saved_where_godot_reads_them_back() {
+    let _one = one_at_a_time();
+    let cache = tempfile::tempdir().unwrap();
+    std::env::set_var("JOINERY_APP_CACHE", cache.path());
+    let dir = tempfile::tempdir().unwrap();
+    let project = tiny_project(dir.path());
+    std::fs::write(project.join("shed.tscn"), SHED).unwrap();
+    std::fs::write(project.join("shed.gd"), SHED_SCRIPT).unwrap();
+    std::fs::write(project.join("prop_red.tscn"), PROP_RED).unwrap();
+    if !scene_view::renderer_for(&project).available {
+        eprintln!("skipped: no Joinery editor build to draw scenes with");
+        return;
+    }
+    let ask = |request: Value| scene_view::ask(&project, "saved", &request).map(|(head, _)| head);
+    let prop = |inspected: &Value, name: &str| -> Value {
+        inspected["sections"].as_array().unwrap().iter().flat_map(|s| s["props"].as_array().unwrap().iter()).find(|p| p["name"] == name).cloned().unwrap_or(Value::Null)
+    };
+    let order = |reply: &Value| -> Vec<String> { reply["order"].as_array().map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_owned)).collect()).unwrap_or_default() };
+    let edit = |node: &str, key: &str, value: &str, order: Vec<String>| NodeEdit { node: node.into(), props: [(key.to_owned(), Some(value.to_owned()))].into(), order, ..Default::default() };
+
+    // The shed: a tint for the root's script and a note over two lines for the wall.
+    ask(json!({"op": "open", "scene": "res://shed.tscn", "slot": "main"})).expect("the shed opens");
+    let tinted = ask(json!({"op": "props", "node": ".", "props": {"tint": "Color(1, 0, 0, 1)"}})).unwrap();
+    let tint_order = order(&tinted);
+    let at = |name: &str| tint_order.iter().position(|n| n == name);
+    assert!(at("script").is_some() && at("script") < at("tint"), "{tint_order:?}");
+    let note = "\"Two lines,\nthe second \\\"quoted\\\"\"";
+    let noted = ask(json!({"op": "props", "node": "Wall", "props": {"editor_description": note}})).unwrap();
+    assert_eq!(noted["stored"]["editor_description"][1], note, "{noted}");
+    let saved = scene_view::apply_edits_in(Some(&project), SHED, &[edit(".", "tint", "Color(1, 0, 0, 1)", tint_order.clone()), edit("Wall", "editor_description", note, order(&noted))]).unwrap();
+    let line = |text: &str, start: &str| text.lines().position(|l| l.starts_with(start)).unwrap_or_else(|| panic!("no {start} in {text}"));
+    assert!(line(&saved, "script = ") < line(&saved, "tint = "), "{saved}");
+    assert!(saved.contains("editor_description = \"Two lines,\nthe second \\\"quoted\\\"\"\n"), "{saved}");
+    std::fs::write(project.join("shed.tscn"), &saved).unwrap();
+    ask(json!({"op": "open", "scene": "res://shed.tscn", "slot": "main", "fresh": true})).expect("the saved shed opens");
+    assert_eq!(prop(&ask(json!({"op": "inspect", "node": "."})).unwrap(), "tint")["value"], "Color(1, 0, 0, 1)");
+    assert_eq!(prop(&ask(json!({"op": "inspect", "node": "Wall"})).unwrap(), "editor_description")["value"], note);
+
+    // The inherited prop: its body's mesh is the base's own, so not a change of this scene.
+    ask(json!({"op": "open", "scene": "res://prop_red.tscn", "slot": "main"})).expect("the inherited prop opens");
+    let body = ask(json!({"op": "inspect", "node": "Body"})).unwrap();
+    assert_eq!(body["owned"], true, "{body}");
+    assert_eq!(prop(&body, "mesh")["changed"], false, "{}", prop(&body, "mesh"));
+    let hidden = ask(json!({"op": "props", "node": "Body", "props": {"visible": "false"}})).unwrap();
+    assert_eq!(hidden["stored"]["visible"], json!([null, "false"]), "{hidden}");
+    let saved = scene_view::apply_edits_in(Some(&project), PROP_RED, &[edit("Body", "visible", "false", order(&hidden))]).unwrap();
+    assert!(saved.ends_with("[node name=\"Body\" parent=\".\"]\nvisible = false\n"), "{saved}");
+    std::fs::write(project.join("prop_red.tscn"), &saved).unwrap();
+    ask(json!({"op": "open", "scene": "res://prop_red.tscn", "slot": "main", "fresh": true})).expect("the saved inherited prop opens");
+    let body = ask(json!({"op": "inspect", "node": "Body"})).unwrap();
+    assert_eq!((prop(&body, "visible")["value"].as_str(), prop(&body, "mesh")["changed"].as_bool()), (Some("false"), Some(false)), "{body}");
+    scene_view::stop_all();
 }

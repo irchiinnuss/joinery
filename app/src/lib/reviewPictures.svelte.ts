@@ -188,11 +188,13 @@ async function buildFromFiles(project: string, tx: Transaction): Promise<Picture
   const beforeOf = (path: string, change: string): string | null =>
     change !== "created" && original.has(path) ? `${tmp}/original/${path}` : null;
 
-  const shots: Shot[] = [];
+  // Everything is looked up at once (models still render one at a time, in modelThumb.ts),
+  // so a change's pictures come in together; the first three that exist are kept, in order.
   const candidates = modelFirst(
     files.filter((f) => RENDERABLE.test(f.path) || (PICTURE.test(f.path) && !isMaterialMap(f.path))),
     (f) => RENDERABLE.test(f.path),
   );
+  const looked: Promise<Shot | null>[] = [];
   let rendered = 0;
   for (const f of candidates) {
     const a = afterOf(f.path, f.change);
@@ -201,23 +203,24 @@ async function buildFromFiles(project: string, tx: Transaction): Promise<Picture
     if (RENDERABLE.test(f.path)) {
       if (rendered >= MAX_MODELS) continue;
       rendered++;
-      const after = a ? await modelThumbnail(project, a) : null;
-      const before = b ? await modelThumbnail(project, b) : null;
-      if (after || before) shots.push({ after, before, path: f.path, afterModel: a ? fileUrl(project, a) : null, beforeModel: b ? fileUrl(project, b) : null });
+      looked.push(
+        Promise.all([a ? modelThumbnail(project, a) : null, b ? modelThumbnail(project, b) : null]).then(([after, before]) =>
+          after || before ? { after, before, path: f.path, afterModel: a ? fileUrl(project, a) : null, beforeModel: b ? fileUrl(project, b) : null } : null,
+        ),
+      );
     } else {
-      shots.push({ after: a ? fileUrl(project, a) : null, before: b ? fileUrl(project, b) : null, path: f.path });
+      looked.push(Promise.resolve({ after: a ? fileUrl(project, a) : null, before: b ? fileUrl(project, b) : null, path: f.path }));
     }
-    if (shots.length >= 3) break;
   }
 
-  const swatches: Swatch[] = [];
-  for (const f of files) {
-    if (!isMaterialMap(f.path)) continue;
-    const src = afterOf(f.path, f.change) ?? beforeOf(f.path, f.change);
-    if (!src) continue;
-    const thumb = await thumbnailUrl(project, src);
-    swatches.push({ name: baseName(f.path), path: f.path, url: thumb ?? fileUrl(project, src) });
-  }
+  const maps = files.flatMap((f) => {
+    const src = isMaterialMap(f.path) ? (afterOf(f.path, f.change) ?? beforeOf(f.path, f.change)) : null;
+    return src ? [{ f, src }] : [];
+  });
+  const [shots, swatches] = await Promise.all([
+    Promise.all(looked).then((all) => all.filter((s): s is Shot => !!s).slice(0, 3)),
+    Promise.all(maps.map(async ({ f, src }): Promise<Swatch> => ({ name: baseName(f.path), path: f.path, url: (await thumbnailUrl(project, src)) ?? fileUrl(project, src) }))),
+  ]);
   return { shots, swatches };
 }
 

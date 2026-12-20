@@ -1,4 +1,5 @@
 <script lang="ts">
+  import MorphIcon from "../components/MorphIcon.svelte";
   import { onDestroy, onMount } from "svelte";
   import Icon from "../components/Icon.svelte";
   import StartTitle from "./StartTitle.svelte";
@@ -156,7 +157,7 @@
 <svelte:window onkeydown={onkey} />
 
 <div class="start">
-  <StartTitle><button class="icon-btn" title="Toggle theme" aria-label="Toggle theme" onclick={toggleTheme}><Icon name={app.theme === "dark" ? "sun" : "moon"} /></button></StartTitle>
+  <StartTitle><button class="icon-btn" title="Toggle theme" aria-label="Toggle theme" onclick={toggleTheme}><MorphIcon name={app.theme === "dark" ? "sun" : "moon"} /></button></StartTitle>
   <div class="column">
     {#if page === "api"}
       <ApiKeyForm {status} selectedAgent={selected} onback={() => (page = "list")} onsaved={onSaved} />

@@ -16,7 +16,7 @@ import * as api from "./api";
 import { errorText, oneLine } from "./errors";
 import { app, decideFrom, openHooks, openKey, refreshChats, reloadOpenChat, toast, turnHooks } from "./store.svelte";
 import { clearLive, dispatch, ensure, host, newKey, session, sessionOfChat, sessions, stop, waiting, working, type Session } from "./sessions.svelte";
-import { agentModel, prefs } from "./prefs.svelte";
+import { agentSelection } from "./prefs.svelte";
 import { isPrompt } from "./slash.svelte";
 import type { Item } from "./transcript";
 import type { HostEvent } from "./types";
@@ -69,7 +69,7 @@ export function fromDevice(chatId: string): string {
   return sessionOfChat(chatId)?.from ?? "";
 }
 
-const selection = () => ({ mode: prefs.mode, model: agentModel(app.agent, app.project?.path ?? "") });
+const selection = () => (agentSelection(app.agent, app.project?.path ?? ""));
 const notice = (text: string): Item => ({ kind: "notice", level: "info", text });
 
 // ---------- a message ----------

@@ -206,3 +206,99 @@ test.describe("play", () => {
     });
   }
 });
+
+test.describe("playtest console", () => {
+  const SHOTS_DIR = process.env.CONSOLE_SHOTS ?? "";
+  const log = (text: string, level: "error" | "warn" | "info" = "info") => ({ stream: level === "info" ? "stdout" : "stderr", text, level, file: null, line: null, ts_ms: Date.now() });
+  const GODOT = [
+    log("Godot Engine v4.7.2.stable.custom_build - https://godotengine.org"),
+    log(""),
+    log("WARNING: Screen-space reflections are not supported in viewports with a transparent background.", "error"),
+    log("     at: _render_scene (servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.cpp:1883)", "error"),
+    log("ERROR: 6 shaders of type ParticlesShaderRD were never freed", "error"),
+    log("   at: ~ShaderRD (servers/rendering/renderer_rd/shader_rd.cpp:1236)", "error"),
+    log("ERROR: 6 RID allocations of type 'N10RendererRD15MaterialStorage6ShaderE' were leaked at exit.", "error"),
+  ];
+  const consoleEl = (page: Page) => page.getByRole("region", { name: "Playtest console" });
+
+  async function openWithErrors(app: import("./mock").AppDriver, page: Page) {
+    await app.open({ chat: CIGARETTE_CHAT });
+    await page.evaluate(() => {
+      const w = window as unknown as { __copied: string[] };
+      w.__copied = [];
+      Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async (t: string) => void w.__copied.push(t) } });
+    });
+    for (const line of GODOT) await app.emit("play://log", line);
+    await page.getByRole("button", { name: "Toggle playtest console" }).click();
+    await expect(consoleEl(page)).toBeVisible();
+  }
+  const copied = (page: Page) => page.evaluate(() => (window as unknown as { __copied: string[] }).__copied);
+
+  test("an error and its 'at:' lines are one entry; warnings count as warnings", async ({ app, page }) => {
+    await openWithErrors(app, page);
+    const c = consoleEl(page);
+    await expect(c.locator(".pc-row")).toHaveCount(4);
+    await expect(c.locator(".pc-row.error")).toHaveCount(2);
+    await expect(c.locator(".pc-row.warn")).toHaveCount(1);
+    await expect(c.locator(".pill.err")).toHaveText("2 errors");
+    await expect(c.locator(".pill.warn")).toHaveText("1 warning");
+    await expect(page.getByRole("button", { name: "Toggle playtest console" })).toHaveText(/\(2\)/);
+    if (SHOTS_DIR) await c.screenshot({ path: `${SHOTS_DIR}/console.png` });
+  });
+
+  test("copy one entry, or everything shown; the text is selectable", async ({ app, page }) => {
+    await openWithErrors(app, page);
+    const c = consoleEl(page);
+    const row = c.locator(".pc-row.error").first();
+    await row.hover();
+    if (SHOTS_DIR) await c.screenshot({ path: `${SHOTS_DIR}/console-hover.png` });
+    await row.getByRole("button", { name: "Copy this line" }).click();
+    await expect.poll(() => copied(page)).toEqual(["ERROR: 6 shaders of type ParticlesShaderRD were never freed\n   at: ~ShaderRD (servers/rendering/renderer_rd/shader_rd.cpp:1236)"]);
+    await c.getByRole("button", { name: "Copy", exact: true }).click();
+    await expect(c.getByRole("button", { name: "Copied" })).toBeVisible();
+    expect((await copied(page)).at(-1)).toContain("were leaked at exit.");
+    expect(await c.locator(".pc-text").first().evaluate((el) => getComputedStyle(el).userSelect)).toBe("text");
+  });
+
+  test("drag the top edge to resize; the height is kept", async ({ app, page }) => {
+    await openWithErrors(app, page);
+    const c = consoleEl(page);
+    const before = (await c.boundingBox())!.height;
+    const edge = c.getByRole("separator", { name: "Resize console" });
+    const box = (await edge.boundingBox())!;
+    await page.mouse.move(box.x + 200, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 200, box.y + box.height / 2 - 150, { steps: 5 });
+    await page.mouse.up();
+    await expect.poll(async () => Math.round((await c.boundingBox())!.height)).toBe(Math.round(before + 150));
+    expect(await page.evaluate(() => localStorage.getItem("joinery.playConsole.height"))).toBe(String(Math.round(before + 150)));
+    await edge.focus();
+    await page.keyboard.press("ArrowDown");
+    await expect.poll(async () => Math.round((await c.boundingBox())!.height)).toBe(Math.round(before + 130));
+    await edge.dblclick();
+    await expect.poll(async () => Math.round((await c.boundingBox())!.height)).toBe(220);
+  });
+
+  test("Ask Journeyman to fix sends the errors as printed; one entry's Fix sends that one", async ({ app, page }) => {
+    await openWithErrors(app, page);
+    const c = consoleEl(page);
+    await c.getByRole("button", { name: "Ask Journeyman to fix", exact: true }).click();
+    await expect.poll(async () => (await app.calls("send_message")).length).toBe(1);
+    const sent = JSON.stringify((await app.calls("send_message"))[0].args);
+    expect(sent).toContain("these 2 errors");
+    expect(sent).toContain("ParticlesShaderRD were never freed");
+    expect(sent).toContain("were leaked at exit");
+    expect(sent).not.toContain("Screen-space reflections");
+    // The chat is now busy: a single entry's Fix starts a chat beside it.
+    await page.getByRole("button", { name: "Toggle playtest console" }).click({ trial: true }).catch(() => {});
+    if (!(await c.isVisible())) await page.getByRole("button", { name: "Toggle playtest console" }).click();
+    const warn = c.locator(".pc-row.warn");
+    await warn.hover();
+    await warn.getByRole("button", { name: "Ask Journeyman to fix this" }).click();
+    await expect.poll(async () => (await app.calls("send_message")).length).toBe(2);
+    const one = JSON.stringify((await app.calls("send_message"))[1].args);
+    expect(one).toContain("this warning");
+    expect(one).toContain("Screen-space reflections");
+    expect(one).not.toContain("ParticlesShaderRD");
+  });
+});

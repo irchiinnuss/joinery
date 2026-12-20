@@ -174,5 +174,5 @@
 <canvas bind:this={canvas} class="saw" aria-hidden="true" data-piece={PIECES[piece].id} data-frame={frame} title="Another one" onclick={next}></canvas>
 
 <style>
-  .saw { display: block; color: var(--text-2); cursor: pointer; user-select: none; }
+  .saw { display: block; color: var(--text-2); cursor: default; user-select: none; }
 </style>

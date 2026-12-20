@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { expand } from "../lib/motion";
   import type { Snippet } from "svelte";
   import Icon from "./Icon.svelte";
   import Status from "./Status.svelte";
@@ -31,7 +32,7 @@
     {#if count}<Icon name="chevR" cls="sm chev" />{/if}
   </button>
   {#if open && children}
-    <div class="helper-body">{@render children()}</div>
+    <div class="helper-body" transition:expand>{@render children()}</div>
   {/if}
 </div>
 

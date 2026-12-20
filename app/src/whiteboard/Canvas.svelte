@@ -5,6 +5,7 @@
   import ToolGlyph from "../components/ToolGlyph.svelte";
   import Tile from "./Tile.svelte";
   import { board, groups, reportVisible, type Group } from "./state.svelte";
+  import type { Work } from "./types";
   import { toolInfo } from "../lib/format";
   import { reduced } from "../lib/motion";
 
@@ -26,47 +27,58 @@
   /** A fitted view never goes smaller than this, so tiles stay readable. */
   const READABLE = 0.72;
 
-  interface Placed { g: Group; x: number; y: number; w: number; h: number; cols: number; subTop: number }
+  /** A compact row: settled work with nothing to see (state.svelte.ts hasView). */
+  const ROW_H = 76;
+
+  /** One block of tiles in a section: its top (from the section's top), its tiles and their height. */
+  interface Block { top: number; list: Work[]; h: number }
+  interface Placed { g: Group; x: number; y: number; w: number; h: number; cols: number; blocks: Block[]; subLine: number }
   const placed = $derived.by((): Placed[] => {
     const out: Placed[] = [];
     let x = 0;
     let y = 0;
     let rowH = 0;
     for (const g of groups()) {
-      const cols = Math.max(1, Math.min(3, Math.max(g.works.length, g.subs.length)));
-      const rows = Math.ceil(g.works.length / cols);
-      const subRows = Math.ceil(g.subs.length / cols);
+      const cols = Math.max(1, Math.min(3, Math.max(g.works.length, g.plain.length, g.subs.length, g.subPlain.length)));
+      const blocks: Block[] = [];
+      let top = HEAD;
+      const add = (list: Work[], h: number) => {
+        if (!list.length) return;
+        blocks.push({ top, list, h });
+        top += Math.ceil(list.length / cols) * (h + GAP);
+      };
+      add(g.works, TILE_H);
+      add(g.plain, ROW_H);
+      // The helpers come under the chat's own, below their line.
+      const subLine = g.subs.length || g.subPlain.length ? top : -1;
+      if (subLine >= 0) top += SUBHEAD;
+      add(g.subs, TILE_H);
+      add(g.subPlain, ROW_H);
       const w = PAD * 2 + cols * TILE_W + (cols - 1) * GAP;
-      // Each grid of tiles ends with a PAD (= GAP) below it; the helpers come under the chat's own, below their line.
-      const subTop = HEAD + rows * (TILE_H + GAP) + SUBHEAD;
-      const h = HEAD + rows * (TILE_H + GAP) + (subRows ? SUBHEAD + subRows * (TILE_H + GAP) : 0);
       if (x > 0 && x + w > ROW_W) {
         x = 0;
         y += rowH + 48;
         rowH = 0;
       }
-      out.push({ g, x, y, w, h, cols, subTop });
+      out.push({ g, x, y, w, h: top, cols, blocks, subLine });
       x += w + 48;
-      rowH = Math.max(rowH, h);
+      rowH = Math.max(rowH, top);
     }
     return out;
   });
-  /** Every tile's place on the board, for sight, focus and the minimap. */
+  /** Every tile's place and height on the board, for sight, focus and the minimap. */
   const rects = $derived(
-    placed.flatMap((p) => [
-      ...p.g.works.map((w, i) => ({
-        id: w.id,
-        state: w.state,
-        x: p.x + PAD + (i % p.cols) * (TILE_W + GAP),
-        y: p.y + HEAD + Math.floor(i / p.cols) * (TILE_H + GAP),
-      })),
-      ...p.g.subs.map((w, i) => ({
-        id: w.id,
-        state: w.state,
-        x: p.x + PAD + (i % p.cols) * (TILE_W + GAP),
-        y: p.y + p.subTop + Math.floor(i / p.cols) * (TILE_H + GAP),
-      })),
-    ]),
+    placed.flatMap((p) =>
+      p.blocks.flatMap((b) =>
+        b.list.map((w, i) => ({
+          id: w.id,
+          state: w.state,
+          x: p.x + PAD + (i % p.cols) * (TILE_W + GAP),
+          y: p.y + b.top + Math.floor(i / p.cols) * (b.h + GAP),
+          h: b.h,
+        })),
+      ),
+    ),
   );
   const world = $derived({
     w: Math.max(1, ...placed.map((p) => p.x + p.w)),
@@ -114,12 +126,12 @@
   function settleView() {
     if (!rects.length || vw <= 1) return;
     const vx = -pan.x / zoom, vy = -pan.y / zoom, w = vw / zoom, h = vh / zoom;
-    const seen = rects.some((r) => r.x + TILE_W > vx && r.x < vx + w && r.y + TILE_H > vy && r.y < vy + h);
+    const seen = rects.some((r) => r.x + TILE_W > vx && r.x < vx + w && r.y + r.h > vy && r.y < vy + h);
     if (seen) return;
     const cx = vx + w / 2, cy = vy + h / 2;
-    const near = rects.reduce((a, r) => (Math.hypot(r.x + TILE_W / 2 - cx, r.y + TILE_H / 2 - cy) < Math.hypot(a.x + TILE_W / 2 - cx, a.y + TILE_H / 2 - cy) ? r : a));
+    const near = rects.reduce((a, r) => (Math.hypot(r.x + TILE_W / 2 - cx, r.y + r.h / 2 - cy) < Math.hypot(a.x + TILE_W / 2 - cx, a.y + a.h / 2 - cy) ? r : a));
     ease();
-    pan = bound(showRect(near.x * zoom + pan.x, near.y * zoom + pan.y, TILE_W * zoom, TILE_H * zoom));
+    pan = bound(showRect(near.x * zoom + pan.x, near.y * zoom + pan.y, TILE_W * zoom, near.h * zoom));
   }
   /** The pan that brings a box (screen px, canvas-relative) into view with the least movement. */
   function showRect(l: number, t: number, w: number, h: number, m = 16) {
@@ -178,7 +190,7 @@
     if (!r) return;
     moved = true;
     const room = Math.max(vh / 2, vh - HUD + 32);
-    pan = { x: vw / 2 - (r.x + TILE_W / 2) * zoom, y: Math.max(TOP - r.y * zoom, room / 2 - (r.y + TILE_H / 2) * zoom) };
+    pan = { x: vw / 2 - (r.x + TILE_W / 2) * zoom, y: Math.max(TOP - r.y * zoom, room / 2 - (r.y + r.h / 2) * zoom) };
   }
   // Focus: the tile slides to the middle of what's left of the canvas.
   let lastFocus = "";
@@ -290,7 +302,7 @@
   // ---- tiles in sight ----
   const view = $derived({ x: -pan.x / zoom, y: -pan.y / zoom, w: vw / zoom, h: vh / zoom });
   const inSight = $derived(
-    rects.filter((r) => r.x + TILE_W > view.x && r.x < view.x + view.w && r.y + TILE_H > view.y && r.y < view.y + view.h).map((r) => r.id),
+    rects.filter((r) => r.x + TILE_W > view.x && r.x < view.x + view.w && r.y + r.h > view.y && r.y < view.y + view.h).map((r) => r.id),
   );
   $effect(() => {
     const ids = new Set(inSight);
@@ -385,20 +397,23 @@
         <header class="sec-h">
           {#if p.g.agent}<ProviderMark agent={p.g.agent} size={14} />{:else if p.g.tool}<ToolGlyph tool={p.g.tool} size="sm" />{/if}
           <span class="sec-t" title={p.g.label}>{p.g.tool ? toolInfo(p.g.tool).name : p.g.label}</span>
-          <span class="num cnt">{p.g.works.length + p.g.subs.length}</span>
+          <span class="num cnt">{p.g.works.length + p.g.plain.length + p.g.subs.length + p.g.subPlain.length}</span>
         </header>
-        {#if p.g.works.length}
-          <div class="sec-grid" style:grid-template-columns="repeat({p.cols}, {TILE_W}px)" style:grid-auto-rows="{TILE_H}px">
-            {#each p.g.works as w (w.id)}<Tile work={w} chat={board.groupBy === "tool"} />{/each}
-          </div>
-        {/if}
-        {#if p.g.subs.length}
+        {#snippet grid(list: Work[], h: number, chat: boolean)}
+          {#if list.length}
+            <div class="sec-grid" class:rows={h === ROW_H} style:grid-template-columns="repeat({p.cols}, {TILE_W}px)" style:grid-auto-rows="{h}px">
+              {#each list as w (w.id)}<Tile work={w} {chat} compact={h === ROW_H} times={p.g.times[w.id] ?? 1} />{/each}
+            </div>
+          {/if}
+        {/snippet}
+        {@render grid(p.g.works, TILE_H, board.groupBy === "tool")}
+        {@render grid(p.g.plain, ROW_H, board.groupBy === "tool")}
+        {#if p.subLine >= 0}
           <!-- The chat's helpers (subagents, tasks it started), grouped under its own tiles. -->
           <div class="sec-sub" role="group" aria-label="Helpers of {p.g.label}" data-helpers>
-            <div class="sub-h" style:height="{SUBHEAD}px">Helpers <span class="num">{p.g.subs.length}</span></div>
-            <div class="sec-grid" style:grid-template-columns="repeat({p.cols}, {TILE_W}px)" style:grid-auto-rows="{TILE_H}px">
-              {#each p.g.subs as w (w.id)}<Tile work={w} chat={false} />{/each}
-            </div>
+            <div class="sub-h" style:height="{SUBHEAD}px">Helpers <span class="num">{p.g.subs.length + p.g.subPlain.length}</span></div>
+            {@render grid(p.g.subs, TILE_H, false)}
+            {@render grid(p.g.subPlain, ROW_H, false)}
           </div>
         {/if}
       </section>
@@ -433,7 +448,7 @@
       <span class="m-sec" style:left="{8 + p.x * mini}px" style:top="{8 + p.y * mini}px" style:width="{p.w * mini}px" style:height="{p.h * mini}px"></span>
     {/each}
     {#each rects as r (r.id)}
-      <i class="m-tile {r.state}" class:focus={board.focus === r.id} style:left="{8 + r.x * mini}px" style:top="{8 + r.y * mini}px" style:width="{TILE_W * mini}px" style:height="{TILE_H * mini}px"></i>
+      <i class="m-tile {r.state}" class:focus={board.focus === r.id} style:left="{8 + r.x * mini}px" style:top="{8 + r.y * mini}px" style:width="{TILE_W * mini}px" style:height="{r.h * mini}px"></i>
     {/each}
     <span class="m-view" style:left="{8 + view.x * mini}px" style:top="{8 + view.y * mini}px" style:width="{view.w * mini}px" style:height="{view.h * mini}px"></span>
   </div>
@@ -461,7 +476,7 @@
   .zoom { position: absolute; left: 16px; bottom: 16px; display: flex; align-items: center; gap: 2px; padding: 2px; background: var(--bg-raised); border: 1px solid var(--line-strong); border-radius: var(--r-md); box-shadow: var(--shadow-md); }
   .zoom .icon-btn[aria-disabled="true"] { opacity: .4; cursor: default; }
   .pct { min-width: 44px; text-align: center; font-size: 12px; color: var(--text-2); }
-  .mini { position: absolute; right: 16px; bottom: 16px; background: var(--bg-raised); border: 1px solid var(--line-strong); border-radius: var(--r-md); box-shadow: var(--shadow-md); overflow: hidden; cursor: pointer; touch-action: none; }
+  .mini { position: absolute; right: 16px; bottom: 16px; background: var(--bg-raised); border: 1px solid var(--line-strong); border-radius: var(--r-md); box-shadow: var(--shadow-md); overflow: hidden; cursor: default; touch-action: none; }
   .m-sec { position: absolute; border-radius: 2px; background: var(--bg-active); }
   .m-tile { position: absolute; border-radius: 1px; background: var(--line-strong); }
   .m-tile.live { background: var(--text-3); }

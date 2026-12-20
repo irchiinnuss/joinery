@@ -12,7 +12,7 @@
 
 import { hostCommand, onHostEvent, settingsRead } from "./api";
 import { app, ensureHost, go, send, toast } from "./store.svelte";
-import { agentModel, prefs } from "./prefs.svelte";
+import { agentSelection } from "./prefs.svelte";
 import { run as runAction, ui } from "./shortcuts.svelte";
 import { openLook } from "./look.svelte";
 import { inGodot, openSetup, refreshModels, runDebug, runReport } from "./commands.svelte";
@@ -41,7 +41,7 @@ const asMessage = (name: string) => (words: string) => void send(words ? `${name
 const onHost = (command: string, done: string) => async (words: string) => {
   try {
     await ensureHost();
-    await hostCommand(command, words, { mode: prefs.mode, model: agentModel(app.agent, app.project?.path ?? "") });
+    await hostCommand(command, words, agentSelection(app.agent, app.project?.path ?? ""));
     toast.success(done);
   } catch (e) {
     toast.failure(`Couldn't start /${command}`, e);

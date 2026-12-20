@@ -407,7 +407,7 @@
   .ed :global(.cm-activeLine) { background: color-mix(in srgb, var(--text) 4%, transparent); }
   .readonly .ed :global(.cm-activeLine) { background: none; }
   .ed :global(.cm-gutters) { background: var(--bg); border-right: none; color: var(--text-3); user-select: none; }
-  .ed :global(.cm-lineNumbers .cm-gutterElement) { min-width: 4ch; padding: 0 16px 0 12px; cursor: pointer; }
+  .ed :global(.cm-lineNumbers .cm-gutterElement) { min-width: 4ch; padding: 0 16px 0 12px; cursor: default; }
   .ed :global(.cm-lineNumbers .cm-gutterElement:hover) { color: var(--text-2); }
   .ed :global(.cm-line.picked) { background: var(--bg-active); }
   .ed :global(.cm-line.flash) { animation: flash 1.2s var(--ease-out); }
@@ -428,7 +428,7 @@
   .ed :global(.cm-search .cm-button) { height: 24px; margin: 0; padding: 0 8px; font: 500 12px var(--font); color: var(--text); background: var(--bg-raised); background-image: none; border: 1px solid var(--line-strong); border-radius: var(--r-sm); }
   .ed :global(.cm-search .cm-button:hover) { background: var(--bg-hover); }
   .ed :global(.cm-search label) { display: inline-flex; align-items: center; gap: 4px; height: 24px; color: var(--text-2); }
-  .ed :global(.cm-search button[name=close]) { position: absolute; right: 8px; top: 6px; width: 24px; height: 24px; display: grid; place-items: center; padding: 0; font-size: 16px; color: var(--text-3); background: none; border: 0; border-radius: var(--r-sm); cursor: pointer; }
+  .ed :global(.cm-search button[name=close]) { position: absolute; right: 8px; top: 6px; width: 24px; height: 24px; display: grid; place-items: center; padding: 0; font-size: 16px; color: var(--text-3); background: none; border: 0; border-radius: var(--r-sm); cursor: default; }
   .ed :global(.cm-search button[name=close]:hover) { background: var(--bg-hover); color: var(--text); }
   .ed :global(.cm-searchMatch) { background: color-mix(in srgb, var(--brass) 22%, transparent); outline: 1px solid var(--brass-line); }
   .ed :global(.cm-searchMatch-selected) { background: color-mix(in srgb, var(--brass) 40%, transparent); }
@@ -441,7 +441,7 @@
   .ed :global(.type) { color: var(--syn-type); }
   .ed :global(.sec) { color: var(--syn-sec); }
   .ed :global(.com) { color: var(--text-3); }
-  .map { position: relative; border-left: 1px solid var(--line); overflow: hidden; cursor: pointer; }
+  .map { position: relative; border-left: 1px solid var(--line); overflow: hidden; cursor: default; }
   .map canvas { display: block; width: 72px; }
   .view { position: absolute; left: 0; right: 0; background: color-mix(in srgb, var(--text) 8%, transparent); border-block: 1px solid var(--line-strong); pointer-events: none; }
 </style>

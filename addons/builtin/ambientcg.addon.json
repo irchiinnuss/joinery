@@ -1,0 +1,34 @@
+{
+  "schema": 1,
+  "id": "joinery.ambientcg",
+  "name": "ambientCG (CC0 Textures)",
+  "version": "1.0.0",
+  "author": { "name": "Joinery" },
+  "homepage": "https://ambientcg.com",
+  "licence": "MIT",
+  "kind": "library",
+  "summary": "Browse and import CC0 PBR textures, materials, and HDRIs from ambientCG.",
+  "description": "Search ambientCG directly inside the Joinery Add-ons hub and import the PBR texture packs you choose. Joinery downloads them over HTTPS, records each file as a human-import with its CC0-1.0 licence and source URL, and never allows agents to browse or download from the library.",
+  "permissions": {
+    "network": { "hosts": ["ambientcg.com", "cdn3.ambientcg.com", "cdn-l.ambientcg.com"] },
+    "mcp": false,
+    "writes": ["art/imports/ambientcg/**"],
+    "generative": false,
+    "imports_assets": true
+  },
+  "library": {
+    "licences": ["CC0-1.0"],
+    "attribution": "never",
+    "kinds": ["texture", "material", "hdri"]
+  },
+  "entry": {
+    "type": "library",
+    "api": {
+      "base_url": "https://ambientcg.com",
+      "search": "/api/v2/full_json",
+      "item": "/api/v2/full_json",
+      "adapter": "ambientcg"
+    }
+  },
+  "outputs": { "origin": "human-import", "domains": ["materials"] }
+}

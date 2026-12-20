@@ -56,6 +56,12 @@ async function dragHandle(page: Page, axis: string, dx: number, dy: number, modi
 }
 const numbers = async (page: Page) => Promise.all(["x", "y", "z"].map(async (a) => Number(await page.getByTestId(`scene-num-${a}`).inputValue())));
 const saves = async (app: App) => (await app.calls("scene_save")).map((c) => c.args);
+/** What the app asked Godot to do, by op: on its own, or carried by a frame (made, then drawn, in one trip). */
+const sent = async (app: App, op: string) =>
+  (await app.calls())
+    .flatMap((c) => (c.cmd === "scene_call" ? [c.args.request] : c.cmd === "scene_frame" ? ((c.args.request as { edits?: unknown[] }).edits ?? []) : []))
+    .map((r) => r as Record<string, unknown>)
+    .filter((r) => r.op === op);
 
 test.describe("opening a scene", () => {
   test("the chat's Scenes button: every scene by kind, opened beside the conversation", async ({ app, page }) => {
@@ -128,7 +134,10 @@ test.describe("opening a scene", () => {
   test("Files: a scene's Open scene goes to the chat, not a picture inside Files", async ({ app, page }) => {
     await app.open({ view: "files" });
     await page.keyboard.press("ControlOrMeta+p");
-    await page.getByRole("dialog", { name: "Quick open" }).getByLabel("File name").fill("raccoon.tscn");
+    const quick = page.getByRole("dialog", { name: "Quick open" });
+    await quick.getByLabel("File name").fill("raccoon.tscn");
+    // The project's files are found as you type: Enter opens the first once it is listed.
+    await expect(quick.locator(".cmdk-item").first()).toContainText("raccoon.tscn");
     await page.keyboard.press("Enter");
     await page.getByTestId("open-scene").click();
     await expect(view(page)).toHaveAttribute("data-scene", "game/critters/raccoon.tscn");
@@ -160,11 +169,19 @@ test.describe("opening a scene", () => {
     await expect(view(page)).toHaveCount(0);
   });
 
-  test("scene/chat toggles: Scene viewer button is always present in Chat, collapses chat, and switches back", async ({ app, page }) => {
+  test("Scene viewer button shows only in a chat that works on a scene", async ({ app, page }) => {
     await app.open({ chat: SMALL_CHAT });
+    await expect(page.locator("main .chat-title")).toHaveCount(1);
+    await expect(page.getByTestId("scene-reopen")).toHaveCount(0);
+    await app.open({ chat: CIGARETTE_CHAT });
+    await expect(page.getByTestId("scene-reopen")).toBeVisible();
+  });
+
+  test("scene/chat toggles: Scene viewer button collapses chat, and switches back", async ({ app, page }) => {
+    await app.open({ chat: CIGARETTE_CHAT });
     const reopen = page.getByTestId("scene-reopen");
     await expect(reopen).toBeVisible();
-    await expect(reopen).toHaveText("Scene viewer");
+    await expect(reopen).toHaveText("Scene");
     // Before any scene was opened, clicking Scene viewer opens the picker.
     await reopen.click();
     await expect(picker(page)).toBeVisible();
@@ -366,8 +383,9 @@ test.describe("picking and moving by hand", () => {
     expect(save.edits).toEqual([{ node: GRILL, props: { transform: expect.stringMatching(/^Transform3D\(.*, -10\.6\)$/) } }]);
     // The Timeline is read again, so the change shows there.
     await expect.poll(async () => (await app.calls("list_transactions")).length).toBeGreaterThan(listed);
-    // The drag told Godot where it began and how far along which axis.
-    const drags = (await app.calls("scene_call")).map((c) => c.args.request as Record<string, unknown>).filter((r) => r.op === "drag");
+    // The drag told Godot where it began and how far along which axis, each step in the frame that draws it.
+    const drags = await sent(app, "drag");
+    expect((await app.calls("scene_call")).some((c) => (c.args.request as { op: string }).op === "drag")).toBe(false);
     expect(drags.at(-1)).toMatchObject({ node: GRILL, kind: "move", axis: 0, space: "world", snap: 0 });
     expect((drags.at(-1)!.start as number[]).slice(9)).toEqual([-7.4, 0.2, -10.6]);
   });
@@ -409,7 +427,7 @@ test.describe("picking and moving by hand", () => {
     await pickGrill(page);
     await dragHandle(page, "x", 110, 20, "Control");
     await expect.poll(async () => (await saves(app)).length).toBe(1);
-    const drag = (await app.calls("scene_call")).map((c) => c.args.request as Record<string, unknown>).filter((r) => r.op === "drag").at(-1)!;
+    const drag = (await sent(app, "drag")).at(-1)!;
     expect(drag.snap).toBe(0.25);
     const steps = ((await numbers(page))[0] + 7.4) / 0.25;
     expect(steps).toBeGreaterThan(2);
@@ -432,7 +450,7 @@ test.describe("picking and moving by hand", () => {
     const sized = await numbers(page);
     expect(sized[0]).toBeGreaterThan(1.5);
     expect(sized).toEqual([sized[0], sized[0], sized[0]]);
-    const last = (await app.calls("scene_call")).map((c) => c.args.request as Record<string, unknown>).filter((r) => r.op === "drag").at(-1)!;
+    const last = (await sent(app, "drag")).at(-1)!;
     expect(last).toMatchObject({ kind: "size", axis: 3, space: "local" });
   });
 
@@ -488,7 +506,8 @@ test.describe("picking and moving by hand", () => {
     expect(x % 8).toBe(250 % 8);
     expect(x).toBeGreaterThan(250);
     const [save] = await saves(app);
-    expect(save.edits).toEqual([{ node: "Lily", props: { position: `Vector2(${x}, 120)`, rotation: null, scale: null } }]);
+    // Only the line that changed.
+    expect(save.edits).toEqual([{ node: "Lily", props: { position: `Vector2(${x}, 120)` } }]);
     expect(save.summary).toBe("Moved Lily along X");
     // Turn: one angle, in the plane.
     await page.getByTestId("scene-tool-turn").click();
@@ -550,6 +569,11 @@ test.describe("beyond the main window", () => {
     await page.locator('body[data-ready="true"]').waitFor();
     await expect(view(page)).toHaveAttribute("data-scene", HOME);
     await drawn(page);
+    // It draws in slots of its own: the renderer is the project's, and the main window's
+    // scene is never drawn, or edited, in this one's place.
+    const own = String((await app.calls("scene_open")).at(-1)!.args.slot);
+    expect(own).toMatch(/^main-\w+$/);
+    expect(new Set((await app.calls("scene_frame")).map((c) => (c.args.request as { slot?: string }).slot))).toEqual(new Set([own]));
     await expect(composer(page)).toBeVisible();
     await expect(page.locator("#sidebar")).toHaveCount(0);
     await expect(page.getByRole("navigation", { name: "Views" })).toHaveCount(0);
@@ -627,5 +651,257 @@ test.describe("beyond the main window", () => {
     await openScene(page, "raccoon.tscn");
     await expect(page.getByTestId("scene-draft")).toHaveAttribute("data-state", "empty");
     await expect(page.getByTestId("scene-draft")).toContainText("Nothing in raccoon.tscn can be drawn without Godot");
+  });
+});
+
+test.describe("the Inspector", () => {
+  const insp = (page: Page) => page.getByTestId("scene-inspector");
+  const CHAIR = "Rooms/Hangout/ChairA";
+  async function inspectChair(app: App, page: Page) {
+    await app.open({ chat: SMALL_CHAT });
+    await openScene(page, "home_yard.tscn");
+    await drawn(page);
+    // A narrow view keeps the picture clear: the Inspector waits for the header button.
+    await expect(insp(page)).toHaveCount(0);
+    await page.getByTestId("scene-inspector-toggle").click();
+    await expect(insp(page)).toContainText("Pick something");
+    await page.getByTestId("scene-nodes").getByRole("treeitem", { name: /ChairA/ }).click();
+    await expect(insp(page).locator(".who")).toContainText("ChairA");
+  }
+
+  test("every property Godot lists, by class and group; an edit shows at once and is saved soon after as your change", async ({ app, page }) => {
+    await inspectChair(app, page);
+    await expect(insp(page).locator(".who")).toContainText("MeshInstance3D");
+    // Every class open but plain Node; groups folded but the place.
+    for (const open of ["MeshInstance3D", "GeometryInstance3D", "VisualInstance3D", "Node3D", "Transform"]) await expect(insp(page).getByRole("button", { name: open, exact: true })).toHaveAttribute("aria-expanded", "true");
+    for (const folded of ["Node", "Visibility", "Geometry"]) await expect(insp(page).getByRole("button", { name: folded, exact: true })).toHaveAttribute("aria-expanded", "false");
+    // The Inspector came with the frame that drew the pick: no trip of its own.
+    expect(await sent(app, "inspect")).toHaveLength(0);
+    // A switch: on screen at once, made in Godot in the frame that draws it.
+    await insp(page).getByRole("button", { name: "Visibility" }).click();
+    const visible = insp(page).getByRole("switch", { name: "Visible" });
+    await expect(visible).toHaveAttribute("aria-checked", "true");
+    await visible.click();
+    await expect(visible).toHaveAttribute("aria-checked", "false");
+    await expect.poll(async () => (await sent(app, "props")).at(-1)).toMatchObject({ node: CHAIR, props: { visible: "false" } });
+    expect((await app.calls("scene_call")).some((c) => (c.args.request as { op: string }).op === "props")).toBe(false);
+    // Written a moment later, as Godot's own line, under the edit's words.
+    await expect.poll(async () => (await saves(app)).length).toBe(1);
+    expect((await saves(app))[0]).toMatchObject({ summary: "Changed Visible of ChairA", edits: [{ node: CHAIR, props: { visible: "false" } }] });
+    await expect(toastOf(page, "Changed Visible of ChairA. Saved as your change.")).toBeVisible();
+    // Changed from its default: the revert arrow puts it back (saved as not set).
+    await insp(page).getByRole("button", { name: "Reset Visible to its default" }).click();
+    await expect(visible).toHaveAttribute("aria-checked", "true");
+    await expect.poll(async () => (await saves(app)).length).toBe(2);
+    expect((await saves(app))[1]).toMatchObject({ summary: "Reset Visible of ChairA", edits: [{ node: CHAIR, props: { visible: null } }] });
+    // An enum is a menu of Godot's own names.
+    await insp(page).getByRole("button", { name: "Node", exact: true }).click();
+    await insp(page).getByRole("button", { name: "Process" }).click();
+    await insp(page).getByRole("combobox", { name: "Mode" }).click();
+    await insp(page).getByRole("option", { name: "Disabled" }).click();
+    await expect.poll(async () => (await saves(app)).length).toBe(3);
+    expect((await saves(app))[2].edits).toEqual([{ node: CHAIR, props: { process_mode: "4" } }]);
+    // ⌘Z takes it back the same way.
+    await stage(page).focus();
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect(insp(page).getByRole("combobox", { name: "Mode" })).toHaveText("Inherit");
+    await expect.poll(async () => (await saves(app)).length).toBe(4);
+    expect((await saves(app))[3]).toMatchObject({ summary: "Put ChairA back", edits: [{ node: CHAIR, props: { process_mode: null } }] });
+  });
+
+  /** Two scenes open beside the chat, home_yard.tscn showing, ChairA picked in the Inspector. */
+  async function twoScenes(app: App, page: Page, scene: Record<string, number>) {
+    await app.open({ chat: SMALL_CHAT, scene });
+    await openScene(page, "grill.tscn");
+    await drawn(page);
+    await openScene(page, "home_yard.tscn");
+    await drawn(page);
+    await page.getByTestId("scene-inspector-toggle").click();
+    await page.getByTestId("scene-nodes").getByRole("treeitem", { name: /ChairA/ }).click();
+    await expect(insp(page).locator(".who")).toContainText("ChairA");
+    await insp(page).getByRole("button", { name: "Visibility" }).click();
+  }
+
+  test("an edit Godot answers late is saved into the scene it was made in", async ({ app, page }) => {
+    await twoScenes(app, page, { frameMs: 700 });
+    await insp(page).getByRole("switch", { name: "Visible" }).click();
+    // Straight on to the other scene while Godot is still making the edit.
+    await view(page).getByRole("tab", { name: /grill\.tscn/ }).click();
+    await expect(view(page)).toHaveAttribute("data-scene", "game/hangout/grill.tscn");
+    await expect.poll(async () => (await saves(app)).length).toBe(1);
+    expect((await saves(app))[0]).toMatchObject({ path: HOME, edits: [{ node: CHAIR, props: { visible: "false" } }] });
+    // It is the chair's, not the grill's: nothing of it on the grill's undo list.
+    await expect(page.getByTestId("scene-undo")).toBeDisabled();
+  });
+
+  test("leaving a scene right after an edit doesn't wait for it to be written", async ({ app, page }) => {
+    await twoScenes(app, page, { saveMs: 4000 });
+    await insp(page).getByRole("switch", { name: "Visible" }).click();
+    await expect.poll(async () => (await sent(app, "props")).length).toBe(1);
+    const opens = (await app.calls("scene_open")).length;
+    await view(page).getByRole("tab", { name: /grill\.tscn/ }).click();
+    // The other scene opens at once; the write goes on behind it, into the scene it belongs to.
+    await expect.poll(async () => (await app.calls("scene_open")).length, { timeout: 2500 }).toBeGreaterThan(opens);
+    await expect(view(page)).toHaveAttribute("data-scene", "game/hangout/grill.tscn");
+    await expect.poll(async () => (await saves(app)).length).toBe(1);
+    expect((await saves(app))[0]).toMatchObject({ path: HOME });
+    await expect(toastOf(page, "Changed Visible of ChairA. Saved as your change.")).toBeVisible({ timeout: 8000 });
+    // The app was told the batch as it waited, so quitting before it is written still writes it.
+    expect((await app.calls("scene_waiting")).at(-1)!.args).toMatchObject({ batch: { path: HOME, edits: [{ node: CHAIR, props: { visible: "false" } }] } });
+    expect((await saves(app))[0].waiting).toBe((await app.calls("scene_waiting")).at(-1)!.args.key);
+  });
+
+  test("edits made close together are one change, written once", async ({ app, page }) => {
+    await inspectChair(app, page);
+    await insp(page).getByRole("button", { name: "Visibility" }).click();
+    await insp(page).getByRole("switch", { name: "Visible" }).click();
+    await insp(page).getByRole("button", { name: "Geometry", exact: true }).click();
+    await insp(page).getByRole("combobox", { name: "Cast Shadow" }).click();
+    await insp(page).getByRole("option", { name: "Off", exact: true }).click();
+    await expect.poll(async () => (await saves(app)).length).toBe(1);
+    await page.waitForTimeout(1200);
+    expect(await saves(app)).toHaveLength(1);
+    expect((await saves(app))[0]).toMatchObject({ summary: "Changed ChairA", edits: [{ node: CHAIR, props: { visible: "false", cast_shadow: "0" } }] });
+    // Both are still separate steps of ⌘Z.
+    await expect(page.getByTestId("scene-undo")).toBeEnabled();
+  });
+
+  test("a number scrubs: drag across it, the picture follows, letting go is one edit", async ({ app, page }) => {
+    await inspectChair(app, page);
+    await insp(page).getByRole("button", { name: "Geometry", exact: true }).click();
+    const field = insp(page).getByRole("spinbutton", { name: "Transparency" });
+    const box = (await field.boundingBox())!;
+    const frames = (await app.calls("scene_frame")).length;
+    await page.mouse.move(box.x + 10, box.y + box.height / 2);
+    await page.mouse.down();
+    for (let i = 1; i <= 5; i++) await page.mouse.move(box.x + 10 + i * 8, box.y + box.height / 2);
+    // Held: each value is drawn, nothing is written yet.
+    await expect.poll(async () => (await sent(app, "props")).length).toBeGreaterThan(0);
+    expect((await app.calls("scene_frame")).length).toBeGreaterThan(frames);
+    await page.mouse.up();
+    await expect(field).toHaveAttribute("aria-valuenow", "0.4");
+    await expect.poll(async () => (await saves(app)).length).toBe(1);
+    expect((await saves(app))[0]).toMatchObject({ summary: "Changed Transparency of ChairA", edits: [{ node: CHAIR, props: { transparency: "0.4" } }] });
+  });
+
+  test("a 3D node's place: typed in the Inspector, kept by Godot as one transform line", async ({ app, page }) => {
+    await inspectChair(app, page);
+    const y = insp(page).getByRole("spinbutton", { name: "Position y" });
+    await y.fill("2.5");
+    await y.press("Enter");
+    await expect.poll(async () => (await sent(app, "props")).at(-1)).toMatchObject({ node: CHAIR, props: { position: "Vector3(-5.2, 2.5, -8.2)" } });
+    await expect.poll(async () => (await saves(app)).length).toBe(1);
+    expect((await saves(app))[0].edits).toEqual([{ node: CHAIR, props: { transform: expect.stringMatching(/, -5\.2, 2\.5, -8\.2\)$/) } }]);
+    // The handles and the footer's numbers follow.
+    await expect(page.getByTestId("scene-num-y")).toHaveValue("2.5");
+  });
+
+  test("resources: a file picked from the project's own, a built-in one opened in place", async ({ app, page }) => {
+    await inspectChair(app, page);
+    // A file: its name, opened or replaced by another of its type.
+    const mesh = insp(page).locator('[data-prop="mesh"]');
+    await expect(mesh).toContainText("chair.tres");
+    await mesh.getByRole("button", { name: "Pick a file for Mesh" }).click();
+    await expect(page.getByRole("menu", { name: "Mesh files" }).getByRole("menuitem")).toHaveCount(3);
+    expect((await sent(app, "resources")).at(-1)).toMatchObject({ types: "Mesh" });
+    await page.getByRole("menuitem", { name: /kettle\.tres/ }).click();
+    await expect(mesh).toContainText("kettle.tres");
+    await expect.poll(async () => (await saves(app)).length).toBe(1);
+    expect((await saves(app))[0].edits).toEqual([{ node: CHAIR, props: { mesh: 'Resource("res://art/props/kettle.tres")' } }]);
+    // Built in: opened in place, its own properties edited and saved in its own section.
+    await insp(page).getByRole("button", { name: "Geometry", exact: true }).click();
+    const material = insp(page).locator('[data-prop="material_override"]');
+    await expect(material.getByRole("button", { name: "StandardMaterial3D" })).toHaveAttribute("title", /built into this scene/);
+    await material.getByRole("button", { name: "StandardMaterial3D" }).click();
+    await expect(material.getByRole("button", { name: "StandardMaterial3D" })).toHaveAttribute("aria-expanded", "true");
+    const metallic = insp(page).getByRole("spinbutton", { name: "Metallic" });
+    await expect(metallic).toBeVisible();
+    await metallic.fill("0.5");
+    await metallic.press("Enter");
+    await expect.poll(async () => (await saves(app)).length).toBe(2);
+    expect((await saves(app))[1].edits).toEqual([{ node: CHAIR, resource: ["material_override"], props: { metallic: "0.5" } }]);
+    // The filter finds properties anywhere, inside opened resources too.
+    await insp(page).getByRole("textbox", { name: "Filter properties" }).fill("metal");
+    await expect(insp(page).locator("[data-prop]")).toHaveCount(2);
+    await insp(page).getByRole("textbox", { name: "Filter properties" }).fill("nothing like it");
+    await expect(insp(page)).toContainText("No property matches");
+  });
+
+  test("an enum opens the app's own menu, by pointer and by keys", async ({ app, page }) => {
+    await inspectChair(app, page);
+    await insp(page).getByRole("button", { name: "Geometry", exact: true }).click();
+    const field = insp(page).getByRole("combobox", { name: "Cast Shadow" });
+    await expect(field).toHaveText("On");
+    // No system pop-up: the menu is the app's, with Godot's names and the chosen one marked.
+    await expect(insp(page).locator("select")).toHaveCount(0);
+    await field.click();
+    const menu = insp(page).getByRole("listbox", { name: "Cast Shadow" });
+    await expect(menu).toHaveClass(/\bmenu\b/);
+    await expect(menu.getByRole("option")).toHaveText(["Off", "On", "Double-Sided", "Shadows Only"]);
+    await expect(menu.getByRole("option", { name: "On", exact: true })).toHaveAttribute("aria-selected", "true");
+    await expect(menu.getByRole("option", { name: "On", exact: true })).toBeFocused();
+    // Escape puts it away and leaves the field as it was.
+    await page.keyboard.press("Escape");
+    await expect(menu).toHaveCount(0);
+    await expect(field).toBeFocused();
+    // Keys: down opens it, down again moves on, Enter chooses.
+    await page.keyboard.press("ArrowDown");
+    await expect(menu.getByRole("option", { name: "On", exact: true })).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Enter");
+    await expect(field).toHaveText("Double-Sided");
+    await expect.poll(async () => (await saves(app)).length).toBe(1);
+    expect((await saves(app))[0].edits).toEqual([{ node: CHAIR, props: { cast_shadow: "2" } }]);
+    // A click outside puts it away too.
+    await field.click();
+    await expect(menu).toBeVisible();
+    await insp(page).locator(".who").click();
+    await expect(menu).toHaveCount(0);
+  });
+
+  test("a text over several lines is saved as Godot writes it and shown as typed", async ({ app, page }) => {
+    await inspectChair(app, page);
+    await insp(page).getByRole("button", { name: "Node", exact: true }).click();
+    await insp(page).getByRole("button", { name: "Editor Description" }).click();
+    const text = insp(page).getByRole("textbox", { name: "Editor Description" });
+    await text.fill('Two lines,\nthe second "quoted" with a \\ backslash');
+    await text.blur();
+    // Godot keeps the line break inside the string and escapes only quotes and backslashes.
+    await expect.poll(async () => (await saves(app)).length).toBe(1);
+    expect((await saves(app))[0].edits).toEqual([{ node: CHAIR, props: { editor_description: '"Two lines,\nthe second \\"quoted\\" with a \\\\ backslash"' } }]);
+    // Read back from Godot's text, the field shows what was typed: no escapes doubling up.
+    await expect(text).toHaveValue('Two lines,\nthe second "quoted" with a \\ backslash');
+    await text.fill('Two lines,\nstill "quoted"');
+    await text.blur();
+    await expect.poll(async () => (await saves(app)).length).toBe(2);
+    await expect(text).toHaveValue('Two lines,\nstill "quoted"');
+  });
+
+  test("a node the script points at is shown by name", async ({ app, page }) => {
+    await app.open({ chat: SMALL_CHAT });
+    await openScene(page, "home_yard.tscn");
+    await drawn(page);
+    await pickGrill(page);
+    await page.getByTestId("scene-inspector-toggle").click();
+    const chair = insp(page).locator('[data-prop="chair"]');
+    await expect(chair).toContainText("ChairA");
+    await expect(chair).not.toContainText("None");
+    await expect(chair.locator(".res-name")).toHaveAttribute("title", /\.\.\/ChairA/);
+  });
+
+  test("hides and shows from the header", async ({ app, page }) => {
+    await app.open({ chat: SMALL_CHAT });
+    await openScene(page, "home_yard.tscn");
+    await drawn(page);
+    await expect(insp(page)).toHaveCount(0);
+    await page.getByTestId("scene-inspector-toggle").click();
+    await expect(insp(page)).toBeVisible();
+    if (process.env.INSPECTOR_SHOT) {
+      await pickGrill(page);
+      await expect(insp(page).locator(".who")).toContainText("Grill");
+      await page.getByTestId("scene-view").screenshot({ path: process.env.INSPECTOR_SHOT });
+    }
+    await page.getByTestId("scene-inspector-toggle").click();
+    await expect(insp(page)).toHaveCount(0);
   });
 });

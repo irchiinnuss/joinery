@@ -1,7 +1,7 @@
 <script lang="ts">
+  import MorphIcon from "../components/MorphIcon.svelte";
   // A sound's Before and After: two waveforms and A/B play. One plays at a time,
   // switching keeps the position, and nothing plays until the user asks.
-  import Icon from "../components/Icon.svelte";
 
   let { before, after }: { before: string | null; after: string | null } = $props();
   const sides = $derived([{ id: "a", label: "Before", url: before }, { id: "b", label: "After", url: after }] as const);
@@ -71,7 +71,7 @@
     <div class="side" data-side={s.label.toLowerCase()}>
       <div class="head">
         <button class="btn sm" disabled={!s.url} aria-label="{playing === i ? 'Pause' : 'Play'} {s.label}" onclick={() => play(i)}>
-          <Icon name={playing === i ? "pause" : "play"} cls="sm" />{s.id.toUpperCase()} · {s.label}
+          <MorphIcon name={playing === i ? "pause" : "play"} cls="sm" />{s.id.toUpperCase()} · {s.label}
         </button>
         <span class="t3">{s.url ? info[i] : s.id === "a" ? "No Before: the change made this sound." : "No After: removed, or not kept any more."}</span>
       </div>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { expand } from "../lib/motion";
   import { onMount } from "svelte";
   import Icon from "../components/Icon.svelte";
   import FormCheck from "../components/FormCheck.svelte";
@@ -261,7 +262,7 @@
         </label>
         <button class="disclose" aria-expanded={w.advancedOpen} onclick={() => (w.advancedOpen = !w.advancedOpen)}><Icon name="chevR" cls="sm {w.advancedOpen ? 'rot' : ''}" />Advanced</button>
         {#if w.advancedOpen}
-          <fieldset class="radios">
+          <fieldset class="radios" transition:expand>
             <legend>Renderer</legend>
             {#each [["forward_plus", "Forward+", "Best for desktop"], ["mobile", "Mobile", "Phones and tablets"], ["gl_compatibility", "Compatibility", "Older or web hardware"]] as [value, label, note] (value)}
               <label class="radio"><FormCheck kind="radio" name="renderer" {value} checked={w.renderer === value} onchange={(on) => { if (on) w.renderer = value as typeof w.renderer; }} />{label}<span class="t3"> – {note}</span></label>
@@ -542,9 +543,9 @@
   .drop.tile { grid-column: auto; height: auto; aspect-ratio: 4 / 3; }
   .err-line { display: flex; gap: 12px; align-items: center; color: var(--bad-text); font-size: 13px; }
   .swatches { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-  .swatch { position: relative; width: 32px; height: 32px; border-radius: var(--r-md); border: 1px solid var(--line-strong); cursor: pointer; }
+  .swatch { position: relative; width: 32px; height: 32px; border-radius: var(--r-md); border: 1px solid var(--line-strong); cursor: default; }
   .swatch.empty { border-style: dashed; }
-  .swatch input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+  .swatch input { position: absolute; inset: 0; opacity: 0; cursor: default; }
   .doc { display: flex; gap: 8px; align-items: center; font-size: 13px; }
   .sumbtn { font-size: 12px; max-width: 360px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .progress { height: 4px; border-radius: var(--r-full); background: var(--bg-active); overflow: hidden; }

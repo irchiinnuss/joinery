@@ -1110,6 +1110,118 @@ pub fn export_reveal(path: String) -> Result<(), AppError> {
     crate::files::reveal(&target)
 }
 
+// ---------- local Web export preview server (COOP/COEP for Godot 4 WebAssembly) ----------
+
+struct WebPreviewHandle {
+    stop: watch::Sender<bool>,
+    url: String,
+}
+
+fn web_preview_slot() -> &'static Mutex<Option<WebPreviewHandle>> {
+    static SLOT: OnceLock<Mutex<Option<WebPreviewHandle>>> = OnceLock::new();
+    SLOT.get_or_init(Default::default)
+}
+
+fn web_mime(path: &Path) -> &'static str {
+    match path.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase().as_str() {
+        "html" | "htm" => "text/html; charset=utf-8",
+        "js" | "mjs" => "application/javascript; charset=utf-8",
+        "wasm" => "application/wasm",
+        "pck" => "application/octet-stream",
+        "css" => "text/css; charset=utf-8",
+        "json" => "application/json; charset=utf-8",
+        "png" => "image/png",
+        "svg" => "image/svg+xml",
+        "ico" => "image/x-icon",
+        "wav" => "audio/wav",
+        "ogg" => "audio/ogg",
+        _ => "application/octet-stream",
+    }
+}
+
+/// Start a localhost HTTP server with COOP/COEP headers for a Godot Web export directory.
+#[tauri::command]
+pub async fn export_web_preview_start(dir: String) -> Result<String, AppError> {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::net::TcpListener;
+
+    let raw = PathBuf::from(&dir);
+    let root = if raw.is_file() {
+        raw.parent().map(Path::to_path_buf).unwrap_or(raw)
+    } else {
+        raw
+    };
+    let root = root.canonicalize().map_err(|_| AppError::Project("Web export folder does not exist.".into()))?;
+    if !root.is_dir() {
+        return Err(AppError::Project("Web export path is not a folder.".into()));
+    }
+    // Stop any previous preview server first.
+    let _ = export_web_preview_stop().await;
+
+    let listener = TcpListener::bind("127.0.0.1:0")
+        .await
+        .map_err(|e| AppError::Project(format!("Could not bind local preview port: {e}")))?;
+    let port = listener.local_addr().map_err(|e| AppError::Project(e.to_string()))?.port();
+    let url = format!("http://127.0.0.1:{port}/");
+    let (stop_tx, mut stop_rx) = watch::channel(false);
+
+    let serve_root = root.clone();
+    tokio::spawn(async move {
+        loop {
+            tokio::select! {
+                _ = stop_rx.changed() => break,
+                accepted = listener.accept() => {
+                    let Ok((mut stream, _)) = accepted else { break };
+                    let root = serve_root.clone();
+                    tokio::spawn(async move {
+                        let mut buf = [0u8; 4096];
+                        let Ok(n) = stream.read(&mut buf).await else { return };
+                        let req = String::from_utf8_lossy(&buf[..n]);
+                        let req_path = req
+                            .lines()
+                            .next()
+                            .and_then(|l| l.split_whitespace().nth(1))
+                            .unwrap_or("/");
+                        let clean = req_path.split('?').next().unwrap_or("/").trim_start_matches('/');
+                        let rel = if clean.is_empty() { "index.html" } else { clean };
+                        let candidate = root.join(rel);
+                        let (status, mime, body) = match candidate.canonicalize() {
+                            Ok(p) if p.starts_with(&root) && p.is_file() => match tokio::fs::read(&p).await {
+                                Ok(bytes) => ("200 OK", web_mime(&p), bytes),
+                                Err(_) => ("500 Internal Server Error", "text/plain", b"Read error".to_vec()),
+                            },
+                            _ => ("404 Not Found", "text/plain", b"Not found".to_vec()),
+                        };
+                        let header = format!(
+                            "HTTP/1.1 {status}\r\nContent-Type: {mime}\r\nContent-Length: {}\r\nCross-Origin-Opener-Policy: same-origin\r\nCross-Origin-Embedder-Policy: require-corp\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n",
+                            body.len()
+                        );
+                        let _ = stream.write_all(header.as_bytes()).await;
+                        let _ = stream.write_all(&body).await;
+                    });
+                }
+            }
+        }
+    });
+
+    if let Ok(mut slot) = web_preview_slot().lock() {
+        *slot = Some(WebPreviewHandle { stop: stop_tx, url: url.clone() });
+    }
+    Ok(url)
+}
+
+/// Stop the running local Web export preview server, if any.
+#[tauri::command]
+pub async fn export_web_preview_stop() -> Result<bool, AppError> {
+    let prev = web_preview_slot().lock().ok().and_then(|mut s| s.take());
+    if let Some(handle) = prev {
+        let _ = handle.stop.send(true);
+        let _ = &handle.url;
+        return Ok(true);
+    }
+    Ok(false)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

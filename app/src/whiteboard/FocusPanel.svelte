@@ -1,12 +1,18 @@
 <script lang="ts">
+  import MorphIcon from "../components/MorphIcon.svelte";
   import { onDestroy } from "svelte";
   import Icon from "../components/Icon.svelte";
   import ToolGlyph from "../components/ToolGlyph.svelte";
   import ProviderMark from "../components/ProviderMark.svelte";
   import WorkStatus from "./WorkStatus.svelte";
   import LiveFrame from "./LiveFrame.svelte";
+  import WorkDiff from "./WorkDiff.svelte";
+  import { openFile } from "../files/state.svelte";
   import ReviewActions from "./ReviewActions.svelte";
-  import { go, openChat } from "../lib/store.svelte";
+  import ModelOrbit from "../components/ModelOrbit.svelte";
+  import { ChangePictures } from "../lib/reviewPictures.svelte";
+  import { fileUrl } from "../lib/api";
+  import { app, data, go, openChat } from "../lib/store.svelte";
   import { agentName, toolInfo } from "../lib/format";
   import { sameText } from "../lib/sameText";
   import { reduced } from "../lib/motion";
@@ -14,8 +20,8 @@
   import { STATE_WORD } from "./words";
   import type { Work } from "./types";
 
-  /** The focused piece of work, in a 400px panel beside the canvas: a bigger live
-   *  view, "How it was made" (a replay of the frames the board has kept, ADR 0096),
+  /** The focused piece of work, in a panel beside the canvas (400px, or 680px wider):
+   *  a bigger live view, or the model itself in 3D to turn and zoom, "How it was made" (a replay of the frames the board has kept, ADR 0096),
    *  its step log, the chat's plan and helpers when it has them, and a way to its chat.
    *  It is the Whiteboard's right pane: the top bar's right-pane toggle opens and closes it.
    *  Watching only: nothing here reaches the tool. */
@@ -70,29 +76,76 @@
     void openChat(work.chat.id);
     go("chat");
   }
+  // ---- the model in 3D ----
+  const MODEL = /\.(glb|gltf)$/i;
+  /** The change this work belongs to: its own once the request ended, otherwise the
+   *  one being made now (its stage holds the model as it stands). */
+  const tx = $derived.by(() => {
+    if (work.txId) return data.txs.find((t) => t.id === work.txId);
+    if (work.state === "accepted" || work.state === "discarded") return undefined;
+    return data.txs.filter((t) => t.state === "new" || t.state === "staging").sort((a, b) => b.created - a.created)[0];
+  });
+  const pictures = new ChangePictures(() => ({ project: app.project?.path, tx: work.txId ? tx : undefined }));
+  const target = $derived(!work.turn && MODEL.test(work.target) ? work.target.replace(/^res:\/\//, "") : "");
+  /** Model files that didn't load: the next place to find it is tried. */
+  let bad = $state.raw(new Set<string>());
+  const model = $derived.by(() => {
+    const s = pictures.shot;
+    if (s && (s.afterModel || s.beforeModel))
+      return { key: `${tx?.id}\n${s.path}`, after: s.afterModel ?? null, before: s.afterModel ? (s.beforeModel ?? null) : null, placeholder: s.after ?? s.before, fail: (u: string) => pictures.fail(u) };
+    const project = app.project?.path;
+    if (!project || !target || work.state === "discarded") return null;
+    const staged = tx && !work.txId ? fileUrl(project, `.joinery/transactions/${tx.id}/stage/${target}`) : null;
+    const url = staged && !bad.has(staged) ? staged : fileUrl(project, target);
+    if (bad.has(url)) return null;
+    return { key: url, after: url, before: null, placeholder: work.frames.at(-1)?.image ?? null, fail: (u: string) => (bad = new Set([...bad, u])) };
+  });
+  /** The picture while it's being made; the model to inspect once it isn't (or as chosen). */
+  let pick = $state<"" | "frames" | "model">("");
+  /** A file written in code: what it changed, not a picture of it. */
+  const code = $derived(!work.turn && work.tool === "code" && !!work.target);
+  /** Something to look at above the facts: the model, the file, a frame, a waveform.
+   *  Work with only steps has none; its steps are listed below. */
+  const view = $derived(model ? pick || (work.state === "live" ? "frames" : "model") : code ? "code" : work.frames.length || work.peaks.length || (work.mode === "frame" && work.state === "live") ? "frames" : "");
+
   const t0 = $derived(work.startedAt);
   const mark = (at: number) => elapsed(t0, at);
 </script>
 
-<section class="focus" aria-label="Focused: {name}" data-focus={work.id}>
+<section class="focus" class:wide={board.wide} aria-label="Focused: {name}" data-focus={work.id}>
   <header class="fh">
     <ToolGlyph tool={work.tool} size="lg" />
     <div class="fh-t">
       <span class="ttl" title={name}>{name}</span>
-      <span class="sub mono" title={work.target}>{work.sub ? "Helper" : toolInfo(work.tool).name}{#if work.target && !work.turn} · {work.target}{/if}</span>
+      {#if work.sub || (work.target && !work.turn) || toolInfo(work.tool).name !== name}<span class="sub mono" title={work.target}>{work.sub ? "Helper" : toolInfo(work.tool).name}{#if work.target && !work.turn} · {work.target}{/if}</span>{/if}
     </div>
     <WorkStatus state={work.state} />
+    <button class="icon-btn" aria-label={board.wide ? "Narrower" : "Wider"} aria-pressed={board.wide} title={board.wide ? "Narrower" : "Wider, to look closer"} onclick={() => (board.wide = !board.wide)}><Icon name="maximize" /></button>
     <button class="icon-btn" aria-label="Close" title="Close (Esc)" onclick={closeFocus}><Icon name="x" /></button>
   </header>
 
-  <div class="big" class:replaying>
-    <LiveFrame {work} at={replaying ? index : -1} lines={18} />
-    {#if replaying}<span class="replay-tag">Replay · frame {index + 1} of {work.frames.length}</span>{/if}
+  {#if view}
+  <div class="big" class:replaying class:tall={view === "code"} data-view={view}>
+    {#if view === "code"}
+      <WorkDiff {work} />
+    {:else if view === "model" && model}
+      {#key model.key}<ModelOrbit after={model.after} before={model.before} placeholder={model.placeholder} onfail={model.fail} />{/key}
+    {:else}
+      <LiveFrame {work} at={replaying ? index : -1} lines={18} />
+      {#if replaying}<span class="replay-tag">Replay · frame {index + 1} of {work.frames.length}</span>{/if}
+    {/if}
+    {#if model}
+      <div class="seg sm views" role="radiogroup" aria-label="Show">
+        <button role="radio" aria-checked={view === "frames"} onclick={() => (pick = "frames")}>{work.state === "live" ? "Live" : "Picture"}</button>
+        <button role="radio" aria-checked={view === "model"} title="Turn and zoom the model" onclick={() => (pick = "model")}>3D</button>
+      </div>
+    {/if}
   </div>
+  {/if}
 
-  {#if work.mode === "frame" && work.frames.length > 1}
+  {#if view === "frames" && work.mode === "frame" && work.frames.length > 1}
     <div class="scrub" role="group" aria-label="How it was made">
-      {#if canPlay}<button class="icon-btn" aria-label={board.playing ? "Pause" : "Replay how it was made"} onclick={play}><Icon name={board.playing ? "pause" : "play"} /></button>{/if}
+      {#if canPlay}<button class="icon-btn" aria-label={board.playing ? "Pause" : "Replay how it was made"} onclick={play}><MorphIcon name={board.playing ? "pause" : "play"} /></button>{/if}
       <div class="track">
         <input type="range" min="0" max={work.frames.length - 1} step="1" value={index} oninput={scrub} aria-label="How it was made" aria-valuetext="Frame {index + 1} of {work.frames.length}: {work.frames[index]?.step}" />
         <div class="ticks" aria-hidden="true">{#each work.frames as _f, i (i)}<i class:on={i <= index} style:left="{work.frames.length > 1 ? (i / (work.frames.length - 1)) * 100 : 0}%"></i>{/each}</div>
@@ -103,7 +156,7 @@
   {/if}
 
   <div class="meta">
-    <div class="step" class:pending={work.state === "review" && !replaying}>{shownStep}</div>
+    <div class="now-step" class:pending={work.state === "review" && !replaying}>{shownStep}</div>
     {#if work.state === "live"}<div class="progress"><i style:transform="scaleX({work.progress < 0 ? 0.3 : Math.max(0.04, work.progress)})"></i></div>{/if}
     <div class="who">
       <ProviderMark agent={c.agent} size={14} />
@@ -114,6 +167,7 @@
     <div class="acts">
       {#if work.state === "review"}<ReviewActions {work} size="md" />{/if}
       <span class="sp"></span>
+      {#if code}<button class="btn ghost" onclick={() => void openFile(work.target)}><Icon name="fileCode" cls="sm" />Open in Files</button>{/if}
       <button class="btn ghost" onclick={toChat}><Icon name="chat" cls="sm" />Go to chat</button>
     </div>
   </div>
@@ -151,12 +205,18 @@
 </section>
 
 <style>
-  .focus { display: flex; flex-direction: column; min-height: 0; width: 400px; flex: none; background: var(--bg-raised); border-left: 1px solid var(--divider); box-shadow: var(--shadow-lg); overflow: auto; }
+  .focus { display: flex; flex-direction: column; min-height: 0; width: 400px; transition: width var(--t-med) var(--ease-out); flex: none; background: var(--bg-raised); border-left: 1px solid var(--divider); box-shadow: var(--shadow-lg); overflow: auto; }
+  .focus.wide { width: min(680px, 60vw); }
+  .views { position: absolute; top: 10px; right: 10px; z-index: 2; background: var(--overlay); }
+  .views button { color: var(--on-overlay); }
+  .views button[aria-checked="true"] { background: color-mix(in srgb, var(--on-overlay) 18%, transparent); color: var(--on-overlay); }
   .fh { display: flex; align-items: center; gap: 10px; padding: 12px 12px 12px 16px; border-bottom: 1px solid var(--line); }
   .fh-t { display: flex; flex-direction: column; min-width: 0; flex: 1; }
   .ttl { font-size: 14px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .sub { color: var(--text-3); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .big { position: relative; aspect-ratio: 4 / 3; flex: none; overflow: hidden; border-bottom: 1px solid var(--line); }
+  /* A file is as tall as it is (up to about half the window), then scrolls in its own box. */
+  .big.tall { aspect-ratio: auto; }
   .replay-tag { position: absolute; top: 10px; left: 10px; display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; border-radius: var(--r-full); background: var(--overlay); color: var(--on-overlay); font-size: 12px; font-weight: 500; }
   .scrub { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--line); }
   .track { position: relative; flex: 1; height: 24px; display: grid; align-items: center; }
@@ -166,8 +226,9 @@
   .ticks i.on { background: var(--text-3); }
   .when { font-size: 12px; min-width: 32px; text-align: right; }
   .meta { display: flex; flex-direction: column; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
-  .step { font-size: 13px; color: var(--text); }
-  .step.pending { color: var(--pending-text); font-weight: 500; }
+  /* Not `.step`: theme.css gives that a fixed 30 px row, which a long step spilled out of. */
+  .now-step { font-size: 13px; color: var(--text); overflow-wrap: anywhere; }
+  .now-step.pending { color: var(--pending-text); font-weight: 500; }
   .who { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text-2); min-width: 0; }
   .chat { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .acts { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }

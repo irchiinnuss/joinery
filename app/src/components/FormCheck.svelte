@@ -68,7 +68,7 @@
   .jc { position: relative; display: inline-grid; place-items: center; flex: none; width: 16px; height: 16px; vertical-align: middle; }
   .jc-switch { width: 28px; }
   /* 24px hit area around the 16px box; transparent, never drawn. */
-  .jc-input { position: absolute; inset: -4px; width: auto; height: auto; margin: 0; padding: 0; opacity: 0; appearance: none; -webkit-appearance: none; cursor: pointer; z-index: 1; }
+  .jc-input { position: absolute; inset: -4px; width: auto; height: auto; margin: 0; padding: 0; opacity: 0; appearance: none; -webkit-appearance: none; cursor: default; z-index: 1; }
   .jc-input:disabled { cursor: not-allowed; }
   .jc-box {
     width: 100%; height: 100%; box-sizing: border-box; display: grid; place-items: center;

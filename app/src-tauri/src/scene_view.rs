@@ -388,19 +388,40 @@ fn scene_path(dir: &Path, path: &str, before_of: Option<&str>) -> Result<String,
     }
 }
 
-/// Requests the webview may make of the renderer, and the keys each may carry.
+/// Requests the webview may make of the renderer, and the keys each may carry. A frame may
+/// carry edits (`edits`: set, drag or props, each checked the same way) drawn in that frame,
+/// and ask for the picked node's place (`get`) and Inspector (`inspect`, `open`) with it.
 fn checked(request: &Value) -> Result<Value, AppError> {
-    const OPS: &[&str] = &["frame", "pick", "get", "set", "drag", "close"];
+    const OPS: &[&str] = &["frame", "pick", "get", "set", "drag", "close", "inspect", "props", "resources"];
+    const EDITS: &[&str] = &["set", "drag", "props"];
     const KEYS: &[&str] = &[
         "op", "slot", "w", "h", "quality", "fmt", "yaw", "pitch", "dist", "pan", "zoom", "camera", "focus", "select", "space", "x", "y", "node", "transform", "position", "rotation", "scale",
-        "start", "kind", "axis", "amount", "snap",
+        "start", "kind", "axis", "amount", "snap", "props", "sub", "get", "inspect", "open",
     ];
     let object = request.as_object().ok_or_else(|| AppError::Project("Not a request.".into()))?;
     let op = object.get("op").and_then(Value::as_str).unwrap_or("");
     if !OPS.contains(&op) {
         return Err(AppError::Project(format!("The scene view doesn't do \"{op}\".")));
     }
-    Ok(Value::Object(object.iter().filter(|(k, _)| KEYS.contains(&k.as_str())).map(|(k, v)| (k.clone(), v.clone())).collect()))
+    let own: &[&str] = match op {
+        "resources" => &["types", "fresh"],
+        "frame" => &["edits"],
+        _ => &[],
+    };
+    let mut out: serde_json::Map<String, Value> = object.iter().filter(|(k, _)| KEYS.contains(&k.as_str()) || own.contains(&k.as_str())).map(|(k, v)| (k.clone(), v.clone())).collect();
+    if let Some(edits) = out.get("edits") {
+        let list = edits.as_array().ok_or_else(|| AppError::Project("Not a list of edits.".into()))?;
+        let mut kept = Vec::with_capacity(list.len());
+        for edit in list {
+            let edit = checked(edit)?;
+            if !EDITS.contains(&edit["op"].as_str().unwrap_or("")) {
+                return Err(AppError::Project("A frame carries only edits.".into()));
+            }
+            kept.push(edit);
+        }
+        out.insert("edits".into(), Value::Array(kept));
+    }
+    Ok(Value::Object(out))
 }
 
 /// The open request for a scene: `frame` is how the camera fits it, "level" (the middle 90%
@@ -443,7 +464,8 @@ pub async fn scene_frame(project: String, mode: String, request: Value) -> Resul
     blocking(move || ask(&dir, &mode, &request).map(|(head, payload)| tauri::ipc::Response::new(pack(&head, &payload)))).await
 }
 
-/// Anything else asked of the renderer: pick, get, set, drag, close.
+/// Anything else asked of the renderer: pick, get, set, drag, close, and the Inspector's
+/// inspect, props and resources.
 #[tauri::command]
 pub async fn scene_call(project: String, mode: String, request: Value) -> Result<Value, AppError> {
     let dir = resolve_project(&project)?;
@@ -469,19 +491,33 @@ pub async fn scene_stop(project: String) -> Result<usize, AppError> {
     blocking(move || Ok(sweep(Duration::ZERO, Some(&dir)))).await
 }
 
-/// One node's change by hand: the properties to set (Godot's own text) or take out (null).
-#[derive(Debug, Clone, serde::Deserialize)]
+/// One node's change by hand: the properties to set (Godot's own text) or take out (null),
+/// on the node or on one of the scene's own built-in resources it holds (`resource`: the
+/// property path to it, `["mesh"]`; empty for the node itself). `order`: the property names
+/// as Godot lists them for it, so a new line goes where Godot itself would write it.
+#[derive(Debug, Clone, Default, serde::Deserialize)]
 pub struct NodeEdit {
     pub node: String,
+    #[serde(default)]
+    pub resource: Vec<String>,
     pub props: std::collections::BTreeMap<String, Option<String>>,
+    #[serde(default)]
+    pub order: Vec<String>,
 }
 
-/// `text` with the edits made (scene_tscn::set_props for each).
+/// `text` with the edits made (scene_tscn::set_props_ordered for each). A resource file a
+/// value names gets its `[ext_resource]` line, typed by its extension alone.
 pub fn apply_edits(text: &str, edits: &[NodeEdit]) -> Result<String, AppError> {
+    apply_edits_in(None, text, edits)
+}
+
+/// The same, with the project's files read for each new `[ext_resource]` line's type and uid.
+pub fn apply_edits_in(project: Option<&Path>, text: &str, edits: &[NodeEdit]) -> Result<String, AppError> {
+    let info = |path: &str| project.map(|p| scene_tscn::ext_info(p, path)).unwrap_or_else(|| scene_tscn::ext_info(Path::new("/nonexistent"), path));
     let mut out = text.to_owned();
     for edit in edits {
         let props: Vec<(String, Option<String>)> = edit.props.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
-        out = scene_tscn::set_props(&out, &edit.node, &props)?;
+        out = scene_tscn::set_props_ordered(&out, &edit.node, &edit.resource, &props, &edit.order, &info)?;
     }
     Ok(out)
 }
@@ -489,8 +525,22 @@ pub fn apply_edits(text: &str, edits: &[NodeEdit]) -> Result<String, AppError> {
 /// Save the user's own move of a node: only its lines change in the file, and the save
 /// goes through the change system like a Files save (`joinery edit save`), so it is on
 /// the Timeline and can be reverted. `base`: the file's hash when the scene was read.
+/// `waiting`: the batch this save writes, as the view told it (`scene_waiting`).
 #[tauri::command]
-pub async fn scene_save(project: String, path: String, base: String, edits: Vec<NodeEdit>, summary: Option<String>) -> Result<Value, AppError> {
+pub async fn scene_save(project: String, path: String, base: String, edits: Vec<NodeEdit>, summary: Option<String>, waiting: Option<String>) -> Result<Value, AppError> {
+    let _writing = Writing::start();
+    let saved = save_edits(project.clone(), path.clone(), base.clone(), edits, summary).await;
+    let mut outbox = outbox().lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(key) = waiting {
+        outbox.waiting.remove(&key);
+    }
+    if let Ok(now) = &saved {
+        outbox.rebase(&project, &path, &base, now);
+    }
+    saved
+}
+
+async fn save_edits(project: String, path: String, base: String, edits: Vec<NodeEdit>, summary: Option<String>) -> Result<Value, AppError> {
     let dir = resolve_project(&project)?;
     let (rel, full) = scene_tscn::project_file(&dir, &path)?;
     let text = std::fs::read_to_string(&full).map_err(|e| AppError::Project(format!("{rel}: {e}")))?;
@@ -498,12 +548,119 @@ pub async fn scene_save(project: String, path: String, base: String, edits: Vec<
     if !base.is_empty() && now != base {
         return Ok(json!({ "conflict": true, "sha256": now }));
     }
-    let next = apply_edits(&text, &edits)?;
+    let next = apply_edits_in(Some(&dir), &text, &edits)?;
     if next == text {
         return Ok(json!({ "unchanged": true, "sha256": now }));
     }
     let summary = summary.map(|s| format!("You {} in {rel}", lower_first(s.trim()))).unwrap_or_default();
     crate::files::save_as_user(project, rel, next, now, summary).await
+}
+
+// ---------- edits drawn but not yet written when the app quits ----------
+//
+// The scene view writes edits by hand after a short quiet spell (state.svelte.ts `queueWrite`).
+// Each batch waiting for it is told here as it grows, so quitting the app before the spell
+// ends still writes what was drawn: on the way out the saves under way finish, then every
+// batch still waiting is saved like any other (`write_waiting`).
+
+/// A batch of edits by hand waiting to be written into one scene file.
+#[derive(Debug, Clone, Default, serde::Deserialize)]
+pub struct Waiting {
+    pub project: String,
+    pub path: String,
+    /// The file's hash the edits were made on.
+    pub base: String,
+    pub edits: Vec<NodeEdit>,
+    #[serde(default)]
+    pub summary: String,
+}
+
+#[derive(Default)]
+pub struct Outbox {
+    /// By the view's key for each batch: its window, then its number, so oldest first.
+    pub waiting: std::collections::BTreeMap<String, Waiting>,
+    /// Saves under way.
+    pub writing: usize,
+}
+
+impl Outbox {
+    /// A save of `path` made on `base` came back: batches waiting on the same file as it was
+    /// (made while that save was under way, on top of what it wrote) now follow the file it wrote.
+    pub fn rebase(&mut self, project: &str, path: &str, base: &str, saved: &Value) {
+        let Some(now) = saved.get("sha256").and_then(Value::as_str).filter(|_| saved.get("conflict").is_none()) else { return };
+        for batch in self.waiting.values_mut() {
+            if batch.project == project && batch.path == path && batch.base == base {
+                batch.base = now.to_owned();
+            }
+        }
+    }
+}
+
+fn outbox() -> &'static Mutex<Outbox> {
+    static OUTBOX: OnceLock<Mutex<Outbox>> = OnceLock::new();
+    OUTBOX.get_or_init(Mutex::default)
+}
+
+/// A save under way, counted while it lasts.
+struct Writing;
+
+impl Writing {
+    fn start() -> Self {
+        outbox().lock().unwrap_or_else(|e| e.into_inner()).writing += 1;
+        Writing
+    }
+}
+
+impl Drop for Writing {
+    fn drop(&mut self) {
+        let mut outbox = outbox().lock().unwrap_or_else(|e| e.into_inner());
+        outbox.writing = outbox.writing.saturating_sub(1);
+    }
+}
+
+/// The view's batch `key` as it is now (null: written or given up, nothing waits).
+#[tauri::command]
+pub async fn scene_waiting(key: String, batch: Option<Waiting>) -> Result<(), AppError> {
+    let mut outbox = outbox().lock().unwrap_or_else(|e| e.into_inner());
+    match batch {
+        Some(batch) => outbox.waiting.insert(key, batch),
+        None => outbox.waiting.remove(&key),
+    };
+    Ok(())
+}
+
+/// How long quitting waits for the scene view's edits to be written.
+pub const QUIT_WAIT: Duration = Duration::from_secs(15);
+
+/// The app is quitting: let the saves under way finish, then write every batch still waiting,
+/// oldest first, each one the user's own change like any other. Gives up after `limit`. How
+/// many were written.
+pub fn write_waiting(limit: Duration) -> usize {
+    let deadline = Instant::now() + limit;
+    while outbox().lock().unwrap_or_else(|e| e.into_inner()).writing > 0 && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(25));
+    }
+    let mut written = 0;
+    loop {
+        let next = {
+            let mut outbox = outbox().lock().unwrap_or_else(|e| e.into_inner());
+            let key = outbox.waiting.keys().next().cloned();
+            key.and_then(|k| outbox.waiting.remove(&k))
+        };
+        let Some(batch) = next else { break };
+        let left = deadline.saturating_duration_since(Instant::now());
+        if left.is_zero() {
+            break;
+        }
+        let Waiting { project, path, base, edits, summary } = batch;
+        let (p, f, b) = (project.clone(), path.clone(), base.clone());
+        let saved = tauri::async_runtime::block_on(async move { tokio::time::timeout(left, save_edits(p, f, b, edits, Some(summary).filter(|s| !s.is_empty()))).await });
+        if let Ok(Ok(value)) = saved {
+            outbox().lock().unwrap_or_else(|e| e.into_inner()).rebase(&project, &path, &base, &value);
+            written += usize::from(value.get("conflict").is_none());
+        }
+    }
+    written
 }
 
 /// "Moved Grill" → "moved Grill", for "You moved Grill in …".
@@ -714,6 +871,17 @@ mod tests {
             assert!(checked(&json!({"op": op})).is_err(), "{op}");
         }
         assert!(checked(&json!("frame")).is_err());
+        // The Inspector's own: a node's properties, set on it or a built-in resource of it.
+        assert_eq!(checked(&json!({"op": "props", "node": "Crate", "sub": ["mesh"], "props": {"size": "Vector3(2, 2, 2)"}, "scene": "x"})).unwrap(), json!({"op": "props", "node": "Crate", "sub": ["mesh"], "props": {"size": "Vector3(2, 2, 2)"}}));
+        assert_eq!(checked(&json!({"op": "resources", "types": "Mesh", "fresh": true})).unwrap()["fresh"], true);
+        // A frame carries edits, each checked like a request of its own.
+        let framed = checked(&json!({"op": "frame", "w": 64, "inspect": true, "edits": [{"op": "drag", "node": "A", "amount": 1, "scene": "/etc/passwd"}, {"op": "props", "node": "A", "props": {"visible": "false"}}]})).unwrap();
+        assert_eq!(framed["edits"], json!([{"op": "drag", "node": "A", "amount": 1}, {"op": "props", "node": "A", "props": {"visible": "false"}}]));
+        assert!(checked(&json!({"op": "frame", "edits": [{"op": "open", "scene": "res://x.tscn"}]})).is_err());
+        assert!(checked(&json!({"op": "frame", "edits": [{"op": "frame"}]})).is_err());
+        assert!(checked(&json!({"op": "frame", "edits": {"op": "set"}})).is_err());
+        // Only a frame carries edits.
+        assert!(checked(&json!({"op": "get", "edits": [{"op": "set"}]})).unwrap().get("edits").is_none());
     }
 
     #[test]
@@ -737,13 +905,38 @@ mod tests {
     #[test]
     fn edits_by_hand_touch_only_their_nodes_lines() {
         let text = "[gd_scene format=3]\n\n[node name=\"Yard\" type=\"Node3D\"]\n\n[node name=\"A\" type=\"Node3D\" parent=\".\"]\ntransform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0, 0)\n\n[node name=\"B\" type=\"Node3D\" parent=\".\"]\nvisible = false\n";
-        let edit = |node: &str, value: Option<&str>| NodeEdit { node: node.into(), props: [("transform".to_owned(), value.map(str::to_owned))].into() };
+        let edit = |node: &str, value: Option<&str>| NodeEdit { node: node.into(), props: [("transform".to_owned(), value.map(str::to_owned))].into(), ..Default::default() };
         let after = apply_edits(text, &[edit("A", Some("Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5, 0, 0)")), edit("B", Some("Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2, 0)"))]).unwrap();
         assert_eq!(after, "[gd_scene format=3]\n\n[node name=\"Yard\" type=\"Node3D\"]\n\n[node name=\"A\" type=\"Node3D\" parent=\".\"]\ntransform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5, 0, 0)\n\n[node name=\"B\" type=\"Node3D\" parent=\".\"]\ntransform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2, 0)\nvisible = false\n");
         // Undone: the file as it was.
         let back = apply_edits(&after, &[edit("A", Some("Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0, 0)")), edit("B", None)]).unwrap();
         assert_eq!(back, text);
         assert!(apply_edits(text, &[edit("Nope", None)]).is_err());
+    }
+
+    #[test]
+    fn a_new_line_follows_the_order_godot_gave_for_it() {
+        // The script's own variable goes after the script, as Godot needs it to.
+        let text = "[gd_scene format=3]\n\n[node name=\"Shed\" type=\"Node3D\"]\nscript = ExtResource(\"1\")\nspeed = 3.5\n";
+        let order: Vec<String> = ["transform", "visible", "script", "speed", "tint"].iter().map(|s| (*s).to_owned()).collect();
+        let edit = NodeEdit { node: ".".into(), props: [("tint".to_owned(), Some("Color(1, 0, 0, 1)".to_owned()))].into(), order, ..Default::default() };
+        assert!(apply_edits(text, &[edit]).unwrap().ends_with("speed = 3.5\ntint = Color(1, 0, 0, 1)\n"));
+    }
+
+    #[test]
+    fn a_batch_waiting_follows_the_file_a_save_before_it_wrote() {
+        let batch = |base: &str| Waiting { project: "/p".into(), path: "yard.tscn".into(), base: base.into(), ..Default::default() };
+        let mut outbox = Outbox::default();
+        outbox.waiting.insert("w:000002".into(), batch("aaa"));
+        outbox.waiting.insert("w:000003".into(), batch("zzz"));
+        outbox.waiting.insert("v:000001".into(), Waiting { path: "grill.tscn".into(), ..batch("aaa") });
+        // The save made on "aaa" wrote "bbb": the batch made on top of it follows; others stay.
+        outbox.rebase("/p", "yard.tscn", "aaa", &json!({"sha256": "bbb", "state": "accepted"}));
+        let bases: Vec<&str> = outbox.waiting.values().map(|w| w.base.as_str()).collect();
+        assert_eq!(bases, ["aaa", "bbb", "zzz"]);
+        // A conflict wrote nothing: nothing follows it.
+        outbox.rebase("/p", "yard.tscn", "bbb", &json!({"conflict": true, "sha256": "ccc"}));
+        assert_eq!(outbox.waiting["w:000002"].base, "bbb");
     }
 
     #[test]

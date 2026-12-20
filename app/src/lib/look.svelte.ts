@@ -6,7 +6,7 @@
 
 import * as api from "./api";
 import { app, ensureHost } from "./store.svelte";
-import { agentModel, prefs } from "./prefs.svelte";
+import { agentSelection } from "./prefs.svelte";
 import { dispatch, onTurnEnded, sessions, type Session } from "./sessions.svelte";
 import { toast } from "./toast";
 
@@ -161,7 +161,7 @@ function resume(s: Session) {
   const go = () => {
     if (app.project?.path !== project) return;
     s.live.push({ kind: "user", text: gate.text });
-    void dispatch(s, { text: gate.text, selection: { mode: prefs.mode, model: agentModel(app.agent, project) }, targets: [] }).catch((e) => {
+    void dispatch(s, { text: gate.text, selection: agentSelection(app.agent, project), targets: [] }).catch((e) => {
       s.live.pop();
       toast.failure("Couldn't pick the request up again", e);
     });

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import MorphIcon from "./MorphIcon.svelte";
   /** A model's animations (lib/modelAnim.ts): the clip, play/pause, loop, speed and a
    *  timeline to scrub. "No animations" when the model has none. One row over the 3D view. */
   import Icon from "./Icon.svelte";
@@ -28,7 +29,7 @@
     </div>
     <div class="ctrl-row">
       <button class="ab" aria-label={state.playing ? "Pause" : "Play"} title={state.playing ? "Pause" : "Play"} onclick={() => (state.playing ? anim?.pause() : anim?.play())}>
-        <Icon name={state.playing ? "pause" : "play"} cls="sm" />
+        <MorphIcon name={state.playing ? "pause" : "play"} cls="sm" />
       </button>
       {#if state.clips.length > 1}
         <select class="clip" aria-label="Animation clip" value={state.index} onchange={(e) => anim?.select(Number((e.currentTarget as HTMLSelectElement).value))}>
@@ -62,12 +63,12 @@
   .ab:hover { background: color-mix(in srgb, var(--on-overlay) 14%, transparent); }
   .ab[aria-pressed="false"] { opacity: .55; }
   .ab[aria-pressed="true"] { background: color-mix(in srgb, var(--on-overlay) 18%, transparent); }
-  select { height: 24px; border: 0; border-radius: var(--r-sm); background: color-mix(in srgb, var(--on-overlay) 12%, transparent); color: var(--on-overlay); font: inherit; padding: 0 6px; flex: none; cursor: pointer; }
+  select { height: 24px; border: 0; border-radius: var(--r-sm); background: color-mix(in srgb, var(--on-overlay) 12%, transparent); color: var(--on-overlay); font: inherit; padding: 0 6px; flex: none; cursor: default; }
   select option { color: var(--text); background: var(--bg-raised); }
   .clip { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .clip.one { padding: 0 2px; font-weight: 500; }
   .scrub {
-    -webkit-appearance: none; appearance: none; width: 100%; height: 14px; margin: 0; background: transparent; cursor: pointer; outline: none;
+    -webkit-appearance: none; appearance: none; width: 100%; height: 14px; margin: 0; background: transparent; cursor: default; outline: none;
   }
   .scrub::-webkit-slider-runnable-track {
     height: 4px; border-radius: 99px;

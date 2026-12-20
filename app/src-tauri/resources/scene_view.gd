@@ -13,13 +13,33 @@ extends SceneTree
 ##
 ## One request per line (JSON); one reply: a JSON line, then `bytes` of payload. Scenes
 ## live in named slots ("main", "before", "thumb"), each with a viewport of its own.
+##
+## An edit is drawn in the same trip that makes it: a frame request may carry `edits`
+## (set, drag, props), applied before the picture is drawn, and ask for the picked node's
+## place (`get`) and its Inspector (`inspect`) in the frame's head.
 
 const SETTLE := 4
 const FOV := 50.0
+## How long the loop sleeps between polls: short while the app is asking, long when idle.
+const SLEEP_BUSY := 500
+const SLEEP_IDLE := 4000
+## The longest value text the Inspector is sent; longer ones are summed up and shown only.
+const VALUE_MAX := 2000
+## Properties the Inspector leaves out: the script is the header's, a path is the file's own.
+const HIDDEN := ["script", "resource_path", "resource_scene_unique_id"]
+## The layer grids: the project's names for them and how many there are.
+const LAYERS := {
+	PROPERTY_HINT_LAYERS_2D_RENDER: ["2d_render", 20], PROPERTY_HINT_LAYERS_2D_PHYSICS: ["2d_physics", 32],
+	PROPERTY_HINT_LAYERS_2D_NAVIGATION: ["2d_navigation", 32], PROPERTY_HINT_LAYERS_3D_RENDER: ["3d_render", 20],
+	PROPERTY_HINT_LAYERS_3D_PHYSICS: ["3d_physics", 32], PROPERTY_HINT_LAYERS_3D_NAVIGATION: ["3d_navigation", 32],
+	PROPERTY_HINT_LAYERS_AVOIDANCE: ["avoidance", 32],
+}
 
 class Slot:
 	var viewport: SubViewport
 	var scene: Node
+	## The scene as Godot read its file: what the file sets, and what it inherits from.
+	var packed: PackedScene
 	var kind := ""
 	var bounds := AABB()
 	var whole := AABB()
@@ -27,6 +47,10 @@ class Slot:
 	var ui_size := Vector2i()
 	var camera: Camera3D
 	var extras: Array[Node] = []
+	## Scripts taken off as saved, by node id: the script and the values the file gave it.
+	var scripts: Dictionary = {}
+	## The scene's own built-in resources the Inspector has shown, by their id in the file.
+	var subs: Dictionary = {}
 
 var _server := TCPServer.new()
 var _peer: StreamPeerTCP
@@ -34,6 +58,15 @@ var _buffer := PackedByteArray()
 var _mode := "saved"
 var _slots: Dictionary = {}
 var _busy := false
+var _asked := 0
+## Placed scenes' own states, by path, with the file's time when read: what a placed scene's
+## root is when nothing overrides it.
+var _states: Dictionary = {}
+## A resource file's type, by path and time: the pickers' list is read once.
+var _types: Dictionary = {}
+## Every resource file of the project as [path, type], and when it was read.
+var _catalogue: Array = []
+var _catalogued := 0
 
 
 func _initialize() -> void:
@@ -79,6 +112,8 @@ func _poll() -> void:
 			_peer.set_no_delay(true)
 			_buffer.clear()
 		return
+	if Time.get_ticks_msec() - _asked > 1500:
+		OS.low_processor_usage_mode_sleep_usec = SLEEP_IDLE
 	_peer.poll()
 	if _peer.get_status() != StreamPeerTCP.STATUS_CONNECTED:
 		# The app went away: nothing left to draw for.
@@ -95,6 +130,9 @@ func _poll() -> void:
 	var line := _buffer.slice(0, newline).get_string_from_utf8()
 	_buffer = _buffer.slice(newline + 1)
 	var request: Variant = JSON.parse_string(line)
+	# Asked something: answer the next ones without the idle sleep in between.
+	_asked = Time.get_ticks_msec()
+	OS.low_processor_usage_mode_sleep_usec = SLEEP_BUSY
 	if request is Dictionary:
 		_busy = true
 		await _handle(request)
@@ -123,7 +161,9 @@ func _handle(request: Dictionary) -> void:
 		"quit":
 			_reply({"ok": true})
 			quit()
-		"frame", "pick", "get", "set", "drag":
+		"resources":
+			_reply(_resources(request))
+		"frame", "pick", "get", "set", "drag", "inspect", "props":
 			var slot := _slots.get(str(request.get("slot", "main"))) as Slot
 			if slot == null or slot.scene == null:
 				_reply({"ok": false, "error": "no scene"})
@@ -133,10 +173,13 @@ func _handle(request: Dictionary) -> void:
 				await _pick(slot, request)
 			elif op == "get":
 				_reply(_describe(slot, _node(slot, request)))
-			elif op == "set":
-				_place(slot, request)
+			elif op == "inspect":
+				_reply(_inspect(slot, _node(slot, request), _open_of(request)))
 			else:
-				_drag(slot, request)
+				var done := _apply(slot, request)
+				if bool(request.get("inspect", false)) and done.get("ok", false):
+					done["inspected"] = _inspect(slot, _node(slot, request), _open_of(request))
+				_reply(done)
 		_:
 			_reply({"ok": false, "error": "unknown op"})
 
@@ -166,10 +209,13 @@ func _open(request: Dictionary) -> void:
 	if scene == null:
 		_reply({"ok": false, "error": "Godot couldn't build this scene."})
 		return
+	var slot := Slot.new()
+	slot.packed = packed
+	# A scene opened (again) may be after a save of a scene it places: read those afresh too.
+	_states.clear()
 	var stripped := 0
 	if _mode != "run":
-		stripped = _strip(scene)
-	var slot := Slot.new()
+		stripped = _strip(scene, slot.scripts)
 	slot.scene = scene
 	slot.kind = _kind_of(scene)
 	slot.viewport = SubViewport.new()
@@ -217,15 +263,22 @@ func _aabb(box: AABB) -> Array:
 	return [box.position.x, box.position.y, box.position.z, box.size.x, box.size.y, box.size.z]
 
 
-## Take every script that is not @tool off the tree; how many were taken.
-func _strip(node: Node) -> int:
+## Take every script that is not @tool off the tree; how many were taken. What the file
+## gave each script's own variables is kept (`kept`, by node id) for the Inspector.
+func _strip(node: Node, kept: Dictionary) -> int:
 	var count := 0
 	var script := node.get_script() as Script
 	if script != null and not script.is_tool():
+		var values := {}
+		for info: Dictionary in script.get_script_property_list():
+			var name := str(info.get("name", ""))
+			if int(info.get("usage", 0)) & PROPERTY_USAGE_STORAGE and not name.is_empty():
+				values[name] = node.get(name)
+		kept[node.get_instance_id()] = {"script": script, "values": values}
 		node.set_script(null)
 		count += 1
 	for child: Node in node.get_children(true):
-		count += _strip(child)
+		count += _strip(child, kept)
 	return count
 
 
@@ -419,6 +472,13 @@ func _frame(slot: Slot, request: Dictionary) -> void:
 	if target.size != size and not slot.scene is SubViewport:
 		target.size = size
 	var head := {"ok": true, "kind": slot.kind}
+	# The edits it carries first, so this very picture shows them.
+	var edits: Array = request.get("edits", [])
+	if not edits.is_empty():
+		var done: Array = []
+		for edit: Variant in edits:
+			done.append(_apply(slot, edit) if edit is Dictionary else {"ok": false, "error": "not an edit"})
+		head["edits"] = done
 	if slot.kind == "3d":
 		head.merge(_aim(slot, request, size))
 	elif slot.kind == "2d":
@@ -437,6 +497,10 @@ func _frame(slot: Slot, request: Dictionary) -> void:
 			head["gizmo"] = _gizmo(slot, picked as Node3D, str(request.get("space", "world")))
 		elif slot.kind == "2d" and picked is Node2D:
 			head["gizmo"] = _gizmo_2d(slot, picked as Node2D, str(request.get("space", "world")))
+		if bool(request.get("get", false)) or not edits.is_empty():
+			head["placed"] = _describe(slot, picked)
+		if bool(request.get("inspect", false)):
+			head["inspected"] = _inspect(slot, picked, _open_of(request))
 	_reply(head, payload)
 
 
@@ -728,7 +792,7 @@ func _describe(slot: Slot, node: Node) -> Dictionary:
 			"dim": "3d", "transform": _floats(spatial.transform),
 			"position": [spatial.position.x, spatial.position.y, spatial.position.z],
 			"rotation": [rotation.x, rotation.y, rotation.z], "scale": [scale.x, scale.y, scale.z],
-			"props": {"transform": null if spatial.transform.is_equal_approx(Transform3D.IDENTITY) else var_to_str(spatial.transform)},
+			"props": {"transform": _line(slot, node, "transform", spatial.transform)},
 		})
 	elif node is Node2D:
 		var flat := node as Node2D
@@ -736,9 +800,9 @@ func _describe(slot: Slot, node: Node) -> Dictionary:
 			"dim": "2d", "transform": _floats_2d(flat.transform),
 			"position": [flat.position.x, flat.position.y], "rotation": [flat.rotation_degrees], "scale": [flat.scale.x, flat.scale.y],
 			"props": {
-				"position": null if flat.position.is_zero_approx() else var_to_str(flat.position),
-				"rotation": null if is_zero_approx(flat.rotation) else var_to_str(flat.rotation),
-				"scale": null if flat.scale.is_equal_approx(Vector2.ONE) else var_to_str(flat.scale),
+				"position": _line(slot, node, "position", flat.position),
+				"rotation": _line(slot, node, "rotation", flat.rotation),
+				"scale": _line(slot, node, "scale", flat.scale),
 			},
 		})
 	else:
@@ -746,8 +810,509 @@ func _describe(slot: Slot, node: Node) -> Dictionary:
 	return out
 
 
+## A place's line as the scene file holds it: Godot's text, or null when it is what the node
+## is without a line (the class's default, or what the scene it comes from sets).
+func _line(slot: Slot, node: Node, name: String, value: Variant) -> Variant:
+	return null if _same(value, _default(slot, node, name)) else var_to_str(value)
+
+
+# --- edits --------------------------------------------------------------------------------
+
+## One edit by op: "set" (a place from numbers), "drag" (a handle) or "props" (the Inspector).
+func _apply(slot: Slot, edit: Dictionary) -> Dictionary:
+	match str(edit.get("op", "")):
+		"set":
+			return _place(slot, edit)
+		"drag":
+			return _drag(slot, edit)
+		"props":
+			return _set_props(slot, edit)
+	return {"ok": false, "error": "not an edit"}
+
+
+## The open built-in resources a request names (`open`: property paths, each a list).
+func _open_of(request: Dictionary) -> Array:
+	var open: Variant = request.get("open", [])
+	return open if open is Array else []
+
+
+# --- the inspector ------------------------------------------------------------------------
+
+## A node's properties as Godot's own Inspector lists them (get_property_list, the ones it
+## shows in the editor), in its sections (one per class, the node's own first, as Godot
+## shows them) and groups. Each value is Godot's own text (var_to_str). A built-in resource
+## (a BoxMesh, a material, a collision shape) can be opened in place: `open` names the
+## property paths whose own properties come along. As saved, a script that was taken off
+## still shows its exported variables, as the file sets them.
+func _inspect(slot: Slot, node: Node, open: Array = []) -> Dictionary:
+	if node == null:
+		return {"ok": false, "error": "no such node"}
+	var out := {
+		"ok": true, "node": str(slot.scene.get_path_to(node)), "type": node.get_class(), "name": str(node.name),
+		"owned": node == slot.scene or node.owner == slot.scene, "sections": _sections(slot, node, [], open),
+	}
+	var script := _script_of(slot, node)
+	if script != null:
+		out["script"] = script.resource_path
+	if node != slot.scene and not node.scene_file_path.is_empty():
+		out["scene"] = node.scene_file_path
+	return out
+
+
+func _sections(slot: Slot, object: Object, path: Array, open: Array) -> Array:
+	var sections: Array = []
+	var section := {}
+	var group := ""
+	var prefix := ""
+	var subgroup := ""
+	var sub_prefix := ""
+	for info: Dictionary in _property_list(slot, object):
+		var usage := int(info.get("usage", 0))
+		var name := str(info.get("name", ""))
+		if usage & PROPERTY_USAGE_CATEGORY:
+			section = {"category": name, "props": []}
+			sections.append(section)
+			group = ""
+			prefix = ""
+			subgroup = ""
+			sub_prefix = ""
+			continue
+		if usage & PROPERTY_USAGE_GROUP:
+			group = name
+			prefix = str(info.get("hint_string", ""))
+			subgroup = ""
+			sub_prefix = ""
+			continue
+		if usage & PROPERTY_USAGE_SUBGROUP:
+			subgroup = name
+			sub_prefix = str(info.get("hint_string", ""))
+			continue
+		if not (usage & PROPERTY_USAGE_EDITOR) or usage & PROPERTY_USAGE_INTERNAL or name in HIDDEN:
+			continue
+		if not sub_prefix.is_empty() and not name.begins_with(sub_prefix):
+			subgroup = ""
+			sub_prefix = ""
+		if not prefix.is_empty() and not name.begins_with(prefix):
+			group = ""
+			prefix = ""
+			subgroup = ""
+			sub_prefix = ""
+		if section.is_empty():
+			section = {"category": object.get_class(), "props": []}
+			sections.append(section)
+		var shown := name
+		if not sub_prefix.is_empty() and shown.begins_with(sub_prefix):
+			shown = shown.substr(sub_prefix.length())
+		elif not prefix.is_empty() and shown.begins_with(prefix):
+			shown = shown.substr(prefix.length())
+		var hint := int(info.get("hint", 0))
+		var entry := {
+			"name": name, "label": shown.capitalize(), "type": int(info.get("type", TYPE_NIL)),
+			"hint": hint, "hint_string": str(info.get("hint_string", "")),
+			"group": group, "subgroup": subgroup, "read_only": usage & PROPERTY_USAGE_READ_ONLY != 0,
+		}
+		var value: Variant = _get_value(slot, object, name)
+		var fallback: Variant = _default(slot, object, name)
+		entry["changed"] = not _same(value, fallback)
+		if value is Object or entry["type"] == TYPE_OBJECT:
+			_object_entry(slot, object, entry, value, path + [name], open)
+			entry["default"] = "null" if fallback == null else _text(slot, fallback)
+		else:
+			var text := var_to_str(value)
+			if text.length() > VALUE_MAX:
+				# A long list or table is shown by its size; it is changed in Godot.
+				entry["value"] = _summary(value)
+				entry["read_only"] = true
+				entry["big"] = true
+			else:
+				entry["value"] = text
+				entry["default"] = var_to_str(fallback)
+		if LAYERS.has(hint):
+			entry["layers"] = _layer_names(hint)
+		section["props"].append(entry)
+	# Godot shows the object's own class first and Object's last.
+	sections.reverse()
+	return sections
+
+
+## What an object value shows: a resource by its file (or as built in, openable in place),
+## a node by its path from the one inspected.
+func _object_entry(slot: Slot, owner_object: Object, entry: Dictionary, value: Variant, at: Array, open: Array) -> void:
+	if value == null:
+		entry["value"] = "null"
+		return
+	if value is Node:
+		var from := owner_object as Node
+		entry["value"] = var_to_str(from.get_path_to(value as Node)) if from != null and (value as Node).is_inside_tree() else ""
+		entry["node_ref"] = true
+		entry["read_only"] = true
+		return
+	var resource := value as Resource
+	if resource == null:
+		entry["value"] = ""
+		entry["read_only"] = true
+		return
+	var path := resource.resource_path
+	var builtin := path.is_empty() or path.contains("::")
+	var res := {"class": resource.get_class(), "name": resource.resource_name, "builtin": builtin}
+	if builtin:
+		entry["value"] = _text(slot, resource)
+		# One of this scene's own: its properties are in the scene file and can be changed here.
+		var scene_path := slot.scene.scene_file_path
+		res["own"] = not scene_path.is_empty() and path.begins_with(scene_path + "::")
+		if open.has(at):
+			res["sections"] = _sections(slot, resource, at, open)
+	else:
+		entry["value"] = 'Resource("%s")' % path
+		res["path"] = path
+	entry["res"] = res
+
+
+func _summary(value: Variant) -> String:
+	if value is Array or typeof(value) >= TYPE_PACKED_BYTE_ARRAY:
+		return "%d items" % value.size()
+	if value is Dictionary:
+		return "%d entries" % (value as Dictionary).size()
+	return type_string(typeof(value))
+
+
+## A layer grid's names the project gave, by layer number ("1"…).
+func _layer_names(hint: int) -> Dictionary:
+	var kind: Array = LAYERS[hint]
+	var names := {}
+	for layer: int in range(1, int(kind[1]) + 1):
+		var name := str(ProjectSettings.get_setting("layer_names/%s/layer_%d" % [kind[0], layer], ""))
+		if not name.is_empty():
+			names[str(layer)] = name
+	return {"count": kind[1], "names": names}
+
+
+## The script on a node: the one it runs, or, as saved, the one taken off it.
+func _script_of(slot: Slot, object: Object) -> Script:
+	var kept := _kept(slot, object)
+	return kept["script"] as Script if not kept.is_empty() else object.get_script() as Script
+
+
+func _kept(slot: Slot, object: Object) -> Dictionary:
+	return slot.scripts.get(object.get_instance_id(), {}) if object is Node else {}
+
+
+## The object's properties, with a taken-off script's own after its classes' (where
+## Godot lists a running script's).
+func _property_list(slot: Slot, object: Object) -> Array[Dictionary]:
+	var list: Array[Dictionary] = object.get_property_list()
+	var kept := _kept(slot, object)
+	if not kept.is_empty():
+		var script := kept["script"] as Script
+		var own: Array[Dictionary] = script.get_script_property_list()
+		if own.is_empty() or not (int(own[0].get("usage", 0)) & PROPERTY_USAGE_CATEGORY):
+			var title := str(script.get_global_name())
+			own.push_front({"name": title if not title.is_empty() else script.resource_path.get_file(), "type": TYPE_NIL, "usage": PROPERTY_USAGE_CATEGORY})
+		list.append_array(own)
+	return list
+
+
+func _get_value(slot: Slot, object: Object, name: String) -> Variant:
+	var kept := _kept(slot, object)
+	if not kept.is_empty() and (kept["values"] as Dictionary).has(name):
+		return kept["values"][name]
+	return object.get(name)
+
+
+func _set_value(slot: Slot, object: Object, name: String, value: Variant) -> void:
+	var kept := _kept(slot, object)
+	if not kept.is_empty() and (kept["values"] as Dictionary).has(name):
+		kept["values"][name] = value
+		return
+	object.set(name, value)
+
+
+## What a property is when the scene file has no line for it: for a node an inherited scene
+## holds from its base (or its root), what the base sets; for a placed scene's root, what
+## that scene sets; else the script's default, else the class's.
+func _default(slot: Slot, object: Object, name: String) -> Variant:
+	var node := object as Node
+	if node != null and (node == slot.scene or node.owner == slot.scene) and slot.packed != null:
+		var base := slot.packed.get_state().get_base_scene_state()
+		while base != null:
+			var found := _set_in(base, _path_in(slot, node), name)
+			if not found.is_empty():
+				return found[0]
+			base = base.get_base_scene_state()
+	if node != null and node != slot.scene and not node.scene_file_path.is_empty():
+		var state := _state_of(node.scene_file_path)
+		if state != null and state.get_node_count() > 0:
+			for index: int in state.get_node_property_count(0):
+				if state.get_node_property_name(0, index) == name:
+					return state.get_node_property_value(0, index)
+	var script := _script_of(slot, object)
+	if script != null:
+		for info: Dictionary in script.get_script_property_list():
+			if str(info.get("name", "")) == name:
+				return script.get_property_default_value(name)
+	return ClassDB.class_get_property_default_value(object.get_class(), name)
+
+
+## A node's path from the scene's root as a SceneState writes it ("." or "./Body/Inner").
+func _path_in(slot: Slot, node: Node) -> String:
+	return "." if node == slot.scene else "./" + str(slot.scene.get_path_to(node))
+
+
+## What a scene state sets for one property of the node at `path`: [value], or [] when it sets none.
+func _set_in(state: SceneState, path: String, name: String) -> Array:
+	for index: int in state.get_node_count():
+		if str(state.get_node_path(index)) != path:
+			continue
+		for at: int in state.get_node_property_count(index):
+			if state.get_node_property_name(index, at) == name:
+				return [state.get_node_property_value(index, at)]
+		return []
+	return []
+
+
+## A placed scene's own state, read again once its file changes (a save in another tab). A
+## scene file is read from disk, not from Godot's cache, which can still hold it as it was;
+## an imported model is the importer's and is taken as cached.
+func _state_of(path: String) -> SceneState:
+	var stamp := FileAccess.get_modified_time(path)
+	var known: Array = _states.get(path, [])
+	if known.is_empty() or int(known[0]) != stamp:
+		var fresh := path.get_extension() in ["tscn", "scn"]
+		var packed := ResourceLoader.load(path, "PackedScene", ResourceLoader.CACHE_MODE_IGNORE if fresh else ResourceLoader.CACHE_MODE_REUSE) as PackedScene
+		known = [stamp, packed.get_state() if packed != null else null]
+		_states[path] = known
+	return known[1] as SceneState
+
+
+func _same(a: Variant, b: Variant) -> bool:
+	if typeof(a) == TYPE_FLOAT and typeof(b) in [TYPE_FLOAT, TYPE_INT]:
+		return is_equal_approx(float(a), float(b))
+	if typeof(a) != typeof(b):
+		return false
+	if a is Vector2 or a is Vector3 or a is Vector4 or a is Color or a is Quaternion or a is Basis or a is Transform3D or a is Transform2D or a is Rect2 or a is AABB or a is Plane:
+		return a.is_equal_approx(b)
+	return a == b
+
+
+## Godot's text for a value as a scene file holds it: a resource file as Resource("res://…"),
+## one of this scene's own built-in resources as SubResource("id"); "" when it has none.
+func _text(slot: Slot, value: Variant) -> String:
+	if value is Object:
+		var resource := value as Resource
+		if resource == null:
+			return ""
+		var path := resource.resource_path
+		if path.contains("::"):
+			var scene_path := slot.scene.scene_file_path
+			if scene_path.is_empty() or not path.begins_with(scene_path + "::"):
+				return ""
+			var id := path.get_slice("::", 1)
+			slot.subs[id] = resource
+			return 'SubResource("%s")' % id
+		return 'Resource("%s")' % path if path.begins_with("res://") else ""
+	return var_to_str(value)
+
+
+## A value from Godot's text: a resource file by its path, a built-in one by its id.
+func _value_of(slot: Slot, text: String) -> Variant:
+	if text.begins_with('Resource("') and text.ends_with('")'):
+		var path := text.substr(10, text.length() - 12)
+		return ResourceLoader.load(path) if ResourceLoader.exists(path) else null
+	if text.begins_with('SubResource("') and text.ends_with('")'):
+		return slot.subs.get(text.substr(13, text.length() - 15))
+	if text.begins_with("Object("):
+		return null
+	return str_to_var(text)
+
+
+## The values a scene file keeps for an object (its storage properties): what an edit
+## changed is told by comparing them before and after.
+func _stored(slot: Slot, object: Object) -> Dictionary:
+	var out := {}
+	for info: Dictionary in _property_list(slot, object):
+		var usage := int(info.get("usage", 0))
+		var name := str(info.get("name", ""))
+		if usage & PROPERTY_USAGE_STORAGE and not (usage & (PROPERTY_USAGE_CATEGORY | PROPERTY_USAGE_GROUP | PROPERTY_USAGE_SUBGROUP)) and not name in HIDDEN:
+			out[name] = _get_value(slot, object, name)
+	return out
+
+
+## The scene file's lines an edit changed: each as [before, after], Godot's text or null
+## (the value is its default: no line). A value the file can't hold here goes in `refused`.
+func _lines_changed(slot: Slot, object: Object, was: Dictionary, refused: Array) -> Dictionary:
+	var out := {}
+	var now := _stored(slot, object)
+	for name: String in now:
+		if was.has(name) and _same(was[name], now[name]):
+			continue
+		var fallback: Variant = _default(slot, object, name)
+		var lines: Array = []
+		for value: Variant in [was.get(name), now[name]]:
+			lines.append(null if _same(value, fallback) else _text(slot, value))
+		if typeof(lines[0]) == TYPE_STRING and lines[0] == "":
+			# What was there has no text of its own (a resource made for this one scene as it
+			# opened, "local to scene"): the file's own line says what it was.
+			lines[0] = _file_text(slot, object, name)
+		if (typeof(lines[0]) == TYPE_STRING and lines[0] == "") or (typeof(lines[1]) == TYPE_STRING and lines[1] == ""):
+			refused.append(name)
+		elif lines[0] != lines[1]:
+			out[name] = lines
+	return out
+
+
+## The scene file's own text for a node's property as Godot read it on opening (null: no line),
+## or "" when it can't be told (a property of a resource, not of a node).
+func _file_text(slot: Slot, object: Object, name: String) -> Variant:
+	var node := object as Node
+	if node == null or slot.packed == null or not (node == slot.scene or node.owner == slot.scene):
+		return ""
+	var found := _set_in(slot.packed.get_state(), _path_in(slot, node), name)
+	return null if found.is_empty() else _text(slot, found[0])
+
+
+## The order Godot writes an object's lines in a scene file: its classes' properties, then
+## `script`, then the script's own variables (as saved, the taken-off script's). The writer
+## puts a new line where Godot would (scene_tscn.rs `place`): a line above the one it
+## depends on would be dropped as the scene loads.
+func _order(slot: Slot, object: Object) -> Array:
+	var out: Array = []
+	var kept := _kept(slot, object)
+	for info: Dictionary in object.get_property_list():
+		var usage := int(info.get("usage", 0))
+		if not (usage & PROPERTY_USAGE_STORAGE) or usage & (PROPERTY_USAGE_CATEGORY | PROPERTY_USAGE_GROUP | PROPERTY_USAGE_SUBGROUP):
+			continue
+		var name := str(info.get("name", ""))
+		out.append(name)
+		if name == "script" and not kept.is_empty():
+			for own: Dictionary in (kept["script"] as Script).get_script_property_list():
+				if int(own.get("usage", 0)) & PROPERTY_USAGE_STORAGE and not str(own.get("name", "")).is_empty():
+					out.append(str(own["name"]))
+	return out
+
+
+## Set properties from Godot's text (null: back to the default) on a node or on one of its
+## built-in resources (`sub`: the property path to it). The reply says which of the scene
+## file's lines changed (`stored`), so what is saved is what Godot itself would write, and
+## Godot's order for them (`order`). A change the file can't hold is put back and said so.
+func _set_props(slot: Slot, request: Dictionary) -> Dictionary:
+	var node := _node(slot, request)
+	if node == null:
+		return {"ok": false, "error": "no such node"}
+	var target: Object = node
+	var sub: Array = request.get("sub", [])
+	for step: Variant in sub:
+		var inner: Variant = _get_value(slot, target, str(step))
+		target = inner as Resource
+		if target == null:
+			return {"ok": false, "error": "no such resource"}
+	var was := _stored(slot, target)
+	var props: Dictionary = request.get("props", {})
+	for key: Variant in props:
+		var name := str(key)
+		var text: Variant = props[key]
+		var value: Variant = _default(slot, target, name) if text == null else _value_of(slot, str(text))
+		_set_value(slot, target, name, value)
+	var refused: Array = []
+	var stored := _lines_changed(slot, target, was, refused)
+	if not refused.is_empty():
+		for key: Variant in props:
+			if was.has(str(key)):
+				_set_value(slot, target, str(key), was[str(key)])
+		var label := str(refused[0]).replace("/", " ").capitalize()
+		return {"ok": false, "error": "%s can't be saved in this scene from here, so it was left as it was. Change it in Godot." % label}
+	return {"ok": true, "node": str(slot.scene.get_path_to(node)), "sub": sub, "stored": stored, "order": _order(slot, target)}
+
+
+# --- the files a resource property can take -----------------------------------------------
+
+## Project files of the types a resource property takes (`types`: its hint, "Mesh,Material"),
+## each with its own type, by path. Read from the files' headers and import settings.
+func _resources(request: Dictionary) -> Dictionary:
+	var types: Array[String] = []
+	for base: String in str(request.get("types", "Resource")).split(",", false):
+		types.append(base.strip_edges())
+	# The project's files are walked once a while (a picker opened again is instant).
+	if _catalogue.is_empty() or bool(request.get("fresh", false)) or Time.get_ticks_msec() - _catalogued > 20000:
+		_catalogue.clear()
+		_walk("res://", _catalogue)
+		_catalogued = Time.get_ticks_msec()
+	var found: Array = []
+	for item: Array in _catalogue:
+		var type := str(item[1])
+		for base: String in types:
+			if type == base or (ClassDB.class_exists(type) and ClassDB.class_exists(base) and ClassDB.is_parent_class(type, base)):
+				found.append({"path": item[0], "type": type})
+				break
+	return {"ok": true, "files": found}
+
+
+## Every resource file under `dir` as [path, type], in path order.
+func _walk(dir: String, into: Array) -> void:
+	var access := DirAccess.open(dir)
+	if access == null or access.file_exists(".gdignore") or into.size() >= 20000:
+		return
+	for file: String in access.get_files():
+		if file.ends_with(".import") or file.ends_with(".uid"):
+			continue
+		var path := dir.path_join(file)
+		var type := _type_of(path, access.file_exists(file + ".import"))
+		if not type.is_empty():
+			into.append([path, type])
+	for sub: String in access.get_directories():
+		if not sub.begins_with("."):
+			_walk(dir.path_join(sub), into)
+
+
+## A file's resource type: a .tres says it in its first line, an imported file in its
+## import settings; scenes, scripts and shaders by their kind.
+func _type_of(path: String, imported: bool) -> String:
+	var source := path + ".import" if imported else path
+	var stamp := FileAccess.get_modified_time(source)
+	var known: Array = _types.get(path, [])
+	if not known.is_empty() and int(known[0]) == stamp:
+		return str(known[1])
+	var type := ""
+	match path.get_extension().to_lower():
+		"tres":
+			type = _header(path, "gd_resource", ["script_class", "type"])
+		"tscn", "scn":
+			type = "PackedScene"
+		"gd":
+			type = "GDScript"
+		"gdshader":
+			type = "Shader"
+		_:
+			if imported:
+				type = _header(source, "", ["type"])
+	_types[path] = [stamp, type]
+	return type
+
+
+## A `key="value"` from a file's first lines (`tag`: only on the line that starts with it).
+func _header(path: String, tag: String, keys: Array) -> String:
+	var file := FileAccess.open(path, FileAccess.READ)
+	if file == null:
+		return ""
+	for index: int in 24:
+		if file.eof_reached():
+			break
+		var line := file.get_line()
+		if not tag.is_empty() and not line.begins_with("[" + tag):
+			continue
+		for key: String in keys:
+			var at := line.find(key + "=\"")
+			if at >= 0 and (at == 0 or line[at - 1] == " "):
+				var start := at + key.length() + 2
+				return line.substr(start, line.find("\"", start) - start)
+		if not tag.is_empty():
+			break
+	return ""
+
+
+
+
 ## Set a node's place from numbers: a whole transform, or position / rotation (degrees) / scale.
-func _place(slot: Slot, request: Dictionary) -> void:
+func _place(slot: Slot, request: Dictionary) -> Dictionary:
 	var node := _node(slot, request)
 	if node is Node3D:
 		var spatial := node as Node3D
@@ -759,8 +1324,7 @@ func _place(slot: Slot, request: Dictionary) -> void:
 			var s: Array = request.get("scale", [spatial.scale.x, spatial.scale.y, spatial.scale.z])
 			var scale := Vector3(float(s[0]), float(s[1]), float(s[2]))
 			if is_zero_approx(scale.x) or is_zero_approx(scale.y) or is_zero_approx(scale.z):
-				_reply({"ok": false, "error": "A size of zero can't be undone by hand."})
-				return
+				return {"ok": false, "error": "A size of zero can't be undone by hand."}
 			spatial.position = Vector3(float(p[0]), float(p[1]), float(p[2]))
 			spatial.rotation_degrees = Vector3(float(r[0]), float(r[1]), float(r[2]))
 			spatial.scale = scale
@@ -770,27 +1334,24 @@ func _place(slot: Slot, request: Dictionary) -> void:
 		var flat := node as Node2D
 		var s2: Array = request.get("scale", [flat.scale.x, flat.scale.y])
 		if is_zero_approx(float(s2[0])) or is_zero_approx(float(s2[1])):
-			_reply({"ok": false, "error": "A size of zero can't be undone by hand."})
-			return
+			return {"ok": false, "error": "A size of zero can't be undone by hand."}
 		var p: Array = request.get("position", [flat.position.x, flat.position.y])
 		var r: Array = request.get("rotation", [flat.rotation_degrees])
 		var s: Array = request.get("scale", [flat.scale.x, flat.scale.y])
 		flat.position = Vector2(float(p[0]), float(p[1]))
 		flat.rotation_degrees = float(r[0])
 		flat.scale = Vector2(float(s[0]), float(s[1]))
-	_reply(_describe(slot, node))
+	return _describe(slot, node)
 
 
 ## A handle being dragged: the node's place is its place when the drag began (`start`),
 ## moved along, turned about or sized along one axis by `amount`.
-func _drag(slot: Slot, request: Dictionary) -> void:
+func _drag(slot: Slot, request: Dictionary) -> Dictionary:
 	if _node(slot, request) is Node2D:
-		_drag_2d(slot, request)
-		return
+		return _drag_2d(slot, request)
 	var node := _node(slot, request) as Node3D
 	if node == null:
-		_reply({"ok": false, "error": "no such node"})
-		return
+		return {"ok": false, "error": "no such node"}
 	var start := _transform(request.get("start", _floats(node.transform)))
 	var parent := node.get_parent_node_3d()
 	var above := parent.global_transform if parent != null else Transform3D.IDENTITY
@@ -823,13 +1384,13 @@ func _drag(slot: Slot, request: Dictionary) -> void:
 			if axis == 3 or axis == index:
 				basis[index] = basis[index] * amount
 		node.transform = Transform3D(basis, start.origin)
-	_reply(_describe(slot, node))
+	return _describe(slot, node)
 
 
 ## The same for a 2D node: moved along X or Y (axis 0, 1; world or its own), turned in the
 ## plane (any axis; `amount` in radians, clockwise on screen), sized along its own X, Y or
 ## both (axis 3). Units are the canvas's (pixels), snaps likewise.
-func _drag_2d(slot: Slot, request: Dictionary) -> void:
+func _drag_2d(slot: Slot, request: Dictionary) -> Dictionary:
 	var node := _node(slot, request) as Node2D
 	var start := _transform_2d(request.get("start", _floats_2d(node.transform)))
 	var parent := node.get_parent() as CanvasItem
@@ -859,4 +1420,4 @@ func _drag_2d(slot: Slot, request: Dictionary) -> void:
 		var scale := start.get_scale()
 		node.transform = start
 		node.scale = Vector2(scale.x * (amount if axis != 1 else 1.0), scale.y * (amount if axis != 0 else 1.0))
-	_reply(_describe(slot, node))
+	return _describe(slot, node)

@@ -13,7 +13,7 @@ test.describe("sidebar", () => {
     await expect(page.locator(".segnav button", { hasText: "Settings" })).toHaveCount(0);
     await cog.click();
     await expect(page.locator(".segnav button", { hasText: "Chat" })).toHaveAttribute("aria-current", "page");
-    // The footer holds the agent's dot and the cog; the theme lives in Settings → Appearance.
+    // The footer holds the agent's name and the cog; the theme lives in Settings → Appearance.
     await expect(page.locator(".side-foot").getByRole("button", { name: "Toggle theme" })).toHaveCount(0);
     await expect(page.locator(".side-foot .agent")).toBeVisible();
   });
@@ -41,32 +41,38 @@ test.describe("sidebar", () => {
     await expect(page.locator(".segnav button", { hasText: "Chat" })).toHaveAttribute("aria-current", "page");
     await expect(page.locator(".side-foot").getByRole("button", { name: "Settings" })).toHaveAttribute("aria-pressed", "false");
   });
-  test("the agent's state is the dot alone; the words are in the tooltip", async ({ app, page }) => {
+  test("no status dot: the agent's name, with its state in the tooltip", async ({ app, page }) => {
     await app.open({ chat: CIGARETTE_CHAT });
-    const agent = page.locator(".side-foot .agent");
-    await expect(agent).not.toContainText(/idle|starting/);
-    await expect(agent.locator(".dot")).toHaveClass(/\boff\b/);
-    await expect(agent).toHaveAttribute("title", /not connected/);
-    await expect(agent).toHaveAttribute("aria-label", /Claude Code, not connected/);
-  });
-  test("in the rail the footer stacks the dot and cog, each named, and each still works", async ({ app, page }) => {
-    await app.open({ chat: CIGARETTE_CHAT });
-    await page.keyboard.press("ControlOrMeta+b");
-    const side = page.getByRole("complementary", { name: "Sidebar" });
-    await expect(side).toHaveClass(/\brail\b/);
     const foot = page.locator(".side-foot");
-    const agent = foot.getByRole("status", { name: "Claude Code, not connected" });
+    const agent = foot.locator(".agent");
+    await expect(agent).toHaveText("Claude Code");
+    await expect(foot.locator(".dot")).toHaveCount(0);
+    await expect(agent).toHaveAttribute("title", "Claude Code · not connected");
+    await expect(agent).toHaveAttribute("aria-label", "Claude Code, not connected");
+    await expect(foot.getByRole("button", { name: "Settings" })).toHaveAttribute("title", "Settings");
+    // The name sits on the chats' text edge.
+    const name = (await agent.locator(".an").boundingBox())!;
+    const title = (await page.locator(".thread .tt").first().boundingBox())!;
+    expect(Math.abs(name.x - title.x)).toBeLessThanOrEqual(1);
+  });
+  test("in the rail only the cog stays, on the icon column; its tooltip says the agent's state", async ({ app, page }) => {
+    await app.open({ chat: CIGARETTE_CHAT });
+    const side = page.getByRole("complementary", { name: "Sidebar" });
+    const foot = page.locator(".side-foot");
+    const tall = (await foot.boundingBox())!.height;
+    await page.keyboard.press("ControlOrMeta+b");
+    await expect(side).toHaveClass(/\brail\b/);
     await expect(foot.getByRole("button", { name: "Toggle theme" })).toHaveCount(0);
     const cog = foot.getByRole("button", { name: "Settings" });
     await expect.poll(async () => Math.round((await side.boundingBox())!.width)).toBe(52);
-    // One above the other, in that order, all on screen.
-    const [a, c] = [(await agent.boundingBox())!, (await cog.boundingBox())!];
-    expect(a.y + a.height).toBeLessThanOrEqual(c.y);
-    for (const b of [a, c]) expect(b.x + b.width).toBeLessThanOrEqual(52);
+    await expect(foot.locator(".agent")).toBeHidden();
+    await expect(foot.locator(".dot")).toHaveCount(0);
+    const c = (await cog.boundingBox())!;
+    expect(Math.abs(c.x + c.width / 2 - 26)).toBeLessThanOrEqual(2);
+    // The footer keeps its height: nothing stacks up in the rail.
+    expect((await foot.boundingBox())!.height).toBe(tall);
     await expect(cog).toBeInViewport();
-    await expect(agent.locator(".dot")).toBeVisible();
-    await expect(agent).toHaveAttribute("title", /not connected/);
-    await expect(cog).toHaveAttribute("title", "Settings");
+    await expect(cog).toHaveAttribute("title", "Settings\nClaude Code · not connected");
     await cog.click();
     await expect(cog).toHaveAttribute("aria-pressed", "true");
     await cog.click();

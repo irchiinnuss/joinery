@@ -19,13 +19,16 @@
     <span class="label"><b>{toolInfo(tool).name}</b>{#if last}<span class="t3">&nbsp;· {last}</span>{/if}</span>
     {#if running}<Status status="making" />{/if}
     <span class="t3 num cnt">{steps.length} {steps.length === 1 ? "op" : "ops"}{failed ? ` · ${failed} failed` : ""}</span>
-    <Icon name="chevR" cls="sm chev" />
+    <!-- Lucide's chevron as plain markup, like the done marks below: a long chat has many. -->
+    <svg class="ico sm chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
   </button>
   <div class="steps-body">
     <div>
       {#each steps as s, i (i)}
         <div class="step">
-          {#if s.state === "running"}<Status status="making" />{:else if s.state === "failed"}<Icon name="x" cls="sm bad" />{:else}<Icon name="check" cls="sm ck" />{/if}
+          <!-- The done mark is plain markup (Lucide's check): a long chat has hundreds,
+               and an icon component each stalls the chat's first paint. -->
+          {#if s.state === "running"}<Status status="making" />{:else if s.state === "failed"}<Icon name="x" cls="sm bad" />{:else}<svg class="ico sm ck" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>{/if}
           <span class="op">{s.text}</span>
         </div>
       {/each}

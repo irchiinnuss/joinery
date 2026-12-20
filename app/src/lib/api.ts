@@ -30,6 +30,19 @@ export const pickFolder = async (): Promise<string | null> => {
  *  as it is, it would name a folder literally called `res:`. */
 export const fileUrl = (project: string, path: string) => convertFileSrc(`${project}/${path.replace(/^res:\/\//, "")}`);
 
+/** A pasted file kept in the project for the chat (src-tauri/src/attachments.rs): sent as
+ *  the raw body, a length-prefixed JSON head and then the bytes. Answers its path. */
+export async function attachBytes(project: string, name: string, data: ArrayBuffer): Promise<string> {
+  const head = new TextEncoder().encode(JSON.stringify({ project, name }));
+  const body = new Uint8Array(4 + head.length + data.byteLength);
+  new DataView(body.buffer).setUint32(0, head.length);
+  body.set(head, 4);
+  body.set(new Uint8Array(data), 4 + head.length);
+  return invoke<string>("chat_attach", body);
+}
+/** Files dropped from Finder: a project file keeps its path, any other is copied in. */
+export const attachPaths = (project: string, paths: string[]) => invoke<string[]>("chat_attach_paths", { project, paths });
+
 export const perfMark = (name: string) => invoke<void>("perf_mark", { name }).catch(() => {});
 const thumbs = new Map<string, Promise<string | null>>();
 /** A downscaled, cached copy of a project image, as a URL (null: show a placeholder). */
@@ -97,14 +110,18 @@ export const stopChat = () => invoke<void>("stop_chat");
 export interface PromptSelection {
   mode: string;
   model: string;
+  /** The reasoning effort chosen in the model menu ("" or absent = Automatic). */
+  effort?: string;
 }
+/** The effort, only when one is chosen (Automatic sends none). */
+const withEffort = (selection?: PromptSelection) => (selection?.effort ? { effort: selection.effort } : {});
 /** A request. `targets` are the context chips, one flat string dict each, in the shape the
  *  Godot addon's target chips send (src/context/chips.ts toTarget; docs-rs/chat-context.md). */
 export const sendMessage = (text: string, chatId?: string, selection?: PromptSelection, targets: Record<string, string>[] = [], beside?: { task: boolean; reference: string }) =>
-  invoke<void>("send_message", { text, chatId: chatId ?? null, mode: selection?.mode ?? null, model: selection?.model ?? null, targets, ...(beside ? { task: beside.task, reference: beside.reference } : {}) });
+  invoke<void>("send_message", { text, chatId: chatId ?? null, mode: selection?.mode ?? null, model: selection?.model ?? null, ...withEffort(selection), targets, ...(beside ? { task: beside.task, reference: beside.reference } : {}) });
 /** A slash command the chat host runs itself ("playtest", "variants"…; commands.rs `host_command`). */
 export const hostCommand = (command: string, words: string, selection?: PromptSelection) =>
-  invoke<void>("host_command", { command, words, mode: selection?.mode ?? null, model: selection?.model ?? null });
+  invoke<void>("host_command", { command, words, mode: selection?.mode ?? null, model: selection?.model ?? null, ...withEffort(selection) });
 /** Stop a turn: a chat task's (`taskId`, beside the main turn), else the main turn
  *  (`all`: its tasks too). */
 export const cancelTurn = (taskId?: string, all = false) => invoke<void>("cancel_turn", { ...(taskId ? { taskId } : {}), ...(all ? { all: true } : {}) });
@@ -144,7 +161,7 @@ export const onChatsChanged = (fn: (e: ChatsChanged) => void): Promise<UnlistenF
   listen<ChatsChanged>("chats://changed", (e) => fn(e.payload));
 /** Go or Cancel on a to-do waiting for Go. */
 export const todoDecide = (todoId: string, go: boolean, selection?: PromptSelection) =>
-  invoke<void>("todo_decide", { todoId, go, mode: selection?.mode ?? null, model: selection?.model ?? null });
+  invoke<void>("todo_decide", { todoId, go, mode: selection?.mode ?? null, model: selection?.model ?? null, ...withEffort(selection) });
 /** Rename a saved chat (`joinery chats rename`; src-tauri/src/context.rs). */
 export const renameChat = (project: string, chatId: string, title: string) =>
   invoke<Record<string, unknown>>("chat_rename", { project, chatId, title });
@@ -385,6 +402,27 @@ export interface ProjectIdea {
   source: "brief" | "assets";
 }
 export const newChatIdeas = (project: string) => invoke<{ ideas: ProjectIdea[] }>("new_chat_ideas", { project });
+
+// ---------- local asset import & Web export preview ----------
+export const importLocalAsset = (
+  project: string,
+  srcPath: string,
+  destFolder: string,
+  licence: string,
+  credit: string,
+  by: string,
+) =>
+  invoke<{ into: string; files: string[]; skipped: string[]; credits: string[] }>("addons_import_local_file", {
+    project,
+    srcPath,
+    destFolder,
+    licence,
+    credit,
+    by,
+  });
+
+export const exportWebPreviewStart = (dir: string) => invoke<string>("export_web_preview_start", { dir });
+export const exportWebPreviewStop = () => invoke<boolean>("export_web_preview_stop");
 
 // ---------- voice input (src-tauri/src/voice.rs: on-device speech to text only) ----------
 export type VoicePermission = "granted" | "denied" | "restricted" | "not_determined" | "not_needed" | "unknown";

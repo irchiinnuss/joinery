@@ -1,12 +1,15 @@
 // What kind of preview a project file gets, by its extension.
-export type PreviewKind = "model" | "image" | "audio" | "material" | "text" | "other";
+export type PreviewKind = "model" | "image" | "audio" | "video" | "shader" | "midi" | "material" | "text" | "other";
 
 const EXT: Record<string, PreviewKind> = {
   glb: "model", gltf: "model",
   png: "image", jpg: "image", jpeg: "image", webp: "image", bmp: "image", svg: "image",
   wav: "audio", ogg: "audio", mp3: "audio", flac: "audio",
+  mp4: "video", webm: "video", ogv: "video", mov: "video",
+  gdshader: "shader", shader: "shader",
+  mid: "midi", midi: "midi",
   tres: "material", material: "material",
-  gd: "text", tscn: "text", gdshader: "text", shader: "text", json: "text", toml: "text", md: "text", txt: "text", cfg: "text", scd: "text", godot: "text", import: "text", csv: "text",
+  gd: "text", tscn: "text", json: "text", toml: "text", md: "text", txt: "text", cfg: "text", scd: "text", godot: "text", import: "text", csv: "text",
 };
 
 export function kindOf(path: string): PreviewKind {
@@ -14,7 +17,7 @@ export function kindOf(path: string): PreviewKind {
 }
 
 export const KIND_LABEL: Record<PreviewKind, string> = {
-  model: "3D model", image: "Image", audio: "Sound", material: "Material", text: "Text", other: "File",
+  model: "3D model", image: "Image", audio: "Sound", video: "Video", shader: "Shader", midi: "MIDI", material: "Resource", text: "Text", other: "File",
 };
 
 export function bytes(n: number): string {

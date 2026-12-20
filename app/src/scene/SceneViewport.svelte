@@ -618,7 +618,7 @@
   .arm { stroke-width: 2; stroke-linecap: round; }
   .x { --axis: var(--scene-axis-x); } .y { --axis: var(--scene-axis-y); } .z { --axis: var(--scene-axis-z); } .all { --axis: var(--on-overlay); }
   .arm { stroke: var(--axis); }
-  .handle { pointer-events: auto; cursor: pointer; outline: none; }
+  .handle { pointer-events: auto; cursor: default; outline: none; }
   .hit { fill: transparent; }
   .head { fill: var(--axis); stroke: rgba(0, 0, 0, .55); stroke-width: 1; }
   .head.ring { fill: var(--viewport); stroke: var(--axis); stroke-width: 2.5; }

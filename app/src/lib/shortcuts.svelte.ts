@@ -20,6 +20,7 @@
 // and close the pane only at the asset itself. ⌘[ is "Previous chat", except while
 // the preview is inside a nested view: then it goes back in the preview instead.
 import { closeLook, look } from "./look.svelte";
+import { closeOrigin, origin } from "./origin.svelte";
 import { closeSetup, setup } from "./commands.svelte";
 import { untrack } from "svelte";
 import { listen } from "@tauri-apps/api/event";
@@ -87,6 +88,7 @@ async function closeSomething() {
   if (ui.sheet) ui.sheet = false;
   else if (look.open) closeLook();
   else if (setup.open) closeSetup();
+  else if (origin.open) closeOrigin();
   else if (app.paletteOpen) app.paletteOpen = false;
   else if (app.preview) closePreview();
   else if (ui.find) ui.find = false;
@@ -102,6 +104,25 @@ async function closeSomething() {
   }
 }
 
+/** Esc with nothing open stops the chat's turn: from the message box, the chat, or
+ *  nowhere in particular; never from another field or the scene, whose Esc is their own. */
+function stopTurn(target: EventTarget | null): boolean {
+  if (app.view !== "chat" || !app.busy) return false;
+  // A dialog on screen takes its own Esc (true: handled, the turn goes on).
+  if (dialogShown()) return true;
+  const el = target instanceof Element && target !== document.body ? target : null;
+  if (el && (!el.closest(".chat-wrap, .composer-wrap") || el.closest("[data-testid='scene-stage']"))) return false;
+  if (el && isEditable(el) && !el.closest(".composer")) return false;
+  void stopOpen();
+  return true;
+}
+
+/** A dialog on screen that answers Esc itself: a question asked mid-turn (the lock
+ *  prompt), the usage popover, Details. */
+function dialogShown(): boolean {
+  return [...document.querySelectorAll('[role="dialog"], [role="alertdialog"], [aria-modal="true"]')].some((d) => d.getClientRects().length > 0);
+}
+
 /** Esc: the topmost overlay. False when nothing was open. */
 function escape(): boolean {
   // Listening: cancel it and put the draft back.
@@ -111,6 +132,7 @@ function escape(): boolean {
   if (ui.sheet) ui.sheet = false;
   else if (look.open) closeLook();
   else if (setup.open) closeSetup();
+  else if (origin.open) closeOrigin();
   else if (app.paletteOpen) app.paletteOpen = false;
   else if (app.menuOpen) app.menuOpen = false;
   else if (scene.picker) scene.picker = false;
@@ -241,7 +263,9 @@ export function handleKey(e: KeyboardEvent): boolean {
   lastShiftTap = 0;
   const mod = e.metaKey || e.ctrlKey;
   if (e.key === "Escape" && !mod) {
-    if (escape()) {
+    // Esc while composing (an IME's candidates) cancels the composition, nothing more.
+    if (e.isComposing || e.keyCode === 229) return false;
+    if (escape() || stopTurn(e.target)) {
       e.preventDefault();
       return true;
     }

@@ -530,6 +530,100 @@ pub async fn files_check(project: String, path: String) -> Result<serde_json::Va
     crate::cli::run_json(&repo, &["edit", "check", "--project", &p, "--path", &rel]).await
 }
 
+/// One line of `git blame` for the Files editor.
+#[derive(Debug, Clone, Serialize)]
+pub struct BlameLine {
+    pub line: u32,
+    pub commit: String,
+    pub author: String,
+    pub summary: String,
+}
+
+/// Inline Git blame for a project file (`git blame --porcelain -- <path>`).
+#[tauri::command]
+pub async fn files_git_blame(project: String, path: String) -> Result<Vec<BlameLine>, AppError> {
+    let dir = resolve_project(&project)?;
+    let rel = path.trim_start_matches("res://").to_owned();
+    inside(&dir, &rel)?;
+    tauri::async_runtime::spawn_blocking(move || -> Result<Vec<BlameLine>, AppError> {
+        let out = std::process::Command::new("git")
+            .current_dir(&dir)
+            .args(["blame", "--porcelain", "--", &rel])
+            .output()
+            .map_err(|e| AppError::Project(e.to_string()))?;
+        if !out.status.success() {
+            return Ok(Vec::new());
+        }
+        let text = String::from_utf8_lossy(&out.stdout);
+        let mut commits: std::collections::HashMap<String, (String, String)> = std::collections::HashMap::new();
+        let mut result = Vec::new();
+        let mut cur_sha = String::new();
+        let mut cur_line: u32 = 0;
+        let mut cur_author = String::new();
+        let mut cur_summary = String::new();
+        for l in text.lines() {
+            if l.starts_with('\t') {
+                let (a, s) = commits
+                    .entry(cur_sha.clone())
+                    .or_insert_with(|| (cur_author.clone(), cur_summary.clone()));
+                result.push(BlameLine {
+                    line: cur_line,
+                    commit: cur_sha.chars().take(8).collect(),
+                    author: a.clone(),
+                    summary: s.clone(),
+                });
+                cur_author.clear();
+                cur_summary.clear();
+            } else if let Some(rest) = l.strip_prefix("author ") {
+                cur_author = rest.to_owned();
+            } else if let Some(rest) = l.strip_prefix("summary ") {
+                cur_summary = rest.to_owned();
+            } else {
+                let parts: Vec<&str> = l.split_whitespace().collect();
+                if parts.len() >= 3 && parts[0].len() >= 8 && parts[0].chars().all(|c| c.is_ascii_hexdigit()) {
+                    cur_sha = parts[0].to_owned();
+                    cur_line = parts[2].parse().unwrap_or(0);
+                }
+            }
+        }
+        Ok(result)
+    })
+    .await
+    .map_err(|e| AppError::Project(e.to_string()))?
+}
+
+/// Safe Git stash helper (`list`, `save`, `pop`) for the project workspace.
+#[tauri::command]
+pub async fn files_git_stash(project: String, action: String, message: Option<String>) -> Result<String, AppError> {
+    let dir = resolve_project(&project)?;
+    tauri::async_runtime::spawn_blocking(move || -> Result<String, AppError> {
+        let mut cmd = std::process::Command::new("git");
+        cmd.current_dir(&dir).arg("stash");
+        match action.as_str() {
+            "list" => {
+                cmd.arg("list");
+            }
+            "save" => {
+                cmd.arg("save");
+                if let Some(m) = message.filter(|s| !s.trim().is_empty()) {
+                    cmd.arg(m.trim());
+                }
+            }
+            "pop" => {
+                cmd.arg("pop");
+            }
+            _ => return Err(AppError::Project("Unsupported git stash action (use list, save, or pop).".into())),
+        }
+        let out = cmd.output().map_err(|e| AppError::Project(e.to_string()))?;
+        if !out.status.success() {
+            return Err(AppError::Project(String::from_utf8_lossy(&out.stderr).trim().to_owned()));
+        }
+        Ok(String::from_utf8_lossy(&out.stdout).to_string())
+    })
+    .await
+    .map_err(|e| AppError::Project(e.to_string()))?
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

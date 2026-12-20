@@ -72,6 +72,13 @@ export function fileChip(path: string, owner?: string): Chip {
   return { key: `file:${path}`, kind: "file", label: name(path), path, icon: "fileCode" };
 }
 
+/** A file pasted or dropped from outside the project (kept in .joinery/attachments): a
+ *  plain file to the agent, never a texture or model of the game; a picture shows itself. */
+export function attachmentChip(path: string): Chip {
+  const picture = /\.(png|jpe?g|webp|gif)$/i.test(path);
+  return { key: `file:${path}`, kind: "file", label: name(path), path, icon: picture ? "image" : "fileText", ...(picture ? { image: path } : {}) };
+}
+
 /** A node picked in the scene view: the scene's file and the node's path in it. */
 export function nodeChip(scene: string, node: string, label: string): Chip {
   return { key: `node:${scene}#${node}`, kind: "scene", label, path: scene, node, icon: "target" };

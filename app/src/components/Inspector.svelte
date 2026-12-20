@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Odometer from "./Odometer.svelte";
   import Icon from "./Icon.svelte";
   import Status from "./Status.svelte";
   import ToolGlyph from "./ToolGlyph.svelte";
@@ -73,8 +74,8 @@
     </div>
     <div class="itabs" role="tablist">
       <button class="itab" role="tab" bind:this={tabEls[0]} aria-selected={app.itab === "change"} onclick={() => (app.itab = "change")}>Change</button>
-      <button class="itab" role="tab" bind:this={tabEls[1]} aria-selected={app.itab === "files"} onclick={() => (app.itab = "files")}>Files<span class="n num">{tx.file_count ?? tx.files?.length ?? 0}</span></button>
-      <button class="itab" role="tab" bind:this={tabEls[2]} aria-selected={app.itab === "tools"} onclick={() => (app.itab = "tools")}>Tools<span class="n num">{tx.tools.length}</span></button>
+      <button class="itab" role="tab" bind:this={tabEls[1]} aria-selected={app.itab === "files"} onclick={() => (app.itab = "files")}>Files<span class="n num"><Odometer value={tx.file_count ?? tx.files?.length ?? 0} /></span></button>
+      <button class="itab" role="tab" bind:this={tabEls[2]} aria-selected={app.itab === "tools"} onclick={() => (app.itab = "tools")}>Tools<span class="n num"><Odometer value={tx.tools.length} /></span></button>
       <i class="ink" style:transform="translateX({ink.x}px) scaleX({ink.w})"></i>
     </div>
     <div class="scroll">
@@ -143,6 +144,7 @@
         <dl class="kv">
           <dt>Path</dt><dd class="mono">{asset.path}</dd>
           <dt>Owning tool</dt><dd><ToolGlyph tool={asset.tool} named /></dd>
+          {#if asset.generated_by}<dt>Generated with</dt><dd>{asset.generated_by}</dd>{/if}
           {#if asset.sources?.length}<dt>Sources</dt><dd class="col">{#each asset.sources as s (s)}<span class="mono">{s}</span>{/each}</dd>{/if}
           {#if asset.part_of}<dt>Part of</dt><dd class="mono">{asset.part_of}</dd>{/if}
         </dl>
@@ -207,7 +209,7 @@
   .insp-foot > .verdict :global(.st) { animation: settle var(--t-slow) var(--ease-out); }
   .verdict { display: inline-flex; gap: 6px; align-items: center; font-weight: 500; font-size: 13px; }
   .verdict.accepted { color: var(--ok-text); } .verdict.discarded { color: var(--text-3); } .verdict.failed { color: var(--bad-text); }
-  .more summary { cursor: pointer; color: var(--text-2); font-size: 13px; font-weight: 500; transition: color var(--t-fast); }
+  .more summary { cursor: default; color: var(--text-2); font-size: 13px; font-weight: 500; transition: color var(--t-fast); }
   .more summary:hover { color: var(--text); }
   .more .small { margin: 8px 0; }
   .kv { display: grid; grid-template-columns: 92px 1fr; gap: 8px 12px; font-size: 13px; margin: 0; }

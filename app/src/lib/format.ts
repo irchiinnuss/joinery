@@ -73,6 +73,7 @@ const TOOLS: Record<string, ToolInfo> = {
   audacity: { name: "Audacity", glyph: "Au", cls: "g-aud" },
   gimp: { name: "GIMP", glyph: "Gi", cls: "g-code" },
   inkscape: { name: "Inkscape", glyph: "In", cls: "g-code" },
+  "asset-factory": { name: "Asset Factory (AI)", glyph: "AF", cls: "g-code" },
   code: { name: "Code", glyph: "GD", cls: "g-code" },
 };
 

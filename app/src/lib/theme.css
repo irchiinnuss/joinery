@@ -92,9 +92,25 @@ body {
   color: var(--text);
   background: var(--bg);
   overflow: hidden;
+  /* An application, not a page: the chrome isn't text to select, the pointer is the
+     arrow (a hand only on links), and nothing rubber-bands past its end. */
+  -webkit-user-select: none;
+  user-select: none;
+  cursor: default;
+  overscroll-behavior: none;
 }
+html { overscroll-behavior: none; }
+/* What is text stays selectable: what you type, what was said, code, logs. */
+input, textarea, [contenteditable="true"], [contenteditable=""], .prose, pre, code, blockquote, .ed, .selectable {
+  -webkit-user-select: text;
+  user-select: text;
+}
+/* Pictures and links don't come loose as ghost images when dragged (unless made to). */
+img, a { -webkit-user-drag: none; }
+[draggable="true"] { -webkit-user-drag: element; }
 button, input, textarea, select { font: inherit; color: inherit; }
-button { cursor: pointer; background: none; border: 0; padding: 0; }
+button { cursor: default; background: none; border: 0; padding: 0; }
+a[href] { cursor: pointer; }
 :focus { outline: none; }
 :focus-visible { outline: 2px solid var(--tint); outline-offset: 1px; }
 ::selection { background: color-mix(in srgb, var(--tint) 28%, transparent); }
@@ -218,7 +234,7 @@ button { cursor: pointer; background: none; border: 0; padding: 0; }
 .cmdk-group { padding: 8px 10px 4px; font-size: 12px; font-weight: 500; color: var(--text-3); }
 .cmdk-item {
   display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 10px; border-radius: var(--r-sm);
-  color: var(--text-2); cursor: pointer;
+  color: var(--text-2); cursor: default;
   animation: fade var(--t-fast) var(--ease-out);
 }
 .cmdk-item .ico { color: var(--text-3); }
@@ -274,8 +290,49 @@ button { cursor: pointer; background: none; border: 0; padding: 0; }
 /* The focus ring draws in rather than snapping on. */
 @keyframes ring-in { from { outline-offset: 4px; outline-color: transparent; } }
 :is(.btn, .icon-btn, .chip, .menu-item, .seg button, .segnav button, .link, .itab):focus-visible { animation: ring-in var(--t-fast) var(--ease-out); }
-/* One view replaces another (tabs, the cog): a quick fade and rise. */
-.view-in { display: flex; flex-direction: column; flex: 1; min-height: 0; min-width: 0; animation: rise var(--t-med) var(--ease-out); }
+/* One view replaces another (tabs, the cog): it slides in from the side its tab is on
+   (--slide-x, set by App.svelte from the tabs' order), else a quick fade and rise. */
+.view-in { display: flex; flex-direction: column; flex: 1; min-height: 0; min-width: 0; animation: view-slide var(--t-med) var(--ease-out); }
+@keyframes view-slide { from { opacity: 0; transform: translate(var(--slide-x, 0px), var(--slide-y, 4px)); } }
+
+/* ---------- interaction effects (lib/fx.ts, components/Odometer, MorphIcon) ----------
+   All of them are transitions, never replayed keyframes, so a change mid-way turns
+   around from where it is (interruptible). */
+
+/* 01 Every button gives under the finger, unless it has its own press (zero specificity). */
+:where(button:not(:disabled)) { transition: transform var(--t-fast) var(--ease-out); }
+:where(button:not(:disabled):active) { transform: scale(var(--press)); }
+
+/* 02 The current tab's background is one pill that slides between tabs. */
+.ind-pill { position: absolute; left: 0; top: 0; z-index: 0; border-radius: var(--r-sm); background: var(--bg-active); pointer-events: none; opacity: 0; transition: transform var(--t-slow) var(--ease-io), width var(--t-slow) var(--ease-io), height var(--t-slow) var(--ease-io), opacity var(--t-fast); }
+.ind-pill.instant { transition: none; }
+.seg > .ind-pill { border-radius: 0; }
+.seg-mini > .ind-pill { border-radius: 0; }
+.has-ind > :not(.ind-pill) { position: relative; z-index: 1; }
+.has-ind.has-ind > :is([aria-current="page"], [aria-selected="true"], .on) { background: transparent; }
+
+/* 04 A card that opens: its body grows to its own height and folds back (grid rows). */
+.expander { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows var(--t-slow) var(--ease-io), opacity var(--t-med) var(--ease-out); }
+.expander.open { grid-template-rows: 1fr; opacity: 1; }
+.expander > * { min-height: 0; overflow: hidden; }
+
+/* 05 The one primary action leans toward the pointer (translate, so the press scale still works). */
+.magnetic { translate: var(--mag-x, 0px) var(--mag-y, 0px); }
+
+/* 06 A soft light under the pointer on cards. */
+.spotlight { position: relative; }
+.spotlight::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 0; background: radial-gradient(220px circle at var(--spot-x, 50%) var(--spot-y, 50%), color-mix(in srgb, var(--text) 6%, transparent), transparent 70%); opacity: 0; transition: opacity var(--t-med) var(--ease-out); }
+.spotlight.spot-on::after { opacity: 1; }
+
+/* 08 An icon button that shows its words while pointed at or focused. */
+.xbtn { display: inline-grid; grid-template-columns: auto 0fr; align-items: center; transition: grid-template-columns var(--t-med) var(--ease-out), background var(--t-fast), color var(--t-fast), transform var(--t-fast) var(--ease-out); }
+.xbtn > .xl { overflow: hidden; white-space: nowrap; opacity: 0; transition: opacity var(--t-fast) var(--ease-out); }
+.xbtn > .xl > span { padding-left: 4px; }
+.xbtn:is(:hover, :focus-visible) { grid-template-columns: auto 1fr; }
+.xbtn:is(:hover, :focus-visible) > .xl { opacity: 1; }
+
+/* 13 What an undo brings back settles in. */
+.undone { animation: settle var(--t-slow) var(--ease-out); }
 
 /* How much of a streaming reply's last line is still fading in (ChatView). */
 @property --reveal { syntax: "<length>"; inherits: true; initial-value: 0px; }
@@ -503,7 +560,7 @@ select.input { padding-right: 8px; }
 /* A code block: its language and Copy above the code, which scrolls sideways on its own. */
 .prose .code-block { border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--bg-raised); overflow: hidden; }
 .prose .code-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 28px; padding: 0 4px 0 12px; border-bottom: 1px solid var(--line); color: var(--text-3); font-size: 12px; font-weight: 500; }
-.prose .code-copy { height: 20px; padding: 0 8px; border: 0; border-radius: var(--r-sm); background: none; color: var(--text-2); font: 500 12px var(--font); cursor: pointer; transition: background var(--t-fast), color var(--t-fast); }
+.prose .code-copy { height: 20px; padding: 0 8px; border: 0; border-radius: var(--r-sm); background: none; color: var(--text-2); font: 500 12px var(--font); cursor: default; transition: background var(--t-fast), color var(--t-fast); }
 .prose .code-copy:hover { background: var(--bg-hover); color: var(--text); }
 .prose .code-copy:active { transform: scale(var(--press)); }
 .prose .code-copy[data-copied] { color: var(--ok-text); }

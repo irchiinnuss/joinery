@@ -23,6 +23,9 @@
   import RemoteSection from "./settings/RemoteSection.svelte";
   import ProjectSection from "./settings/ProjectSection.svelte";
   import TeamSection from "./settings/TeamSection.svelte";
+  import ArtBibleVisualSection from "./settings/ArtBibleVisualSection.svelte";
+  import UsageSection from "./settings/UsageSection.svelte";
+  import McpInspectorSection from "./settings/McpInspectorSection.svelte";
   import VoiceSetting from "./settings/VoiceSetting.svelte";
   // Advanced › Godot editor: the editor Open in Godot and Play run, and "Locate…".
   import GodotEditorSetting from "./settings/GodotEditorSetting.svelte";
@@ -34,11 +37,11 @@
   import { openSetup } from "../lib/commands.svelte";
   import "./settings/settings.css";
   import AgentSessions from "./settings/AgentSessions.svelte";
-  import { pickerModels } from "../lib/models";
+  import { effortModel, effortName, pickerModels } from "../lib/models";
   import { openExternal, requestModels, settingsRead } from "../lib/api";
   import { toolInfo } from "../lib/format";
   import {
-    ACCENTS, SAVE_FAILED, agentModel, agentModels, prefs, setAgentModel, setPref,
+    ACCENTS, SAVE_FAILED, agentEffort, agentModel, agentModels, prefs, setAgentEffort, setAgentModel, setPref,
     type Accent, type Mode, type Prefs, type TextSize,
   } from "../lib/prefs.svelte";
   import { anyWorking, app, changeAgent, closeProject, connect, disconnect, go, setAgent, setTheme } from "../lib/store.svelte";
@@ -132,6 +135,21 @@
       model = old;
       modelError = SAVE_FAILED;
     } else modelError = "";
+  }
+  // The effort the chosen model (or the one Automatic runs) thinks with, as in the composer's model menu.
+  let effort = $state("");
+  $effect(() => {
+    effort = agentEffort(app.agent, app.project?.path ?? "");
+  });
+  const efforts = $derived(effortModel(model, models)?.efforts ?? []);
+  let effortError = $state("");
+  function pickEffort(e: string) {
+    const old = effort;
+    effort = e;
+    if (!setAgentEffort(app.agent, e, app.project?.path ?? "")) {
+      effort = old;
+      effortError = SAVE_FAILED;
+    } else effortError = "";
   }
   async function refreshModels() {
     try {
@@ -448,6 +466,18 @@
             <button class="btn" aria-label="Read the agent's model list again" title="Read the agent's model list again" onclick={() => void refreshModels()}>↻</button>
           </div>
         </div>
+        {#if efforts.length}
+          <div class="srow">
+            <div class="l">
+              <b>Effort <span class="tag">Local only</span></b>
+              {#if effortError}<span class="err">{effortError}</span>{:else if effort && !efforts.includes(effort)}<span>{effortName(effort)} isn't offered by this model, so replies use Auto</span>{:else}<span>How hard the model thinks before it replies</span>{/if}
+            </div>
+            <select class="input" aria-label="Effort" value={efforts.includes(effort) ? effort : ""} onchange={(e) => pickEffort(e.currentTarget.value)}>
+              <option value="" title="The reply mode decides how hard it thinks">Auto</option>
+              {#each efforts as e (e)}<option value={e}>{effortName(e)}</option>{/each}
+            </select>
+          </div>
+        {/if}
         <div class="srow">
           <div class="l"><b>Reply mode <span class="tag">Local only</span></b><span>How much Journeyman does for each request</span></div>
           <select class="input" aria-label="Reply mode" value={prefs.mode} onchange={(e) => local("mode", e.currentTarget.value as Mode)}>
@@ -613,6 +643,8 @@
             </div>
             <h4>History and the look</h4>
             <ProjectSection {project} />
+            <ArtBibleVisualSection {project} />
+            <UsageSection />
           </div>
 
           <div id="cat-team" data-cat="team" role="tabpanel" aria-labelledby="cat-team-h" hidden={searching ? !hits.team : cat !== "team"}>
@@ -632,6 +664,7 @@
               </div>
             </div>
             <p class="foot">Installing, setting up and removing add-ons happens in the Add-ons hub.</p>
+            <McpInspectorSection {project} />
           </div>
 
           <div id="cat-remote" data-cat="remote" role="tabpanel" aria-labelledby="cat-remote-h" hidden={searching ? !hits.remote : cat !== "remote"}>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { magnetic, spotlight } from "../lib/fx";
   import { untrack } from "svelte";
   import Icon from "./Icon.svelte";
   import Status from "./Status.svelte";
@@ -33,6 +34,7 @@
 
 {#if tx}
   <div
+    use:spotlight
     class="ccard"
     class:scribe={app.focus === "change" && app.selected === tx.id}
     data-card={tx.id}
@@ -64,7 +66,7 @@
       </div>
       <div class="ccard-a" class:morph>
         {#if status === "pending"}
-          <button class="btn primary sm" onclick={(e) => { e.stopPropagation(); void decide(true, tx.id); }}><Icon name="check" cls="sm" />Accept</button>
+          <button class="btn primary sm" use:magnetic={3} onclick={(e) => { e.stopPropagation(); void decide(true, tx.id); }}><Icon name="check" cls="sm" />Accept</button>
           <button class="btn sm" onclick={(e) => { e.stopPropagation(); void decide(false, tx.id); }}>Discard</button>
         {:else}
           <span class="verdict {status}" title={verdictDetail(tx)}><Status {status} />{verdictText(tx)}</span>
@@ -79,7 +81,7 @@
 <style>
   .ccard :global(.card-add) { margin-left: auto; width: 22px; height: 22px; opacity: 0; transition: opacity var(--t-fast); }
   .ccard:hover :global(.card-add), .ccard :global(.card-add:focus-visible) { opacity: 1; }
-  .ccard { border: 1px solid var(--line-strong); border-radius: var(--r-xl); background: var(--bg-raised); overflow: hidden; display: grid; grid-template-columns: 200px 1fr; box-shadow: var(--shadow-sm); cursor: pointer; transition: border-color var(--t-fast), box-shadow var(--t-fast), transform var(--t-fast) var(--ease-out); text-align: left; animation: rise-in var(--t-slow) var(--ease-out) var(--enter-delay, 0ms) backwards; }
+  .ccard { border: 1px solid var(--line-strong); border-radius: var(--r-xl); background: var(--bg-raised); overflow: hidden; display: grid; grid-template-columns: 200px 1fr; box-shadow: var(--shadow-sm); cursor: default; transition: border-color var(--t-fast), box-shadow var(--t-fast), transform var(--t-fast) var(--ease-out); text-align: left; animation: rise-in var(--t-slow) var(--ease-out) var(--enter-delay, 0ms) backwards; }
   .ccard:hover { box-shadow: var(--shadow-md); }
   .ccard:active { transform: scale(.995); }
   /* Selected: the border stays; the scribe line (theme.css .scribe) marks it. */

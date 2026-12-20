@@ -7,7 +7,7 @@
 import * as api from "./api";
 import { app, ensureHost, go, openKey, send } from "./store.svelte";
 import { ensure } from "./sessions.svelte";
-import { agentModel, prefs } from "./prefs.svelte";
+import { agentSelection } from "./prefs.svelte";
 import { play } from "./play.svelte";
 import { toast } from "./toast";
 import type { Item, ReportAction } from "./transcript";
@@ -41,7 +41,7 @@ const project = () => app.project?.path ?? "";
 /** The host runs it (commands.rs `host_command`). */
 async function onHost(command: string, words = "") {
   await ensureHost();
-  await api.hostCommand(command, words, { mode: prefs.mode, model: agentModel(app.agent, project()) });
+  await api.hostCommand(command, words, agentSelection(app.agent, project()));
 }
 
 /** Ask Journeyman to fix what a check found, in the user's words. */

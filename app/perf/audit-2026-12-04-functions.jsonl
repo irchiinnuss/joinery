@@ -1,0 +1,25 @@
+{"node":"v24.7.0","platform":"darwin","arch":"arm64","cpus":"Apple M2"}
+{"name":"buildTree/1000","n":7,"median_ms":12.956,"min_ms":4.763,"max_ms":135.114}
+{"name":"flatten-all/1000","n":7,"median_ms":0.333,"min_ms":0.155,"max_ms":0.99}
+{"name":"quick-open-rank-sort/1000","n":7,"median_ms":0.426,"min_ms":0.368,"max_ms":9.837}
+{"name":"localeCompare-sort/1000","n":7,"median_ms":230.863,"min_ms":151.123,"max_ms":482.883}
+{"name":"collator-sort/1000","n":7,"median_ms":1.612,"min_ms":1.244,"max_ms":3.322}
+{"name":"buildTree/10000","n":7,"median_ms":262.401,"min_ms":136.094,"max_ms":406.469}
+{"name":"flatten-all/10000","n":7,"median_ms":1.555,"min_ms":0.64,"max_ms":18.656}
+{"name":"quick-open-rank-sort/10000","n":7,"median_ms":3.037,"min_ms":2.202,"max_ms":130.65}
+{"name":"localeCompare-sort/10000","n":7,"median_ms":1260.314,"min_ms":1013.808,"max_ms":1560.021}
+{"name":"collator-sort/10000","n":7,"median_ms":28.51,"min_ms":13.93,"max_ms":163.889}
+{"name":"buildTree/50000","n":7,"median_ms":1321.403,"min_ms":538.39,"max_ms":1543.162}
+{"name":"flatten-all/50000","n":7,"median_ms":5.537,"min_ms":2.854,"max_ms":27.955}
+{"name":"quick-open-rank-sort/50000","n":7,"median_ms":63.322,"min_ms":9.762,"max_ms":86.066}
+{"name":"localeCompare-sort/50000","n":7,"median_ms":3497.151,"min_ms":1527.753,"max_ms":7172.735}
+{"name":"collator-sort/50000","n":7,"median_ms":236.024,"min_ms":155.392,"max_ms":495.933}
+{"name":"file-outline/10000-lines","n":7,"median_ms":4.359,"min_ms":2.231,"max_ms":23.349}
+{"name":"file-indent/10000-lines","n":7,"median_ms":0.435,"min_ms":0.301,"max_ms":7.713}
+{"name":"file-outline/100000-lines","n":7,"median_ms":36.855,"min_ms":27.381,"max_ms":242.411}
+{"name":"file-indent/100000-lines","n":7,"median_ms":0.218,"min_ms":0.148,"max_ms":0.482}
+{"name":"markdown-full-lexer/100-paragraphs/6090-chars","n":7,"median_ms":1.498,"min_ms":0.731,"max_ms":1.783}
+{"name":"markdown-full-lexer/1000-paragraphs/61890-chars","n":7,"median_ms":27.549,"min_ms":8.149,"max_ms":120.834}
+{"name":"markdown-full-lexer/5000-paragraphs/313890-chars","n":7,"median_ms":61.667,"min_ms":48.499,"max_ms":209.325}
+{"name":"model-hover-materials/1000-moves","clones":1000,"disposed":0,"original_restored":true}
+{"name":"model-idle/120-animation-frame-callbacks","draws":120,"pending_callbacks":1,"animator_playing":false}

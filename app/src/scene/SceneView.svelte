@@ -9,6 +9,7 @@
   import { errorText, oneLine } from "../lib/errors";
   import { openFile } from "../files/state.svelte";
   import SceneViewport from "./SceneViewport.svelte";
+  import SceneInspector from "./SceneInspector.svelte";
   import { scenePopOut, type SceneNode } from "./api";
   import {
     active, canRedo, canUndo, closeScene, drawn, frame, goBack, loadScenes, lockReason, open, openPicker, openScene, origin, pick, redoEdit, scene, sceneName, scriptOnly,
@@ -34,6 +35,13 @@
   let sceneMenu = $state(false);
   let nodeFilter = $state("");
   let drawerEl: HTMLElement | undefined = $state();
+  // The Inspector: as the header button set it, else shown when the view has room for it
+  // beside the picture (a narrow view keeps the picture and its buttons clear).
+  let viewW = $state(0);
+  const inspOn = $derived(drawn() && (scene.inspector ?? viewW >= 1100));
+  $effect(() => {
+    scene.inspecting = inspOn;
+  });
 
   const filteredNodes = $derived.by(() => {
     const list = info?.nodes ?? [];
@@ -109,7 +117,7 @@
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<section class="scene" aria-label="Scene: {sceneName(path)}" data-testid="scene-view" data-scene={path} data-kind={info?.kind ?? ""} onkeydown={keys}>
+<section class="scene" bind:clientWidth={viewW} aria-label="Scene: {sceneName(path)}" data-testid="scene-view" data-scene={path} data-kind={info?.kind ?? ""} onkeydown={keys}>
   <h2 class="sr-only">{sceneName(path)}</h2>
   <header class="head" data-tauri-drag-region={scene.popped || undefined}>
     <button class="icon-btn" aria-label="Nodes" aria-pressed={scene.drawer} aria-controls="scene-nodes" class:pressed={scene.drawer} title={tip(scene.drawer ? "Hide the nodes" : "Show the nodes", "scene-nodes")} onclick={toggleDrawer} data-testid="scene-drawer-toggle"><Icon name="listTree" /></button>
@@ -150,8 +158,9 @@
     {/if}
     <span class="sp" data-tauri-drag-region={scene.popped || undefined}></span>
     {#if kind}<span class="tag kind" data-testid="scene-kind"><Icon name={kind[0]} cls="sm" />{kind[1]}{info?.kind !== "script" && dim !== kind[1] ? ` · ${dim}` : ""}</span>{/if}
+    <button class="icon-btn" aria-label="Inspector" aria-pressed={inspOn} class:pressed={inspOn} aria-controls="scene-inspector" title={inspOn ? "Hide the Inspector" : "Show the Inspector: the picked node's properties"} onclick={() => (scene.inspector = !inspOn)} data-testid="scene-inspector-toggle"><Icon name="listChecks" /></button>
     <span class="sep" aria-hidden="true"></span>
-    <button class="icon-btn" aria-label="Undo your last move" title="Undo your last move (⌘Z)" disabled={!canUndo()} onclick={() => void undoEdit()} data-testid="scene-undo"><Icon name="undo" /></button>
+    <button class="icon-btn" aria-label="Undo your last edit" title="Undo your last edit (⌘Z)" disabled={!canUndo()} onclick={() => void undoEdit()} data-testid="scene-undo"><Icon name="undo" /></button>
     <button class="icon-btn" aria-label="Redo" title="Redo (⇧⌘Z)" disabled={!canRedo()} onclick={() => void redoEdit()} data-testid="scene-redo"><Icon name="redo" /></button>
     {#if !inline}
       <span class="sep" aria-hidden="true"></span>
@@ -236,6 +245,7 @@
         {/if}
       {/if}
     </div>
+    {#if inspOn}<div id="scene-inspector" class="insp-slot"><SceneInspector /></div>{/if}
   </div>
 
   <footer class="line" data-testid="scene-picked">
@@ -248,7 +258,7 @@
         <span class="t3" id="scene-field">{field[1]}</span>
         {#each axes as axis, i (axis)}
           {@const id = axis === "°" ? "r" : axis.toLowerCase()}
-          <label class="num-field {id}" title={locked}><span aria-hidden="true">{axis === "°" ? "∠" : axis}</span><input class="num" inputmode="decimal" aria-label={axis === "°" ? field[1] : `${field[1]} ${axis}`} value={shown(values[i])} disabled={!!locked || scene.saving} onchange={(e) => typed(i, e)} onkeydown={(e) => { if (e.key === "Enter") (e.currentTarget as HTMLInputElement).blur(); }} data-testid="scene-num-{id}" /></label>
+          <label class="num-field {id}" title={locked}><span aria-hidden="true">{axis === "°" ? "∠" : axis}</span><input class="num" inputmode="decimal" aria-label={axis === "°" ? field[1] : `${field[1]} ${axis}`} value={shown(values[i])} disabled={!!locked} onchange={(e) => typed(i, e)} onkeydown={(e) => { if (e.key === "Enter") (e.currentTarget as HTMLInputElement).blur(); }} data-testid="scene-num-{id}" /></label>
         {/each}
         <span class="t3">{field[2]}</span>
       {/if}
@@ -316,6 +326,7 @@
   .node:hover .open, .node.on .open, .open:focus-visible { opacity: 1; }
   .open:hover { background: var(--bg-hover); color: var(--text); }
   .more { margin: 8px 8px 0; font-size: 12px; color: var(--text-3); }
+  .insp-slot { display: flex; min-height: 0; }
   .stage-wrap { position: relative; display: flex; flex: 1; min-width: 0; min-height: 0; }
   .hud { position: absolute; top: 10px; display: flex; align-items: center; gap: 2px; padding: 3px; border-radius: var(--r-md); background: color-mix(in srgb, var(--overlay) 82%, transparent); color: var(--on-overlay); backdrop-filter: blur(8px); font-size: 12px; font-weight: 500; white-space: nowrap; }
   .hud.tl { left: 10px; } .hud.tr { right: 10px; }

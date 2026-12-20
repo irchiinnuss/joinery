@@ -52,6 +52,29 @@ export interface Session {
   /** Asset work stopped at the art gate: the request to send again, by itself, once the
    *  user approves the look (lib/look.svelte.ts), and what the gate said. */
   gate: { text: string; message: string; look: GateLook } | null;
+  /** Messages the user sent while this chat was working: each goes, oldest first, when
+   *  the turn before it ends. Held ones (Stop, a request that couldn't go) come last and
+   *  wait for the user. */
+  next: Queued[];
+}
+
+/** A message waiting for the chat's turn to end: the words as typed, and the request
+ *  as composed when it was sent (the context chips and tool choice of that moment). */
+export interface Queued {
+  id: number;
+  text: string;
+  body: string;
+  targets: Record<string, string>[];
+  /** The draft's context chips it took, put back when it is taken back to edit. */
+  chips: unknown[];
+  /** Stop was pressed (or the request ahead of it couldn't go): it waits until the user
+   *  sends it. */
+  held: boolean;
+}
+
+/** Hold every message queued in `s`: none goes until the user sends it. */
+export function holdQueue(s: Session) {
+  for (const q of s.next) q.held = true;
 }
 
 /** The art gate's miniature of the look (joinery/look_preview.py `gate_preview`). */
@@ -95,6 +118,7 @@ export function ensure(key: string): Session {
     sessions[key] = {
       key, chatId: key.startsWith("new:") ? "" : key, mode: "main", taskId: "", busy: false, queued: false, queuedAt: 0,
       live: [], startedAt: 0, endedAt: 0, facts: {}, attention: "", attentionLine: "", pending: null, error: "", firstAsk: "", from: "", askInRecord: false, gate: null,
+      next: [],
     };
     s = sessions[key];
   }
@@ -150,7 +174,13 @@ export const hooks = {
   openKey: (): string => "",
   /** A turn nobody here sent began in `s`'s chat (a paired device's, run by the host). */
   adopted: (_s: Session) => {},
+  /** `s`'s request was stopped before it started: the chat is free with no turn ending. */
+  freed: (_s: Session) => {},
 };
+
+/** Chat tasks stopped before the host named them: each is stopped once it is (a Stop
+ *  with no task id would stop the main turn, another chat's). */
+const stopOnStart = new WeakSet<Session>();
 
 /** Who a turn the app didn't send is from, when the host doesn't name the device. */
 export const ELSEWHERE = "your phone";
@@ -172,6 +202,24 @@ function adopt(s: Session, mode: "main" | "task", ask = "") {
   s.busy = true;
   s.from ||= ELSEWHERE;
   if (!s.chatId && ask) s.firstAsk = ask;
+  hooks.adopted(s);
+}
+
+/** Go on the to-do waiting in `s`'s chat (here or from a phone): the host works on it as
+ *  its main turn, a request of its own whose ask ("Go") is in the record. The to-do stays
+ *  in view and goes on ticking. */
+function startGo(s: Session) {
+  s.askInRecord = true;
+  s.facts = {};
+  s.attention = "";
+  s.attentionLine = "";
+  s.error = "";
+  s.pending = null;
+  s.startedAt = Date.now();
+  s.endedAt = 0;
+  s.mode = "main";
+  s.busy = true;
+  host.main = s.key;
   hooks.adopted(s);
 }
 
@@ -204,9 +252,21 @@ function route(event: HostEvent): Session | undefined {
       if (s && !(s.busy && s.mode === "main" && host.main === s.key && !s.pending)) {
         s.taskId = task;
         s.mode = "task";
+        // Stop was pressed before the host named the task: it stops now.
+        if (stopOnStart.delete(s)) void api.cancelTurn(task).catch(() => {});
         return s;
       }
       if (!starting) return undefined;
+    }
+  }
+  // A to-do's own news goes to the chat that shows it, even while another chat works (a
+  // request there drops it). Its Go starts the work as the host's main turn
+  // (bridge/stdio.py todo_go): from then on that chat is at work.
+  if (!task && event.kind === "todo" && typeof event.todo_id === "string") {
+    const at = Object.values(sessions).find((s) => !s.busy && !s.queued && s.live.some((i) => i.kind === "todo" && i.id === event.todo_id));
+    if (at) {
+      if (event.state === "going" && !mainBusy()) startGo(at);
+      return at;
     }
   }
   const main = host.main && sessions[host.main];
@@ -275,6 +335,7 @@ function end(s: Session, ok: boolean, _event: HostEvent) {
   if (!s.busy) return;
   s.busy = false;
   s.pending = null;
+  stopOnStart.delete(s);
   s.endedAt = Date.now();
   settleHelpers(s.live, ok);
   const facts = s.facts;
@@ -304,7 +365,10 @@ function wait(event: HostEvent) {
   const s = (ref && sessions[ref]) || sessionOfChat(chat);
   if (!s) return;
   s.busy = false;
+  const stopped = stopOnStart.delete(s);
   if (event.full === true && s.pending) {
+    // Stopped already: it doesn't wait.
+    if (stopped) return dropWaiting(s);
     s.queued = true;
     s.queuedAt ||= Date.now();
     return;
@@ -313,6 +377,16 @@ function wait(event: HostEvent) {
   s.queued = false;
   s.error = typeof event.text === "string" ? event.text : "The request couldn't start.";
   s.live.push({ kind: "notice", level: "warn", text: s.error });
+  // Messages queued behind a request that couldn't start wait for the user.
+  holdQueue(s);
+}
+
+/** `s`'s request, not started yet, is called off: the chat is free for what is queued. */
+function dropWaiting(s: Session) {
+  s.queued = false;
+  s.pending = null;
+  s.live.push({ kind: "notice", level: "info", text: "Stopped before it started." });
+  hooks.freed(s);
 }
 
 /** Send `s`'s request: the main turn when it is free, else beside it as a chat task. */
@@ -327,6 +401,7 @@ export async function dispatch(s: Session, p: Pending): Promise<void> {
   s.startedAt = Date.now();
   s.endedAt = 0;
   s.askInRecord = false;
+  stopOnStart.delete(s);
   const asTask = mainBusy() && host.main !== s.key;
   s.mode = asTask ? "task" : "main";
   s.busy = true;
@@ -352,6 +427,8 @@ export async function drain() {
     if (next?.pending) await dispatch(next, next.pending).catch((e) => {
       next.queued = false;
       next.error = e instanceof Error ? e.message : String(e);
+      // Messages queued behind it wait for the user.
+      holdQueue(next);
     });
   } finally {
     draining = false;
@@ -363,18 +440,16 @@ export async function stop(key: string, all = false) {
   const s = sessions[key];
   if (!s) return;
   s.facts.stopped = true;
-  if (s.queued) {
-    s.queued = false;
-    s.pending = null;
-    s.live.push({ kind: "notice", level: "info", text: "Stopped before it started." });
-    return;
-  }
+  if (s.queued) return dropWaiting(s);
   if (!s.busy) return;
+  // A chat task the host hasn't named yet: it stops once the host does.
+  if (s.mode === "task" && !s.taskId) return void stopOnStart.add(s);
   // `all`: the main turn's tasks too (a paired device's "Stop all").
-  await api.cancelTurn(s.mode === "task" ? s.taskId || undefined : undefined, all && s.mode !== "task");
+  await api.cancelTurn(s.mode === "task" ? s.taskId : undefined, all && s.mode !== "task");
 }
 
-/** The host ended or another project opened: nothing is at work any more. */
+/** The host ended or another project opened: nothing is at work any more. Messages
+ *  queued in a chat stay, held: none is lost when the host stops. */
 export function reset(clear = true) {
   for (const s of Object.values(sessions)) {
     if (s.busy) settleHelpers(s.live, false);
@@ -382,16 +457,22 @@ export function reset(clear = true) {
     s.queued = false;
     s.pending = null;
     s.taskId = "";
+    stopOnStart.delete(s);
+    holdQueue(s);
   }
   host.main = "";
   if (clear) for (const k of Object.keys(sessions)) delete sessions[k];
 }
 
-/** A session's live items are in its chat's record now: they go. */
+/** A session's live items are in its chat's record now: they go. A Joinery to-do still
+ *  waiting for Go stays: the record keeps no to-dos, and its Go starts the work. */
 export function clearLive(key: string) {
   const s = sessions[key];
-  if (s && !s.busy && !s.queued) s.live = [];
+  if (s && !s.busy && !s.queued) s.live = s.live.filter(waitsForGo);
 }
+
+/** A Joinery to-do waiting for the user's Go (or Cancel). */
+export const waitsForGo = (i: Item): boolean => i.kind === "todo" && i.source === "joinery" && i.state === "waiting";
 
 // ---------- what the chat and the Whiteboard read about a chat at work ----------
 

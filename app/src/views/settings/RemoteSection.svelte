@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { expand } from "../../lib/motion";
   import FormCheck from "../../components/FormCheck.svelte";
   // Remote: follow and direct Journeyman from a phone (remote_setting.gd, remote_devices.gd).
   import { onDestroy, onMount } from "svelte";
@@ -369,7 +370,7 @@
     </div>
     <button class="fold" aria-expanded={activityOpen} onclick={() => { activityOpen = !activityOpen; if (activityOpen) void loadActivity(); }}><span class="chev">›</span>Activity</button>
     {#if activityOpen}
-      <div class="activity">
+      <div class="activity" transition:expand>
         {#if activityError}<span class="err">{activityError}</span>
         {:else if entries === null}<span class="skel" aria-label="Checking"></span>
         {:else if !entries.length}<span class="t3">Nothing yet</span>

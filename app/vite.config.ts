@@ -2,13 +2,17 @@ import { defineConfig } from "vite";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
 
 // Tauri expects a fixed port and leaves the terminal to the Rust side's output.
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   plugins: [svelte()],
   clearScreen: false,
   server: {
     port: 1420,
     strictPort: true,
     watch: { ignored: ["**/src-tauri/**"] },
+    // The end-to-end tests' server (`--mode e2e`, playwright.config.ts) is shared by test
+    // runs while the source is being edited: no page under test is hot-updated part way
+    // through a test.
+    ...(mode === "e2e" ? { hmr: false } : {}),
   },
   // Pre-bundle the lazily imported viewers' deps so the dev server never
   // reloads the page when a preview first opens.
@@ -27,4 +31,4 @@ export default defineConfig({
     // would be refused by the app's Content-Security-Policy (no data: fonts).
     assetsInlineLimit: (file) => (/\.(woff2?|ttf)$/.test(file) ? false : undefined),
   },
-});
+}));

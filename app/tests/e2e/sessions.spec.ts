@@ -150,8 +150,13 @@ test.describe("a turn's to-do and helpers", () => {
     await app.emit("host://event", { kind: "trail", id: "h2", text: "Asking a helper: Check the shell sounds", state: "running", work: "helper" });
     await app.emit("host://event", { kind: "trail", id: "h2", text: "Asking a helper: Check the shell sounds", state: "done", work: "helper" });
 
+    // Docked above the message box, one line: the step at work and how far along.
     const todo = page.locator("main .todo");
     await expect(todo).toHaveCount(1);
+    await expect(page.getByTestId("plan-dock").locator(".todo")).toHaveCount(1);
+    await expect(todo.locator(".todo-head")).toContainText("Darken the stock material");
+    await expect(todo.locator(".item")).toHaveCount(0);
+    await todo.locator(".todo-head").click();
     await expect(todo.locator(".item")).toHaveCount(3);
     await expect(todo.locator('.item[aria-current="step"]')).toHaveText(/Darken the stock material/);
     await expect(todo.locator(".item.done")).toHaveCount(1);
@@ -175,10 +180,45 @@ test.describe("a turn's to-do and helpers", () => {
       todos: [{ text: "Read the rifle scene", state: "done" }, { text: "Darken the stock material", state: "done" }, { text: "Check the shells still read", state: "started" }],
     });
     await expect(todo.locator('.item[aria-current="step"]')).toHaveText(/Check the shells still read/);
+    // Docked, a mark a step says how far along it is: two done, the third at work.
+    const dock = page.getByTestId("plan-dock");
+    await expect(dock.locator(".meter i")).toHaveCount(3);
+    await expect(dock.locator(".meter i.done")).toHaveCount(2);
+    await expect(dock.locator(".meter i.now")).toHaveCount(1);
     await shot(page, "todo-and-helpers");
+    // Folded again by the user, it stays one line as the plan moves on.
+    await dock.locator(".todo-head").click();
+    await expect(todo.locator(".item")).toHaveCount(0);
+
+    // Every step done: the plan leaves the dock and stays in its turn.
+    await app.emit("host://event", {
+      kind: "trail", id: "p3", text: "Updating the plan", state: "running",
+      todos: [{ text: "Read the rifle scene", state: "done" }, { text: "Darken the stock material", state: "done" }, { text: "Check the shells still read", state: "done" }],
+    });
+    await expect(dock).toHaveCount(0);
+    await expect(page.locator("main .read .todo")).toHaveCount(1);
+    await expect(page.locator("main .read .todo .cnt")).toHaveText("3 of 3");
 
     // The turn ends: a helper still shown working stops there.
     await app.emit("host://event", { kind: "done", ok: true });
+  });
+
+  test("the plan is docked only while the chat works on it", async ({ app, page }) => {
+    await app.open({ chat: CIGARETTE_CHAT });
+    await startMainTurn(app, page);
+    await app.emit("host://event", {
+      kind: "trail", id: "p1", text: "Updating the plan", state: "running",
+      todos: [{ text: "Model the bag", state: "done" }, { text: "Paint the pack", state: "started" }, { text: "Export both", state: "" }],
+    });
+    const dock = page.getByTestId("plan-dock");
+    await expect(dock).toBeVisible();
+    await expect(dock.locator(".todo-head")).toContainText("Paint the pack");
+    await expect(dock.locator(".cnt")).toHaveText("1 of 3");
+    // Not also drawn in its turn while docked.
+    await expect(page.locator("main .read .todo")).toHaveCount(0);
+    // Stopped mid-plan: the dock goes.
+    await page.getByRole("button", { name: "Stop" }).click();
+    await expect(dock).toHaveCount(0);
   });
 
   test("Joinery's to-do waiting for Go has Go and Cancel", async ({ app, page }) => {
@@ -191,8 +231,73 @@ test.describe("a turn's to-do and helpers", () => {
     await expect.poll(async () => (await app.calls("todo_decide")).at(-1)?.args).toMatchObject({ todoId: "td1", go: true, mode: "auto" });
     await app.emit("host://event", { kind: "todo", todo_id: "td1", steps: ["Make the stock darker", "Rebake the rifle textures"], step_states: ["", ""], state: "going" });
     await app.emit("host://event", { kind: "todo", todo_id: "td1", step: 0, step_state: "done", step_states: ["done", "started"] });
+    // Going, the docked to-do folds to its line; it opens on a click.
+    await expect(todo.locator(".todo-head")).toContainText("Rebake the rifle textures");
+    await todo.locator(".todo-head").click();
     await expect(todo.locator(".item.done")).toHaveCount(1);
     await expect(todo.locator('.item[aria-current="step"]')).toHaveText(/Rebake the rifle textures/);
+  });
+
+  test("a to-do waiting for Go keeps its Go once the turn that proposed it ends; Go puts the chat to work", async ({ app, page }) => {
+    await app.open({ chat: CIGARETTE_CHAT });
+    await startMainTurn(app, page);
+    const steps = ["Make the stock darker", "Rebake the rifle textures"];
+    await app.emit("host://event", { kind: "todo", todo_id: "td1", steps, step_states: ["", ""], state: "waiting" });
+    await app.emit("host://event", delta("Here is the plan. Press Go when it looks right."));
+    const reads = async () => (await app.calls("chat_history")).filter((c) => c.args.chatId === CIGARETTE_CHAT).length;
+    const before = await reads();
+    // Proposing it ends the turn (joinery/turn.py propose_todo); the record, read again, keeps no to-dos.
+    await app.emit("host://event", { kind: "done", ok: true });
+    await expect.poll(reads).toBe(before + 1);
+    await expect(row(page, "Smoking cigarettes")).not.toHaveClass(/working/);
+    const go = page.getByTestId("plan-dock").getByRole("button", { name: "Go", exact: true });
+    await expect(go).toBeVisible();
+    await expect(page.locator("main .todo")).toContainText("waiting for your Go");
+    await go.click();
+    await expect.poll(async () => (await app.calls("todo_decide")).at(-1)?.args).toMatchObject({ todoId: "td1", go: true });
+    // The host starts the work as a turn of its own: the chat is at work, the to-do ticking on.
+    await app.emit("host://event", { kind: "todo", todo_id: "td1", steps, step_states: ["", ""], state: "going" });
+    await app.emit("host://event", { kind: "todo", todo_id: "td1", step: 0, step_state: "done", step_states: ["done", "started"] });
+    await expect(row(page, "Smoking cigarettes")).toHaveClass(/working/);
+    await expect(page.getByTestId("plan-dock").locator(".todo-head")).toContainText("Rebake the rifle textures");
+    await app.emit("host://event", { kind: "done", ok: true });
+    await expect(row(page, "Smoking cigarettes")).not.toHaveClass(/working/);
+    // Its record is read again once the work ends.
+    await expect.poll(reads).toBeGreaterThan(before + 1);
+  });
+
+  test("a new request drops the to-do waiting for Go, and its Go goes with it", async ({ app, page }) => {
+    await app.open({ chat: CIGARETTE_CHAT });
+    await startMainTurn(app, page);
+    await app.emit("host://event", { kind: "todo", todo_id: "td1", steps: ["Model the bath", "Place it"], state: "waiting" });
+    const reads = async () => (await app.calls("chat_history")).filter((c) => c.args.chatId === CIGARETTE_CHAT).length;
+    const before = await reads();
+    await app.emit("host://event", { kind: "done", ok: true });
+    await expect.poll(reads).toBe(before + 1);
+    await expect(page.getByRole("button", { name: "Go", exact: true })).toBeVisible();
+    // Another chat's request: the host drops the to-do (TurnController.begin).
+    await row(page, "Terrain bumpy").click();
+    await ask(page, "Dent the lawn");
+    await expect.poll(async () => (await app.calls("send_message")).length).toBe(2);
+    await app.emit("host://event", { kind: "todo", todo_id: "td1", state: "dropped" });
+    await row(page, "Smoking cigarettes").click();
+    await expect(page.locator("main .read .ask-b").first()).toBeVisible();
+    await expect(page.getByRole("button", { name: "Go", exact: true })).toHaveCount(0);
+  });
+});
+
+test.describe("stopping", () => {
+  test("Stop ends the working dots at once, before the host has stopped the agent", async ({ app, page }) => {
+    await app.open({ chat: CIGARETTE_CHAT, delay: { cancel_turn: 1500 } });
+    await startMainTurn(app, page);
+    const dots = page.locator("main .read .typing");
+    await expect(dots).toBeVisible();
+    await page.getByRole("button", { name: "Stop" }).click();
+    await expect(dots).toHaveCount(0, { timeout: 500 });
+    // The host hasn't ended the turn yet: the chat is still marked as working in the list.
+    await expect(row(page, "Smoking cigarettes")).toHaveClass(/working/);
+    await expect(row(page, "Smoking cigarettes")).not.toHaveClass(/working/, { timeout: 5_000 });
+    await expect(dots).toHaveCount(0);
   });
 });
 
@@ -269,6 +374,27 @@ test.describe("sidebar statuses", () => {
 });
 
 test.describe("jump to latest", () => {
+  test("a scroll up in the frame a word arrives in holds: the next frame doesn't pull it back", async ({ app, page }) => {
+    await app.open({ chat: CIGARETTE_CHAT, bigChat: 4 });
+    const scroller = page.locator("main .scroll").first();
+    await startMainTurn(app, page);
+    await app.emit("host://event", delta(`Block. ${"Words for the reader to follow. ".repeat(20)}`));
+    await expect.poll(() => scroller.evaluate((el) => el.scrollHeight - el.scrollTop - el.clientHeight)).toBeLessThan(2);
+    // A word comes in, and before the next frame the user scrolls up.
+    const [up, then] = await page.evaluate(async () => {
+      const w = window as unknown as { __emit: (e: string, p: unknown) => Promise<void> };
+      const el = document.querySelector<HTMLElement>("main .chat-wrap > .scroll")!;
+      await w.__emit("host://event", { kind: "message_delta", text: " And one more word." });
+      await Promise.resolve();
+      el.scrollTop -= 300;
+      const up = el.scrollTop;
+      for (let i = 0; i < 4; i++) await new Promise((r) => requestAnimationFrame(r));
+      return [up, el.scrollTop];
+    });
+    expect(Math.abs(then - up)).toBeLessThan(2);
+    await expect(page.getByRole("button", { name: /Jump to latest/ })).toBeVisible();
+  });
+
   test("scrolled up, new messages count on a button; click or ⌘↓ goes to the newest", async ({ app, page }) => {
     await app.open({ chat: CIGARETTE_CHAT, bigChat: 4 });
     await startMainTurn(app, page);
@@ -280,11 +406,20 @@ test.describe("jump to latest", () => {
     await app.emit("host://event", delta("Second new line."));
     const jump = page.getByRole("button", { name: /Jump to latest, 3 new/ });
     await expect(jump).toBeVisible();
-    await expect(jump.locator(".jump-n")).toHaveText("3");
+    await expect(jump.getByTestId("jump-new")).toHaveText("3 new");
     // It stayed where the user was.
     expect(await scroller.evaluate((el) => el.scrollTop)).toBeLessThan(50);
+    // It says where the work is, so the user keeps track while reading above.
+    await app.emit("host://event", { kind: "trail", id: "c8", text: "Modelling the bag in Blender…", state: "running" });
+    await expect(page.locator("main .jump").getByTestId("jump-step")).toHaveText("Modelling the bag in Blender…");
+    // With a plan, the docked plan says its step; the button says what runs right now.
+    await app.emit("host://event", { kind: "trail", id: "p1", text: "Plan", state: "running", todos: [{ text: "Model the bag", state: "done" }, { text: "Paint the pack", state: "started" }, { text: "Export both", state: "" }] });
+    await app.emit("host://event", { kind: "trail", id: "c9", text: "Painting in Krita…", state: "running" });
+    await expect(page.getByTestId("plan-dock").locator(".todo-head")).toContainText("Paint the pack");
+    await expect(page.locator("main .jump").getByTestId("jump-step")).toHaveText("Painting in Krita…");
+    await expect(page.locator("main .jump .jump-of")).toHaveCount(0);
     await shot(page, "jump-to-latest");
-    await jump.click();
+    await page.locator("main .jump").click();
     await expect.poll(() => scroller.evaluate((el) => el.scrollHeight - el.scrollTop - el.clientHeight)).toBeLessThan(48);
     await expect(page.getByRole("button", { name: /Jump to latest/ })).toHaveCount(0);
     // ⌘↓ does the same (outside the message box).
@@ -292,6 +427,40 @@ test.describe("jump to latest", () => {
     await page.locator("main .read").click({ position: { x: 5, y: 5 } });
     await page.keyboard.press("Meta+ArrowDown");
     await expect.poll(() => scroller.evaluate((el) => el.scrollHeight - el.scrollTop - el.clientHeight)).toBeLessThan(48);
+  });
+
+  test("at the bottom the chat follows the answer; a nudge up holds it still and counts, through the turn's end", async ({ app, page }) => {
+    await app.open({ chat: CIGARETTE_CHAT, bigChat: 4 });
+    const scroller = page.locator("main .scroll").first();
+    const gap = () => scroller.evaluate((el) => el.scrollHeight - el.scrollTop - el.clientHeight);
+    // Opened on its change, away from the bottom: sending goes to the newest message.
+    await scroller.evaluate((el) => el.scrollTo({ top: 0 }));
+    await expect(page.getByRole("button", { name: /Jump to latest/ })).toBeVisible();
+    await startMainTurn(app, page);
+    await expect.poll(gap).toBeLessThan(2);
+    // Followed as it streams: every new block and every longer line stays in view.
+    for (let i = 0; i < 4; i++) {
+      await app.emit("host://event", delta(`Block ${i}. ${"More words for the reader to follow. ".repeat(12)}`));
+      await app.emit("host://event", { kind: "message_delta", text: ` And a little more on block ${i}.` });
+      await expect.poll(gap).toBeLessThan(2);
+    }
+    await expect(page.getByRole("button", { name: /Jump to latest/ })).toHaveCount(0);
+    // A small nudge up is enough: new words no longer pull the view back down.
+    await scroller.evaluate((el) => el.scrollBy({ top: -40 }));
+    await expect(page.getByRole("button", { name: /Jump to latest/ })).toBeVisible();
+    const top = await scroller.evaluate((el) => el.scrollTop);
+    await app.emit("host://event", delta("One more block."));
+    await app.emit("host://event", delta("And another."));
+    await expect(page.getByTestId("jump-new")).toHaveText("2 new");
+    expect(Math.abs((await scroller.evaluate((el) => el.scrollTop)) - top)).toBeLessThan(2);
+    // The turn ends and its record is read again: the same messages, still not seen.
+    await scroller.evaluate((el) => el.scrollTo({ top: 0 }));
+    await app.emit("host://event", { kind: "done", ok: true });
+    await expect.poll(async () => (await app.calls("chat_history")).length).toBeGreaterThan(1);
+    await expect(page.getByTestId("jump-new")).toHaveText("2 new");
+    // Reaching the bottom by hand: all seen.
+    await scroller.evaluate((el) => el.scrollTo({ top: el.scrollHeight }));
+    await expect(page.getByRole("button", { name: /Jump to latest/ })).toHaveCount(0);
   });
 });
 

@@ -115,6 +115,8 @@ export interface Asset {
   verification?: string;
   kind: string;
   part_of?: string;
+  /** Human-readable generative add-on + model label when produced by a generative add-on. */
+  generated_by?: string;
   /** The apps that can open this asset's source (joinery workspace). */
   open_options?: { tool: string; name: string; path: string; available: boolean; reason?: string }[];
 }

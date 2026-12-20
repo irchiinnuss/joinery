@@ -4,8 +4,10 @@
 // Read-only: nothing here talks back to a tool.
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import { STATE_WORD } from "./words";
 import type { Command } from "../components/Palette.svelte";
 import { app, data, go, txById } from "../lib/store.svelte";
+import { toolInfo } from "../lib/format";
 import type { GroupBy, LiveEvent, Show, TodoItem, Work } from "./types";
 
 export const LIVE_EVENT = "live://work";
@@ -18,6 +20,8 @@ const MAX_WORKS = 64;
 
 export const board = $state({
   groupBy: "chat" as GroupBy,
+  /** The focus panel at its wider size, to look closer. */
+  wide: false,
   show: "all" as Show,
   /** Tools filtered out (empty: every tool shows). */
   hiddenTools: [] as string[],
@@ -105,26 +109,68 @@ export interface Group {
   label: string;
   agent?: string;
   tool?: string;
-  /** The chat's own tiles (grouped by tool: every tile). */
+  /** The chat's own tiles with something to see (grouped by tool: every such tile). */
   works: Work[];
+  /** Its settled tiles with nothing to see: compact rows under the others. */
+  plain: Work[];
   /** Grouped by chat: its helpers' tiles (subagents, tasks), shown under its own. */
   subs: Work[];
+  subPlain: Work[];
+  /** How many finished runs of the same thing a tile stands for (2 and up only). */
+  times: Record<string, number>;
+}
+
+/** The step a call began with ("Run project in Godot"), past "Started". */
+function firstStep(w: Work): string {
+  return w.log.find((l) => l.step !== "Started")?.step ?? w.step;
+}
+
+/** A tile worth its picture: a frame, lines, a waveform, a request's own steps, or
+ *  work still going or waiting for you. Finished work with none of these ("Done",
+ *  one line of steps) shows as a compact row instead of an empty well. */
+export function hasView(w: Work): boolean {
+  if (w.state === "live" || w.state === "review" || w.turn) return true;
+  if (w.frames.length || w.lines.length || w.peaks.length) return true;
+  // A file written with no lines to show: its diff is in the focus panel.
+  if (w.tool === "code") return false;
+  // Steps of its own, not the words for where it stands ("Written", "Accepted").
+  const words = new Set(["Started", "Written", "Done", "Done, waiting for you", ...Object.values(STATE_WORD)]);
+  return w.log.filter((l) => !words.has(l.step)).length > 3;
 }
 
 /** Work grouped by chat (with its agent) or by tool, in the order it started:
- *  tiles keep their place on the canvas as they settle. */
+ *  tiles keep their place on the canvas as they settle. Finished runs of the same
+ *  thing in the same chat (the same file, the same call) fold into the newest one,
+ *  counted. */
 export function groups(list: Work[] = visibleWorks()): Group[] {
   const out = new Map<string, Group>();
+  const kept = new Map<string, { g: Group; w: Work }>();
+  const times: Record<string, number> = {};
   for (const w of [...list].sort((a, b) => a.startedAt - b.startedAt)) {
     const key = board.groupBy === "chat" ? chatOf(w).id : w.tool;
     let g = out.get(key);
     if (!g) {
       const c = chatOf(w);
-      g = board.groupBy === "chat" ? { key, label: c.title, agent: c.agent, works: [], subs: [] } : { key, label: w.tool, tool: w.tool, works: [], subs: [] };
+      g = board.groupBy === "chat" ? { key, label: c.title, agent: c.agent, works: [], plain: [], subs: [], subPlain: [], times } : { key, label: w.tool, tool: w.tool, works: [], plain: [], subs: [], subPlain: [], times };
       out.set(key, g);
     }
-    if (board.groupBy === "chat" && w.sub) g.subs.push(w);
-    else g.works.push(w);
+    if ((w.state === "done" || w.state === "accepted" || w.state === "discarded") && !w.turn) {
+      const same = `${chatOf(w).id}\n${w.tool}\n${w.sub}\n${w.target || firstStep(w)}`;
+      const was = kept.get(same);
+      if (was && was.g === g) {
+        // One tile for them all: the newest run.
+        for (const arr of [g.works, g.plain, g.subs, g.subPlain]) {
+          const i = arr.indexOf(was.w);
+          if (i >= 0) arr.splice(i, 1);
+        }
+        times[w.id] = (times[was.w.id] ?? 1) + 1;
+        delete times[was.w.id];
+      }
+      kept.set(same, { g, w });
+    }
+    const sub = board.groupBy === "chat" && !!w.sub;
+    const rich = hasView(w);
+    (sub ? (rich ? g.subs : g.subPlain) : rich ? g.works : g.plain).push(w);
   }
   return [...out.values()];
 }
@@ -170,7 +216,7 @@ export function apply(e: LiveEvent) {
     board.works.push({
       id: e.work, tool: e.tool, turn: !!e.turn, sub: e.sub ?? "", chat: e.chat, target: e.target, mode: e.mode, state: "live",
       startedAt: e.at, endedAt: 0, step: "Starting", progress: -1, frames: [], lines: [], peaks: [], seconds: 0,
-      log: [{ at: e.at, step: "Started" }], txId: "", files: [], message: "", seq: 0, settledAt: 0,
+      log: [{ at: e.at, step: "Started" }], txId: "", files: [], message: "", fails: 0, seq: 0, settledAt: 0,
     });
     // Old decided work leaves first; live and waiting work always stays.
     while (board.works.length > MAX_WORKS) {
@@ -247,10 +293,31 @@ export function apply(e: LiveEvent) {
       w.state = "failed";
       w.endedAt = e.at;
       w.message = e.message;
+      w.fails = 1 + dropFailedTries(w);
       w.log.push({ at: e.at, step: e.message });
       break;
   }
+  // A try that went through makes the failed tries before it moot.
+  if (e.kind === "done" || e.kind === "ended") dropFailedTries(w);
   if (w.log.length > MAX_LOG) w.log.splice(0, w.log.length - MAX_LOG);
+}
+
+/** Retries of one thing (same chat, tool and target) fold into one tile: the earlier
+ *  failed tries leave the board and their count goes to `w`, so an agent trying again
+ *  and again shows one tile "failed 3 times", not a wall of red. Returns the tries
+ *  dropped (with the ones they had folded in). */
+function dropFailedTries(w: Work): number {
+  if (w.turn) return 0;
+  const chat = chatOf(w).id;
+  let dropped = 0;
+  for (let i = board.works.length - 1; i >= 0; i--) {
+    const o = board.works[i];
+    if (o === w || o.state !== "failed" || o.turn || o.tool !== w.tool || o.target !== w.target || o.sub !== w.sub || chatOf(o).id !== chat) continue;
+    dropped += Math.max(1, o.fails);
+    if (board.focus === o.id) board.focus = w.id;
+    board.works.splice(i, 1);
+  }
+  return dropped;
 }
 
 /** Mark a decided piece of work (the decision itself goes through the store). */
@@ -360,5 +427,5 @@ export function fileName(path: string): string {
 export function workName(w: Work): string {
   if (w.sub) return w.sub;
   if (w.turn) return w.target || "This request";
-  return fileName(w.target) || w.target || w.tool;
+  return fileName(w.target) || w.target || toolInfo(w.tool).name;
 }

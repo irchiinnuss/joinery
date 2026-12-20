@@ -14,6 +14,34 @@ export const CIGARETTE_CHAT = "20261123-234727-5faf1b";
 export const SMALL_CHAT = "20261128-203642-3d006b";
 export const CIGARETTE_TX = "f47324e8a2fc4951af65d49cde7c2846";
 
+/** The host's `model_catalog` (bridge/model_catalog.py): the other signed-in agents'
+ *  models from their own CLI listings, as Codex's `codex debug models` gave them. */
+export const MODEL_CATALOG = {
+  kind: "model_catalog",
+  agents: {
+    codex: [
+      { id: "gpt-6.3-astra", name: "GPT-6.3-Astra", efforts: ["low", "medium", "high", "xhigh", "max", "ultra"], default_effort: "low", is_default: false, hint: "Our most capable and intuitive model." },
+      { id: "gpt-6.2-sol", name: "GPT-6.2-Sol", efforts: ["low", "medium", "high", "xhigh", "max", "ultra"], default_effort: "low", is_default: true, hint: "Fast, go-to model for coding and everyday work." },
+    ],
+  },
+};
+/** A turn's `usage` (bridge/protocol.py Usage) as Claude Code reports it: the context
+ *  the chat holds, its tokens and cost, and the account's plan limits. */
+export const USAGE_EVENT = {
+  kind: "usage",
+  model: "claude-opus-5-5",
+  context_used: 412_000,
+  context_window: 1_000_000,
+  input_tokens: 1_388_000,
+  output_tokens: 21_400,
+  cached_tokens: 1_210_000,
+  cost_usd: 2.84,
+  limits: [
+    { window: "five_hour", used: 0.42, resets_at: 1797190800 },
+    { window: "seven_day", used: 0.18, resets_at: 1797732000 },
+  ],
+};
+
 export interface MockOptions {
   /** Open a project at launch (the app's launch_options). null: the picker shows. */
   project?: string | null;
@@ -75,8 +103,9 @@ export interface MockOptions {
   /** Commands that answer only after this many ms (a loading toast shows meanwhile). */
   delay?: Record<string, number>;
   /** The scene view (src-tauri/src/scene_view.rs): `stock` answers scene_renderer as an install
-   *  with stock Godot only (the draft view); `conflict` makes scene_save find the file changed. */
-  scene?: { stock?: boolean; conflict?: boolean };
+   *  with stock Godot only (the draft view); `conflict` makes scene_save find the file changed;
+   *  `frameMs` and `saveMs` make a frame carrying edits, and a save, take that long. */
+  scene?: { stock?: boolean; conflict?: boolean; frameMs?: number; saveMs?: number };
   /** The Add-ons hub (src-tauri/src/addons.rs): installed rows, `info` answers by id or
    *  file, local manifest files, settings fields, library items; commands that fail. */
   addons?: AddonsMock;
@@ -114,6 +143,8 @@ function backend(data: {
   ideas?: unknown;
   /** Real `joinery` read outputs for the settings rows (tests/fixtures/settings), by key. */
   settings?: Record<string, unknown>;
+  /** The host's `model_catalog` on a model refresh (MODEL_CATALOG). */
+  modelCatalog?: unknown;
 }) {
   // A blank page between screens (about:blank) has no storage and no app: nothing to mock there.
   if (location.protocol === "about:") return;
@@ -296,7 +327,7 @@ function backend(data: {
     };
   };
   const flatFrom = (t: number[]): FlatPlace => ({ position: [t[4], t[5]], rotation: Math.round(((Math.atan2(t[1], t[0]) * 180) / Math.PI) * 1000) / 1000, scale: [Math.hypot(t[0], t[1]), Math.hypot(t[2], t[3])] });
-  const pondFrame = async (req: Record<string, unknown>) => {
+  const pondFrame = async (req: Record<string, unknown>, extra: Record<string, unknown> = {}) => {
     const size = { w: Number(req.w ?? 1280), h: Number(req.h ?? 800) };
     const view = pondView(size, req);
     const image = await createImageBitmap(await (await fetch("/tests/fixtures/scene/pond.jpg")).blob());
@@ -322,7 +353,7 @@ function backend(data: {
       g.drawImage(image, 20 + 0.9 * 220, 42 + 0.9 * 100, 54, 36, -30 * view.zoom, -20 * view.zoom, 60 * view.zoom, 40 * view.zoom);
       g.restore();
     }
-    const head: Record<string, unknown> = { ok: true, kind: "2d", ...size, units_per_px: 1 / view.zoom };
+    const head: Record<string, unknown> = { ok: true, kind: "2d", ...size, units_per_px: 1 / view.zoom, ...extra };
     const node = String(req.select ?? "");
     if (node && node !== ".") {
       const r = flatRect(node);
@@ -372,6 +403,18 @@ function backend(data: {
       if (req.position && !req.transform) p.position = [...(req.position as number[])];
       if (req.rotation && !req.transform) p.rotation = Number((req.rotation as number[])[0]);
       if (req.scale && !req.transform) p.scale = [...(req.scale as number[])];
+    } else if (req.op === "props") {
+      // Godot's text for the place (undo puts a side back this way), answered with the lines it changed.
+      const was = flatDescribe(node).props;
+      const nums = (t: string) => (t.includes("(") ? t.slice(t.indexOf("(") + 1, t.lastIndexOf(")")) : t).split(",").map(Number);
+      for (const [name, text] of Object.entries(req.props as Record<string, string | null>)) {
+        if (name === "position") p.position = text === null ? [0, 0] : nums(text);
+        if (name === "rotation") p.rotation = text === null ? 0 : Math.round(((nums(text)[0] * 180) / Math.PI) * 1000) / 1000;
+        if (name === "scale") p.scale = text === null ? [1, 1] : nums(text);
+      }
+      const now = flatDescribe(node).props;
+      const stored = Object.fromEntries((["position", "rotation", "scale"] as const).filter((k) => was[k] !== now[k]).map((k) => [k, [was[k], now[k]]]));
+      return { ok: true, node, sub: [], stored };
     }
     return flatDescribe(node);
   };
@@ -381,10 +424,11 @@ function backend(data: {
     const result = await answer(cmd, args);
     return result === undefined ? undefined : JSON.parse(JSON.stringify(result));
   };
-  const answer = async (cmd: string, args: Record<string, unknown>): Promise<unknown> => {
-    w.__calls.push({ cmd, args: JSON.parse(JSON.stringify(args ?? {})) });
-    if (opts.delay?.[cmd]) await new Promise((r) => setTimeout(r, opts.delay![cmd]));
-    if (opts.fail?.[cmd]) throw opts.fail[cmd];
+  /** `inner`: asked by the mock itself (a frame's edits), not by the app: not recorded. */
+  const answer = async (cmd: string, args: Record<string, unknown>, inner = false): Promise<unknown> => {
+    if (!inner) w.__calls.push({ cmd, args: JSON.parse(JSON.stringify(args ?? {})) });
+    if (!inner && opts.delay?.[cmd]) await new Promise((r) => setTimeout(r, opts.delay![cmd]));
+    if (!inner && opts.fail?.[cmd]) throw opts.fail[cmd];
     if (opts.answers && cmd in opts.answers) return opts.answers[cmd];
     // The Export tab (src-tauri/src/export.rs, export_presets.rs). A test sets window.__export
     // (tests/e2e/export-mock.ts: presets kept in the page, templates, a run it steers);
@@ -535,6 +579,8 @@ function backend(data: {
       }
       case "request_models":
         if (!alive) throw "Connect to the agent first.";
+        // The other agents' own listings come with it (bridge/model_catalog.py).
+        if (data.modelCatalog) later(10, () => w.__emit("host://event", data.modelCatalog));
         return null;
       case "cancel_turn":
         // A chat task's Stop ends that task's turn; otherwise the main turn's.
@@ -760,6 +806,17 @@ function backend(data: {
       case "files_open_external":
         return null;
       // ---- end Files view ----
+      // Pasted and dropped files (src-tauri/src/attachments.rs): the raw body's head names it.
+      case "chat_attach": {
+        const body = args as unknown as Uint8Array;
+        const len = new DataView(body.buffer, body.byteOffset).getUint32(0);
+        const head = JSON.parse(new TextDecoder().decode(body.slice(4, 4 + len))) as { name: string };
+        (w as unknown as { __attached: { name: string; size: number }[] }).__attached ??= [];
+        (w as unknown as { __attached: { name: string; size: number }[] }).__attached.push({ name: head.name, size: body.length - 4 - len });
+        return `.joinery/attachments/1/${head.name}`;
+      }
+      case "chat_attach_paths":
+        return (args.paths as string[]).map((p) => (p.startsWith(`${args.project}/`) ? p.slice(String(args.project).length + 1) : `.joinery/attachments/1/${p.split("/").pop()}`));
       case "read_text": {
         {
           const p = String(args.path).replace(/^res:\/\//, "");
@@ -957,7 +1014,20 @@ function backend(data: {
         const req = args.request as Record<string, unknown>;
         const st = sceneState();
         const slot = st.open[String(req.slot ?? "main")] ?? { path: "", before: false };
-        if (slot.path === POND) return pondFrame(req);
+        // Edits the frame carries (scene_view.gd `_apply`): made before it is drawn, each
+        // answered in its head, with the picked node's place and Inspector when asked.
+        const edits = (req.edits as Record<string, unknown>[] | undefined) ?? [];
+        if (edits.length && opts.scene?.frameMs) await new Promise((r) => setTimeout(r, opts.scene!.frameMs));
+        const extra: Record<string, unknown> = {};
+        const inner = (request: Record<string, unknown>) => answer("scene_call", { ...args, request: { slot: req.slot, ...request } }, true).catch((e) => ({ ok: false, error: String(e) }));
+        if (edits.length) {
+          extra.edits = [];
+          for (const e of edits) (extra.edits as unknown[]).push(await inner(e));
+        }
+        const chosen = String(req.select ?? "");
+        if (chosen && (req.get || edits.length)) extra.placed = edits.some((e) => e.op === "drag") ? (slot.path === POND ? flatDescribe(chosen) : sceneDescribe(chosen, scenePlace(chosen))) : await inner({ op: "get", node: chosen });
+        if (chosen && req.inspect) extra.inspected = await inner({ op: "inspect", node: chosen, open: req.open });
+        if (slot.path === POND) return pondFrame(req, extra);
         const ui = SCENE_INFOS[slot.path]?.dim === "ui";
         const name = ui ? "phone" : slot.path.endsWith("grill.tscn") ? "grill" : slot.before || !(opts.pending ?? []).length ? "hangout-before" : "hangout-after";
         const size = { w: ui ? 540 : Number(req.w ?? 1280), h: ui ? 1080 : Number(req.h ?? 800) };
@@ -974,7 +1044,7 @@ function backend(data: {
             st.pictures[key] = [...new Uint8Array(await (await canvas.convertToBlob({ type: "image/jpeg", quality: 0.8 })).arrayBuffer())];
           }
         }
-        const head: Record<string, unknown> = { ok: true, kind: ui ? "ui" : "3d", ...size, right: [1, 0, 0], up: [0, 1, 0], metres_per_px: 0.02 };
+        const head: Record<string, unknown> = { ok: true, kind: ui ? "ui" : "3d", ...size, right: [1, 0, 0], up: [0, 1, 0], metres_per_px: 0.02, ...extra };
         const node = String(req.select ?? "");
         if (node && !ui) {
           const o = sceneSpot(node, size);
@@ -999,6 +1069,90 @@ function backend(data: {
           return { ok: true, node: "", inner: "" };
         }
         if (req.op === "close") return { ok: true };
+        // The project's files a resource property can take (scene_view.gd `_resources`).
+        if (req.op === "resources") return { ok: true, files: ["grill", "chair", "kettle"].map((n) => ({ path: `res://art/props/${n}.tres`, type: "ArrayMesh" })) };
+        // The Inspector (scene_view.gd `_inspect`, `props`): some of Godot's properties of a
+        // MeshInstance3D, kept per node (and built-in resource) in the page; null puts one back
+        // to its default. An edit answers with the scene-file lines it changed, as Godot does.
+        if (req.op === "inspect" || req.op === "props") {
+          const store = ((w as unknown as { __sceneProps?: Record<string, Record<string, string | null>> }).__sceneProps ??= {});
+          const sub = ((req.sub as string[] | undefined) ?? []).join("/");
+          const mine = (store[sub ? `${node}|${sub}` : node] ??= {});
+          const at = scenePlace(node);
+          const DEFAULTS: Record<string, string> = { visible: "true", process_mode: "0", editor_description: '""', transparency: "0.0", cast_shadow: "1", layers: "1", heat: "180.0", label: '""', mesh: "null", albedo_color: "Color(1, 1, 1, 1)", metallic: "0.0" };
+          if (req.op === "props") {
+            const nums = (t: string) => t.slice(t.indexOf("(") + 1, t.lastIndexOf(")")).split(",").map(Number);
+            const was = sceneDescribe(node, at).props.transform;
+            const stored: Record<string, [string | null, string | null]> = {};
+            for (const [name, text] of Object.entries(req.props as Record<string, string | null>)) {
+              if (!sub && name === "position") at.position = text === null ? [0, 0, 0] : nums(text);
+              else if (!sub && name === "rotation") at.rotation = text === null ? [0, 0, 0] : nums(text).map((r) => Math.round(((r * 180) / Math.PI) * 1000) / 1000);
+              else if (!sub && name === "scale") at.scale = text === null ? [1, 1, 1] : nums(text);
+              else if (!sub && name === "transform") {
+                const t = text === null ? [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0] : nums(text);
+                at.position = t.slice(9, 12);
+                at.rotation = [0, Math.round(((Math.atan2(-t[6], t[0]) * 180) / Math.PI) * 1000) / 1000, 0];
+                at.scale = [Math.hypot(t[0], t[6]), t[4], Math.hypot(t[2], t[8])].map((v) => Math.round(v * 1000) / 1000);
+              } else {
+                // Godot's own text for a string keeps its line breaks and escapes only quotes and backslashes.
+                const godot = (t: string) => (/^"/.test(t) ? `"${(JSON.parse(t) as string).replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"` : t);
+                const after = text === null || text === DEFAULTS[name] ? null : godot(text);
+                if ((mine[name] ?? null) !== after) stored[name] = [mine[name] ?? null, after];
+                mine[name] = after;
+              }
+            }
+            const now = sceneDescribe(node, at).props.transform;
+            if (now !== was) stored.transform = [was, now];
+            at.start_rotation = [...at.rotation];
+            at.start_scale = [...at.scale];
+            return { ok: true, node, sub: req.sub ?? [], stored };
+          }
+          const prop = (name: string, label: string, type: number, value: string, dflt: string, extra: Record<string, unknown> = {}) =>
+            ({ name, label, type, hint: 0, hint_string: "", group: "", subgroup: "", read_only: false, value, default: dflt, changed: value !== dflt, ...extra });
+          const val = (name: string) => mine[name] ?? DEFAULTS[name];
+          const name = node.split("/").pop() || "Blockout";
+          const grill = name === "Grill";
+          const mesh = mine.mesh === undefined ? `Resource("res://art/props/${grill ? "grill" : "chair"}.tres")` : (mine.mesh ?? "null");
+          const material = store[`${node}|material_override`] ?? {};
+          const materialOpen = ((req.open as string[][] | undefined) ?? []).some((o) => o.join("/") === "material_override");
+          return {
+            ok: true, node, name, type: "MeshInstance3D", owned: !/\/(Model|Body)$/.test(node),
+            ...(grill ? { script: "res://game/hangout/grill.gd", scene: "res://game/hangout/grill.tscn" } : {}),
+            sections: [
+              ...(grill ? [{ category: "grill.gd", props: [
+                prop("heat", "Heat", 3, val("heat"), DEFAULTS.heat, { hint: 1, hint_string: "0,400,1,suffix:°C" }),
+                prop("label", "Label", 4, mine.label ?? '"Hot grill"', DEFAULTS.label),
+                prop("smoke", "Smoke", 20, mine.smoke ?? "Color(0.42, 0.4, 0.38, 0.6)", "Color(1, 1, 1, 1)", { group: "Looks" }),
+                prop("chair", "Chair", 24, 'NodePath("../ChairA")', "null", { node_ref: true, read_only: true }),
+              ] }] : []),
+              { category: "MeshInstance3D", props: [
+                prop("mesh", "Mesh", 24, mesh, "null", { hint: 17, hint_string: "Mesh", ...(mesh === "null" ? {} : { res: { class: "ArrayMesh", name: "", builtin: false, path: mesh.slice(10, -2) } }) }),
+              ] },
+              { category: "GeometryInstance3D", props: [
+                prop("material_override", "Material Override", 24, 'SubResource("StandardMaterial3D_k2v7p")', "null", { group: "Geometry", hint: 17, hint_string: "BaseMaterial3D,ShaderMaterial",
+                  res: { class: "StandardMaterial3D", name: "", builtin: true, own: true, ...(materialOpen ? { sections: [{ category: "BaseMaterial3D", props: [
+                    prop("albedo_color", "Color", 20, material.albedo_color ?? "Color(0.8, 0.3, 0.2, 1)", DEFAULTS.albedo_color, { group: "Albedo" }),
+                    prop("metallic", "Metallic", 3, material.metallic ?? DEFAULTS.metallic, DEFAULTS.metallic, { group: "Metallic", hint: 1, hint_string: "0,1,0.01" }),
+                  ] }] } : {}) } }),
+                prop("transparency", "Transparency", 3, val("transparency"), DEFAULTS.transparency, { group: "Geometry", hint: 1, hint_string: "0,1,0.01" }),
+                prop("cast_shadow", "Cast Shadow", 2, val("cast_shadow"), DEFAULTS.cast_shadow, { group: "Geometry", hint: 2, hint_string: "Off,On,Double-Sided,Shadows Only" }),
+              ] },
+              { category: "VisualInstance3D", props: [
+                prop("layers", "Layers", 2, val("layers"), DEFAULTS.layers, { hint: 9, layers: { count: 20, names: { "1": "World", "2": "Props" } } }),
+              ] },
+              { category: "Node3D", props: [
+                prop("position", "Position", 9, `Vector3(${at.position.join(", ")})`, "Vector3(0, 0, 0)", { group: "Transform", hint_string: "suffix:m" }),
+                prop("rotation", "Rotation", 9, `Vector3(${at.rotation.map((d) => (d * Math.PI) / 180).join(", ")})`, "Vector3(0, 0, 0)", { group: "Transform", hint: 1, hint_string: "-360,360,0.1,or_less,or_greater,radians_as_degrees" }),
+                prop("scale", "Scale", 9, `Vector3(${at.scale.join(", ")})`, "Vector3(1, 1, 1)", { group: "Transform" }),
+                prop("visible", "Visible", 1, val("visible"), DEFAULTS.visible, { group: "Visibility" }),
+              ] },
+              { category: "Node", props: [
+                prop("process_mode", "Mode", 2, val("process_mode"), DEFAULTS.process_mode, { group: "Process", hint: 2, hint_string: "Inherit,Pausable,When Paused,Always,Disabled" }),
+                prop("editor_description", "Editor Description", 4, val("editor_description"), DEFAULTS.editor_description, { group: "Editor Description", hint: 18 }),
+              ] },
+            ],
+          };
+        }
         const at = scenePlace(node);
         if (req.op === "drag") {
           const start = req.start as number[];
@@ -1033,12 +1187,14 @@ function backend(data: {
       }
       case "scene_save": {
         const st = sceneState();
+        if (opts.scene?.saveMs) await new Promise((r) => setTimeout(r, opts.scene!.saveMs));
         if (opts.scene?.conflict) return { conflict: true, sha256: "f".repeat(64) };
         st.saves += 1;
         return { transaction_id: "e".repeat(32), summary: `You edited ${args.path}`, state: "accepted", sha256: `${"5c".repeat(30)}${String(st.saves).padStart(4, "0")}`, changes: [args.path], pending: [] };
       }
       case "scene_thumb":
       case "scene_hold":
+      case "scene_waiting":
         return null;
       case "scene_stop":
         return 0;
@@ -1070,6 +1226,7 @@ export class AppDriver {
       connect: fixture("connect"),
       project: PROJECT,
       ideas: fixture("new-chat-ideas"),
+      modelCatalog: MODEL_CATALOG,
       catalogue: { blueprints: fixture("blueprints"), tools: fixture("tools"), bible: fixture("bible-questions"), brief: fixture("brief-questions") },
       settings: Object.fromEntries(
         ([["auto_accept", "auto-accept"], ["todo_go", "todo-go"], ["timeline", "timeline"], ["history", "history"], ["team", "team"], ["reviewer", "reviewer"], ["complex_models", "complex-models"], ["fix_errors", "fix-errors"], ["playtester", "playtester"], ["design", "design"], ["remote", "remote"], ["remote_log", "remote-log"], ["update_status", "update"]] as const).map(([key, file]) => [key, fixture(`settings/${file}`)]),

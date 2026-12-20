@@ -57,7 +57,7 @@ test.describe("motion", () => {
     const pane = page.getByRole("complementary", { name: "Preview" });
     await expect(pane).toBeVisible();
     expect(await motion(pane)).toMatchObject({ name: "slide-in-right", duration: 0.2 });
-    expect(await motion(page.locator("main .view-in"))).toMatchObject({ name: "rise", duration: 0.16 });
+    expect(await motion(page.locator("main .view-in"))).toMatchObject({ name: "view-slide", duration: 0.16 });
   });
 
   test("tool steps open by height and the sidebar highlight slides", async ({ app, page }) => {

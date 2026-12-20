@@ -128,6 +128,10 @@ export interface ModelChoice {
   isDefault?: boolean;
   /** One line on what it's good for (bridge/models.py ModelChoice.hint). */
   hint?: string;
+  /** The reasoning efforts it takes, least first ([] = none to choose). */
+  efforts?: string[];
+  /** The effort it runs at when none is chosen ("" = the agent's own). */
+  defaultEffort?: string;
 }
 /** The models the connected agent offers (its `connection` / `models` events). */
 export const agentModels = $state({ list: [] as ModelChoice[], agent: "" });
@@ -136,35 +140,62 @@ export const agentModels = $state({ list: [] as ModelChoice[], agent: "" });
 // joinery.assistant.<agent>:<project>. A choice saved before it was per project
 // (joinery.assistant.<agent>) is where each project starts.
 const modelKey = (agent: string, project = "") => `joinery.assistant.${agent}` + (project ? `:${project}` : "");
-function savedModel(key: string): string | null {
+function savedField(key: string, field: "model" | "effort"): string | null {
   try {
     const raw = localStorage.getItem(key);
     if (raw === null) return null;
     const v: unknown = JSON.parse(raw);
-    return v && typeof v === "object" && typeof (v as { model?: unknown }).model === "string" ? (v as { model: string }).model : null;
+    const value = v && typeof v === "object" ? (v as Record<string, unknown>)[field] : undefined;
+    return typeof value === "string" ? value : null;
   } catch {
     return null;
   }
 }
+const saved = (agent: string, project: string, field: "model" | "effort") =>
+  (project ? savedField(modelKey(agent, project), field) : null) ?? savedField(modelKey(agent), field) ?? "";
 /** The model chosen for `agent` in `project` ("" = Automatic). */
 export function agentModel(agent: string, project = ""): string {
-  return (project ? savedModel(modelKey(agent, project)) : null) ?? savedModel(modelKey(agent)) ?? "";
+  return saved(agent, project, "model");
 }
-/** Remember `model` for `agent` in `project`; false when it couldn't be saved. */
-export function setAgentModel(agent: string, model: string, project = ""): boolean {
+/** The reasoning effort chosen for `agent` in `project` ("" = Automatic: the mode decides). */
+export function agentEffort(agent: string, project = ""): string {
+  return saved(agent, project, "effort");
+}
+function save(agent: string, project: string, model: string, effort: string): boolean {
   try {
-    localStorage.setItem(modelKey(agent, project), JSON.stringify({ mode: prefs.mode, model, effort: "" }));
+    localStorage.setItem(modelKey(agent, project), JSON.stringify({ mode: prefs.mode, model, effort }));
     return true;
   } catch {
     return false;
   }
 }
+/** Remember `model` for `agent` in `project` (its effort stays); false when it couldn't be saved. */
+export function setAgentModel(agent: string, model: string, project = ""): boolean {
+  return save(agent, project, model, agentEffort(agent, project));
+}
+/** Remember `effort` for `agent` in `project` (its model stays); false when it couldn't be saved. */
+export function setAgentEffort(agent: string, effort: string, project = ""): boolean {
+  return save(agent, project, agentModel(agent, project), effort);
+}
+/** What a request runs with: the reply mode, and the model and effort chosen for `agent`. */
+export function agentSelection(agent: string, project = "") {
+  return { mode: prefs.mode, model: agentModel(agent, project), effort: agentEffort(agent, project) };
+}
 
-function takeModels(raw: unknown): ModelChoice[] {
+/** The models in a host event, as the picker reads them. */
+export function takeModels(raw: unknown): ModelChoice[] {
   if (!Array.isArray(raw)) return [];
+  const words = (v: unknown) => (Array.isArray(v) ? v.filter((e): e is string => typeof e === "string" && !!e) : []);
   return raw
-    .filter((m): m is { id: string; name?: string; is_default?: unknown; hint?: unknown } => !!m && typeof m === "object" && typeof (m as { id?: unknown }).id === "string" && !!(m as { id: string }).id)
-    .map((m) => ({ id: m.id, name: typeof m.name === "string" && m.name ? m.name : m.id, isDefault: m.is_default === true, hint: typeof m.hint === "string" ? m.hint : "" }));
+    .filter((m): m is { id: string; name?: string; is_default?: unknown; hint?: unknown; efforts?: unknown; default_effort?: unknown } => !!m && typeof m === "object" && typeof (m as { id?: unknown }).id === "string" && !!(m as { id: string }).id)
+    .map((m) => ({
+      id: m.id,
+      name: typeof m.name === "string" && m.name ? m.name : m.id,
+      isDefault: m.is_default === true,
+      hint: typeof m.hint === "string" ? m.hint : "",
+      efforts: words(m.efforts),
+      defaultEffort: typeof m.default_effort === "string" ? m.default_effort : "",
+    }));
 }
 
 let started = false;

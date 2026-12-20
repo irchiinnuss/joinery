@@ -5,6 +5,7 @@
 //! and decisions. The Godot editor link is a stub (`editor_link`).
 
 pub mod apps;
+pub mod attachments;
 // What the project's Joinery install can do (its version, commands and flags).
 pub mod caps;
 // Play: the game run from the app, as a child process it owns.
@@ -43,6 +44,8 @@ pub mod voice;
 pub mod addons;
 // The Files view (prototype): the file list, search, reveal and open with the system.
 pub mod files;
+// Lightweight GDScript LSP bridge to Godot's built-in language server (port 6005).
+pub mod lsp;
 // The Whiteboard's live channel: every host's work as `live://work`, frames paced and downscaled.
 pub mod live;
 // The Team tab: `joinery team …` on clicks, streamed progress, refs watching and background fetch.
@@ -144,6 +147,8 @@ pub fn run() {
             export::export_builds,
             export::export_show_templates_folder,
             export::export_templates_install,
+            export::export_web_preview_start,
+            export::export_web_preview_stop,
             export_presets::export_project_settings,
             export_presets::export_turn_on_etc2_astc,
             // Tool app icons.
@@ -151,6 +156,9 @@ pub fn run() {
             commands::asset_info,
             commands::asset_parts,
             commands::read_text,
+            commands::launch_project,
+            attachments::chat_attach,
+            attachments::chat_attach_paths,
             commands::decide,
             commands::start_chat,
             commands::stop_chat,
@@ -165,12 +173,12 @@ pub fn run() {
             commands::handover_stop,
             commands::art_review,
             commands::art_approve,
+            commands::origin_review,
+            commands::origin_record,
             slash_cli::slash_report,
             slash_cli::feature_apply,
             slash_cli::references_add,
             chats::chats_watch,
-            commands::origin_review,
-            commands::origin_record,
             // Settings → Agent: chats at once, and a custom endpoint.
             agent_config::parallel_read,
             agent_config::parallel_write,
@@ -205,6 +213,7 @@ pub fn run() {
             addons::addons_configure,
             addons::addons_library_search,
             addons::addons_library_import,
+            addons::addons_import_local_file,
             // The Files view (prototype).
             files::files_list,
             files::files_search,
@@ -213,6 +222,11 @@ pub fn run() {
             files::files_read,
             files::files_save,
             files::files_check,
+            files::files_git_blame,
+            files::files_git_stash,
+            // GDScript LSP bridge.
+            lsp::lsp_status,
+            lsp::lsp_completions,
             // The Team tab (never a force push: team.rs).
             // The scene view (src/scene): the picker, the hidden renderer, a move by hand saved.
             scene_view::scene_list,
@@ -224,6 +238,7 @@ pub fn run() {
             scene_view::scene_hold,
             scene_view::scene_stop,
             scene_view::scene_save,
+            scene_view::scene_waiting,
             scene_view::scene_thumb,
             scene_view::scene_pop_out,
             team::team_activity,
@@ -242,6 +257,8 @@ pub fn run() {
             play::stop();
             // So does an export under way.
             export::cancel();
+            // Edits by hand drawn in the scene view but not yet written are written now.
+            scene_view::write_waiting(scene_view::QUIT_WAIT);
             // And the hidden Godot that draws scenes.
             scene_view::stop_all();
             // The host also ends by itself once this process is gone (--editor-pid).
