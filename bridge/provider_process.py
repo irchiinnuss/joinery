@@ -80,9 +80,10 @@ def endpoint_choices(applied: custom_endpoint.SessionEndpoint) -> list[ModelChoi
 
 PRIMER = "Earlier in this chat (summary):\n"
 
-#: Editor-context keys that change on every turn (the editor's revision counter, live
-#: instance ids). They go with the turn, after the project map (ADR 0056).
-TURN_KEYS = ("scene_revision", "selection_instances")
+#: Editor-context keys that change while the project's files stay the same (the scenes
+#: the user has open with edits not saved yet). They go with the turn, after the project
+#: map (ADR 0056), so the map before them stays the same bytes.
+TURN_KEYS = ("unsaved_scenes",)
 
 
 def primed(prompt: Prompt) -> str:

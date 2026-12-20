@@ -43,8 +43,11 @@ from bridge.provider_process import (
     project_map,
     prompt_text,
     proxy_config,
+    stable_text,
+    turn_part,
     turn_text,
 )
+from joinery.compact import EDITOR_ONLY, editor_outline
 from joinery.roles import (
     READ_ONLY_ROLES,
     REGISTRY_TOOLS,
@@ -122,6 +125,40 @@ def test_two_turns_share_every_byte_up_to_the_turn() -> None:
     assert "Make the door red" not in head
 
 
+def test_a_scene_being_edited_changes_the_turn_not_the_map() -> None:
+    """The user editing without saving, the scene being reloaded (a new instance id) and
+    the next request (a new counter) leave every byte before the turn as it was."""
+    first = turn("Make the door red", 1)
+    second = turn("And the frame", 2)
+    second.editor_context["unsaved_scenes"] = json.dumps(["res://level.tscn"])
+    second.editor_context["scene_instance"] = "9000000001"
+    first.editor_context["unsaved_scenes"] = "[]"
+    first.editor_context["scene_instance"] = "9000000000"
+    assert stable_text(first) == stable_text(second)
+    assert "res://level.tscn" in turn_part(second).split("Selection:")[0]
+
+
+def test_joinerys_own_bookkeeping_reaches_no_agent() -> None:
+    """The instance id of every node in the scene (what a live edit is checked against)
+    is tens of thousands of characters on a real scene: no prompt and no inspect_editor
+    answer carries it, nor the counters beside it."""
+    ids = {f"res://level.tscn::Props/Crate{i}": str(4_000_000 + i) for i in range(300)}
+    prompt = turn("Make the door red", 7)
+    prompt.editor_context["selection_instances"] = json.dumps(ids)
+    prompt.editor_context["scene_instance"] = "9000000000"
+    shown = [
+        prompt_text(prompt),
+        turn_text(prompt),
+        user_input(prompt).decode(),
+        json.dumps(editor_outline(prompt.editor_context)),
+    ]
+    for text in shown:
+        for key in EDITOR_ONLY:
+            assert key not in text
+        assert "4000299" not in text and "9000000000" not in text
+    assert len(turn_part(prompt)) < 600
+
+
 def test_the_project_map_is_one_spelling_whatever_the_key_order() -> None:
     a = turn("x", 1)
     b = a.model_copy(
@@ -131,10 +168,12 @@ def test_the_project_map_is_one_spelling_whatever_the_key_order() -> None:
 
 
 def test_instructions_lead_and_the_turn_ends() -> None:
-    text = prompt_text(turn("Make the door red", 7))
+    prompt = turn("Make the door red", 7)
+    prompt.editor_context["unsaved_scenes"] = json.dumps(["res://level.tscn"])
+    text = prompt_text(prompt)
     assert text.startswith(INSTRUCTIONS)
     assert text.index("Editor context:") < text.index("This turn:")
-    assert text.index('"scene_revision": "7"') > text.index("This turn:")
+    assert text.index('"unsaved_scenes"') > text.index("This turn:")
     assert text.endswith("Make the door red")
 
 

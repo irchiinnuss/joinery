@@ -306,15 +306,25 @@ def _outline_line(row: dict[str, Any]) -> str:
     return line
 
 
+#: Editor-context keys only Joinery reads: a live edit is checked against them (the
+#: editor's request counter, the open scene's and each node's live instance id). An agent
+#: never names one, and a scene's ids alone run to tens of thousands of characters, so
+#: nothing an agent is shown carries them.
+EDITOR_ONLY = ("scene_revision", "scene_instance", "selection_instances")
+
+
 def editor_outline(
     context: dict[str, str], limit: int = OUTLINE_NODES
 ) -> dict[str, Any]:
     """The editor context with its node list as an outline: one line per node (path,
     type, position, script, the scene it comes from), no properties, at most ``limit``
     nodes in the editor's breadth-first order. A node's id is the scene path, ``::``
-    and the node path; ``inspect_editor(node=…)`` gives its properties."""
+    and the node path; ``inspect_editor(node=…)`` gives its properties. Joinery's own
+    bookkeeping (``EDITOR_ONLY``) is left out."""
     rows = _rows(context)
-    out: dict[str, Any] = {k: v for k, v in context.items() if k != "nodes"}
+    out: dict[str, Any] = {
+        k: v for k, v in context.items() if k != "nodes" and k not in EDITOR_ONLY
+    }
     if not rows:
         if "nodes" in context:
             out["nodes"] = context["nodes"]

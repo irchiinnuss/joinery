@@ -162,9 +162,10 @@ def test_live_editor_rpc_uses_host_handler(
         server = GatewayRPC(gateway)
         await server.start()
         try:
-            assert (await rpc(server.path, "editor_context", {}))["editor"][
-                "scene_instance"
-            ] == "123"
+            # The scene on screen, without the instance id Joinery keeps for itself.
+            assert (await rpc(server.path, "editor_context", {}))["editor"] == {
+                "scene_path": "res://level.tscn"
+            }
             result = await rpc(
                 server.path, "editor_edit", {"summary": "Rename", "operations": []}
             )
