@@ -34,6 +34,17 @@ jobs:
               assert after[key] <= before[key], (
                   f"{key} regressed: {before[key]} -> {after[key]}"
               )
+          # What a turn adds to every request must not grow (compared only where the
+          # earlier commit measures it too).
+          key = "turn_chars_300_nodes"
+          assert key in after, after.get("prompt_measures_error", "no prompt measures")
+          if key in before:
+              assert after[key] <= before[key], (
+                  f"{key} regressed: {before[key]} -> {after[key]}"
+              )
+          # Two turns of one chat share every byte before the turn: a prompt cache
+          # reads nothing past the first byte that differs.
+          assert after["prefix_stable"] is True, "the start of the prompt changes between turns"
           print("Harness profile: no regression")
           PY
       - name: Record the profile

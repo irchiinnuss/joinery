@@ -5,7 +5,9 @@
 
 The measurements are the mechanisms that make checks and tokens expensive: scene-test
 cache-key size, how many keys one test edit invalidates, the time to key the selected
-tests, and the model labels recorded in the project's traces. Nothing is written to the
+tests, the model labels recorded in the project's traces, and what every request
+carries (the fixed instructions, the tools offered, what a turn adds, and whether two
+turns share every byte before the turn, which is all a prompt cache reads). Nothing is written to the
 game project and no agent is run, so the benchmark spends no tokens.
 """
 
@@ -48,7 +50,60 @@ scene_tests.file_hash = edited
 invalidated = sum(tree.key(s, []) != old for s, old in zip(scripts, base))
 scene_tests.file_hash = original
 labels = Counter(m["model"] for c in metrics.changes(project) for m in c["models"])
+
+
+def prompt_measures():
+    """What every request carries before the user's words, measured on a scene of 300
+    nodes: the fixed instructions, the tools offered to the lead, what a turn adds, and
+    whether two turns of one chat share every byte before the turn (the provider's
+    prompt cache reads only an unchanged start)."""
+    import asyncio
+    from bridge.protocol import Prompt
+    from bridge.provider_process import INSTRUCTIONS, stable_text, turn_part
+    from servers.joinery_registry.proxy import make_server
+
+    nodes = [
+        {"id": f"res://level.tscn::Props/Crate{i}", "name": f"Crate{i}", "type": "Node3D"}
+        for i in range(300)
+    ]
+
+    def turn(number, unsaved):
+        ids = {row["id"]: str(4_000_000 + number * 1000 + i) for i, row in enumerate(nodes)}
+        return Prompt(
+            text="Make the door red",
+            project_dir=str(project),
+            target_context=({"id": "res://level.tscn::Props/Crate1"},),
+            editor_context={
+                "scene_path": "res://level.tscn",
+                "nodes": json.dumps(nodes),
+                "node_manifest_count": str(len(nodes)),
+                "scene_revision": str(number),
+                "scene_instance": str(9_000_000 + number),
+                "selection_instances": json.dumps(ids),
+                "unsaved_scenes": json.dumps(unsaved),
+            },
+        )
+
+    first, second = turn(1, []), turn(2, ["res://level.tscn"])
+    tools = asyncio.run(make_server(Path("g.sock"), None).list_tools())
+    schema = json.dumps(
+        [t.model_dump(mode="json") for t in tools], sort_keys=True, default=str
+    )
+    return {
+        "instruction_chars": len(INSTRUCTIONS),
+        "tools_offered": len(tools),
+        "tool_schema_chars": len(schema),
+        "turn_chars_300_nodes": len(turn_part(second)),
+        "prefix_stable": stable_text(first) == stable_text(second),
+    }
+
+
+try:
+    prompts = prompt_measures()
+except Exception as exc:  # An older checkout may lack a part: say so, compare the rest.
+    prompts = {"prompt_measures_error": f"{type(exc).__name__}: {exc}"}
 print("RESULT " + json.dumps({
+    **prompts,
     "version": version,
     "tests": len(scripts),
     "avg_dependencies": round(sum(len(d) for d in deps) / len(deps), 1) if deps else 0,
@@ -98,8 +153,17 @@ def render(before: dict[str, object], after: dict[str, object]) -> str:
         "| Measure | Before | After |",
         "| --- | ---: | ---: |",
     ]
+    rows += [
+        ("Fixed instructions, characters", "instruction_chars"),
+        ("Tools offered to the lead", "tools_offered"),
+        ("Their names, descriptions and schemas, characters", "tool_schema_chars"),
+        ("What a turn adds on a 300-node scene, characters", "turn_chars_300_nodes"),
+        ("Two turns share every byte before the turn", "prefix_stable"),
+    ]
     for label, key in rows:
-        lines.append(f"| {label} | {before[key]} | {after[key]} |")
+        lines.append(
+            f"| {label} | {before.get(key, 'n/a')} | {after.get(key, 'n/a')} |"
+        )
     for name, data in (("before", before), ("after", after)):
         labels = cast(dict[str, int], data["model_labels"])
         lines.append(
