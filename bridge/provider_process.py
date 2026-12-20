@@ -266,6 +266,44 @@ def turn_text(
     return stable + turn_part(prompt, images_inline, agent)
 
 
+class StableSent:
+    """The stable parts a provider's session was last sent, for ``turn_text``'s
+    ``known``: while the session is the same and they are unchanged, the next turn
+    sends only the turn instead of the rules, memory and map again. Forgotten when
+    the session changes, or when its context shrinks: the agent compacted its history
+    and may have dropped them, so they go once more."""
+
+    #: A context this much smaller than it was has been compacted.
+    SHRUNK = 0.9
+
+    def __init__(self) -> None:
+        self.session = ""
+        self.text = ""
+        self.context = 0
+
+    def known(self, session: str, stable: str) -> str:
+        """``stable`` when ``session`` already holds exactly it, else ""."""
+        held = bool(session) and session == self.session and stable == self.text
+        return stable if held and stable else ""
+
+    def sent(self, session: str, stable: str) -> None:
+        if session != self.session:
+            self.context = 0
+        self.session, self.text = session, stable
+
+    def context_now(self, used: int) -> None:
+        """The session's context as the agent reports it (0 = not said)."""
+        if used <= 0:
+            return
+        if self.context and used < self.context * self.SHRUNK:
+            self.text = ""
+        self.context = used
+
+    def forget(self) -> None:
+        self.session = self.text = ""
+        self.context = 0
+
+
 def session_instructions(inspection_only: bool) -> str:
     """Joinery's instructions for a session: an inspection specialist or read-only
     role can't start helpers, so it isn't told to."""
@@ -278,13 +316,17 @@ def prompt_text(
     instructions: bool = True,
     agent: str = "",
     inspection_only: bool = False,
+    *,
+    known: str = "",
+    stable: str | None = None,
 ) -> str:
     """The turn with Joinery's instructions ahead of it, for a provider without a
     system prompt of its own; ``instructions=False`` when the session already holds
-    them. Tools are named as ``agent`` calls them."""
+    them. Tools are named as ``agent`` calls them. ``known`` and ``stable`` as for
+    ``turn_text``."""
     told = session_instructions(inspection_only)
     return (for_agent(told, agent) + "\n\n" if instructions else "") + (
-        turn_text(prompt, images_inline, agent=agent)
+        turn_text(prompt, images_inline, known=known, agent=agent, stable=stable)
     )
 
 

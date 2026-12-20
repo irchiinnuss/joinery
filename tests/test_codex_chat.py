@@ -179,6 +179,13 @@ def test_persistent_stream_and_selection(game: Path) -> None:
             turns = [r for r in requests if r.get("method") == "turn/start"]
             assert all(r["params"]["threadId"] == "thread1" for r in turns)
             assert "Door" in turns[0]["params"]["input"][0]["text"]
+            # The thread holds the project map from its first turn: the second turn
+            # says so and carries only the turn.
+            first, second = (t["params"]["input"][0]["text"] for t in turns)
+            assert "Editor context:" in first
+            assert "Editor context:" not in second
+            assert second.startswith("(Project rules, memory and map: unchanged")
+            assert second.endswith("fallback")
             assert any(r.get("id") == "approval" and "error" in r for r in requests)
             process = session.process
         finally:

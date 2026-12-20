@@ -35,10 +35,12 @@ from bridge.protocol import (
     Usage,
 )
 from bridge.provider_process import (
+    StableSent,
     endpoint_choices,
     endpoint_for_session,
     offered_role,
     proxy_args,
+    stable_text,
     stop_process,
     turn_text,
 )
@@ -269,6 +271,8 @@ class CodexSession:
         self.project = Path()
         self.thread_id = ""
         self.turn_id = ""
+        #: What this thread was last sent as rules, memory and map (ADR 0056).
+        self._stable = StableSent()
         self._sequence = 0
         self._pending: dict[int, asyncio.Future[dict[str, Any]]] = {}
         self._events: asyncio.Queue[dict[str, Any]] = asyncio.Queue()
@@ -645,7 +649,16 @@ class CodexSession:
     async def send(self, prompt: Prompt) -> AsyncIterator[AgentEvent]:
         # Off the event loop: the project map walks every file, and the gateway's
         # calls from other sessions are answered on this loop meanwhile.
-        text = await asyncio.to_thread(turn_text, prompt, True, agent="codex")
+        # A thread that holds the rules, memory and map from its last turn, unchanged,
+        # gets only the turn: sent again every turn they would pile up in its history.
+        stable = await asyncio.to_thread(stable_text, prompt, "codex")
+        text = turn_text(
+            prompt,
+            True,
+            known=self._stable.known(self.thread_id, stable),
+            agent="codex",
+            stable=stable,
+        )
         self._active_prompt = prompt
         self._turn_ready.clear()
         try:
@@ -668,6 +681,7 @@ class CodexSession:
                 },
             )
             self.turn_id = str(result["turn"]["id"])
+            self._stable.sent(self.thread_id, stable)
         finally:
             self._turn_ready.set()
         seen: set[str] = set()
@@ -705,6 +719,7 @@ class CodexSession:
                 elif method == "thread/tokenUsage/updated":
                     usage = token_usage(params.get("tokenUsage"), prompt.model)
                     if usage is not None:
+                        self._stable.context_now(usage.context_used)
                         yield usage
                 elif method == "item/agentMessage/delta":
                     item = str(params.get("itemId", ""))

@@ -28,6 +28,7 @@ from bridge.protocol import (
     Usage,
 )
 from bridge.provider_process import (
+    StableSent,
     endpoint_choices,
     endpoint_for_session,
     offered_role,
@@ -35,6 +36,7 @@ from bridge.provider_process import (
     proxy_config,
     readonly_command,
     require_provider,
+    stable_text,
     stop_process,
 )
 from joinery.agents import get
@@ -251,6 +253,10 @@ class ACPSession:
         self.instructed = False
         #: The agent reports how full its context is, so Joinery sees it compact.
         self.context_reported = False
+        #: What this session was last sent as rules, memory and map (ADR 0056), and
+        #: what the prompt being built carries.
+        self._stable = StableSent()
+        self._stable_now = ""
 
     def needs_instructions(self) -> bool:
         """Send the instructions with this prompt: the session's first, after the
@@ -267,6 +273,7 @@ class ACPSession:
             self.context_reported = True
             if before and self.usage.used < before:
                 self.instructed = False
+                self._stable.forget()
         return usage
 
     async def connect(self, project: Path, profile_id: str = "") -> None:
@@ -646,12 +653,21 @@ class ACPSession:
     def prompt_blocks(self, prompt: Prompt) -> list[dict[str, Any]]:
         """The ACP prompt: the text, then each attached image when the agent takes images."""
         inline = self.image_input and bool(prompt.attachments)
+        instructions = self.needs_instructions()
+        # The rules, memory and map go again exactly when the instructions do: on the
+        # session's first prompt, after the agent compacted, and every time for an
+        # agent that never says how full its context is. Otherwise, unchanged, they
+        # are in the session already and only the turn is sent.
+        stable = stable_text(prompt, self.agent)
+        self._stable_now = stable
         text = prompt_text(
             prompt,
             images_inline=inline,
-            instructions=self.needs_instructions(),
+            instructions=instructions,
             agent=self.agent,
             inspection_only=self.inspection_only,
+            known="" if instructions else self._stable.known(self.session_id, stable),
+            stable=stable,
         )
         blocks: list[dict[str, Any]] = [{"type": "text", "text": text}]
         if inline:
@@ -706,6 +722,7 @@ class ACPSession:
             )
         )
         self.instructed = True
+        self._stable.sent(self.session_id, self._stable_now)
         streamed = False
         #: The next words start a message of their own (the first after a step).
         fresh = True

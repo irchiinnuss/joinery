@@ -39,6 +39,7 @@ from bridge.protocol import Prompt
 from bridge.provider_process import (
     INSTRUCTIONS,
     TURN_KEYS,
+    StableSent,
     offered_role,
     project_map,
     prompt_text,
@@ -442,3 +443,60 @@ def test_acp_without_a_context_report_always_sends_them() -> None:
     session.instructed = True
     told = for_agent(INSTRUCTIONS, "opencode")
     assert session.prompt_blocks(turn("two", 2))[0]["text"].startswith(told)
+
+
+# --- The rules, memory and map once per session, for every provider --------------------
+
+UNCHANGED = "(Project rules, memory and map: unchanged since the last turn.)"
+
+
+def test_a_session_that_holds_the_map_is_sent_only_the_turn() -> None:
+    held = StableSent()
+    first, second = turn("one", 1), turn("two", 2)
+    stable = stable_text(first, "codex")
+    assert stable_text(second, "codex") == stable
+    # Nothing sent yet, or another session: everything goes.
+    assert held.known("t1", stable) == ""
+    held.sent("t1", stable)
+    assert held.known("t2", stable) == ""
+    # The same session and the same bytes: only the turn.
+    assert held.known("t1", stable) == stable
+    short = turn_text(second, known=held.known("t1", stable), agent="codex")
+    assert short.startswith(UNCHANGED) and "Editor context:" not in short
+    assert len(short) < len(turn_text(second, agent="codex"))
+    # The project changed: its new map goes.
+    assert held.known("t1", stable + "x") == ""
+    # The agent compacted its history (its context shrank): they go again.
+    held.context_now(90_000)
+    held.context_now(95_000)
+    assert held.known("t1", stable) == stable
+    held.context_now(20_000)
+    assert held.known("t1", stable) == ""
+
+
+def test_acp_sends_the_map_once_while_it_can_see_the_context() -> None:
+    session = ACPSession("gemini")
+    session.session_id = "s1"
+    first = session.prompt_blocks(turn("one", 1))[0]["text"]
+    assert "Editor context:" in first
+    # As ACPSession.send does once the prompt is on its way.
+    session.instructed = True
+    session._stable.sent(session.session_id, session._stable_now)
+    session._context({"used": 9000, "size": 100000})
+    second = session.prompt_blocks(turn("two", 2))[0]["text"]
+    assert second.startswith(UNCHANGED) and "Editor context:" not in second
+    assert second.endswith("two")
+    # The agent compacted its history: the instructions and the map go again.
+    session._context({"used": 3000, "size": 100000})
+    third = session.prompt_blocks(turn("three", 3))[0]["text"]
+    assert "Editor context:" in third and UNCHANGED not in third
+
+
+def test_acp_without_a_context_report_always_sends_the_map() -> None:
+    session = ACPSession("opencode")
+    session.session_id = "s1"
+    session.prompt_blocks(turn("one", 1))
+    session.instructed = True
+    session._stable.sent(session.session_id, session._stable_now)
+    again = session.prompt_blocks(turn("two", 2))[0]["text"]
+    assert "Editor context:" in again and UNCHANGED not in again
