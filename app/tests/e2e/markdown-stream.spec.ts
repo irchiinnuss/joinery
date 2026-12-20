@@ -45,9 +45,10 @@ test("a long streamed reply re-lexes only its tail", async ({ app, page }) => {
   await app.open({ chat: CIGARETTE_CHAT });
   const lexed = await page.evaluate(async () => {
     const md = await import("/src/lib/markdown.svelte.ts");
-    // The same module instance the app uses: Vite serves its deps with one version query.
-    const v = performance.getEntriesByType("resource").map((e) => /\/deps\/.*[?&]v=(\w+)/.exec(e.name)?.[1]).find(Boolean);
-    const url = `/node_modules/.vite/deps/marked.js?v=${v}`;
+    // The same module instance the app uses: the address its own module imports it from
+    // (that version query is marked's own; other deps may carry another).
+    const served = await (await fetch("/src/lib/markdown.svelte.ts")).text();
+    const url = /["']([^"']*\/deps\/marked\.js[^"']*)["']/.exec(served)?.[1];
     const { Lexer } = (await import(url!)) as typeof import("marked");
     const paragraphs = Array.from({ length: 2000 }, (_, i) => `Paragraph ${i} with **bold** text.\n\n`).join("");
     // Count the characters handed to the lexer on the last few deltas.
