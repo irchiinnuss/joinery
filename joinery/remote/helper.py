@@ -45,6 +45,8 @@ class Child:
     started: float = field(default_factory=time.time)
     reader: asyncio.Task[None] | None = None
     error: str = ""
+    #: When its host was first seen gone from the listing with the process still ending.
+    let_go: float | None = None
 
 
 Command = Callable[[Path, str], list[str]]
@@ -84,6 +86,7 @@ class HeadlessLauncher:
         if running is not None:
             return running
         self._reap(identifier)
+        self._letting_go(identifier)
         if time.monotonic() - self.yielded.get(identifier, -1e9) < self.yield_seconds:
             # Its host let go a moment ago: an editor is taking the project's lease.
             # Starting another now would race that editor for it.
@@ -98,6 +101,18 @@ class HeadlessLauncher:
         if child is not None and child.process.returncode is not None:
             self.children.pop(identifier, None)
             self.yielded[identifier] = time.monotonic()
+
+    def _letting_go(self, identifier: str) -> None:
+        """Note a host that has left the listing while its process is still ending: it
+        let go a moment before it exits, and the editor is already taking the lease.
+        Counted from when it was first seen, so one that never exits holds nobody up."""
+        child = self.children.get(identifier)
+        starting = self._starting.get(identifier)
+        if child is None or (starting is not None and not starting.done()):
+            return
+        if child.let_go is None:
+            child.let_go = time.monotonic()
+        self.yielded[identifier] = child.let_go
 
     def _running(self, identifier: str) -> Host | None:
         return next((h for h in discover(self.home) if h.id == identifier), None)

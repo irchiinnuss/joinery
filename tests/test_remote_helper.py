@@ -20,7 +20,7 @@ import pytest
 
 from joinery.remote import awake, hosts, login_item
 from joinery.remote.handoff import BUSY, take_over
-from joinery.remote.helper import HeadlessLauncher
+from joinery.remote.helper import Child, HeadlessLauncher
 from joinery.remote.paths import project_id, remember
 from joinery.remote.seams import NoLauncher
 from joinery.remote.server import RemoteServer
@@ -129,6 +129,36 @@ def test_an_editor_takes_the_project_over(tmp_path: Path) -> None:
         assert await taking
         assert hosts.find(host.id, home) is None
         assert said[-1]["state"] == "done"
+        await launcher.close()
+
+    run(body)
+
+
+def test_a_host_off_the_listing_but_still_ending_is_letting_go(tmp_path: Path) -> None:
+    """A host leaves the listing a moment before its process ends. A phone asking in
+    between is told to wait, as after the exit: not given a second host to race the
+    editor for the lease."""
+    home, project, launcher = setup(tmp_path)
+    remember(project, "claude", home)
+    identifier = project_id(project)
+
+    class Ending:
+        returncode = None
+
+    ending: Any = Ending()
+    launcher.children[identifier] = Child(project, ending)
+
+    async def body() -> None:
+        with pytest.raises(ValueError, match="opening this project"):
+            await launcher.ensure_host(project)
+        # Counted from when it was first seen gone: asking again does not push it back,
+        # so a host that never exits holds nobody up past that moment.
+        first = launcher.yielded[identifier]
+        with pytest.raises(ValueError, match="opening this project"):
+            await launcher.ensure_host(project)
+        assert launcher.yielded[identifier] == first
+        launcher.yield_seconds = 0
+        assert await launcher.ensure_host(project) is not None
         await launcher.close()
 
     run(body)
