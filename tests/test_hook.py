@@ -67,6 +67,66 @@ def test_malformed_input_blocks(monkeypatch: pytest.MonkeyPatch) -> None:
     assert hook.main() == 2
 
 
+def _late_gate(agent: str) -> tuple[int | None, str, str]:
+    """Run the gate with its deadline at a third of a second and an input that never
+    ends (the agent's pipe left open): how it ended, and what it said."""
+    import subprocess
+    import sys
+
+    program = (
+        "import sys\n"
+        "from joinery import hook\n"
+        "hook.DEADLINE_SECONDS = 0.3\n"
+        f"sys.exit(hook.main({agent!r} or None))\n"
+    )
+    process = subprocess.Popen(
+        [sys.executable, "-c", program],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+    # Its input stays open (nothing is written, nothing closed) until it has ended.
+    code: int | None
+    try:
+        code = process.wait(timeout=20)
+    except subprocess.TimeoutExpired:
+        process.kill()
+        code = None
+    out, err = process.communicate()
+    return code, out, err
+
+
+@pytest.mark.skipif(not hasattr(hook.signal, "SIGALRM"), reason="no alarm signal here")
+def test_a_gate_that_runs_out_of_time_blocks() -> None:
+    """Every agent runs the call when its hook times out. The gate refuses before that:
+    exit 2 with the reason, not left to be timed out."""
+    code, _out, err = _late_gate("")
+    assert code == 2
+    assert "took over 0.3 seconds" in err and "blocked" in err
+
+
+@pytest.mark.skipif(not hasattr(hook.signal, "SIGALRM"), reason="no alarm signal here")
+def test_a_late_gate_denies_in_the_words_a_decision_agent_reads() -> None:
+    code, out, err = _late_gate("antigravity")
+    assert code == 2
+    assert json.loads(out)["decision"] == "deny"
+    assert "blocked" in json.loads(out)["reason"] and "blocked" in err
+
+
+def test_the_deadline_is_put_away_when_the_gate_ends(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A gate run inside another program (these tests) leaves no alarm behind it."""
+    if not hasattr(hook.signal, "SIGALRM"):
+        pytest.skip("no alarm signal here")
+    event = {"tool_name": "Read", "tool_input": {"file_path": "/x"}}
+    assert run_hook(monkeypatch, event) == 0
+    assert hook.signal.getitimer(hook.signal.ITIMER_REAL)[0] == 0
+    # And it is shorter than the 30 seconds every agent waits for its hook.
+    assert 0 < hook.DEADLINE_SECONDS < 30
+
+
 def test_other_tools_pass(monkeypatch: pytest.MonkeyPatch) -> None:
     event = {"tool_name": "Read", "tool_input": {"file_path": "/x"}}
     assert run_hook(monkeypatch, event) == 0

@@ -36,8 +36,10 @@ import json
 import os
 import re
 import shlex
+import signal
 import subprocess
 import sys
+import threading
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -908,8 +910,53 @@ def _decides(agent_id: str | None) -> bool:
         return False
 
 
+#: How long the gate gives itself, in seconds. Every agent stops waiting for its hook
+#: after 30 and then runs the call unjudged (wiring.py sets that timeout), so a gate
+#: that is still going by then has to have refused already.
+DEADLINE_SECONDS: float = 25
+
+
+def _refuse_when_late(agent_id: str | None) -> bool:
+    """Arm the gate's own deadline: a check still running at ``DEADLINE_SECONDS`` (its
+    input never ending, a stuck disk, a host that doesn't answer) refuses the call and
+    ends, instead of being timed out by the agent, which reads that as leave to go on.
+    False where it can't be armed (no alarm signal here, or not the main thread)."""
+    if not hasattr(signal, "SIGALRM"):
+        return False
+    if threading.current_thread() is not threading.main_thread():
+        return False
+
+    def late(_signum: int, _frame: object) -> None:
+        message = (
+            f"Joinery policy check took over {DEADLINE_SECONDS:g} seconds: "
+            "the call is blocked."
+        )
+        try:
+            sys.stderr.write(message + "\n")
+            sys.stderr.flush()
+            if _decides(agent_id):
+                sys.stdout.write(_decision("deny", message) + "\n")
+                sys.stdout.flush()
+        finally:
+            # Not sys.exit: whatever the check is stuck in must not catch this.
+            os._exit(2)
+
+    signal.signal(signal.SIGALRM, late)
+    signal.setitimer(signal.ITIMER_REAL, DEADLINE_SECONDS)
+    return True
+
+
 def main(agent_id: str | None = None) -> int:
     """Run the gate. `agent_id` comes from `--agent`; absent means exit-2 mode."""
+    armed = _refuse_when_late(agent_id)
+    try:
+        return _judge(agent_id)
+    finally:
+        if armed:
+            signal.setitimer(signal.ITIMER_REAL, 0)
+
+
+def _judge(agent_id: str | None) -> int:
     try:
         raw = json.load(sys.stdin)
         verdict = violation(raw)
