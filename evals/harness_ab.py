@@ -69,9 +69,11 @@ def prompt_measures():
 
     def turn(number, unsaved):
         ids = {row["id"]: str(4_000_000 + number * 1000 + i) for i, row in enumerate(nodes)}
+        # No project folder: the project's map would be built and kept in it, and
+        # this benchmark writes nothing there.
         return Prompt(
             text="Make the door red",
-            project_dir=str(project),
+            project_dir="",
             target_context=({"id": "res://level.tscn::Props/Crate1"},),
             editor_context={
                 "scene_path": "res://level.tscn",
